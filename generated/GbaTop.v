@@ -200,7 +200,10 @@ module GbaCpu(
   input         io_gbaOn,
   input         io_coreReset,
   output [27:0] io_busReq_addr,
+  output [31:0] io_busReq_writeData,
+  output        io_busReq_readNotWrite,
   output        io_busReq_enable,
+  output [1:0]  io_busReq_access,
   input  [31:0] io_busResp_readData,
   input         io_busResp_done,
   output [31:0] io_lastRead,
@@ -216,8 +219,14 @@ module GbaCpu(
   reg          zeroReg;
   reg          carryReg;
   reg          overflowReg;
-  reg          state;
+  reg  [1:0]   state;
   reg  [31:0]  pc;
+  reg  [27:0]  memAddrReg;
+  reg  [31:0]  memWriteDataReg;
+  reg          memWriteReg;
+  reg          memLoadReg;
+  reg  [3:0]   memLoadRdReg;
+  reg  [1:0]   memAccessReg;
   reg  [31:0]  lastReadReg;
   reg          traceValidReg;
   reg  [31:0]  tracePcReg;
@@ -225,6 +234,7 @@ module GbaCpu(
   wire         armBranch = io_busResp_readData[27:25] == 3'h5;
   wire         armDataProcessing =
     io_busResp_readData[27:26] == 2'h0 & io_busResp_readData[7:4] != 4'h9;
+  wire         armSingleDataTransfer = io_busResp_readData[27:26] == 2'h1;
   reg          casez_tmp;
   wire         _conditionPass_T_12 = negativeReg == overflowReg;
   wire         _conditionPass_T_14 = negativeReg != overflowReg;
@@ -266,11 +276,11 @@ module GbaCpu(
     endcase
   end // always_comb
   wire         conditionPass = io_busResp_readData[31:28] == 4'hE | casez_tmp;
-  wire [31:0]  _rmValue_T_2 = pc + 32'h8;
+  wire [31:0]  _rdValue_T_2 = pc + 32'h8;
   wire [31:0]  rnValue =
-    (&(io_busResp_readData[19:16])) ? _rmValue_T_2 : _regs_io_readDataA;
+    (&(io_busResp_readData[19:16])) ? _rdValue_T_2 : _regs_io_readDataA;
   wire [31:0]  rmValue =
-    (&(io_busResp_readData[3:0])) ? _rmValue_T_2 : _regs_io_readDataB;
+    (&(io_busResp_readData[3:0])) ? _rdValue_T_2 : _regs_io_readDataB;
   reg  [3:0]   casez_tmp_0;
   wire [3:0]   _dataProcessingResult_control_control_aluOp_T_1 =
     {3'h0, io_busResp_readData[24:21] == 4'h1};
@@ -455,17 +465,25 @@ module GbaCpu(
                               : ({32{|casez_tmp_0}} | dataProcessingResult_aluOp1)
                                 & dataProcessingResult_aluOp2;
   wire         _GEN_4 = io_coreReset | ~io_gbaOn;
-  wire         _GEN_5 = _GEN_4 | ~state;
-  wire         _GEN_6 = armDataProcessing & dataProcessingResult_writeBack;
-  wire         _GEN_7 = state & io_busResp_done & conditionPass;
-  wire         _GEN_8 =
-    _GEN_5 | ~_GEN_7 | armBranch | ~_GEN_6 | (&(io_busResp_readData[15:12]));
+  wire         _GEN_5 = state == 2'h0;
+  wire         _GEN_6 = state == 2'h1;
+  wire         _GEN_7 = _GEN_4 | _GEN_5;
+  wire         _GEN_8 = armDataProcessing & dataProcessingResult_writeBack;
+  wire         _GEN_9 = io_busResp_done & conditionPass;
+  wire         _GEN_10 = ~_GEN_9 | armBranch | ~_GEN_8 | (&(io_busResp_readData[15:12]));
+  wire         _GEN_11 = state == 2'h2;
+  wire         _GEN_12 = _GEN_11 & io_busResp_done & memLoadReg;
+  wire         _GEN_13 = ~_GEN_12 | (&memLoadRdReg);
+  wire         _io_busReq_byteEnable_T = state == 2'h2;
   wire [31:0]  _pc_T = pc + 32'h4;
   wire [31:0]  _branchResult_immediateTarget_T_1 =
-    _rmValue_T_2 + {{6{io_busResp_readData[23]}}, io_busResp_readData[23:0], 2'h0};
-  wire         _GEN_9 = state & io_busResp_done;
-  wire         _GEN_10 =
-    ~state | ~_GEN_7 | armBranch | ~(armDataProcessing & io_busResp_readData[20]);
+    _rdValue_T_2 + {{6{io_busResp_readData[23]}}, io_busResp_readData[23:0], 2'h0};
+  wire [27:0]  _GEN_14 = {16'h0, io_busResp_readData[11:0]};
+  wire         _GEN_15 = _GEN_6 & _GEN_9;
+  wire         _GEN_16 =
+    _GEN_5 | ~_GEN_15 | armBranch | ~(armDataProcessing & io_busResp_readData[20]);
+  wire         _GEN_17 = armBranch | armDataProcessing;
+  wire         _GEN_18 = _GEN_5 | ~_GEN_15 | _GEN_17 | ~armSingleDataTransfer;
   wire [31:0]  _dataProcessingResult_immediate_result_carry_T_2 =
     _GEN >> {io_busResp_readData[11:8], 1'h0} - 5'h1;
   always @(posedge clock) begin
@@ -474,19 +492,25 @@ module GbaCpu(
       zeroReg <= 1'h0;
       carryReg <= 1'h0;
       overflowReg <= 1'h0;
-      state <= 1'h0;
+      state <= 2'h0;
       pc <= 32'h0;
+      memAddrReg <= 28'h0;
+      memWriteDataReg <= 32'h0;
+      memWriteReg <= 1'h0;
+      memLoadReg <= 1'h0;
+      memLoadRdReg <= 4'h0;
+      memAccessReg <= 2'h2;
       lastReadReg <= 32'h0;
       traceValidReg <= 1'h0;
       tracePcReg <= 32'h0;
       traceInstrReg <= 32'h0;
     end
     else begin
-      negativeReg <= ~_GEN_4 & (_GEN_10 ? negativeReg : dataProcessingResult_value[31]);
-      zeroReg <= ~_GEN_4 & (_GEN_10 ? zeroReg : dataProcessingResult_value == 32'h0);
+      negativeReg <= ~_GEN_4 & (_GEN_16 ? negativeReg : dataProcessingResult_value[31]);
+      zeroReg <= ~_GEN_4 & (_GEN_16 ? zeroReg : dataProcessingResult_value == 32'h0);
       carryReg <=
         ~_GEN_4
-        & (_GEN_10
+        & (_GEN_16
              ? carryReg
              : dataProcessingResult_aluResult_isAdd
                  ? _dataProcessingResult_aluResult_addWide_T_3[32]
@@ -500,7 +524,7 @@ module GbaCpu(
                          : dataProcessingResult_shifter_rrx ? rmValue[0] : casez_tmp_2);
       overflowReg <=
         ~_GEN_4
-        & (_GEN_10
+        & (_GEN_16
              ? overflowReg
              : dataProcessingResult_aluResult_isAdd
                  ? dataProcessingResult_aluOp1[31] == dataProcessingResult_aluOp2[31]
@@ -508,25 +532,63 @@ module GbaCpu(
                  : dataProcessingResult_aluResult_isSub
                    & dataProcessingResult_aluOp1[31] != dataProcessingResult_aluOp2[31]
                    & dataProcessingResult_aluOp1[31] != _dataProcessingResult_aluResult_subValue_T_1[31]);
-      state <= ~_GEN_4;
       if (_GEN_4) begin
+        state <= 2'h0;
         pc <= 32'h0;
+        memAddrReg <= 28'h0;
+        memWriteDataReg <= 32'h0;
+        memLoadRdReg <= 4'h0;
+        memAccessReg <= 2'h2;
         lastReadReg <= 32'h0;
       end
-      else if (state & _GEN_9) begin
-        pc <=
-          conditionPass
-            ? (armBranch
-                 ? {_branchResult_immediateTarget_T_1[31:2], 2'h0}
-                 : armDataProcessing & dataProcessingResult_writeBack
-                   & (&(io_busResp_readData[15:12]))
-                     ? {dataProcessingResult_value[31:2], 2'h0}
-                     : _pc_T)
-            : _pc_T;
-        lastReadReg <= io_busResp_readData;
+      else begin
+        if (_GEN_5)
+          state <= 2'h1;
+        else if (_GEN_6) begin
+          if (~_GEN_9 | _GEN_17 | ~armSingleDataTransfer) begin
+          end
+          else
+            state <= 2'h2;
+          if (io_busResp_done)
+            pc <=
+              conditionPass
+                ? (armBranch
+                     ? {_branchResult_immediateTarget_T_1[31:2], 2'h0}
+                     : armDataProcessing & dataProcessingResult_writeBack
+                       & (&(io_busResp_readData[15:12]))
+                         ? {dataProcessingResult_value[31:2], 2'h0}
+                         : _pc_T)
+                : _pc_T;
+        end
+        else begin
+          if (_GEN_11 & io_busResp_done)
+            state <= 2'h1;
+          if (_GEN_11 & io_busResp_done & memLoadReg & (&memLoadRdReg))
+            pc <= {io_busResp_readData[31:2], 2'h0};
+        end
+        if (_GEN_18) begin
+        end
+        else begin
+          memAddrReg <=
+            io_busResp_readData[24]
+              ? (io_busResp_readData[23]
+                   ? rnValue[27:0] + _GEN_14
+                   : rnValue[27:0] - _GEN_14)
+              : rnValue[27:0];
+          memWriteDataReg <=
+            (&(io_busResp_readData[15:12])) ? _rdValue_T_2 : _regs_io_readDataB;
+          memLoadRdReg <= io_busResp_readData[15:12];
+          memAccessReg <= {~(io_busResp_readData[22]), 1'h0};
+        end
+        if (_GEN_5 | ~((_GEN_6 | _GEN_11) & io_busResp_done)) begin
+        end
+        else
+          lastReadReg <= io_busResp_readData;
       end
-      traceValidReg <= ~_GEN_5 & state & io_busResp_done;
-      if (_GEN_5 | ~_GEN_9) begin
+      memWriteReg <= ~_GEN_4 & (_GEN_18 ? memWriteReg : ~(io_busResp_readData[20]));
+      memLoadReg <= ~_GEN_4 & (_GEN_18 ? memLoadReg : io_busResp_readData[20]);
+      traceValidReg <= ~_GEN_7 & _GEN_6 & io_busResp_done;
+      if (_GEN_7 | ~(_GEN_6 & io_busResp_done)) begin
       end
       else begin
         tracePcReg <= pc;
@@ -539,16 +601,35 @@ module GbaCpu(
     .reset          (reset),
     .io_cpsr        ({negativeReg, zeroReg, carryReg, overflowReg, 28'hD3}),
     .io_readIndexA  ({1'h0, io_busResp_readData[19:16]}),
-    .io_readIndexB  ({1'h0, io_busResp_readData[3:0]}),
+    .io_readIndexB
+      ({1'h0,
+        armSingleDataTransfer ? io_busResp_readData[15:12] : io_busResp_readData[3:0]}),
     .io_readDataA   (_regs_io_readDataA),
     .io_readDataB   (_regs_io_readDataB),
     .io_writeEnable
-      (~_GEN_5 & _GEN_7 & ~armBranch & _GEN_6 & ~(&(io_busResp_readData[15:12]))),
-    .io_writeIndex  (_GEN_8 ? 5'h0 : {1'h0, io_busResp_readData[15:12]}),
-    .io_writeData   (_GEN_8 ? 32'h0 : dataProcessingResult_value)
+      (~_GEN_7
+       & (_GEN_6
+            ? _GEN_9 & ~armBranch & _GEN_8 & ~(&(io_busResp_readData[15:12]))
+            : _GEN_12 & ~(&memLoadRdReg))),
+    .io_writeIndex
+      (_GEN_7
+         ? 5'h0
+         : _GEN_6
+             ? (_GEN_10 ? 5'h0 : {1'h0, io_busResp_readData[15:12]})
+             : _GEN_13 ? 5'h0 : {1'h0, memLoadRdReg}),
+    .io_writeData
+      (_GEN_7
+         ? 32'h0
+         : _GEN_6
+             ? (_GEN_10 ? 32'h0 : dataProcessingResult_value)
+             : _GEN_13 ? 32'h0 : io_busResp_readData)
   );
-  assign io_busReq_addr = pc[27:0];
-  assign io_busReq_enable = state & io_gbaOn & ~io_coreReset;
+  assign io_busReq_addr = _io_busReq_byteEnable_T ? memAddrReg : pc[27:0];
+  assign io_busReq_writeData = _io_busReq_byteEnable_T ? memWriteDataReg : 32'h0;
+  assign io_busReq_readNotWrite = ~_io_busReq_byteEnable_T | ~memWriteReg;
+  assign io_busReq_enable =
+    (state == 2'h1 | _io_busReq_byteEnable_T) & io_gbaOn & ~io_coreReset;
+  assign io_busReq_access = _io_busReq_byteEnable_T ? memAccessReg : 2'h2;
   assign io_lastRead = lastReadReg;
   assign io_trace_valid = traceValidReg;
   assign io_trace_pc = tracePcReg;
@@ -587,7 +668,9 @@ module Bios(
   input  [31:0] io_load_data,
   input         io_load_write,
   input  [27:0] io_req_addr,
+  input         io_req_readNotWrite,
   input         io_req_enable,
+  input  [1:0]  io_req_access,
   output [31:0] io_resp_readData,
   output        io_resp_done
 );
@@ -596,35 +679,78 @@ module Bios(
   wire [11:0] readAddr;
   wire [31:0] _mem_ext_RW0_rdata;
   wire        inRange = io_req_enable & io_req_addr[27:14] == 14'h0;
+  wire        read = inRange & io_req_readNotWrite;
   assign readAddr = io_req_addr[13:2];
-  assign readEnable = inRange & ~io_load_write;
+  assign readEnable = read & ~io_load_write;
   reg  [31:0] readReg;
+  reg  [1:0]  accessReg;
   reg  [1:0]  addrLowReg;
   reg         readDoneReg;
-  reg  [31:0] casez_tmp;
+  reg  [7:0]  casez_tmp;
   always_comb begin
     casez (addrLowReg)
       2'b00:
-        casez_tmp = _mem_ext_RW0_rdata;
+        casez_tmp = _mem_ext_RW0_rdata[7:0];
       2'b01:
-        casez_tmp = {_mem_ext_RW0_rdata[7:0], _mem_ext_RW0_rdata[31:8]};
+        casez_tmp = _mem_ext_RW0_rdata[15:8];
       2'b10:
-        casez_tmp = {_mem_ext_RW0_rdata[15:0], _mem_ext_RW0_rdata[31:16]};
+        casez_tmp = _mem_ext_RW0_rdata[23:16];
       default:
-        casez_tmp = {_mem_ext_RW0_rdata[23:0], _mem_ext_RW0_rdata[31:24]};
+        casez_tmp = _mem_ext_RW0_rdata[31:24];
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_0;
+  always_comb begin
+    casez (addrLowReg)
+      2'b00:
+        casez_tmp_0 = {16'h0, _mem_ext_RW0_rdata[15:0]};
+      2'b01:
+        casez_tmp_0 = {_mem_ext_RW0_rdata[7:0], 16'h0, _mem_ext_RW0_rdata[15:8]};
+      2'b10:
+        casez_tmp_0 = {16'h0, _mem_ext_RW0_rdata[31:16]};
+      default:
+        casez_tmp_0 = {_mem_ext_RW0_rdata[23:16], 16'h0, _mem_ext_RW0_rdata[31:24]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_1;
+  always_comb begin
+    casez (addrLowReg)
+      2'b00:
+        casez_tmp_1 = _mem_ext_RW0_rdata;
+      2'b01:
+        casez_tmp_1 = {_mem_ext_RW0_rdata[7:0], _mem_ext_RW0_rdata[31:8]};
+      2'b10:
+        casez_tmp_1 = {_mem_ext_RW0_rdata[15:0], _mem_ext_RW0_rdata[31:16]};
+      default:
+        casez_tmp_1 = {_mem_ext_RW0_rdata[23:0], _mem_ext_RW0_rdata[31:24]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_2;
+  always_comb begin
+    casez (accessReg)
+      2'b00:
+        casez_tmp_2 = {24'h0, casez_tmp};
+      2'b01:
+        casez_tmp_2 = casez_tmp_0;
+      2'b10:
+        casez_tmp_2 = casez_tmp_1;
+      default:
+        casez_tmp_2 = casez_tmp_1;
     endcase
   end // always_comb
   always @(posedge clock) begin
     if (reset) begin
       readReg <= 32'h0;
+      accessReg <= 2'h2;
       addrLowReg <= 2'h0;
       readDoneReg <= 1'h0;
     end
     else begin
       if (readDoneReg)
-        readReg <= casez_tmp;
+        readReg <= casez_tmp_2;
+      accessReg <= io_req_access;
       addrLowReg <= io_req_addr[1:0];
-      readDoneReg <= inRange & ~io_load_write;
+      readDoneReg <= read & ~io_load_write;
     end
   end // always @(posedge)
   mem_4096x32 mem_ext (
@@ -636,56 +762,160 @@ module Bios(
     .RW0_rdata (_mem_ext_RW0_rdata)
   );
   assign io_resp_readData = readReg;
-  assign io_resp_done = readDoneReg;
+  assign io_resp_done = readDoneReg | inRange & ~io_req_readNotWrite;
+endmodule
+
+// VCS coverage exclude_file
+module mem_65536x32(
+  input  [15:0] RW0_addr,
+  input         RW0_en,
+  input         RW0_clk,
+  input         RW0_wmode,
+  input  [31:0] RW0_wdata,
+  output [31:0] RW0_rdata,
+  input  [3:0]  RW0_wmask
+);
+
+  reg [31:0] Memory[0:65535];
+  reg [15:0] _RW0_raddr_d0;
+  reg        _RW0_ren_d0;
+  reg        _RW0_rmode_d0;
+  always @(posedge RW0_clk) begin
+    _RW0_raddr_d0 <= RW0_addr;
+    _RW0_ren_d0 <= RW0_en;
+    _RW0_rmode_d0 <= RW0_wmode;
+    if (RW0_en & RW0_wmask[0] & RW0_wmode)
+      Memory[RW0_addr][32'h0 +: 8] <= RW0_wdata[7:0];
+    if (RW0_en & RW0_wmask[1] & RW0_wmode)
+      Memory[RW0_addr][32'h8 +: 8] <= RW0_wdata[15:8];
+    if (RW0_en & RW0_wmask[2] & RW0_wmode)
+      Memory[RW0_addr][32'h10 +: 8] <= RW0_wdata[23:16];
+    if (RW0_en & RW0_wmask[3] & RW0_wmode)
+      Memory[RW0_addr][32'h18 +: 8] <= RW0_wdata[31:24];
+  end // always @(posedge)
+  assign RW0_rdata = _RW0_ren_d0 & ~_RW0_rmode_d0 ? Memory[_RW0_raddr_d0] : 32'bx;
 endmodule
 
 module MaskedRam(
   input         clock,
   input         reset,
   input         io_enable,
+  input         io_write,
   input  [15:0] io_addr,
+  input  [31:0] io_writeData,
+  input  [3:0]  io_byteEnable,
   output [31:0] io_readData,
   output        io_done
 );
 
-  reg REG;
-  reg io_done_REG;
+  wire        mem_MPORT_en;
+  wire        mem_readBytes_en;
+  wire [31:0] _mem_ext_RW0_rdata;
+  assign mem_readBytes_en = io_enable & ~io_write;
+  assign mem_MPORT_en = io_enable & io_write;
+  reg  [31:0] readReg;
+  reg         REG;
+  reg         io_done_REG;
   always @(posedge clock) begin
     if (reset) begin
+      readReg <= 32'h0;
       REG <= 1'h0;
       io_done_REG <= 1'h0;
     end
     else begin
-      REG <= io_enable;
+      if (REG)
+        readReg <= _mem_ext_RW0_rdata;
+      REG <= io_enable & ~io_write;
       io_done_REG <= io_enable;
     end
   end // always @(posedge)
-  assign io_readData = 32'h0;
+  mem_65536x32 mem_ext (
+    .RW0_addr  (io_addr),
+    .RW0_en    (mem_readBytes_en | mem_MPORT_en),
+    .RW0_clk   (clock),
+    .RW0_wmode (io_write),
+    .RW0_wdata (io_writeData),
+    .RW0_rdata (_mem_ext_RW0_rdata),
+    .RW0_wmask (io_byteEnable)
+  );
+  assign io_readData = readReg;
   assign io_done = io_done_REG;
+endmodule
+
+// VCS coverage exclude_file
+module mem_8192x32(
+  input  [12:0] RW0_addr,
+  input         RW0_en,
+  input         RW0_clk,
+  input         RW0_wmode,
+  input  [31:0] RW0_wdata,
+  output [31:0] RW0_rdata,
+  input  [3:0]  RW0_wmask
+);
+
+  reg [31:0] Memory[0:8191];
+  reg [12:0] _RW0_raddr_d0;
+  reg        _RW0_ren_d0;
+  reg        _RW0_rmode_d0;
+  always @(posedge RW0_clk) begin
+    _RW0_raddr_d0 <= RW0_addr;
+    _RW0_ren_d0 <= RW0_en;
+    _RW0_rmode_d0 <= RW0_wmode;
+    if (RW0_en & RW0_wmask[0] & RW0_wmode)
+      Memory[RW0_addr][32'h0 +: 8] <= RW0_wdata[7:0];
+    if (RW0_en & RW0_wmask[1] & RW0_wmode)
+      Memory[RW0_addr][32'h8 +: 8] <= RW0_wdata[15:8];
+    if (RW0_en & RW0_wmask[2] & RW0_wmode)
+      Memory[RW0_addr][32'h10 +: 8] <= RW0_wdata[23:16];
+    if (RW0_en & RW0_wmask[3] & RW0_wmode)
+      Memory[RW0_addr][32'h18 +: 8] <= RW0_wdata[31:24];
+  end // always @(posedge)
+  assign RW0_rdata = _RW0_ren_d0 & ~_RW0_rmode_d0 ? Memory[_RW0_raddr_d0] : 32'bx;
 endmodule
 
 module MaskedRam_1(
   input         clock,
   input         reset,
   input         io_enable,
+  input         io_write,
   input  [12:0] io_addr,
+  input  [31:0] io_writeData,
+  input  [3:0]  io_byteEnable,
   output [31:0] io_readData,
   output        io_done
 );
 
-  reg REG;
-  reg io_done_REG;
+  wire        mem_MPORT_en;
+  wire        mem_readBytes_en;
+  wire [31:0] _mem_ext_RW0_rdata;
+  assign mem_readBytes_en = io_enable & ~io_write;
+  assign mem_MPORT_en = io_enable & io_write;
+  reg  [31:0] readReg;
+  reg         REG;
+  reg         io_done_REG;
   always @(posedge clock) begin
     if (reset) begin
+      readReg <= 32'h0;
       REG <= 1'h0;
       io_done_REG <= 1'h0;
     end
     else begin
-      REG <= io_enable;
+      if (REG)
+        readReg <= _mem_ext_RW0_rdata;
+      REG <= io_enable & ~io_write;
       io_done_REG <= io_enable;
     end
   end // always @(posedge)
-  assign io_readData = 32'h0;
+  mem_8192x32 mem_ext (
+    .RW0_addr  (io_addr),
+    .RW0_en    (mem_readBytes_en | mem_MPORT_en),
+    .RW0_clk   (clock),
+    .RW0_wmode (io_write),
+    .RW0_wdata (io_writeData),
+    .RW0_rdata (_mem_ext_RW0_rdata),
+    .RW0_wmask (io_byteEnable)
+  );
+  assign io_readData = readReg;
   assign io_done = io_done_REG;
 endmodule
 
@@ -693,7 +923,10 @@ module WorkRam(
   input         clock,
   input         reset,
   input  [27:0] io_req_addr,
+  input  [31:0] io_req_writeData,
+  input         io_req_readNotWrite,
   input         io_req_enable,
+  input  [1:0]  io_req_access,
   output [31:0] io_resp_readData,
   output        io_resp_done
 );
@@ -704,41 +937,139 @@ module WorkRam(
   wire        _ewram_io_done;
   wire        hitEwram = io_req_enable & io_req_addr[27:24] == 4'h2;
   wire        hitIwram = io_req_enable & io_req_addr[27:24] == 4'h3;
+  reg  [31:0] casez_tmp;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp = {24'h0, io_req_writeData[7:0]};
+      2'b01:
+        casez_tmp = {16'h0, io_req_writeData[7:0], 8'h0};
+      2'b10:
+        casez_tmp = {8'h0, io_req_writeData[7:0], 16'h0};
+      default:
+        casez_tmp = {io_req_writeData[7:0], 24'h0};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_0;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_0 = casez_tmp;
+      2'b01:
+        casez_tmp_0 =
+          io_req_addr[1]
+            ? {io_req_writeData[15:0], 16'h0}
+            : {16'h0, io_req_writeData[15:0]};
+      2'b10:
+        casez_tmp_0 = io_req_writeData;
+      default:
+        casez_tmp_0 = io_req_writeData;
+    endcase
+  end // always_comb
+  reg  [6:0]  casez_tmp_1;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_1 = 7'h1 << io_req_addr[1:0];
+      2'b01:
+        casez_tmp_1 = {3'h0, io_req_addr[1] ? 4'hC : 4'h3};
+      2'b10:
+        casez_tmp_1 = 7'hF;
+      default:
+        casez_tmp_1 = 7'hF;
+    endcase
+  end // always_comb
+  reg  [1:0]  accessReg;
   reg  [1:0]  addrLowReg;
+  reg  [1:0]  accessReg2;
   reg  [1:0]  addrLowReg2;
   reg         ewramDoneReg;
   reg         iwramDoneReg;
   reg         doneReg;
   reg  [31:0] readDataReg;
-  reg  [31:0] casez_tmp;
+  reg  [7:0]  casez_tmp_2;
   always_comb begin
     casez (addrLowReg2)
       2'b00:
-        casez_tmp = _ewram_io_readData;
+        casez_tmp_2 = _ewram_io_readData[7:0];
       2'b01:
-        casez_tmp = {_ewram_io_readData[7:0], _ewram_io_readData[31:8]};
+        casez_tmp_2 = _ewram_io_readData[15:8];
       2'b10:
-        casez_tmp = {_ewram_io_readData[15:0], _ewram_io_readData[31:16]};
+        casez_tmp_2 = _ewram_io_readData[23:16];
       default:
-        casez_tmp = {_ewram_io_readData[23:0], _ewram_io_readData[31:24]};
+        casez_tmp_2 = _ewram_io_readData[31:24];
     endcase
   end // always_comb
-  reg  [31:0] casez_tmp_0;
+  reg  [31:0] casez_tmp_3;
   always_comb begin
     casez (addrLowReg2)
       2'b00:
-        casez_tmp_0 = _iwram_io_readData;
+        casez_tmp_3 = {16'h0, _ewram_io_readData[15:0]};
       2'b01:
-        casez_tmp_0 = {_iwram_io_readData[7:0], _iwram_io_readData[31:8]};
+        casez_tmp_3 = {_ewram_io_readData[7:0], 16'h0, _ewram_io_readData[15:8]};
       2'b10:
-        casez_tmp_0 = {_iwram_io_readData[15:0], _iwram_io_readData[31:16]};
+        casez_tmp_3 = {16'h0, _ewram_io_readData[31:16]};
       default:
-        casez_tmp_0 = {_iwram_io_readData[23:0], _iwram_io_readData[31:24]};
+        casez_tmp_3 = {_ewram_io_readData[23:16], 16'h0, _ewram_io_readData[31:24]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_4;
+  always_comb begin
+    casez (addrLowReg2)
+      2'b00:
+        casez_tmp_4 = _ewram_io_readData;
+      2'b01:
+        casez_tmp_4 = {_ewram_io_readData[7:0], _ewram_io_readData[31:8]};
+      2'b10:
+        casez_tmp_4 = {_ewram_io_readData[15:0], _ewram_io_readData[31:16]};
+      default:
+        casez_tmp_4 = {_ewram_io_readData[23:0], _ewram_io_readData[31:24]};
+    endcase
+  end // always_comb
+  reg  [7:0]  casez_tmp_5;
+  always_comb begin
+    casez (addrLowReg2)
+      2'b00:
+        casez_tmp_5 = _iwram_io_readData[7:0];
+      2'b01:
+        casez_tmp_5 = _iwram_io_readData[15:8];
+      2'b10:
+        casez_tmp_5 = _iwram_io_readData[23:16];
+      default:
+        casez_tmp_5 = _iwram_io_readData[31:24];
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_6;
+  always_comb begin
+    casez (addrLowReg2)
+      2'b00:
+        casez_tmp_6 = {16'h0, _iwram_io_readData[15:0]};
+      2'b01:
+        casez_tmp_6 = {_iwram_io_readData[7:0], 16'h0, _iwram_io_readData[15:8]};
+      2'b10:
+        casez_tmp_6 = {16'h0, _iwram_io_readData[31:16]};
+      default:
+        casez_tmp_6 = {_iwram_io_readData[23:16], 16'h0, _iwram_io_readData[31:24]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_7;
+  always_comb begin
+    casez (addrLowReg2)
+      2'b00:
+        casez_tmp_7 = _iwram_io_readData;
+      2'b01:
+        casez_tmp_7 = {_iwram_io_readData[7:0], _iwram_io_readData[31:8]};
+      2'b10:
+        casez_tmp_7 = {_iwram_io_readData[15:0], _iwram_io_readData[31:16]};
+      default:
+        casez_tmp_7 = {_iwram_io_readData[23:0], _iwram_io_readData[31:24]};
     endcase
   end // always_comb
   always @(posedge clock) begin
     if (reset) begin
+      accessReg <= 2'h2;
       addrLowReg <= 2'h0;
+      accessReg2 <= 2'h2;
       addrLowReg2 <= 2'h0;
       ewramDoneReg <= 1'h0;
       iwramDoneReg <= 1'h0;
@@ -746,32 +1077,50 @@ module WorkRam(
       readDataReg <= 32'h0;
     end
     else begin
+      accessReg <= io_req_access;
       addrLowReg <= io_req_addr[1:0];
+      accessReg2 <= accessReg;
       addrLowReg2 <= addrLowReg;
       ewramDoneReg <= _ewram_io_done;
       iwramDoneReg <= _iwram_io_done;
       doneReg <= ewramDoneReg | iwramDoneReg;
       if (ewramDoneReg)
-        readDataReg <= casez_tmp;
+        readDataReg <=
+          accessReg2 == 2'h2
+            ? casez_tmp_4
+            : accessReg2 == 2'h1
+                ? casez_tmp_3
+                : (|accessReg2) ? casez_tmp_4 : {24'h0, casez_tmp_2};
       else if (iwramDoneReg)
-        readDataReg <= casez_tmp_0;
+        readDataReg <=
+          accessReg2 == 2'h2
+            ? casez_tmp_7
+            : accessReg2 == 2'h1
+                ? casez_tmp_6
+                : (|accessReg2) ? casez_tmp_7 : {24'h0, casez_tmp_5};
     end
   end // always @(posedge)
   MaskedRam ewram (
-    .clock       (clock),
-    .reset       (reset),
-    .io_enable   (hitEwram),
-    .io_addr     (io_req_addr[17:2]),
-    .io_readData (_ewram_io_readData),
-    .io_done     (_ewram_io_done)
+    .clock         (clock),
+    .reset         (reset),
+    .io_enable     (hitEwram),
+    .io_write      (~io_req_readNotWrite),
+    .io_addr       (io_req_addr[17:2]),
+    .io_writeData  (casez_tmp_0),
+    .io_byteEnable (casez_tmp_1[3:0]),
+    .io_readData   (_ewram_io_readData),
+    .io_done       (_ewram_io_done)
   );
   MaskedRam_1 iwram (
-    .clock       (clock),
-    .reset       (reset),
-    .io_enable   (hitIwram),
-    .io_addr     (io_req_addr[14:2]),
-    .io_readData (_iwram_io_readData),
-    .io_done     (_iwram_io_done)
+    .clock         (clock),
+    .reset         (reset),
+    .io_enable     (hitIwram),
+    .io_write      (~io_req_readNotWrite),
+    .io_addr       (io_req_addr[14:2]),
+    .io_writeData  (casez_tmp_0),
+    .io_byteEnable (casez_tmp_1[3:0]),
+    .io_readData   (_iwram_io_readData),
+    .io_done       (_iwram_io_done)
   );
   assign io_resp_readData = readDataReg;
   assign io_resp_done = doneReg & ~(io_req_enable & ~(hitEwram | hitIwram));
@@ -781,7 +1130,10 @@ module MemoryMux(
   input         clock,
   input         reset,
   input  [27:0] io_req_addr,
+  input  [31:0] io_req_writeData,
+  input         io_req_readNotWrite,
   input         io_req_enable,
+  input  [1:0]  io_req_access,
   output [31:0] io_resp_readData,
   output        io_resp_done,
   output        io_rom_enable,
@@ -802,30 +1154,61 @@ module MemoryMux(
     | io_req_addr[27:24] == 4'hB | io_req_addr[27:24] == 4'hC
     | io_req_addr[27:24] == 4'hD;
   wire        isBios = io_req_addr[27:24] == 4'h0 & io_req_addr[27:14] == 14'h0;
-  wire        romRead = io_req_enable & isGamePakRom;
+  wire        romRead = io_req_enable & io_req_readNotWrite & isGamePakRom;
+  reg  [7:0]  casez_tmp;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp = io_rom_data[7:0];
+      2'b01:
+        casez_tmp = io_rom_data[15:8];
+      2'b10:
+        casez_tmp = io_rom_data[23:16];
+      default:
+        casez_tmp = io_rom_data[31:24];
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_0;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_0 = {4{casez_tmp}};
+      2'b01:
+        casez_tmp_0 = {2{io_req_addr[1] ? io_rom_data[31:16] : io_rom_data[15:0]}};
+      2'b10:
+        casez_tmp_0 = io_rom_data;
+      default:
+        casez_tmp_0 = io_rom_data;
+    endcase
+  end // always_comb
   Bios bios (
-    .clock            (clock),
-    .reset            (reset),
-    .io_load_addr     (io_biosLoad_addr),
-    .io_load_data     (io_biosLoad_data),
-    .io_load_write    (io_biosLoad_write),
-    .io_req_addr      (io_req_addr),
-    .io_req_enable    (io_req_enable),
-    .io_resp_readData (_bios_io_resp_readData),
-    .io_resp_done     (_bios_io_resp_done)
+    .clock               (clock),
+    .reset               (reset),
+    .io_load_addr        (io_biosLoad_addr),
+    .io_load_data        (io_biosLoad_data),
+    .io_load_write       (io_biosLoad_write),
+    .io_req_addr         (io_req_addr),
+    .io_req_readNotWrite (io_req_readNotWrite),
+    .io_req_enable       (io_req_enable),
+    .io_req_access       (io_req_access),
+    .io_resp_readData    (_bios_io_resp_readData),
+    .io_resp_done        (_bios_io_resp_done)
   );
   WorkRam workRam (
-    .clock            (clock),
-    .reset            (reset),
-    .io_req_addr      (io_req_addr),
-    .io_req_enable    (io_req_enable),
-    .io_resp_readData (_workRam_io_resp_readData),
-    .io_resp_done     (_workRam_io_resp_done)
+    .clock               (clock),
+    .reset               (reset),
+    .io_req_addr         (io_req_addr),
+    .io_req_writeData    (io_req_writeData),
+    .io_req_readNotWrite (io_req_readNotWrite),
+    .io_req_enable       (io_req_enable),
+    .io_req_access       (io_req_access),
+    .io_resp_readData    (_workRam_io_resp_readData),
+    .io_resp_done        (_workRam_io_resp_done)
   );
   assign io_resp_readData =
     isBios
       ? _bios_io_resp_readData
-      : isGamePakRom ? io_rom_data : _workRam_io_resp_readData;
+      : isGamePakRom ? casez_tmp_0 : _workRam_io_resp_readData;
   assign io_resp_done =
     isBios
       ? _bios_io_resp_done
@@ -901,36 +1284,45 @@ module GbaTop(
   wire [31:0] _memoryMux_io_resp_readData;
   wire        _memoryMux_io_resp_done;
   wire [27:0] _cpu_io_busReq_addr;
+  wire [31:0] _cpu_io_busReq_writeData;
+  wire        _cpu_io_busReq_readNotWrite;
   wire        _cpu_io_busReq_enable;
+  wire [1:0]  _cpu_io_busReq_access;
   GbaCpu cpu (
-    .clock               (clock),
-    .reset               (reset),
-    .io_gbaOn            (io_gbaOn),
-    .io_coreReset        (~io_resetN | ~io_gbaOn),
-    .io_busReq_addr      (_cpu_io_busReq_addr),
-    .io_busReq_enable    (_cpu_io_busReq_enable),
-    .io_busResp_readData (_memoryMux_io_resp_readData),
-    .io_busResp_done     (_memoryMux_io_resp_done),
-    .io_lastRead         (io_debug_mem),
-    .io_trace_valid      (io_trace_valid),
-    .io_trace_pc         (io_trace_pc),
-    .io_trace_instr      (io_trace_instr),
-    .io_trace_mixed      (io_trace_mixed)
+    .clock                  (clock),
+    .reset                  (reset),
+    .io_gbaOn               (io_gbaOn),
+    .io_coreReset           (~io_resetN | ~io_gbaOn),
+    .io_busReq_addr         (_cpu_io_busReq_addr),
+    .io_busReq_writeData    (_cpu_io_busReq_writeData),
+    .io_busReq_readNotWrite (_cpu_io_busReq_readNotWrite),
+    .io_busReq_enable       (_cpu_io_busReq_enable),
+    .io_busReq_access       (_cpu_io_busReq_access),
+    .io_busResp_readData    (_memoryMux_io_resp_readData),
+    .io_busResp_done        (_memoryMux_io_resp_done),
+    .io_lastRead            (io_debug_mem),
+    .io_trace_valid         (io_trace_valid),
+    .io_trace_pc            (io_trace_pc),
+    .io_trace_instr         (io_trace_instr),
+    .io_trace_mixed         (io_trace_mixed)
   );
   MemoryMux memoryMux (
-    .clock             (clock),
-    .reset             (reset),
-    .io_req_addr       (_cpu_io_busReq_addr),
-    .io_req_enable     (_cpu_io_busReq_enable),
-    .io_resp_readData  (_memoryMux_io_resp_readData),
-    .io_resp_done      (_memoryMux_io_resp_done),
-    .io_rom_enable     (io_rom_readEna),
-    .io_rom_addr       (io_rom_readAddr),
-    .io_rom_data       (io_rom_readData),
-    .io_rom_done       (io_rom_readDone),
-    .io_biosLoad_addr  (io_biosWrite_addr),
-    .io_biosLoad_data  (io_biosWrite_data),
-    .io_biosLoad_write (io_biosWrite_write)
+    .clock               (clock),
+    .reset               (reset),
+    .io_req_addr         (_cpu_io_busReq_addr),
+    .io_req_writeData    (_cpu_io_busReq_writeData),
+    .io_req_readNotWrite (_cpu_io_busReq_readNotWrite),
+    .io_req_enable       (_cpu_io_busReq_enable),
+    .io_req_access       (_cpu_io_busReq_access),
+    .io_resp_readData    (_memoryMux_io_resp_readData),
+    .io_resp_done        (_memoryMux_io_resp_done),
+    .io_rom_enable       (io_rom_readEna),
+    .io_rom_addr         (io_rom_readAddr),
+    .io_rom_data         (io_rom_readData),
+    .io_rom_done         (io_rom_readDone),
+    .io_biosLoad_addr    (io_biosWrite_addr),
+    .io_biosLoad_data    (io_biosWrite_data),
+    .io_biosLoad_write   (io_biosWrite_write)
   );
   assign io_externalMem_readData = 32'h0;
   assign io_externalMem_addr = 26'h0;

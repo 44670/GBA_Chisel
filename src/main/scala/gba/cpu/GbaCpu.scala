@@ -74,9 +74,15 @@ final class GbaCpu extends Module {
   status.irqDisable := true.B
   status.fiqDisable := true.B
 
-  val sIdle :: sFetch :: Nil = Enum(2)
+  val sIdle :: sFetch :: sMem :: Nil = Enum(3)
   val state = RegInit(sIdle)
   val pc = RegInit(0.U(32.W))
+  val memAddrReg = RegInit(0.U(28.W))
+  val memWriteDataReg = RegInit(0.U(32.W))
+  val memWriteReg = RegInit(false.B)
+  val memLoadReg = RegInit(false.B)
+  val memLoadRdReg = RegInit(0.U(4.W))
+  val memAccessReg = RegInit(AccessSize.word)
   val lastReadReg = RegInit(0.U(32.W))
   val traceValidReg = RegInit(false.B)
   val tracePcReg = RegInit(0.U(32.W))
@@ -84,6 +90,7 @@ final class GbaCpu extends Module {
   val fetchedInstruction = io.busResp.readData
   val armBranch = fetchedInstruction(27, 25) === "b101".U
   val armDataProcessing = fetchedInstruction(27, 26) === "b00".U && fetchedInstruction(7, 4) =/= "b1001".U
+  val armSingleDataTransfer = fetchedInstruction(27, 26) === "b01".U
   val conditionPass = ArmCondition.shouldExecute(fetchedInstruction(31, 28), status)
   val branchResult = ArmBranch.execute(
     fetchedInstruction,
@@ -97,7 +104,7 @@ final class GbaCpu extends Module {
   regs.io.mode := status.mode
   regs.io.cpsr := status.asCpsr
   regs.io.readIndexA := fetchedInstruction(19, 16)
-  regs.io.readIndexB := fetchedInstruction(3, 0)
+  regs.io.readIndexB := Mux(armSingleDataTransfer, fetchedInstruction(15, 12), fetchedInstruction(3, 0))
   regs.io.readUserBank := false.B
   regs.io.writeEnable := false.B
   regs.io.writeIndex := 0.U
@@ -106,6 +113,7 @@ final class GbaCpu extends Module {
 
   val rnValue = Mux(fetchedInstruction(19, 16) === 15.U, pc + 8.U, regs.io.readDataA)
   val rmValue = Mux(fetchedInstruction(3, 0) === 15.U, pc + 8.U, regs.io.readDataB)
+  val rdValue = Mux(fetchedInstruction(15, 12) === 15.U, pc + 8.U, regs.io.readDataB)
   val dataProcessingResult = ArmDataProcessingExecute.execute(
     fetchedInstruction,
     rnValue,
@@ -118,6 +126,12 @@ final class GbaCpu extends Module {
   when(io.coreReset || !io.gbaOn) {
     state := sIdle
     pc := 0.U
+    memAddrReg := 0.U
+    memWriteDataReg := 0.U
+    memWriteReg := false.B
+    memLoadReg := false.B
+    memLoadRdReg := 0.U
+    memAccessReg := AccessSize.word
     lastReadReg := 0.U
     negativeReg := false.B
     zeroReg := false.B
@@ -154,19 +168,46 @@ final class GbaCpu extends Module {
                 negativeReg := dataProcessingResult.negative
                 overflowReg := dataProcessingResult.overflow
               }
+            }.elsewhen(armSingleDataTransfer) {
+              val immediateOffset = fetchedInstruction(11, 0)
+              val offsetAddress = Mux(fetchedInstruction(23), rnValue + immediateOffset, rnValue - immediateOffset)
+              val preIndexed = fetchedInstruction(24)
+              val transferAddress = Mux(preIndexed, offsetAddress, rnValue)
+              memAddrReg := transferAddress(27, 0)
+              memWriteDataReg := rdValue
+              memWriteReg := !fetchedInstruction(20)
+              memLoadReg := fetchedInstruction(20)
+              memLoadRdReg := fetchedInstruction(15, 12)
+              memAccessReg := Mux(fetchedInstruction(22), AccessSize.byte, AccessSize.word)
+              state := sMem
             }
           }
+        }
+      }
+      is(sMem) {
+        when(io.busResp.done) {
+          lastReadReg := io.busResp.readData
+          when(memLoadReg) {
+            when(memLoadRdReg === 15.U) {
+              pc := Cat(io.busResp.readData(31, 2), 0.U(2.W))
+            }.otherwise {
+              regs.io.writeEnable := true.B
+              regs.io.writeIndex := memLoadRdReg
+              regs.io.writeData := io.busResp.readData
+            }
+          }
+          state := sFetch
         }
       }
     }
   }
 
-  io.busReq.addr := pc(27, 0)
-  io.busReq.writeData := 0.U
-  io.busReq.readNotWrite := true.B
-  io.busReq.enable := state === sFetch && io.gbaOn && !io.coreReset
-  io.busReq.access := AccessSize.word
-  io.busReq.byteEnable := "b1111".U
+  io.busReq.addr := Mux(state === sMem, memAddrReg, pc(27, 0))
+  io.busReq.writeData := Mux(state === sMem, memWriteDataReg, 0.U)
+  io.busReq.readNotWrite := Mux(state === sMem, !memWriteReg, true.B)
+  io.busReq.enable := (state === sFetch || state === sMem) && io.gbaOn && !io.coreReset
+  io.busReq.access := Mux(state === sMem, memAccessReg, AccessSize.word)
+  io.busReq.byteEnable := Mux(state === sMem, AccessSize.byteEnable(memAddrReg(1, 0), memAccessReg), "b1111".U)
   io.busReq.reset := io.coreReset
 
   io.busLowBits := pc(1, 0)
