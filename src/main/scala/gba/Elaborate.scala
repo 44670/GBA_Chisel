@@ -7,6 +7,7 @@ import java.nio.file.Path
 import gba.cpu.ArmAluCheck
 import gba.cpu.ArmConditionCheck
 import gba.cpu.ArmDataProcessingDecodeCheck
+import gba.cpu.ArmImmediateCheck
 import gba.cpu.ArmShifterCheck
 import gba.cpu.GbaCpu
 import gba.cpu.CpuRegisterFileCheck
@@ -31,6 +32,8 @@ object Elaborate extends App {
   val armConditionVerilogPath = generatedDir.resolve("ArmConditionCheck.v")
   val armDataProcessingFirrtlPath = intermediateDir.resolve("ArmDataProcessingDecodeCheck.fir")
   val armDataProcessingVerilogPath = generatedDir.resolve("ArmDataProcessingDecodeCheck.v")
+  val armImmediateFirrtlPath = intermediateDir.resolve("ArmImmediateCheck.fir")
+  val armImmediateVerilogPath = generatedDir.resolve("ArmImmediateCheck.v")
   val armAluFirrtlPath = intermediateDir.resolve("ArmAluCheck.fir")
   val armAluVerilogPath = generatedDir.resolve("ArmAluCheck.v")
   val armShifterFirrtlPath = intermediateDir.resolve("ArmShifterCheck.fir")
@@ -51,6 +54,7 @@ object Elaborate extends App {
     ChiselStage.emitCHIRRTL(new ArmDataProcessingDecodeCheck),
     StandardCharsets.UTF_8
   )
+  Files.writeString(armImmediateFirrtlPath, ChiselStage.emitCHIRRTL(new ArmImmediateCheck), StandardCharsets.UTF_8)
   Files.writeString(armAluFirrtlPath, ChiselStage.emitCHIRRTL(new ArmAluCheck), StandardCharsets.UTF_8)
   Files.writeString(armShifterFirrtlPath, ChiselStage.emitCHIRRTL(new ArmShifterCheck), StandardCharsets.UTF_8)
 
@@ -79,6 +83,7 @@ object Elaborate extends App {
   runFirtool(cpuRegisterFileFirrtlPath, cpuRegisterFileVerilogPath)
   runFirtool(armConditionFirrtlPath, armConditionVerilogPath)
   runFirtool(armDataProcessingFirrtlPath, armDataProcessingVerilogPath)
+  runFirtool(armImmediateFirrtlPath, armImmediateVerilogPath)
   runFirtool(armAluFirrtlPath, armAluVerilogPath)
   runFirtool(armShifterFirrtlPath, armShifterVerilogPath)
 }
