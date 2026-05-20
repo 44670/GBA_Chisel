@@ -30,6 +30,8 @@ CPU_VERILOG := ../../generated/GbaCpu.v
 CPU_TEST := cpu_boundary_test.cpp
 CPU_ARM_WB_OBJ_DIR := obj_dir_cpu_arm_writeback
 CPU_ARM_WB_TEST := cpu_arm_writeback_test.cpp
+CPU_ARM_MUL_OBJ_DIR := obj_dir_cpu_arm_multiply
+CPU_ARM_MUL_TEST := cpu_arm_multiply_test.cpp
 
 CPU_REG_TOP := CpuRegisterFileCheck
 CPU_REG_OBJ_DIR := obj_dir_cpu_register_file
@@ -94,7 +96,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-cpu-arm-writeback test-cpu-boundary test-cpu-register-file test-masked-ram test-memorymux test-thumb-alu-decode test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-workram
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-cpu-arm-multiply test-cpu-arm-writeback test-cpu-boundary test-cpu-register-file test-masked-ram test-memorymux test-thumb-alu-decode test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-workram
 
 all: $(BIN)
 
@@ -140,6 +142,12 @@ test-cpu-arm-writeback: $(CPU_VERILOG) $(CPU_ARM_WB_TEST)
 		--Mdir $(CPU_ARM_WB_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(CPU_ARM_WB_OBJ_DIR) -f V$(CPU_TOP).mk
 	$(CPU_ARM_WB_OBJ_DIR)/V$(CPU_TOP)
+
+test-cpu-arm-multiply: $(CPU_VERILOG) $(CPU_ARM_MUL_TEST)
+	verilator --cc $(CPU_VERILOG) --exe $(CPU_ARM_MUL_TEST) --top-module $(CPU_TOP) \
+		--Mdir $(CPU_ARM_MUL_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(CPU_ARM_MUL_OBJ_DIR) -f V$(CPU_TOP).mk
+	$(CPU_ARM_MUL_OBJ_DIR)/V$(CPU_TOP)
 
 test-cpu-register-file: $(CPU_REG_VERILOG) $(CPU_REG_TEST)
 	verilator --cc $(CPU_REG_VERILOG) --exe $(CPU_REG_TEST) --top-module $(CPU_REG_TOP) \
@@ -214,4 +222,4 @@ test-arm-shifter: $(SHIFTER_VERILOG) $(SHIFTER_TEST)
 	$(SHIFTER_OBJ_DIR)/V$(SHIFTER_TOP)
 
 clean:
-	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(WORKRAM_OBJ_DIR) $(BIOS_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_ARM_WB_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(WORKRAM_OBJ_DIR) $(BIOS_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_ARM_MUL_OBJ_DIR) $(CPU_ARM_WB_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)

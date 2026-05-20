@@ -138,6 +138,8 @@ final class GbaCpu extends Module {
   )
   val armBranch = !thumbReg && executeInstruction(27, 25) === "b101".U
   val armBranchExchange = !thumbReg && executeInstruction(27, 4) === "b000100101111111111110001".U
+  val armMultiply =
+    !thumbReg && executeInstruction(27, 22) === 0.U && executeInstruction(7, 4) === "b1001".U
   val armDataProcessing = !thumbReg && executeInstruction(27, 26) === "b00".U && executeInstruction(7, 4) =/= "b1001".U
   val armSingleDataTransfer = !thumbReg && executeInstruction(27, 26) === "b01".U
   val conditionPass = ArmCondition.shouldExecute(executeInstruction(31, 28), status)
@@ -159,9 +161,13 @@ final class GbaCpu extends Module {
       thumbSpRelativeTransfer || thumbAdjustSp || (thumbLoadAddress && fetchedThumbInstruction(11)),
       13.U,
       Mux(
-        thumbRegisterOffsetTransfer || thumbRegisterOffsetSpecial || thumbLoadStoreImmediate || thumbHalfwordImmediateTransfer,
-        Cat(0.U(1.W), fetchedThumbInstruction(5, 3)),
-        executeInstruction(19, 16)
+        armMultiply,
+        executeInstruction(15, 12),
+        Mux(
+          thumbRegisterOffsetTransfer || thumbRegisterOffsetSpecial || thumbLoadStoreImmediate || thumbHalfwordImmediateTransfer,
+          Cat(0.U(1.W), fetchedThumbInstruction(5, 3)),
+          executeInstruction(19, 16)
+        )
       )
     )
   )
@@ -181,7 +187,11 @@ final class GbaCpu extends Module {
   regs.io.readIndexC := Mux(
     thumbRegisterOffsetTransfer || thumbRegisterOffsetSpecial,
     Cat(0.U(1.W), fetchedThumbInstruction(8, 6)),
-    Mux(armSingleDataTransfer && executeInstruction(25), executeInstruction(3, 0), 0.U)
+    Mux(
+      armMultiply,
+      executeInstruction(11, 8),
+      Mux(armSingleDataTransfer && executeInstruction(25), executeInstruction(3, 0), 0.U)
+    )
   )
   regs.io.readUserBank := false.B
   regs.io.writeEnable := false.B
@@ -220,6 +230,9 @@ final class GbaCpu extends Module {
     0.U,
     carryReg
   )
+  val multiplyProduct = (regs.io.readDataB * regs.io.readDataC)(31, 0)
+  val multiplySum = multiplyProduct + regs.io.readDataA
+  val multiplyResult = Mux(executeInstruction(21), multiplySum, multiplyProduct)(31, 0)
 
   traceValidReg := false.B
   when(io.coreReset || !io.gbaOn) {
@@ -388,6 +401,14 @@ final class GbaCpu extends Module {
             }.elsewhen(armBranchExchange) {
               pc := branchExchangeResult.target
               thumbReg := branchExchangeResult.thumb
+            }.elsewhen(armMultiply) {
+              regs.io.writeEnable := true.B
+              regs.io.writeIndex := executeInstruction(19, 16)
+              regs.io.writeData := multiplyResult
+              when(executeInstruction(20)) {
+                zeroReg := multiplyResult === 0.U
+                negativeReg := multiplyResult(31)
+              }
             }.elsewhen(armDataProcessing) {
               when(dataProcessingResult.writeBack) {
                 when(dataProcessingResult.rd === 15.U) {
