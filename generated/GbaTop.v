@@ -281,6 +281,7 @@ module GbaCpu(
   reg  [31:0]  memWriteDataReg;
   reg          memWriteReg;
   reg          memLoadReg;
+  reg          memLoadSignedReg;
   reg  [3:0]   memLoadRdReg;
   reg  [1:0]   memAccessReg;
   reg  [31:0]  lastReadReg;
@@ -296,6 +297,8 @@ module GbaCpu(
   wire         thumbPcRelativeLoad = thumbReg & io_busResp_readData[15:11] == 5'h9;
   wire         thumbRegisterOffsetTransfer =
     thumbReg & io_busResp_readData[15:12] == 4'h5 & ~(io_busResp_readData[9]);
+  wire         thumbRegisterOffsetSpecial =
+    thumbReg & io_busResp_readData[15:12] == 4'h5 & io_busResp_readData[9];
   wire         thumbLoadStoreImmediate = thumbReg & io_busResp_readData[15:13] == 3'h3;
   wire         thumbHalfwordImmediateTransfer =
     thumbReg & io_busResp_readData[15:12] == 4'h8;
@@ -483,18 +486,19 @@ module GbaCpu(
     endcase
   end // always_comb
   wire         conditionPass = executeInstruction[31:28] == 4'hE | casez_tmp_1;
-  wire         _regs_io_readIndexB_T_5 =
-    thumbRegisterOffsetTransfer | thumbLoadStoreImmediate;
-  wire [3:0]   _regs_io_readIndexA_T_14 =
+  wire         _regs_io_readIndexC_T =
+    thumbRegisterOffsetTransfer | thumbRegisterOffsetSpecial;
+  wire [3:0]   _regs_io_readIndexA_T_15 =
     thumbHighRegister
       ? {io_busResp_readData[7], io_busResp_readData[2:0]}
       : thumbSpRelativeTransfer | thumbAdjustSp | thumbLoadAddress
         & io_busResp_readData[11]
           ? 4'hD
-          : _regs_io_readIndexB_T_5 | thumbHalfwordImmediateTransfer
+          : _regs_io_readIndexC_T | thumbLoadStoreImmediate
+            | thumbHalfwordImmediateTransfer
               ? {1'h0, io_busResp_readData[5:3]}
               : executeInstruction[19:16];
-  wire [4:0]   regs_io_readIndexA = {1'h0, _regs_io_readIndexA_T_14};
+  wire [4:0]   regs_io_readIndexA = {1'h0, _regs_io_readIndexA_T_15};
   wire [31:0]  _GEN = {28'h0, thumbReg ? 4'h4 : 4'h8};
   wire [31:0]  rnValue = (&(executeInstruction[19:16])) ? pc + _GEN : _regs_io_readDataA;
   wire [31:0]  rmValue = (&(executeInstruction[3:0])) ? pc + _GEN : _regs_io_readDataB;
@@ -691,13 +695,14 @@ module GbaCpu(
      | thumbReg & (&(io_busResp_readData[15:13])) & ~(io_busResp_readData[12]))
     & (thumbBranchControl_condition == 4'hE | casez_tmp_0);
   wire         _GEN_10 = io_busResp_readData[9:8] == 2'h0;
-  wire         _GEN_11 = _regs_io_readIndexA_T_14 != 4'hF;
-  wire         _GEN_12 = ~(|(io_busResp_readData[7:0])) | (&_regs_io_readIndexA_T_14);
+  wire         _GEN_11 = _regs_io_readIndexA_T_15 != 4'hF;
+  wire         _GEN_12 = ~(|(io_busResp_readData[7:0])) | (&_regs_io_readIndexA_T_15);
   wire         _GEN_13 = io_busResp_readData[9:8] == 2'h1;
   wire         _GEN_14 = io_busResp_readData[9:8] == 2'h2;
-  wire         _GEN_15 = _GEN_13 | ~_GEN_14 | (&_regs_io_readIndexA_T_14);
+  wire         _GEN_15 = _GEN_13 | ~_GEN_14 | (&_regs_io_readIndexA_T_15);
   wire [31:0]  _GEN_16 = {23'h0, io_busResp_readData[6:0], 2'h0};
-  wire         _GEN_17 = thumbRegisterOffsetTransfer | thumbSpRelativeTransfer;
+  wire         _GEN_17 =
+    thumbRegisterOffsetTransfer | thumbRegisterOffsetSpecial | thumbSpRelativeTransfer;
   wire         _GEN_18 = thumbPcRelativeLoad | _GEN_17;
   wire         _GEN_19 = _GEN_9 | thumbHighRegisterBx;
   wire [4:0]   _GEN_20 = {1'h0, executeInstruction[15:12]};
@@ -707,6 +712,12 @@ module GbaCpu(
   wire         _GEN_24 =
     ~conditionPass | _GEN_23 | ~_GEN_22 | (&(executeInstruction[15:12]));
   wire         _GEN_25 = state == 2'h2;
+  wire [31:0]  loadedData =
+    memLoadSignedReg & memAccessReg == 2'h0
+      ? {{24{io_busResp_readData[7]}}, io_busResp_readData[7:0]}
+      : memLoadSignedReg & memAccessReg == 2'h1
+          ? {{16{io_busResp_readData[15]}}, io_busResp_readData[15:0]}
+          : io_busResp_readData;
   wire         _GEN_26 = _GEN_25 & io_busResp_done & memLoadReg;
   wire         _GEN_27 = ~_GEN_26 | (&memLoadRdReg);
   wire         _io_busReq_byteEnable_T = state == 2'h2;
@@ -747,18 +758,18 @@ module GbaCpu(
         & dataProcessingResult_aluOp1[31] != _dataProcessingResult_aluResult_subValue_T_1[31];
   wire         _GEN_31 = _GEN_7 & io_busResp_done;
   wire         _GEN_32 = _GEN_10 | ~_GEN_13;
+  wire         load_1 = io_busResp_readData[11] | io_busResp_readData[10];
   wire         _GEN_33 =
-    thumbPcRelativeLoad | thumbRegisterOffsetTransfer | thumbSpRelativeTransfer
-    | thumbLoadAddress | thumbHalfwordImmediateTransfer | thumbAdjustSp
-    | ~(thumbDataProcessing & executeInstruction[20]);
+    thumbPcRelativeLoad | thumbRegisterOffsetTransfer | thumbRegisterOffsetSpecial
+    | thumbSpRelativeTransfer | thumbLoadAddress | thumbHalfwordImmediateTransfer
+    | thumbAdjustSp | ~(thumbDataProcessing & executeInstruction[20]);
   wire         _GEN_34 = thumbAdjustSp | thumbDataProcessing | ~thumbLoadStoreImmediate;
   wire         _GEN_35 = _GEN_9 | thumbHighRegisterBx | thumbHighRegisterData;
   wire         _GEN_36 = thumbLoadAddress | ~(thumbHalfwordImmediateTransfer | ~_GEN_34);
-  wire         _GEN_37 = _GEN_17 | ~_GEN_36;
-  wire         _GEN_38 = _GEN_6 | ~_GEN_31;
-  wire         _GEN_39 =
+  wire         _GEN_37 = _GEN_6 | ~_GEN_31;
+  wire         _GEN_38 =
     ~conditionPass | _GEN_23 | ~(armDataProcessing & executeInstruction[20]);
-  wire         _GEN_40 =
+  wire         _GEN_39 =
     ~conditionPass | armBranch | armBranchExchange | armDataProcessing
     | ~armSingleDataTransfer;
   always @(posedge clock) begin
@@ -774,6 +785,7 @@ module GbaCpu(
       memWriteDataReg <= 32'h0;
       memWriteReg <= 1'h0;
       memLoadReg <= 1'h0;
+      memLoadSignedReg <= 1'h0;
       memLoadRdReg <= 4'h0;
       memAccessReg <= 2'h2;
       lastReadReg <= 32'h0;
@@ -784,7 +796,7 @@ module GbaCpu(
     else begin
       negativeReg <=
         ~_GEN_5
-        & (_GEN_38
+        & (_GEN_37
              ? negativeReg
              : thumbReg
                  ? (_GEN_19
@@ -792,10 +804,10 @@ module GbaCpu(
                       : thumbHighRegisterData
                           ? (_GEN_32 ? negativeReg : _thumbHighCmp_subValue_T_1[31])
                           : _GEN_33 ? negativeReg : dataProcessingResult_value[31])
-                 : _GEN_39 ? negativeReg : dataProcessingResult_value[31]);
+                 : _GEN_38 ? negativeReg : dataProcessingResult_value[31]);
       zeroReg <=
         ~_GEN_5
-        & (_GEN_38
+        & (_GEN_37
              ? zeroReg
              : thumbReg
                  ? (_GEN_19
@@ -803,10 +815,10 @@ module GbaCpu(
                       : thumbHighRegisterData
                           ? (_GEN_32 ? zeroReg : _thumbHighCmp_subValue_T_1 == 32'h0)
                           : _GEN_33 ? zeroReg : dataProcessingResult_zero)
-                 : _GEN_39 ? zeroReg : dataProcessingResult_zero);
+                 : _GEN_38 ? zeroReg : dataProcessingResult_zero);
       carryReg <=
         ~_GEN_5
-        & (_GEN_38
+        & (_GEN_37
              ? carryReg
              : thumbReg
                  ? (_GEN_19
@@ -816,10 +828,10 @@ module GbaCpu(
                                ? carryReg
                                : _regs_io_readDataA >= _regs_io_readDataB)
                           : _GEN_33 ? carryReg : dataProcessingResult_carry)
-                 : _GEN_39 ? carryReg : dataProcessingResult_carry);
+                 : _GEN_38 ? carryReg : dataProcessingResult_carry);
       overflowReg <=
         ~_GEN_5
-        & (_GEN_38
+        & (_GEN_37
              ? overflowReg
              : thumbReg
                  ? (_GEN_19
@@ -830,10 +842,10 @@ module GbaCpu(
                                : _regs_io_readDataA[31] != _regs_io_readDataB[31]
                                  & _regs_io_readDataA[31] != _thumbHighCmp_subValue_T_1[31])
                           : _GEN_33 ? overflowReg : dataProcessingResult_overflow)
-                 : _GEN_39 ? overflowReg : dataProcessingResult_overflow);
+                 : _GEN_38 ? overflowReg : dataProcessingResult_overflow);
       thumbReg <=
         ~_GEN_5
-        & (_GEN_38
+        & (_GEN_37
              ? thumbReg
              : thumbReg
                  ? _GEN_9 | ~thumbHighRegisterBx | _regs_io_readDataB[0]
@@ -852,7 +864,7 @@ module GbaCpu(
           state <= 2'h1;
         else if (_GEN_7) begin
           if (~io_busResp_done
-              | (thumbReg ? _GEN_35 | ~(_GEN_18 | ~_GEN_36) : _GEN_40)) begin
+              | (thumbReg ? _GEN_35 | ~(_GEN_18 | ~_GEN_36) : _GEN_39)) begin
           end
           else
             state <= 2'h2;
@@ -868,10 +880,10 @@ module GbaCpu(
                          : thumbHighRegisterData
                              ? (_GEN_10
                                   ? ((|(io_busResp_readData[7:0]))
-                                     & (&_regs_io_readIndexA_T_14)
+                                     & (&_regs_io_readIndexA_T_15)
                                        ? {thumbHighAdd_addWide[31:1], 1'h0}
                                        : _pc_T_1)
-                                  : _GEN_13 | ~(_GEN_14 & (&_regs_io_readIndexA_T_14))
+                                  : _GEN_13 | ~(_GEN_14 & (&_regs_io_readIndexA_T_15))
                                       ? _pc_T_1
                                       : {_regs_io_readDataB[31:1], 1'h0})
                              : _pc_T_1)
@@ -892,15 +904,17 @@ module GbaCpu(
           if (_GEN_25 & io_busResp_done)
             state <= 2'h1;
           if (_GEN_25 & io_busResp_done & memLoadReg & (&memLoadRdReg))
-            pc <= {io_busResp_readData[31:2], 2'h0};
+            pc <= {loadedData[31:2], 2'h0};
         end
-        if (_GEN_38) begin
+        if (_GEN_37) begin
         end
         else if (thumbReg) begin
           if (~_GEN_35) begin
             if (thumbPcRelativeLoad)
               memAddrReg <= {_thumbPcPlusFour_T[27:2], 2'h0} + _GEN_28;
             else if (thumbRegisterOffsetTransfer)
+              memAddrReg <= _regs_io_readDataA[27:0] + _regs_io_readDataC[27:0];
+            else if (thumbRegisterOffsetSpecial)
               memAddrReg <= _regs_io_readDataA[27:0] + _regs_io_readDataC[27:0];
             else if (thumbSpRelativeTransfer)
               memAddrReg <= _regs_io_readDataA[27:0] + _GEN_28;
@@ -922,13 +936,13 @@ module GbaCpu(
           if (~_GEN_35) begin
             if (thumbPcRelativeLoad)
               memWriteDataReg <= 32'h0;
-            else if (_GEN_37)
+            else if (_GEN_17 | ~_GEN_36)
               memWriteDataReg <= _regs_io_readDataB;
           end
           if (~_GEN_35) begin
             if (thumbPcRelativeLoad)
               memLoadRdReg <= {1'h0, io_busResp_readData[10:8]};
-            else if (thumbRegisterOffsetTransfer)
+            else if (thumbRegisterOffsetTransfer | thumbRegisterOffsetSpecial)
               memLoadRdReg <= _GEN_29;
             else if (thumbSpRelativeTransfer)
               memLoadRdReg <= {1'h0, io_busResp_readData[10:8]};
@@ -942,6 +956,9 @@ module GbaCpu(
               memAccessReg <= 2'h2;
             else if (thumbRegisterOffsetTransfer)
               memAccessReg <= {~(io_busResp_readData[10]), 1'h0};
+            else if (thumbRegisterOffsetSpecial)
+              memAccessReg <=
+                {1'h0, ~(~(io_busResp_readData[11]) & io_busResp_readData[10])};
             else if (thumbSpRelativeTransfer)
               memAccessReg <= 2'h2;
             else if (~thumbLoadAddress) begin
@@ -954,7 +971,7 @@ module GbaCpu(
             end
           end
         end
-        else if (_GEN_40) begin
+        else if (_GEN_39) begin
         end
         else begin
           memAddrReg <=
@@ -975,7 +992,7 @@ module GbaCpu(
       end
       memWriteReg <=
         ~_GEN_5
-        & (_GEN_38
+        & (_GEN_37
              ? memWriteReg
              : thumbReg
                  ? (_GEN_35
@@ -983,26 +1000,48 @@ module GbaCpu(
                       : ~thumbPcRelativeLoad
                         & (thumbRegisterOffsetTransfer
                              ? ~(io_busResp_readData[11])
-                             : thumbSpRelativeTransfer
-                                 ? ~(io_busResp_readData[11])
-                                 : thumbLoadAddress
-                                     ? memWriteReg
-                                     : thumbHalfwordImmediateTransfer
-                                         ? ~(io_busResp_readData[11])
-                                         : _GEN_34
-                                             ? memWriteReg
-                                             : ~(io_busResp_readData[11])))
-                 : _GEN_40 ? memWriteReg : ~(io_busResp_readData[20]));
+                             : thumbRegisterOffsetSpecial
+                                 ? ~load_1
+                                 : thumbSpRelativeTransfer
+                                     ? ~(io_busResp_readData[11])
+                                     : thumbLoadAddress
+                                         ? memWriteReg
+                                         : thumbHalfwordImmediateTransfer
+                                             ? ~(io_busResp_readData[11])
+                                             : _GEN_34
+                                                 ? memWriteReg
+                                                 : ~(io_busResp_readData[11])))
+                 : _GEN_39 ? memWriteReg : ~(io_busResp_readData[20]));
       memLoadReg <=
         ~_GEN_5
-        & (_GEN_38
+        & (_GEN_37
              ? memLoadReg
              : thumbReg
                  ? (_GEN_35
                       ? memLoadReg
                       : thumbPcRelativeLoad
-                        | (_GEN_37 ? io_busResp_readData[11] : memLoadReg))
-                 : _GEN_40 ? memLoadReg : io_busResp_readData[20]);
+                        | (thumbRegisterOffsetTransfer
+                             ? io_busResp_readData[11]
+                             : thumbRegisterOffsetSpecial
+                                 ? load_1
+                                 : thumbSpRelativeTransfer | ~_GEN_36
+                                     ? io_busResp_readData[11]
+                                     : memLoadReg))
+                 : _GEN_39 ? memLoadReg : io_busResp_readData[20]);
+      memLoadSignedReg <=
+        ~_GEN_5
+        & (_GEN_37
+             ? memLoadSignedReg
+             : thumbReg
+                 ? (_GEN_35
+                      ? memLoadSignedReg
+                      : ~(thumbPcRelativeLoad | thumbRegisterOffsetTransfer)
+                        & (thumbRegisterOffsetSpecial
+                             ? io_busResp_readData[10]
+                             : ~thumbSpRelativeTransfer
+                               & (thumbLoadAddress | ~thumbHalfwordImmediateTransfer
+                                  & _GEN_34) & memLoadSignedReg))
+                 : _GEN_39 & memLoadSignedReg);
       traceValidReg <= ~_GEN_8 & _GEN_7 & io_busResp_done;
       if (_GEN_8 | ~_GEN_31) begin
       end
@@ -1025,13 +1064,14 @@ module GbaCpu(
           ? io_busResp_readData[6:3]
           : thumbSpRelativeTransfer
               ? {1'h0, io_busResp_readData[10:8]}
-              : _regs_io_readIndexB_T_5 | thumbHalfwordImmediateTransfer
+              : _regs_io_readIndexC_T | thumbLoadStoreImmediate
+                | thumbHalfwordImmediateTransfer
                   ? {1'h0, io_busResp_readData[2:0]}
                   : armSingleDataTransfer
                       ? executeInstruction[15:12]
                       : executeInstruction[3:0]}),
     .io_readIndexC
-      ({1'h0, thumbRegisterOffsetTransfer ? {1'h0, io_busResp_readData[8:6]} : 4'h0}),
+      ({1'h0, _regs_io_readIndexC_T ? {1'h0, io_busResp_readData[8:6]} : 4'h0}),
     .io_readDataA   (_regs_io_readDataA),
     .io_readDataB   (_regs_io_readDataB),
     .io_readDataC   (_regs_io_readDataC),
@@ -1105,7 +1145,7 @@ module GbaCpu(
                                                     : 32'h0)
                        : _GEN_24 ? 32'h0 : dataProcessingResult_value)
                   : 32'h0)
-             : _GEN_27 ? 32'h0 : io_busResp_readData)
+             : _GEN_27 ? 32'h0 : loadedData)
   );
   assign io_busReq_addr = _io_busReq_byteEnable_T ? memAddrReg : pc[27:0];
   assign io_busReq_writeData = _io_busReq_byteEnable_T ? memWriteDataReg : 32'h0;

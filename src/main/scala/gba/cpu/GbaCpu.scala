@@ -3,6 +3,7 @@ package gba.cpu
 import chisel3._
 import chisel3.util.Cat
 import chisel3.util.Enum
+import chisel3.util.Fill
 import chisel3.util.is
 import chisel3.util.switch
 import gba.common._
@@ -82,6 +83,7 @@ final class GbaCpu extends Module {
   val memWriteDataReg = RegInit(0.U(32.W))
   val memWriteReg = RegInit(false.B)
   val memLoadReg = RegInit(false.B)
+  val memLoadSignedReg = RegInit(false.B)
   val memLoadRdReg = RegInit(0.U(4.W))
   val memAccessReg = RegInit(AccessSize.word)
   val lastReadReg = RegInit(0.U(32.W))
@@ -99,6 +101,8 @@ final class GbaCpu extends Module {
   val thumbPcRelativeLoad = thumbReg && fetchedThumbInstruction(15, 11) === "b01001".U
   val thumbRegisterOffsetTransfer =
     thumbReg && fetchedThumbInstruction(15, 12) === "b0101".U && !fetchedThumbInstruction(9)
+  val thumbRegisterOffsetSpecial =
+    thumbReg && fetchedThumbInstruction(15, 12) === "b0101".U && fetchedThumbInstruction(9)
   val thumbLoadStoreImmediate = thumbReg && fetchedThumbInstruction(15, 13) === "b011".U
   val thumbHalfwordImmediateTransfer = thumbReg && fetchedThumbInstruction(15, 12) === "b1000".U
   val thumbSpRelativeTransfer = thumbReg && fetchedThumbInstruction(15, 12) === "b1001".U
@@ -152,7 +156,7 @@ final class GbaCpu extends Module {
       thumbSpRelativeTransfer || thumbAdjustSp || (thumbLoadAddress && fetchedThumbInstruction(11)),
       13.U,
       Mux(
-        thumbRegisterOffsetTransfer || thumbLoadStoreImmediate || thumbHalfwordImmediateTransfer,
+        thumbRegisterOffsetTransfer || thumbRegisterOffsetSpecial || thumbLoadStoreImmediate || thumbHalfwordImmediateTransfer,
         Cat(0.U(1.W), fetchedThumbInstruction(5, 3)),
         executeInstruction(19, 16)
       )
@@ -165,13 +169,17 @@ final class GbaCpu extends Module {
       thumbSpRelativeTransfer,
       Cat(0.U(1.W), fetchedThumbInstruction(10, 8)),
       Mux(
-        thumbRegisterOffsetTransfer || thumbLoadStoreImmediate || thumbHalfwordImmediateTransfer,
+        thumbRegisterOffsetTransfer || thumbRegisterOffsetSpecial || thumbLoadStoreImmediate || thumbHalfwordImmediateTransfer,
         Cat(0.U(1.W), fetchedThumbInstruction(2, 0)),
         Mux(armSingleDataTransfer, executeInstruction(15, 12), executeInstruction(3, 0))
       )
     )
   )
-  regs.io.readIndexC := Mux(thumbRegisterOffsetTransfer, Cat(0.U(1.W), fetchedThumbInstruction(8, 6)), 0.U)
+  regs.io.readIndexC := Mux(
+    thumbRegisterOffsetTransfer || thumbRegisterOffsetSpecial,
+    Cat(0.U(1.W), fetchedThumbInstruction(8, 6)),
+    0.U
+  )
   regs.io.readUserBank := false.B
   regs.io.writeEnable := false.B
   regs.io.writeIndex := 0.U
@@ -218,6 +226,7 @@ final class GbaCpu extends Module {
     memWriteDataReg := 0.U
     memWriteReg := false.B
     memLoadReg := false.B
+    memLoadSignedReg := false.B
     memLoadRdReg := 0.U
     memAccessReg := AccessSize.word
     lastReadReg := 0.U
@@ -278,6 +287,7 @@ final class GbaCpu extends Module {
               memWriteDataReg := 0.U
               memWriteReg := false.B
               memLoadReg := true.B
+              memLoadSignedReg := false.B
               memLoadRdReg := Cat(0.U(1.W), fetchedThumbInstruction(10, 8))
               memAccessReg := AccessSize.word
               state := sMem
@@ -289,8 +299,21 @@ final class GbaCpu extends Module {
               memWriteDataReg := regs.io.readDataB
               memWriteReg := !load
               memLoadReg := load
+              memLoadSignedReg := false.B
               memLoadRdReg := fetchedThumbInstruction(2, 0)
               memAccessReg := Mux(byteAccess, AccessSize.byte, AccessSize.word)
+              state := sMem
+            }.elsewhen(thumbRegisterOffsetSpecial) {
+              val signedByte = !fetchedThumbInstruction(11) && fetchedThumbInstruction(10)
+              val load = fetchedThumbInstruction(11) || fetchedThumbInstruction(10)
+              val transferAddress = regs.io.readDataA + regs.io.readDataC
+              memAddrReg := transferAddress(27, 0)
+              memWriteDataReg := regs.io.readDataB
+              memWriteReg := !load
+              memLoadReg := load
+              memLoadSignedReg := fetchedThumbInstruction(10)
+              memLoadRdReg := fetchedThumbInstruction(2, 0)
+              memAccessReg := Mux(signedByte, AccessSize.byte, AccessSize.halfword)
               state := sMem
             }.elsewhen(thumbSpRelativeTransfer) {
               val offset = Cat(0.U(22.W), fetchedThumbInstruction(7, 0), 0.U(2.W))
@@ -299,6 +322,7 @@ final class GbaCpu extends Module {
               memWriteDataReg := regs.io.readDataB
               memWriteReg := !fetchedThumbInstruction(11)
               memLoadReg := fetchedThumbInstruction(11)
+              memLoadSignedReg := false.B
               memLoadRdReg := Cat(0.U(1.W), fetchedThumbInstruction(10, 8))
               memAccessReg := AccessSize.word
               state := sMem
@@ -316,6 +340,7 @@ final class GbaCpu extends Module {
               memWriteDataReg := regs.io.readDataB
               memWriteReg := !load
               memLoadReg := load
+              memLoadSignedReg := false.B
               memLoadRdReg := fetchedThumbInstruction(2, 0)
               memAccessReg := AccessSize.halfword
               state := sMem
@@ -346,6 +371,7 @@ final class GbaCpu extends Module {
               memWriteDataReg := regs.io.readDataB
               memWriteReg := !load
               memLoadReg := load
+              memLoadSignedReg := false.B
               memLoadRdReg := fetchedThumbInstruction(2, 0)
               memAccessReg := Mux(byteAccess, AccessSize.byte, AccessSize.word)
               state := sMem
@@ -381,6 +407,7 @@ final class GbaCpu extends Module {
               memWriteDataReg := rdValue
               memWriteReg := !fetchedInstruction(20)
               memLoadReg := fetchedInstruction(20)
+              memLoadSignedReg := false.B
               memLoadRdReg := fetchedInstruction(15, 12)
               memAccessReg := Mux(fetchedInstruction(22), AccessSize.byte, AccessSize.word)
               state := sMem
@@ -392,12 +419,21 @@ final class GbaCpu extends Module {
         when(io.busResp.done) {
           lastReadReg := io.busResp.readData
           when(memLoadReg) {
+            val loadedData = Mux(
+              memLoadSignedReg && memAccessReg === AccessSize.byte,
+              Cat(Fill(24, io.busResp.readData(7)), io.busResp.readData(7, 0)),
+              Mux(
+                memLoadSignedReg && memAccessReg === AccessSize.halfword,
+                Cat(Fill(16, io.busResp.readData(15)), io.busResp.readData(15, 0)),
+                io.busResp.readData
+              )
+            )
             when(memLoadRdReg === 15.U) {
-              pc := Cat(io.busResp.readData(31, 2), 0.U(2.W))
+              pc := Cat(loadedData(31, 2), 0.U(2.W))
             }.otherwise {
               regs.io.writeEnable := true.B
               regs.io.writeIndex := memLoadRdReg
-              regs.io.writeData := io.busResp.readData
+              regs.io.writeData := loadedData
             }
           }
           state := sFetch
