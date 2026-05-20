@@ -40,6 +40,7 @@ make -C sim/verilator test-cpu-boundary
 make -C sim/verilator test-cpu-register-file
 make -C sim/verilator test-memorymux
 make -C sim/verilator test-thumb-alu-decode
+make -C sim/verilator test-thumb-format0-decode
 make -C sim/verilator test-thumb-immediate-decode
 sim/verilator/gba-chisel-run \
   --rom samples/goodBoyAdv.gba \

@@ -13,6 +13,7 @@
 /sim/verilator/obj_dir_cpu_register_file/
 /sim/verilator/obj_dir_memorymux/
 /sim/verilator/obj_dir_thumb_alu_decode/
+/sim/verilator/obj_dir_thumb_format0_decode/
 /sim/verilator/obj_dir_thumb_immediate_decode/
 /sim/verilator/gba-chisel-run
 /out/*
