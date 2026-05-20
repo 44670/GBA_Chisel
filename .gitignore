@@ -2,6 +2,9 @@
 /project/target/
 /project/project/
 /sim/verilator/obj_dir/
+/sim/verilator/gba-chisel-run
+/out/*
+!/out/.gitkeep
 /.bsp/
 /.metals/
 /.scala-build/

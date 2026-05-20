@@ -3,9 +3,8 @@
 The Verilator runner will validate Chisel-generated Verilog, not VHDL sources
 and not hand-written replacement RTL.
 
-The runner should be implemented under `sim/verilator/` and should target PNG
-screenshot output directly. PPM is not the intended screenshot format for this
-project.
+The runner is implemented under `sim/verilator/` and targets PNG screenshot
+output directly. PPM is not the intended screenshot format for this project.
 
 Expected CLI shape:
 
@@ -20,7 +19,23 @@ gba-chisel-run \
 
 Initial output contracts:
 
-- `--screenshot` writes a PNG image.
+- `--screenshot` writes a PNG image only after real `pixel_out_we` events have
+  been observed. The runner must not create placeholder screenshots.
 - `--state` writes a JSON CPU state snapshot.
 - `--trace` optionally writes a CSV CPU trace.
 - Run limits must be deterministic by frame count, cycle count, or time limit.
+
+Current skeleton validation:
+
+```sh
+make -C sim/verilator
+sim/verilator/gba-chisel-run \
+  --rom samples/goodBoyAdv.gba \
+  --cycles 16 \
+  --state out/goodboy.json \
+  --trace out/goodboy_trace.csv
+```
+
+The current placeholder core does not emit pixels, so the full command with
+`--screenshot out/goodboy.png` intentionally refuses to write a fake PNG until
+the GPU path is translated.

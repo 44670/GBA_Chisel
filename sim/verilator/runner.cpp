@@ -1,0 +1,280 @@
+#include "VGbaTop.h"
+#include "verilated.h"
+
+#include <png.h>
+
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace {
+
+constexpr int kWidth = 240;
+constexpr int kHeight = 160;
+constexpr uint64_t kCyclesPerFrame = 280896;
+
+struct Options {
+  std::string rom;
+  std::string screenshot;
+  std::string state;
+  std::string trace;
+  uint64_t frames = 0;
+  uint64_t cycles = 0;
+};
+
+void usage(const char *argv0) {
+  std::cerr << "usage: " << argv0
+            << " --rom samples/goodBoyAdv.gba --frames 180"
+            << " --screenshot out/goodboy.png --state out/goodboy.json"
+            << " [--trace out/goodboy_trace.csv] [--cycles N]\n";
+}
+
+bool parseUint64(const std::string &text, uint64_t *out) {
+  char *end = nullptr;
+  const auto value = std::strtoull(text.c_str(), &end, 10);
+  if (end == text.c_str() || *end != '\0') {
+    return false;
+  }
+  *out = value;
+  return true;
+}
+
+bool parseArgs(int argc, char **argv, Options *opts) {
+  for (int i = 1; i < argc; ++i) {
+    const std::string arg = argv[i];
+    auto needValue = [&](std::string *out) -> bool {
+      if (i + 1 >= argc) {
+        std::cerr << "missing value for " << arg << "\n";
+        return false;
+      }
+      *out = argv[++i];
+      return true;
+    };
+
+    if (arg == "--rom") {
+      if (!needValue(&opts->rom)) return false;
+    } else if (arg == "--screenshot") {
+      if (!needValue(&opts->screenshot)) return false;
+    } else if (arg == "--state") {
+      if (!needValue(&opts->state)) return false;
+    } else if (arg == "--trace") {
+      if (!needValue(&opts->trace)) return false;
+    } else if (arg == "--frames") {
+      std::string value;
+      if (!needValue(&value) || !parseUint64(value, &opts->frames)) return false;
+    } else if (arg == "--cycles") {
+      std::string value;
+      if (!needValue(&value) || !parseUint64(value, &opts->cycles)) return false;
+    } else {
+      std::cerr << "unknown argument: " << arg << "\n";
+      return false;
+    }
+  }
+
+  if (opts->rom.empty()) {
+    std::cerr << "--rom is required\n";
+    return false;
+  }
+  if (opts->frames == 0 && opts->cycles == 0) {
+    std::cerr << "--frames or --cycles is required\n";
+    return false;
+  }
+  if (opts->state.empty()) {
+    std::cerr << "--state is required\n";
+    return false;
+  }
+  return true;
+}
+
+std::vector<uint8_t> loadFile(const std::string &path) {
+  std::ifstream file(path, std::ios::binary);
+  if (!file) {
+    throw std::runtime_error("failed to open ROM: " + path);
+  }
+  return std::vector<uint8_t>(std::istreambuf_iterator<char>(file), {});
+}
+
+uint8_t expand6(uint32_t value) {
+  value &= 0x3f;
+  return static_cast<uint8_t>((value << 2) | (value >> 4));
+}
+
+uint32_t rgb18ToRgb888(uint32_t rgb18) {
+  const uint8_t r = expand6(rgb18 >> 12);
+  const uint8_t g = expand6(rgb18 >> 6);
+  const uint8_t b = expand6(rgb18);
+  return (uint32_t{r} << 16) | (uint32_t{g} << 8) | uint32_t{b};
+}
+
+bool writePng(const std::string &path, const std::array<uint32_t, kWidth * kHeight> &fb) {
+  FILE *fp = std::fopen(path.c_str(), "wb");
+  if (!fp) return false;
+
+  png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
+  if (!png) {
+    std::fclose(fp);
+    return false;
+  }
+  png_infop info = png_create_info_struct(png);
+  if (!info) {
+    png_destroy_write_struct(&png, nullptr);
+    std::fclose(fp);
+    return false;
+  }
+  if (setjmp(png_jmpbuf(png))) {
+    png_destroy_write_struct(&png, &info);
+    std::fclose(fp);
+    return false;
+  }
+
+  png_init_io(png, fp);
+  png_set_IHDR(png, info, kWidth, kHeight, 8, PNG_COLOR_TYPE_RGB,
+               PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT,
+               PNG_FILTER_TYPE_DEFAULT);
+  png_write_info(png, info);
+
+  std::array<uint8_t, kWidth * 3> row{};
+  for (int y = 0; y < kHeight; ++y) {
+    for (int x = 0; x < kWidth; ++x) {
+      const uint32_t pixel = fb[y * kWidth + x];
+      row[x * 3 + 0] = static_cast<uint8_t>(pixel >> 16);
+      row[x * 3 + 1] = static_cast<uint8_t>(pixel >> 8);
+      row[x * 3 + 2] = static_cast<uint8_t>(pixel);
+    }
+    png_write_row(png, row.data());
+  }
+  png_write_end(png, nullptr);
+  png_destroy_write_struct(&png, &info);
+  std::fclose(fp);
+  return true;
+}
+
+void initializeInputs(VGbaTop &top) {
+  top.clock = 0;
+  top.reset = 1;
+  top.io_resetN = 0;
+  top.io_gbaOn = 0;
+  top.io_cartFlash1m = 0;
+  top.io_cartMaxAddr = 0;
+  top.io_rom_readDone = 0;
+  top.io_rom_readData = 0;
+  top.io_rom_secondDword = 0;
+  top.io_externalMem_writeData = 0;
+  top.io_externalMem_done = 0;
+  top.io_biosWrite_addr = 0;
+  top.io_biosWrite_data = 0;
+  top.io_biosWrite_write = 0;
+  top.io_keypad = 0;
+  top.io_analogTiltX = 0;
+  top.io_analogTiltY = 0;
+  top.io_cartGpioEnable = 0;
+  top.io_solarIn = 0;
+  top.io_tiltEnable = 0;
+  top.io_rtc_timestampNew = 0;
+  top.io_rtc_timestampIn = 0;
+  top.io_rtc_timestampSaved = 0;
+  top.io_rtc_savedTimeIn = 0;
+  top.io_rtc_saveLoaded = 0;
+  top.io_debugBus_addr = 0;
+  top.io_debugBus_readNotWrite = 1;
+  top.io_debugBus_access = 0;
+  top.io_debugBus_writeData = 0;
+  top.io_debugBus_written = 0;
+}
+
+void tick(VGbaTop &top, uint64_t *time) {
+  top.clock = 0;
+  top.eval();
+  ++*time;
+  top.clock = 1;
+  top.eval();
+  ++*time;
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  Options opts;
+  if (!parseArgs(argc, argv, &opts)) {
+    usage(argv[0]);
+    return 2;
+  }
+
+  std::vector<uint8_t> rom;
+  try {
+    rom = loadFile(opts.rom);
+  } catch (const std::exception &e) {
+    std::cerr << e.what() << "\n";
+    return 1;
+  }
+
+  const uint64_t cycleLimit =
+      opts.cycles != 0 ? opts.cycles : opts.frames * kCyclesPerFrame;
+
+  VerilatedContext context;
+  VGbaTop top{&context};
+  initializeInputs(top);
+
+  std::array<uint32_t, kWidth * kHeight> framebuffer{};
+  bool sawPixel = false;
+  uint64_t simTime = 0;
+
+  for (int i = 0; i < 8; ++i) tick(top, &simTime);
+  top.reset = 0;
+  top.io_resetN = 1;
+  top.io_gbaOn = 1;
+
+  std::ofstream trace;
+  if (!opts.trace.empty()) {
+    trace.open(opts.trace);
+    trace << "cycle,valid,pc,instr,mixed\n";
+  }
+
+  for (uint64_t cycle = 0; cycle < cycleLimit && !context.gotFinish(); ++cycle) {
+    tick(top, &simTime);
+
+    if (top.io_pixel_out_we) {
+      const auto x = static_cast<unsigned>(top.io_pixel_out_x);
+      const auto y = static_cast<unsigned>(top.io_pixel_out_y);
+      if (x < kWidth && y < kHeight) {
+        framebuffer[y * kWidth + x] = rgb18ToRgb888(top.io_pixel_out_data);
+        sawPixel = true;
+      }
+    }
+
+    if (trace && top.io_trace_valid) {
+      trace << cycle << ",1,0x" << std::hex << top.io_trace_pc << ",0x"
+            << top.io_trace_instr << ",0x" << top.io_trace_mixed << std::dec << "\n";
+    }
+  }
+
+  if (!opts.screenshot.empty()) {
+    if (!sawPixel) {
+      std::cerr << "not writing screenshot: no pixel_out_we events observed\n";
+    } else if (!writePng(opts.screenshot, framebuffer)) {
+      std::cerr << "failed to write PNG: " << opts.screenshot << "\n";
+      return 1;
+    }
+  }
+
+  std::ofstream state(opts.state);
+  if (!state) {
+    std::cerr << "failed to write state: " << opts.state << "\n";
+    return 1;
+  }
+  state << "{\n"
+        << "  \"rom\": \"" << opts.rom << "\",\n"
+        << "  \"rom_bytes\": " << rom.size() << ",\n"
+        << "  \"cycles_requested\": " << cycleLimit << ",\n"
+        << "  \"pixels_observed\": " << (sawPixel ? "true" : "false") << ",\n"
+        << "  \"trace_pc\": " << top.io_trace_pc << ",\n"
+        << "  \"trace_instr\": " << top.io_trace_instr << "\n"
+        << "}\n";
+
+  return sawPixel || opts.screenshot.empty() ? 0 : 3;
+}

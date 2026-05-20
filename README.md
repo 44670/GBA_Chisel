@@ -36,7 +36,8 @@ The current top-level boundary is documented in `docs/top-boundary.md`.
 
 ## Future Runner Output
 
-The future Verilator CLI runner should write PNG screenshots directly:
+The Verilator CLI runner should write PNG screenshots directly once real pixel
+events are emitted:
 
 ```sh
 gba-chisel-run \
