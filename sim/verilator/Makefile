@@ -29,6 +29,11 @@ DP_DEC_OBJ_DIR := obj_dir_arm_data_processing_decode
 DP_DEC_VERILOG := ../../generated/ArmDataProcessingDecodeCheck.v
 DP_DEC_TEST := arm_data_processing_decode_test.cpp
 
+DP_EXE_TOP := ArmDataProcessingExecuteCheck
+DP_EXE_OBJ_DIR := obj_dir_arm_data_processing_execute
+DP_EXE_VERILOG := ../../generated/ArmDataProcessingExecuteCheck.v
+DP_EXE_TEST := arm_data_processing_execute_test.cpp
+
 IMM_TOP := ArmImmediateCheck
 IMM_OBJ_DIR := obj_dir_arm_immediate
 IMM_VERILOG := ../../generated/ArmImmediateCheck.v
@@ -47,7 +52,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-condition test-arm-data-processing-decode test-arm-immediate test-arm-shifter test-cpu-boundary test-cpu-register-file test-memorymux
+.PHONY: all clean test-arm-alu test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-cpu-boundary test-cpu-register-file test-memorymux
 
 all: $(BIN)
 
@@ -88,6 +93,12 @@ test-arm-data-processing-decode: $(DP_DEC_VERILOG) $(DP_DEC_TEST)
 	$(MAKE) -C $(DP_DEC_OBJ_DIR) -f V$(DP_DEC_TOP).mk
 	$(DP_DEC_OBJ_DIR)/V$(DP_DEC_TOP)
 
+test-arm-data-processing-execute: $(DP_EXE_VERILOG) $(DP_EXE_TEST)
+	verilator --cc $(DP_EXE_VERILOG) --exe $(DP_EXE_TEST) --top-module $(DP_EXE_TOP) \
+		--Mdir $(DP_EXE_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(DP_EXE_OBJ_DIR) -f V$(DP_EXE_TOP).mk
+	$(DP_EXE_OBJ_DIR)/V$(DP_EXE_TOP)
+
 test-arm-immediate: $(IMM_VERILOG) $(IMM_TEST)
 	verilator --cc $(IMM_VERILOG) --exe $(IMM_TEST) --top-module $(IMM_TOP) \
 		--Mdir $(IMM_OBJ_DIR) -CFLAGS "-std=c++17"
@@ -107,4 +118,4 @@ test-arm-shifter: $(SHIFTER_VERILOG) $(SHIFTER_TEST)
 	$(SHIFTER_OBJ_DIR)/V$(SHIFTER_TOP)
 
 clean:
-	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(COND_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(COND_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)

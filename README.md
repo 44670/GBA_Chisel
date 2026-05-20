@@ -23,6 +23,7 @@ verilator --lint-only generated/GbaTop.v
 make -C sim/verilator test-arm-alu
 make -C sim/verilator test-arm-condition
 make -C sim/verilator test-arm-data-processing-decode
+make -C sim/verilator test-arm-data-processing-execute
 make -C sim/verilator test-arm-immediate
 make -C sim/verilator test-arm-shifter
 make -C sim/verilator test-cpu-boundary
