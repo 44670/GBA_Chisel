@@ -1,0 +1,89 @@
+# AGENTS.md
+
+## Goal
+
+Build a Chisel-based GBA core by completely re-implementing the VHDL GBA
+reference behavior in Chisel, generate Verilog with CIRCT/firtool,
+and validate the generated RTL with a Verilator CLI runner that can load
+`samples/goodBoyAdv.gba`, run deterministically, and emit a screenshot, CPU state
+snapshot, and optional CPU trace.
+
+## Hard Constraints
+
+- The primary source for the new core must be Chisel/Scala.
+- Every VHDL file required by the GBA core must be accounted for and translated
+  into equivalent Chisel behavior; do not omit CPU, GPU, APU, memory, DMA,
+  timers, keypad, cartridge hardware, savestates, rewind, or debug behavior that
+  exists in the reference core.
+- Do not modify `ref/`; treat it as read-only reference material.
+- Verilator validation must use generated Verilog from Chisel, not VHDL sources
+  or hand-written replacement RTL.
+- The generated RTL target is Verilog (`.v`), not SystemVerilog (`.sv`).
+  Chisel/CIRCT options and coding style should be chosen to avoid
+  SystemVerilog-only output wherever possible. Any unavoidable SystemVerilog
+  construct emitted by firtool must be documented as a deviation with the
+  reason and validation status.
+- No feature may be stubbed, simplified, or removed unless it is platform-only
+  MiSTer/vendor glue outside the GBA core and is explicitly isolated.
+- Target `samples/goodBoyAdv.gba` first.
+- Prefer a CLI runner before any WebSocket or GUI debugger.
+
+## Reference Resources
+
+- `ref/GBA_MiSTer/rtl/gba.qip`: main GBA VHDL core file list.
+- `ref/GBA_MiSTer/rtl/mem.qip`: memory helper file list.
+- `ref/GBA_MiSTer/rtl/gba_top.vhd`: core integration boundary.
+- `ref/GBA_MiSTer/rtl/gba_cpu.vhd`: CPU implementation and debug signals.
+- `ref/GBA_MiSTer/rtl/gba_gpu*.vhd`: framebuffer/pixel pipeline.
+- `ref/GBA_MiSTer/sim/`: original VHDL simulation reference.
+- `ref/GBA_MiSTer/GBA.sv`: MiSTer platform integration reference.
+- `../GBA_SystemVerilog/`: existing SystemVerilog translation project.
+- `../GBA_SystemVerilog/sim/verilator/`: Verilator CLI harness and output
+  capture reference.
+- `../GBA_SystemVerilog/scripts/`: regression and validation script reference.
+- `../GBA_SystemVerilog/docs/`: translation status and GoodBoy validation notes.
+
+## Project Design
+
+- Put Chisel source under `src/main/scala/`.
+- Put Chisel tests under `src/test/scala/`.
+- Put generated Verilog under `generated/`.
+- Put Verilator harness code under `sim/verilator/`.
+- Put generated screenshots, traces, and state dumps under `out/`.
+- Keep the public generated core boundary close to `gba_top.vhd`.
+- Replace VHDL records and internal tri-state buses with Chisel Bundles,
+  explicit muxes, and explicit bus response logic.
+- Add Verilator-only CPU trace ports instead of relying on private internals.
+- Capture frames from generated equivalents of `pixel_out_x`, `pixel_out_y`,
+  `pixel_out_data`, and `pixel_out_we`.
+
+## Verilator Validation
+
+- Use Verilator as the primary end-to-end validator for generated RTL.
+- The validation approach may reference the existing
+  `../GBA_SystemVerilog/sim/verilator/` harness, CLI shape, screenshot writing,
+  CPU state dumping, trace formatting, and GoodBoy checks.
+- Keep this project's Verilator harness self-contained under `sim/verilator/`;
+  do not depend on build artifacts inside `../GBA_SystemVerilog/`.
+- Preserve deterministic run limits by frames, milliseconds, or cycles.
+- Write screenshots as PNG files directly.
+
+Expected CLI shape:
+
+```sh
+gba-chisel-run \
+  --rom samples/goodBoyAdv.gba \
+  --frames 180 \
+  --screenshot out/goodboy.png \
+  --state out/goodboy.json \
+  --trace out/goodboy_trace.csv
+```
+
+## Translation Tracking
+
+- Maintain a manifest mapping each required VHDL file to its Chisel module(s).
+- Keep generated RTL reproducible from checked-in Chisel sources.
+- Any behavioral deviation from the reference must be documented with the source
+  VHDL signal/module, reason, and validation status.
+- Do not treat successful elaboration as successful translation; require
+  Verilator simulation evidence and GoodBoy screen/state checks.

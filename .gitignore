@@ -1,0 +1,7 @@
+/target/
+/project/target/
+/project/project/
+/sim/verilator/obj_dir/
+/.bsp/
+/.metals/
+/.scala-build/

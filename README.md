@@ -1,0 +1,39 @@
+# GBA Chisel
+
+Initial Chisel project skeleton for a Game Boy Advance core translation.
+
+## Generate Verilog
+
+```sh
+sbt 'runMain gba.Elaborate'
+```
+
+This writes:
+
+- `generated/GbaTop.fir`
+- `generated/GbaTop.v`
+
+The generated RTL target is Verilog `.v`, produced by invoking
+`firtool --verilog`. SystemVerilog `.sv` is not the target output format.
+
+## Validate Generated Verilog
+
+```sh
+verilator --lint-only generated/GbaTop.v
+```
+
+The current `GbaTop` is only a build-flow placeholder with a boundary shaped
+toward `gba_top.vhd`. It is not a behavioral GBA implementation.
+
+## Future Runner Output
+
+The future Verilator CLI runner should write PNG screenshots directly:
+
+```sh
+gba-chisel-run \
+  --rom samples/goodBoyAdv.gba \
+  --frames 180 \
+  --screenshot out/goodboy.png \
+  --state out/goodboy.json \
+  --trace out/goodboy_trace.csv
+```
