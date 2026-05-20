@@ -19,10 +19,15 @@ COND_OBJ_DIR := obj_dir_arm_condition
 COND_VERILOG := ../../generated/ArmConditionCheck.v
 COND_TEST := arm_condition_test.cpp
 
+ALU_TOP := ArmAluCheck
+ALU_OBJ_DIR := obj_dir_arm_alu
+ALU_VERILOG := ../../generated/ArmAluCheck.v
+ALU_TEST := arm_alu_test.cpp
+
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-condition test-cpu-boundary test-memorymux
+.PHONY: all clean test-arm-alu test-arm-condition test-cpu-boundary test-memorymux
 
 all: $(BIN)
 
@@ -51,5 +56,11 @@ test-arm-condition: $(COND_VERILOG) $(COND_TEST)
 	$(MAKE) -C $(COND_OBJ_DIR) -f V$(COND_TOP).mk
 	$(COND_OBJ_DIR)/V$(COND_TOP)
 
+test-arm-alu: $(ALU_VERILOG) $(ALU_TEST)
+	verilator --cc $(ALU_VERILOG) --exe $(ALU_TEST) --top-module $(ALU_TOP) \
+		--Mdir $(ALU_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(ALU_OBJ_DIR) -f V$(ALU_TOP).mk
+	$(ALU_OBJ_DIR)/V$(ALU_TOP)
+
 clean:
-	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(CPU_OBJ_DIR) $(COND_OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(CPU_OBJ_DIR) $(COND_OBJ_DIR) $(ALU_OBJ_DIR) $(BIN)
