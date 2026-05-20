@@ -262,6 +262,7 @@ module GbaCpu(
   reg          traceValidReg;
   reg  [31:0]  tracePcReg;
   reg  [31:0]  traceInstrReg;
+  wire         thumbFormat0 = thumbReg & io_busResp_readData[15:13] == 3'h0;
   wire         thumbImmediate = thumbReg & io_busResp_readData[15:13] == 3'h1;
   reg  [3:0]   casez_tmp;
   always_comb begin
@@ -276,16 +277,85 @@ module GbaCpu(
         casez_tmp = 4'h2;
     endcase
   end // always_comb
+  wire         _thumbAluControl_shiftOp2_T_5 = io_busResp_readData[9:6] == 4'h2;
+  wire         _thumbAluControl_shiftOp2_T_7 = io_busResp_readData[9:6] == 4'h3;
+  wire         _thumbAluControl_shiftOp2_T_9 = io_busResp_readData[9:6] == 4'h4;
+  wire         _thumbAluControl_shiftOp2_T_11 = io_busResp_readData[9:6] == 4'h7;
+  wire         _thumbAluControl_dataProcessing_T = io_busResp_readData[9:6] == 4'h9;
+  wire         thumbDataProcessing =
+    thumbFormat0 | thumbImmediate | thumbReg & io_busResp_readData[15:10] == 6'h10
+    & io_busResp_readData[9:6] != 4'hD;
   wire [31:0]  executeInstruction =
-    thumbImmediate
-      ? {7'h1,
-         casez_tmp,
-         2'h2,
-         io_busResp_readData[10:8],
-         1'h0,
-         io_busResp_readData[10:8],
-         4'h0,
-         io_busResp_readData[7:0]}
+    thumbDataProcessing
+      ? (thumbFormat0
+           ? {6'h0,
+              (&(io_busResp_readData[12:11])) & io_busResp_readData[10],
+              (&(io_busResp_readData[12:11]))
+                ? {1'h0, io_busResp_readData[9] ? 3'h2 : 3'h4}
+                : 4'hD,
+              1'h1,
+              (&(io_busResp_readData[12:11])) ? {1'h0, io_busResp_readData[5:3]} : 4'h0,
+              1'h0,
+              io_busResp_readData[2:0],
+              (&(io_busResp_readData[12:11]))
+                ? {9'h0, io_busResp_readData[8:6]}
+                : {io_busResp_readData[10:6],
+                   io_busResp_readData[12:11],
+                   2'h0,
+                   io_busResp_readData[5:3]}}
+           : thumbImmediate
+               ? {7'h1,
+                  casez_tmp,
+                  2'h2,
+                  io_busResp_readData[10:8],
+                  1'h0,
+                  io_busResp_readData[10:8],
+                  4'h0,
+                  io_busResp_readData[7:0]}
+               : io_busResp_readData[9:6] == 4'hD
+                   ? {13'h20,
+                      io_busResp_readData[2:0],
+                      5'h0,
+                      io_busResp_readData[2:0],
+                      5'h12,
+                      io_busResp_readData[5:3]}
+                   : {6'h0,
+                      _thumbAluControl_dataProcessing_T,
+                      _thumbAluControl_dataProcessing_T
+                        ? 4'h3
+                        : _thumbAluControl_shiftOp2_T_11 | _thumbAluControl_shiftOp2_T_9
+                          | _thumbAluControl_shiftOp2_T_7 | _thumbAluControl_shiftOp2_T_5
+                            ? 4'hD
+                            : io_busResp_readData[9:6],
+                      2'h2,
+                      _thumbAluControl_dataProcessing_T
+                        ? io_busResp_readData[5:3]
+                        : io_busResp_readData[2:0],
+                      1'h0,
+                      io_busResp_readData[2:0],
+                      _thumbAluControl_dataProcessing_T
+                        ? 12'h0
+                        : _thumbAluControl_shiftOp2_T_11
+                            ? {1'h0,
+                               io_busResp_readData[5:3],
+                               5'hE,
+                               io_busResp_readData[2:0]}
+                            : _thumbAluControl_shiftOp2_T_9
+                                ? {1'h0,
+                                   io_busResp_readData[5:3],
+                                   5'hA,
+                                   io_busResp_readData[2:0]}
+                                : _thumbAluControl_shiftOp2_T_7
+                                    ? {1'h0,
+                                       io_busResp_readData[5:3],
+                                       5'h6,
+                                       io_busResp_readData[2:0]}
+                                    : _thumbAluControl_shiftOp2_T_5
+                                        ? {1'h0,
+                                           io_busResp_readData[5:3],
+                                           5'h2,
+                                           io_busResp_readData[2:0]}
+                                        : {9'h0, io_busResp_readData[5:3]}})
       : io_busResp_readData;
   wire         thumbBranchControl_isConditionalGroup = io_busResp_readData[15:13] == 3'h6;
   wire [3:0]   thumbBranchControl_condition =
@@ -572,7 +642,7 @@ module GbaCpu(
   wire         _GEN_11 =
     ~io_busResp_done
     | (thumbReg
-         ? _GEN_8 | ~(thumbImmediate & dataProcessingResult_writeBack)
+         ? _GEN_8 | ~(thumbDataProcessing & dataProcessingResult_writeBack)
          : ~conditionPass | _GEN_10 | ~_GEN_9 | (&(executeInstruction[15:12])));
   wire         _GEN_12 = state == 2'h2;
   wire         _GEN_13 = _GEN_12 & io_busResp_done & memLoadReg;
@@ -619,7 +689,7 @@ module GbaCpu(
   wire         _GEN_17 =
     ~(|state) | ~_GEN_16
     | (thumbReg
-         ? _GEN_8 | ~(thumbImmediate & executeInstruction[20])
+         ? _GEN_8 | ~(thumbDataProcessing & executeInstruction[20])
          : ~conditionPass | _GEN_10 | ~(armDataProcessing & executeInstruction[20]));
   wire         _GEN_18 = armBranch | armBranchExchange | armDataProcessing;
   wire         _GEN_19 =
@@ -769,7 +839,7 @@ module GbaCpu(
        & (_GEN_6
             ? io_busResp_done
               & (thumbReg
-                   ? ~_GEN_8 & thumbImmediate & dataProcessingResult_writeBack
+                   ? ~_GEN_8 & thumbDataProcessing & dataProcessingResult_writeBack
                    : conditionPass & ~_GEN_10 & _GEN_9 & ~(&(executeInstruction[15:12])))
             : _GEN_13 & ~(&memLoadRdReg))),
     .io_writeIndex

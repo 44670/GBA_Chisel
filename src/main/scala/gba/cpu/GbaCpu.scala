@@ -90,9 +90,19 @@ final class GbaCpu extends Module {
   val traceInstrReg = RegInit(0.U(32.W))
   val fetchedInstruction = io.busResp.readData
   val fetchedThumbInstruction = io.busResp.readData(15, 0)
+  val thumbFormat0 = thumbReg && fetchedThumbInstruction(15, 13) === "b000".U
   val thumbImmediate = thumbReg && fetchedThumbInstruction(15, 13) === "b001".U
+  val thumbAlu = thumbReg && fetchedThumbInstruction(15, 10) === "b010000".U
+  val thumbFormat0Control = ThumbFormat0Decode.decode(fetchedThumbInstruction)
   val thumbImmediateControl = ThumbImmediateDecode.decode(fetchedThumbInstruction)
-  val executeInstruction = Mux(thumbImmediate, thumbImmediateControl.armInstruction, fetchedInstruction)
+  val thumbAluControl = ThumbAluDecode.decode(fetchedThumbInstruction)
+  val thumbDataProcessing = thumbFormat0 || thumbImmediate || (thumbAlu && !thumbAluControl.isMultiply)
+  val thumbExecuteInstruction = Mux(
+    thumbFormat0,
+    thumbFormat0Control.armInstruction,
+    Mux(thumbImmediate, thumbImmediateControl.armInstruction, thumbAluControl.armInstruction)
+  )
+  val executeInstruction = Mux(thumbDataProcessing, thumbExecuteInstruction, fetchedInstruction)
   val thumbBranchControl = ThumbBranchDecode.decode(fetchedThumbInstruction)
   val thumbConditionalBranch =
     thumbReg && fetchedThumbInstruction(15, 12) === "b1101".U && fetchedThumbInstruction(11, 8) =/= "hF".U
@@ -182,7 +192,7 @@ final class GbaCpu extends Module {
           when(thumbReg) {
             when(thumbBranch && thumbConditionPass) {
               pc := thumbBranchResult.target
-            }.elsewhen(thumbImmediate) {
+            }.elsewhen(thumbDataProcessing) {
               when(dataProcessingResult.writeBack) {
                 regs.io.writeEnable := true.B
                 regs.io.writeIndex := dataProcessingResult.rd

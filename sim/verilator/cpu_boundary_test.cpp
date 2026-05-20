@@ -170,6 +170,38 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("thumb beq trace pc", top.io_trace_pc, 0x4c);
   expectEq("thumb beq taken target", top.io_busReq_addr, 0x52);
+  top.io_busResp_readData = 0x00002103;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("thumb setup r1 trace pc", top.io_trace_pc, 0x52);
+  top.io_busResp_readData = 0x00000049;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("thumb format0 trace pc", top.io_trace_pc, 0x54);
+  top.io_busResp_readData = 0x00002906;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("thumb format0 cmp trace pc", top.io_trace_pc, 0x56);
+  top.io_busResp_readData = 0x0000d001;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("thumb format0 beq target", top.io_busReq_addr, 0x5e);
+  top.io_busResp_readData = 0x00002200;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("thumb setup r2 trace pc", top.io_trace_pc, 0x5e);
+  top.io_busResp_readData = 0x000043d2;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("thumb alu mvn trace pc", top.io_trace_pc, 0x60);
+  top.io_busResp_readData = 0x00004292;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("thumb alu cmp trace pc", top.io_trace_pc, 0x62);
+  top.io_busResp_readData = 0x0000d001;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("thumb alu beq target", top.io_busReq_addr, 0x6a);
 
   if (failures != 0) {
     std::cerr << failures << " CPU boundary checks failed\n";
