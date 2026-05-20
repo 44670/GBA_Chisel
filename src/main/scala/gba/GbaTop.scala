@@ -2,6 +2,8 @@ package gba
 
 import chisel3._
 import gba.common.CpuTracePort
+import gba.cpu.GbaCpu
+import gba.mem.MemoryMux
 
 final class RomReadPort extends Bundle {
   val readEna = Output(Bool())
@@ -91,8 +93,41 @@ final class GbaTopIo extends Bundle {
 final class GbaTop extends Module {
   val io = IO(new GbaTopIo)
 
-  io.rom.readEna := false.B
-  io.rom.readAddr := 0.U
+  val coreReset = !io.resetN || !io.gbaOn
+  val cpu = Module(new GbaCpu)
+  val memoryMux = Module(new MemoryMux)
+
+  cpu.io.gbaOn := io.gbaOn
+  cpu.io.coreReset := coreReset
+  cpu.io.waitCntValue := 0.U
+  cpu.io.waitCntUpdate := false.B
+  cpu.io.settle := false.B
+  cpu.io.dmaOn := false.B
+  cpu.io.doStep := true.B
+  cpu.io.dmaCycles.newCycles := false.B
+  cpu.io.dmaCycles.firstCycles := false.B
+  cpu.io.dmaCycles.dwordCycles := false.B
+  cpu.io.dmaCycles.toRom := false.B
+  cpu.io.dmaCycles.initCycles := false.B
+  cpu.io.dmaCycles.addrUp := 0.U
+  cpu.io.irqFlags := 0.U
+  cpu.io.irqPending := false.B
+  cpu.io.newHalt := false.B
+  cpu.io.debugIn.dispstat := 0.U
+  cpu.io.debugIn.fifoCount := 0.U
+  cpu.io.debugIn.timer0 := 0.U
+  cpu.io.debugIn.timer1 := 0.U
+  cpu.io.debugIn.timer2 := 0.U
+  cpu.io.debugIn.timer3 := 0.U
+
+  memoryMux.io.req := cpu.io.busReq
+  cpu.io.busResp := memoryMux.io.resp
+
+  io.rom.readEna := memoryMux.io.rom.enable
+  io.rom.readAddr := memoryMux.io.rom.addr
+  memoryMux.io.rom.data := io.rom.readData
+  memoryMux.io.rom.secondDword := io.rom.secondDword
+  memoryMux.io.rom.done := io.rom.readDone
 
   io.externalMem.readData := 0.U
   io.externalMem.addr := 0.U
@@ -122,9 +157,6 @@ final class GbaTop extends Module {
 
   io.debug_irq := 0.U
   io.debug_dma := 0.U
-  io.debug_mem := 0.U
-  io.trace.valid := false.B
-  io.trace.pc := 0.U
-  io.trace.instr := 0.U
-  io.trace.mixed := 0.U
+  io.debug_mem := cpu.io.lastRead
+  io.trace <> cpu.io.trace
 }
