@@ -65,6 +65,9 @@ final class GbaCpu extends Module {
   val carryReg = RegInit(false.B)
   val overflowReg = RegInit(false.B)
   val thumbReg = RegInit(false.B)
+  val modeReg = RegInit(CpuMode.supervisor)
+  val irqDisableReg = RegInit(true.B)
+  val fiqDisableReg = RegInit(true.B)
   val status = Wire(new CpuStatus)
   status.halt := false.B
   status.zero := zeroReg
@@ -72,9 +75,9 @@ final class GbaCpu extends Module {
   status.negative := negativeReg
   status.overflow := overflowReg
   status.thumb := thumbReg
-  status.mode := CpuMode.supervisor
-  status.irqDisable := true.B
-  status.fiqDisable := true.B
+  status.mode := modeReg
+  status.irqDisable := irqDisableReg
+  status.fiqDisable := fiqDisableReg
 
   val sIdle :: sFetch :: sMem :: sWriteback :: Nil = Enum(4)
   val state = RegInit(sIdle)
@@ -144,6 +147,18 @@ final class GbaCpu extends Module {
       executeInstruction(21, 20) === 0.U &&
       executeInstruction(19, 16) === "b1111".U &&
       executeInstruction(11, 0) === 0.U
+  val armMsrRegister =
+    !thumbReg &&
+      executeInstruction(27, 23) === "b00010".U &&
+      executeInstruction(21, 20) === "b10".U &&
+      executeInstruction(15, 12) === "b1111".U &&
+      executeInstruction(11, 4) === 0.U
+  val armMsrImmediate =
+    !thumbReg &&
+      executeInstruction(27, 23) === "b00110".U &&
+      executeInstruction(21, 20) === "b10".U &&
+      executeInstruction(15, 12) === "b1111".U
+  val armMsr = armMsrRegister || armMsrImmediate
   val armMultiply =
     !thumbReg && executeInstruction(27, 22) === 0.U && executeInstruction(7, 4) === "b1001".U
   val armHalfwordTransfer =
@@ -152,7 +167,9 @@ final class GbaCpu extends Module {
       executeInstruction(7) &&
       executeInstruction(4) &&
       executeInstruction(6, 5) =/= 0.U
-  val armDataProcessing = !thumbReg && executeInstruction(27, 26) === "b00".U && executeInstruction(7, 4) =/= "b1001".U
+  val armDataProcessing =
+    !thumbReg && executeInstruction(27, 26) === "b00".U && executeInstruction(7, 4) =/= "b1001".U &&
+      !armMrs && !armMsr
   val armSingleDataTransfer = !thumbReg && executeInstruction(27, 26) === "b01".U
   val conditionPass = ArmCondition.shouldExecute(executeInstruction(31, 28), status)
   val branchResult = ArmBranch.execute(
@@ -209,7 +226,7 @@ final class GbaCpu extends Module {
       armMultiply,
       executeInstruction(11, 8),
       Mux(
-        armMrs && executeInstruction(22),
+        (armMrs || armMsr) && executeInstruction(22),
         17.U,
         Mux(
           armHalfwordTransfer && !executeInstruction(22),
@@ -259,6 +276,28 @@ final class GbaCpu extends Module {
   val multiplyProduct = (regs.io.readDataB * regs.io.readDataC)(31, 0)
   val multiplySum = multiplyProduct + regs.io.readDataA
   val multiplyResult = Mux(executeInstruction(21), multiplySum, multiplyProduct)(31, 0)
+  val msrImmediate = ArmImmediate.expand(executeInstruction(11, 0)).value
+  val msrSource = Mux(armMsrImmediate, msrImmediate, rmValue)
+  val msrPrivileged = modeReg =/= CpuMode.user
+  val msrFieldMask = executeInstruction(19, 16)
+  val msrEffectiveCpsrMask = Cat(
+    msrFieldMask(3),
+    msrPrivileged && msrFieldMask(2),
+    msrPrivileged && msrFieldMask(1),
+    msrPrivileged && msrFieldMask(0)
+  )
+  val msrEffectiveSpsrMask = Mux(msrPrivileged, msrFieldMask, 0.U(4.W))
+
+  def maskedPsrValue(oldValue: UInt, newValue: UInt, fieldMask: UInt): UInt = {
+    Cat(
+      Mux(fieldMask(3), newValue(31, 24), oldValue(31, 24)),
+      Mux(fieldMask(2), newValue(23, 16), oldValue(23, 16)),
+      Mux(fieldMask(1), newValue(15, 8), oldValue(15, 8)),
+      Mux(fieldMask(0), newValue(7, 0), oldValue(7, 0))
+    )
+  }
+  val msrCpsrNext = maskedPsrValue(status.asCpsr, msrSource, msrEffectiveCpsrMask)
+  val msrSpsrNext = maskedPsrValue(regs.io.readDataC, msrSource, msrEffectiveSpsrMask)
 
   traceValidReg := false.B
   when(io.coreReset || !io.gbaOn) {
@@ -280,6 +319,9 @@ final class GbaCpu extends Module {
     carryReg := false.B
     overflowReg := false.B
     thumbReg := false.B
+    modeReg := CpuMode.supervisor
+    irqDisableReg := true.B
+    fiqDisableReg := true.B
   }.otherwise {
     switch(state) {
       is(sIdle) {
@@ -431,6 +473,27 @@ final class GbaCpu extends Module {
               regs.io.writeEnable := true.B
               regs.io.writeIndex := executeInstruction(15, 12)
               regs.io.writeData := Mux(executeInstruction(22), regs.io.readDataC, status.asCpsr)
+            }.elsewhen(armMsr) {
+              when(executeInstruction(22)) {
+                when(msrPrivileged) {
+                  regs.io.writeEnable := true.B
+                  regs.io.writeIndex := 17.U
+                  regs.io.writeData := msrSpsrNext
+                }
+              }.otherwise {
+                when(msrEffectiveCpsrMask(3)) {
+                  negativeReg := msrCpsrNext(31)
+                  zeroReg := msrCpsrNext(30)
+                  carryReg := msrCpsrNext(29)
+                  overflowReg := msrCpsrNext(28)
+                }
+                when(msrEffectiveCpsrMask(0)) {
+                  modeReg := msrCpsrNext(3, 0)
+                  thumbReg := msrCpsrNext(5)
+                  fiqDisableReg := msrCpsrNext(6)
+                  irqDisableReg := msrCpsrNext(7)
+                }
+              }
             }.elsewhen(armMultiply) {
               regs.io.writeEnable := true.B
               regs.io.writeIndex := executeInstruction(19, 16)

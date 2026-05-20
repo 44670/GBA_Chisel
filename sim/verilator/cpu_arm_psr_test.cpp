@@ -73,7 +73,7 @@ int main(int argc, char **argv) {
   top.eval();
 
   top.io_coreReset = 1;
-  top.eval();
+  tick(top);
   top.io_coreReset = 0;
   tick(top);
   expectEq("initial fetch address", top.io_busReq_addr, 0);
@@ -100,6 +100,34 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("mrs spsr store address", top.io_busReq_addr, 0x84);
   expectEq("mrs spsr store value", top.io_busReq_writeData, 0);
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("post spsr store fetch", top.io_busReq_addr, 20);
+
+  fetch(top, 0xe328f101, 24);  // MSR CPSR_f,#0x40000000
+  fetch(top, 0xe10f3000, 28);  // MRS r3,CPSR
+  top.io_busResp_readData = 0xe5813008;  // STR r3,[r1,#8]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("msr cpsr immediate store address", top.io_busReq_addr, 0x88);
+  expectEq("msr cpsr immediate store value", top.io_busReq_writeData, 0x400000d3);
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("post cpsr immediate store fetch", top.io_busReq_addr, 32);
+
+  fetch(top, 0xe3a04001, 36);  // MOV r4,#1
+  fetch(top, 0xe1a04f84, 40);  // MOV r4,r4,LSL #31
+  fetch(top, 0xe128f004, 44);  // MSR CPSR_f,r4
+  fetch(top, 0xe10f5000, 48);  // MRS r5,CPSR
+  top.io_busResp_readData = 0xe581500c;  // STR r5,[r1,#12]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("msr cpsr register store address", top.io_busReq_addr, 0x8c);
+  expectEq("msr cpsr register store value", top.io_busReq_writeData, 0x800000d3);
 
   if (failures != 0) {
     std::cerr << failures << " ARM PSR checks failed\n";

@@ -63,6 +63,9 @@ int main(int argc, char **argv) {
   context.commandArgs(argc, argv);
   VGbaCpu top{&context};
   initializeInputs(top);
+  top.reset = 1;
+  tick(top);
+  top.reset = 0;
   top.eval();
 
   expectEq("initial bus request disabled", top.io_busReq_enable, 0);
