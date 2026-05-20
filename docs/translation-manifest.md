@@ -29,7 +29,7 @@ Status values:
 
 | Reference file | Role | Planned Chisel module(s) | Status | Validation | Notes |
 |---|---|---|---|---|---|
-| `rtl/gba_cpu.vhd` | ARM7TDMI-like CPU implementation and debug outputs | `gba.cpu.GbaCpu` | `planned` | Not started | Translate ARM/Thumb state, decode, execution, bus timing, exceptions, interrupts, and trace outputs. |
+| `rtl/gba_cpu.vhd` | ARM7TDMI-like CPU implementation and debug outputs | `gba.cpu.GbaCpu` | `planned` | `sbt 'runMain gba.Elaborate'`; `verilator --lint-only --top-module GbaCpu generated/GbaCpu.v` | Initial CPU boundary exists without savestate ports. ARM/Thumb state, decode, execution, bus timing, exceptions, interrupts, and trace behavior are not translated yet. |
 | `rtl/gba_dma.vhd` | DMA controller integration | `gba.dma.DmaController` | `planned` | Not started | Required GBA hardware. Remove savestate load/store hooks. |
 | `rtl/gba_dma_module.vhd` | Per-channel DMA behavior | `gba.dma.DmaChannel` | `planned` | Not started | Required GBA hardware. |
 | `rtl/gba_timer.vhd` | Timer block integration | `gba.timer.TimerBlock` | `planned` | Not started | Required GBA hardware. Remove savestate hooks. |

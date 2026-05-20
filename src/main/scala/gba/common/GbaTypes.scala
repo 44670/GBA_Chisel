@@ -79,6 +79,13 @@ final class AudioOut extends Bundle {
   val right = UInt(16.W)
 }
 
+final class CpuTracePort extends Bundle {
+  val valid = Output(Bool())
+  val pc = Output(UInt(32.W))
+  val instr = Output(UInt(32.W))
+  val mixed = Output(UInt(32.W))
+}
+
 final class InterruptLines extends Bundle {
   val flags = UInt(16.W)
   val ime = Bool()

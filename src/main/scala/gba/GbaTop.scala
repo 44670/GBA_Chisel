@@ -1,6 +1,7 @@
 package gba
 
 import chisel3._
+import gba.common.CpuTracePort
 
 final class RomReadPort extends Bundle {
   val readEna = Output(Bool())
@@ -43,13 +44,6 @@ final class DebugBusPort extends Bundle {
   val writeData = Input(UInt(32.W))
   val readData = Output(UInt(32.W))
   val written = Input(Bool())
-}
-
-final class CpuTracePort extends Bundle {
-  val valid = Output(Bool())
-  val pc = Output(UInt(32.W))
-  val instr = Output(UInt(32.W))
-  val mixed = Output(UInt(32.W))
 }
 
 final class GbaTopIo extends Bundle {
