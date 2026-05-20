@@ -15,6 +15,7 @@ import gba.cpu.GbaCpu
 import gba.cpu.CpuRegisterFileCheck
 import gba.mem.MemoryMux
 import gba.cpu.ThumbAluDecodeCheck
+import gba.cpu.ThumbBranchDecodeCheck
 import gba.cpu.ThumbFormat0DecodeCheck
 import gba.cpu.ThumbImmediateDecodeCheck
 import scala.sys.process.Process
@@ -35,6 +36,8 @@ object Elaborate extends App {
   val cpuRegisterFileVerilogPath = generatedDir.resolve("CpuRegisterFileCheck.v")
   val thumbAluDecodeFirrtlPath = intermediateDir.resolve("ThumbAluDecodeCheck.fir")
   val thumbAluDecodeVerilogPath = generatedDir.resolve("ThumbAluDecodeCheck.v")
+  val thumbBranchDecodeFirrtlPath = intermediateDir.resolve("ThumbBranchDecodeCheck.fir")
+  val thumbBranchDecodeVerilogPath = generatedDir.resolve("ThumbBranchDecodeCheck.v")
   val thumbFormat0DecodeFirrtlPath = intermediateDir.resolve("ThumbFormat0DecodeCheck.fir")
   val thumbFormat0DecodeVerilogPath = generatedDir.resolve("ThumbFormat0DecodeCheck.v")
   val thumbImmediateDecodeFirrtlPath = intermediateDir.resolve("ThumbImmediateDecodeCheck.fir")
@@ -60,6 +63,7 @@ object Elaborate extends App {
   Files.writeString(cpuFirrtlPath, ChiselStage.emitCHIRRTL(new GbaCpu), StandardCharsets.UTF_8)
   Files.writeString(cpuRegisterFileFirrtlPath, ChiselStage.emitCHIRRTL(new CpuRegisterFileCheck), StandardCharsets.UTF_8)
   Files.writeString(thumbAluDecodeFirrtlPath, ChiselStage.emitCHIRRTL(new ThumbAluDecodeCheck), StandardCharsets.UTF_8)
+  Files.writeString(thumbBranchDecodeFirrtlPath, ChiselStage.emitCHIRRTL(new ThumbBranchDecodeCheck), StandardCharsets.UTF_8)
   Files.writeString(thumbFormat0DecodeFirrtlPath, ChiselStage.emitCHIRRTL(new ThumbFormat0DecodeCheck), StandardCharsets.UTF_8)
   Files.writeString(
     thumbImmediateDecodeFirrtlPath,
@@ -110,6 +114,7 @@ object Elaborate extends App {
   runFirtool(cpuFirrtlPath, cpuVerilogPath)
   runFirtool(cpuRegisterFileFirrtlPath, cpuRegisterFileVerilogPath)
   runFirtool(thumbAluDecodeFirrtlPath, thumbAluDecodeVerilogPath)
+  runFirtool(thumbBranchDecodeFirrtlPath, thumbBranchDecodeVerilogPath)
   runFirtool(thumbFormat0DecodeFirrtlPath, thumbFormat0DecodeVerilogPath)
   runFirtool(thumbImmediateDecodeFirrtlPath, thumbImmediateDecodeVerilogPath)
   runFirtool(armConditionFirrtlPath, armConditionVerilogPath)

@@ -24,6 +24,11 @@ THUMB_ALU_OBJ_DIR := obj_dir_thumb_alu_decode
 THUMB_ALU_VERILOG := ../../generated/ThumbAluDecodeCheck.v
 THUMB_ALU_TEST := thumb_alu_decode_test.cpp
 
+THUMB_BRANCH_TOP := ThumbBranchDecodeCheck
+THUMB_BRANCH_OBJ_DIR := obj_dir_thumb_branch_decode
+THUMB_BRANCH_VERILOG := ../../generated/ThumbBranchDecodeCheck.v
+THUMB_BRANCH_TEST := thumb_branch_decode_test.cpp
+
 THUMB_FMT0_TOP := ThumbFormat0DecodeCheck
 THUMB_FMT0_OBJ_DIR := obj_dir_thumb_format0_decode
 THUMB_FMT0_VERILOG := ../../generated/ThumbFormat0DecodeCheck.v
@@ -72,7 +77,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-cpu-boundary test-cpu-register-file test-memorymux test-thumb-alu-decode test-thumb-format0-decode test-thumb-immediate-decode
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-cpu-boundary test-cpu-register-file test-memorymux test-thumb-alu-decode test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode
 
 all: $(BIN)
 
@@ -106,6 +111,12 @@ test-thumb-alu-decode: $(THUMB_ALU_VERILOG) $(THUMB_ALU_TEST)
 		--Mdir $(THUMB_ALU_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(THUMB_ALU_OBJ_DIR) -f V$(THUMB_ALU_TOP).mk
 	$(THUMB_ALU_OBJ_DIR)/V$(THUMB_ALU_TOP)
+
+test-thumb-branch-decode: $(THUMB_BRANCH_VERILOG) $(THUMB_BRANCH_TEST)
+	verilator --cc $(THUMB_BRANCH_VERILOG) --exe $(THUMB_BRANCH_TEST) --top-module $(THUMB_BRANCH_TOP) \
+		--Mdir $(THUMB_BRANCH_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(THUMB_BRANCH_OBJ_DIR) -f V$(THUMB_BRANCH_TOP).mk
+	$(THUMB_BRANCH_OBJ_DIR)/V$(THUMB_BRANCH_TOP)
 
 test-thumb-format0-decode: $(THUMB_FMT0_VERILOG) $(THUMB_FMT0_TEST)
 	verilator --cc $(THUMB_FMT0_VERILOG) --exe $(THUMB_FMT0_TEST) --top-module $(THUMB_FMT0_TOP) \
@@ -162,4 +173,4 @@ test-arm-shifter: $(SHIFTER_VERILOG) $(SHIFTER_TEST)
 	$(SHIFTER_OBJ_DIR)/V$(SHIFTER_TOP)
 
 clean:
-	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
