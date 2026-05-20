@@ -4,6 +4,7 @@ import _root_.circt.stage.ChiselStage
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+import gba.cpu.ArmConditionCheck
 import gba.cpu.GbaCpu
 import gba.mem.MemoryMux
 import scala.sys.process.Process
@@ -20,11 +21,18 @@ object Elaborate extends App {
   val memoryVerilogPath = generatedDir.resolve("MemoryMux.v")
   val cpuFirrtlPath = intermediateDir.resolve("GbaCpu.fir")
   val cpuVerilogPath = generatedDir.resolve("GbaCpu.v")
+  val armConditionFirrtlPath = intermediateDir.resolve("ArmConditionCheck.fir")
+  val armConditionVerilogPath = generatedDir.resolve("ArmConditionCheck.v")
 
   val firrtl = ChiselStage.emitCHIRRTL(new GbaTop)
   Files.writeString(firrtlPath, firrtl, StandardCharsets.UTF_8)
   Files.writeString(memoryFirrtlPath, ChiselStage.emitCHIRRTL(new MemoryMux), StandardCharsets.UTF_8)
   Files.writeString(cpuFirrtlPath, ChiselStage.emitCHIRRTL(new GbaCpu), StandardCharsets.UTF_8)
+  Files.writeString(
+    armConditionFirrtlPath,
+    ChiselStage.emitCHIRRTL(new ArmConditionCheck),
+    StandardCharsets.UTF_8
+  )
 
   def runFirtool(input: Path, output: Path): Unit = {
     val firtoolCommand = Seq(
@@ -48,4 +56,5 @@ object Elaborate extends App {
   runFirtool(firrtlPath, verilogPath)
   runFirtool(memoryFirrtlPath, memoryVerilogPath)
   runFirtool(cpuFirrtlPath, cpuVerilogPath)
+  runFirtool(armConditionFirrtlPath, armConditionVerilogPath)
 }

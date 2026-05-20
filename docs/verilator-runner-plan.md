@@ -29,6 +29,7 @@ Current skeleton validation:
 
 ```sh
 make -C sim/verilator
+make -C sim/verilator test-arm-condition
 make -C sim/verilator test-cpu-boundary
 make -C sim/verilator test-memorymux
 sim/verilator/gba-chisel-run \

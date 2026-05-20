@@ -14,10 +14,15 @@ CPU_OBJ_DIR := obj_dir_cpu
 CPU_VERILOG := ../../generated/GbaCpu.v
 CPU_TEST := cpu_boundary_test.cpp
 
+COND_TOP := ArmConditionCheck
+COND_OBJ_DIR := obj_dir_arm_condition
+COND_VERILOG := ../../generated/ArmConditionCheck.v
+COND_TEST := arm_condition_test.cpp
+
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-cpu-boundary test-memorymux
+.PHONY: all clean test-arm-condition test-cpu-boundary test-memorymux
 
 all: $(BIN)
 
@@ -40,5 +45,11 @@ test-cpu-boundary: $(CPU_VERILOG) $(CPU_TEST)
 	$(MAKE) -C $(CPU_OBJ_DIR) -f V$(CPU_TOP).mk
 	$(CPU_OBJ_DIR)/V$(CPU_TOP)
 
+test-arm-condition: $(COND_VERILOG) $(COND_TEST)
+	verilator --cc $(COND_VERILOG) --exe $(COND_TEST) --top-module $(COND_TOP) \
+		--Mdir $(COND_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(COND_OBJ_DIR) -f V$(COND_TOP).mk
+	$(COND_OBJ_DIR)/V$(COND_TOP)
+
 clean:
-	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(CPU_OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(CPU_OBJ_DIR) $(COND_OBJ_DIR) $(BIN)
