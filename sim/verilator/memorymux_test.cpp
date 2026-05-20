@@ -11,6 +11,33 @@ constexpr uint32_t kRomData = 0x44332211;
 
 int failures = 0;
 
+void tick(VMemoryMux &top) {
+  top.clock = 0;
+  top.eval();
+  top.clock = 1;
+  top.eval();
+  top.clock = 0;
+  top.eval();
+}
+
+void initialize(VMemoryMux &top) {
+  top.clock = 0;
+  top.reset = 1;
+  top.io_req_addr = 0;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 0;
+  top.io_req_access = 2;
+  top.io_req_byteEnable = 0;
+  top.io_req_reset = 0;
+  top.io_rom_data = kRomData;
+  top.io_rom_secondDword = 0x88776655;
+  top.io_rom_done = 1;
+  tick(top);
+  top.reset = 0;
+  tick(top);
+}
+
 void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
   if (actual != expected) {
     std::cerr << name << ": expected 0x" << std::hex << expected
@@ -33,12 +60,53 @@ void evalRead(VMemoryMux &top, uint32_t addr, uint32_t access) {
   top.eval();
 }
 
+void waitIdle(VMemoryMux &top) {
+  top.io_req_enable = 0;
+  for (int i = 0; i < 6 && top.io_resp_done; ++i) {
+    tick(top);
+  }
+}
+
+void waitDone(VMemoryMux &top) {
+  tick(top);
+  for (int i = 0; i < 8 && !top.io_resp_done; ++i) {
+    tick(top);
+  }
+}
+
+void writeRam(VMemoryMux &top, uint32_t addr, uint32_t data, uint8_t access) {
+  waitIdle(top);
+  top.io_req_addr = addr;
+  top.io_req_writeData = data;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = access;
+  top.io_req_byteEnable = 0;
+  waitDone(top);
+  top.io_req_enable = 0;
+  tick(top);
+}
+
+uint32_t readRam(VMemoryMux &top, uint32_t addr, uint8_t access) {
+  waitIdle(top);
+  top.io_req_addr = addr;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = access;
+  waitDone(top);
+  top.io_req_enable = 0;
+  tick(top);
+  return top.io_resp_readData;
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
   VerilatedContext context;
   context.commandArgs(argc, argv);
   VMemoryMux top{&context};
+  initialize(top);
 
   evalRead(top, 0x08000000, 2);
   expectEq("word read data", top.io_resp_readData, kRomData);
@@ -59,11 +127,17 @@ int main(int argc, char **argv) {
   expectEq("waitstate 2 rom enable", top.io_rom_enable, 1);
   expectEq("waitstate 2 rom addr", top.io_rom_addr, 0x01000004);
 
-  evalRead(top, 0x02000000, 2);
-  expectEq("ewram rom disabled", top.io_rom_enable, 0);
-  expectEq("ewram done", top.io_resp_done, 0);
-  expectEq("ewram unread", top.io_resp_unread, 1);
-  expectEq("ewram read data", top.io_resp_readData, 0);
+  writeRam(top, 0x02000000, 0x11223344, 2);
+  expectEq("ewram word read", readRam(top, 0x02000000, 2), 0x11223344);
+  expectEq("ewram byte read", readRam(top, 0x02000002, 0), 0x00000022);
+  writeRam(top, 0x03000000, 0x55667788, 2);
+  expectEq("iwram word read", readRam(top, 0x03000000, 2), 0x55667788);
+  expectEq("iwram mirror read", readRam(top, 0x03008000, 2), 0x55667788);
+
+  evalRead(top, 0x04000400, 2);
+  expectEq("unmapped rom disabled", top.io_rom_enable, 0);
+  expectEq("unmapped done", top.io_resp_done, 0);
+  expectEq("unmapped unread", top.io_resp_unread, 1);
 
   top.io_req_enable = 0;
   top.eval();
@@ -74,6 +148,6 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  std::cout << "MemoryMux ROM read checks passed\n";
+  std::cout << "MemoryMux ROM and WRAM checks passed\n";
   return 0;
 }

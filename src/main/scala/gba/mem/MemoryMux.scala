@@ -27,8 +27,11 @@ final class MemoryMux extends Module {
     region === "h8".U || region === "h9".U ||
       region === "hA".U || region === "hB".U ||
       region === "hC".U || region === "hD".U
+  val isWorkRam = region === "h2".U || region === "h3".U
   val isRead = io.req.enable && io.req.readNotWrite
   val romRead = isRead && isGamePakRom
+  val workRam = Module(new WorkRam)
+  workRam.io.req := io.req
 
   io.rom.enable := romRead
   io.rom.addr := io.req.addr(24, 0)
@@ -52,7 +55,7 @@ final class MemoryMux extends Module {
     )
   )
 
-  io.resp.readData := Mux(romRead, readData, 0.U)
-  io.resp.done := romRead && io.rom.done
-  io.resp.unread := io.req.enable && !romRead
+  io.resp.readData := Mux(isGamePakRom, readData, workRam.io.resp.readData)
+  io.resp.done := Mux(isGamePakRom, romRead && io.rom.done, Mux(isWorkRam, workRam.io.resp.done, false.B))
+  io.resp.unread := io.req.enable && !isGamePakRom && !isWorkRam
 }
