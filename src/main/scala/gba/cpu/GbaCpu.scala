@@ -138,6 +138,12 @@ final class GbaCpu extends Module {
   )
   val armBranch = !thumbReg && executeInstruction(27, 25) === "b101".U
   val armBranchExchange = !thumbReg && executeInstruction(27, 4) === "b000100101111111111110001".U
+  val armMrs =
+    !thumbReg &&
+      executeInstruction(27, 23) === "b00010".U &&
+      executeInstruction(21, 20) === 0.U &&
+      executeInstruction(19, 16) === "b1111".U &&
+      executeInstruction(11, 0) === 0.U
   val armMultiply =
     !thumbReg && executeInstruction(27, 22) === 0.U && executeInstruction(7, 4) === "b1001".U
   val armHalfwordTransfer =
@@ -203,9 +209,13 @@ final class GbaCpu extends Module {
       armMultiply,
       executeInstruction(11, 8),
       Mux(
-        armHalfwordTransfer && !executeInstruction(22),
-        executeInstruction(3, 0),
-        Mux(armSingleDataTransfer && executeInstruction(25), executeInstruction(3, 0), 0.U)
+        armMrs && executeInstruction(22),
+        17.U,
+        Mux(
+          armHalfwordTransfer && !executeInstruction(22),
+          executeInstruction(3, 0),
+          Mux(armSingleDataTransfer && executeInstruction(25), executeInstruction(3, 0), 0.U)
+        )
       )
     )
   )
@@ -417,6 +427,10 @@ final class GbaCpu extends Module {
             }.elsewhen(armBranchExchange) {
               pc := branchExchangeResult.target
               thumbReg := branchExchangeResult.thumb
+            }.elsewhen(armMrs) {
+              regs.io.writeEnable := true.B
+              regs.io.writeIndex := executeInstruction(15, 12)
+              regs.io.writeData := Mux(executeInstruction(22), regs.io.readDataC, status.asCpsr)
             }.elsewhen(armMultiply) {
               regs.io.writeEnable := true.B
               regs.io.writeIndex := executeInstruction(19, 16)

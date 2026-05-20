@@ -13,6 +13,7 @@
 /sim/verilator/obj_dir_cpu/
 /sim/verilator/obj_dir_cpu_arm_halfword/
 /sim/verilator/obj_dir_cpu_arm_multiply/
+/sim/verilator/obj_dir_cpu_arm_psr/
 /sim/verilator/obj_dir_cpu_arm_writeback/
 /sim/verilator/obj_dir_cpu_register_file/
 /sim/verilator/obj_dir_masked_ram/
