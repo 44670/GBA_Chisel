@@ -111,6 +111,32 @@ uint32_t rgb18ToRgb888(uint32_t rgb18) {
   return (uint32_t{r} << 16) | (uint32_t{g} << 8) | uint32_t{b};
 }
 
+uint32_t readLe32(const std::vector<uint8_t> &data, uint32_t addr) {
+  uint32_t value = 0;
+  for (int i = 0; i < 4; ++i) {
+    const uint32_t index = addr + static_cast<uint32_t>(i);
+    if (index < data.size()) {
+      value |= uint32_t{data[index]} << (8 * i);
+    }
+  }
+  return value;
+}
+
+void driveRomPort(VGbaTop &top, const std::vector<uint8_t> &rom) {
+  top.io_rom_readDone = 0;
+  top.io_rom_readData = 0;
+  top.io_rom_secondDword = 0;
+
+  if (!top.io_rom_readEna) {
+    return;
+  }
+
+  const uint32_t addr = static_cast<uint32_t>(top.io_rom_readAddr);
+  top.io_rom_readData = readLe32(rom, addr);
+  top.io_rom_secondDword = readLe32(rom, addr + 4);
+  top.io_rom_readDone = 1;
+}
+
 bool writePng(const std::string &path, const std::array<uint32_t, kWidth * kHeight> &fb) {
   FILE *fp = std::fopen(path.c_str(), "wb");
   if (!fp) return false;
@@ -236,6 +262,7 @@ int main(int argc, char **argv) {
   }
 
   for (uint64_t cycle = 0; cycle < cycleLimit && !context.gotFinish(); ++cycle) {
+    driveRomPort(top, rom);
     tick(top, &simTime);
 
     if (top.io_pixel_out_we) {
@@ -272,6 +299,8 @@ int main(int argc, char **argv) {
         << "  \"rom_bytes\": " << rom.size() << ",\n"
         << "  \"cycles_requested\": " << cycleLimit << ",\n"
         << "  \"pixels_observed\": " << (sawPixel ? "true" : "false") << ",\n"
+        << "  \"rom_read_enable\": " << (top.io_rom_readEna ? "true" : "false") << ",\n"
+        << "  \"rom_read_addr\": " << top.io_rom_readAddr << ",\n"
         << "  \"trace_pc\": " << top.io_trace_pc << ",\n"
         << "  \"trace_instr\": " << top.io_trace_instr << "\n"
         << "}\n";
