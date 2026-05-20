@@ -48,24 +48,61 @@ module GbaCpu(
   output [31:0] io_trace_mixed
 );
 
-  assign io_busReq_addr = 28'h0;
+  reg         state;
+  reg  [31:0] pc;
+  reg  [31:0] lastReadReg;
+  reg         traceValidReg;
+  reg  [31:0] tracePcReg;
+  reg  [31:0] traceInstrReg;
+  wire        _GEN = io_coreReset | ~io_gbaOn;
+  wire        _GEN_0 = state & io_busResp_done;
+  wire        _GEN_1 = _GEN | ~state;
+  always @(posedge clock) begin
+    if (reset) begin
+      state <= 1'h0;
+      pc <= 32'h0;
+      lastReadReg <= 32'h0;
+      traceValidReg <= 1'h0;
+      tracePcReg <= 32'h0;
+      traceInstrReg <= 32'h0;
+    end
+    else begin
+      state <= ~_GEN;
+      if (_GEN) begin
+        pc <= 32'h0;
+        lastReadReg <= 32'h0;
+      end
+      else if (state & _GEN_0) begin
+        pc <= pc + 32'h4;
+        lastReadReg <= io_busResp_readData;
+      end
+      traceValidReg <= ~_GEN_1 & state & io_busResp_done;
+      if (_GEN_1 | ~_GEN_0) begin
+      end
+      else begin
+        tracePcReg <= pc;
+        traceInstrReg <= io_busResp_readData;
+      end
+    end
+  end // always @(posedge)
+  assign io_busReq_addr = pc[27:0];
   assign io_busReq_writeData = 32'h0;
   assign io_busReq_readNotWrite = 1'h1;
-  assign io_busReq_enable = 1'h0;
+  assign io_busReq_enable = state & io_gbaOn & ~io_coreReset;
   assign io_busReq_access = 2'h2;
   assign io_busReq_byteEnable = 4'hF;
   assign io_busReq_reset = io_coreReset;
-  assign io_busLowBits = 2'h0;
-  assign io_done = 1'h0;
-  assign io_busIdle = 1'h1;
-  assign io_pcInBios = 1'h0;
-  assign io_lastRead = 32'h0;
+  assign io_busLowBits = pc[1:0];
+  assign io_done = io_busResp_done;
+  assign io_busIdle = ~state;
+  assign io_pcInBios = pc[27:14] == 14'h0;
+  assign io_lastRead = lastReadReg;
   assign io_jump = 1'h0;
   assign io_newCycles = 8'h0;
   assign io_newCyclesValid = 1'h0;
-  assign io_trace_valid = 1'h0;
-  assign io_trace_pc = 32'h0;
-  assign io_trace_instr = 32'h0;
+  assign io_trace_valid = traceValidReg;
+  assign io_trace_pc = tracePcReg;
+  assign io_trace_instr = traceInstrReg;
   assign io_trace_mixed = 32'hCC0;
 endmodule
 

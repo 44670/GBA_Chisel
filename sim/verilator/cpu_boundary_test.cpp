@@ -9,6 +9,15 @@ namespace {
 
 int failures = 0;
 
+void tick(VGbaCpu &top) {
+  top.clock = 0;
+  top.eval();
+  top.clock = 1;
+  top.eval();
+  top.clock = 0;
+  top.eval();
+}
+
 void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
   if (actual != expected) {
     std::cerr << name << ": expected 0x" << std::hex << expected
@@ -67,6 +76,20 @@ int main(int argc, char **argv) {
   top.io_coreReset = 1;
   top.eval();
   expectEq("bus reset follows core reset", top.io_busReq_reset, 1);
+  top.io_coreReset = 0;
+  tick(top);
+  expectEq("fetch request enabled", top.io_busReq_enable, 1);
+  expectEq("fetch request address", top.io_busReq_addr, 0);
+  expectEq("fetch pc in bios", top.io_pcInBios, 1);
+  top.io_busResp_readData = 0xe3a00000;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("fetch done follows response", top.io_done, 1);
+  expectEq("fetch trace valid", top.io_trace_valid, 1);
+  expectEq("fetch trace pc", top.io_trace_pc, 0);
+  expectEq("fetch trace instr", top.io_trace_instr, 0xe3a00000);
+  expectEq("fetch last read", top.io_lastRead, 0xe3a00000);
+  expectEq("next fetch address", top.io_busReq_addr, 4);
 
   if (failures != 0) {
     std::cerr << failures << " CPU boundary checks failed\n";

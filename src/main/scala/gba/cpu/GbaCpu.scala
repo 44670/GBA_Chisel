@@ -1,6 +1,9 @@
 package gba.cpu
 
 import chisel3._
+import chisel3.util.Enum
+import chisel3.util.is
+import chisel3.util.switch
 import gba.common._
 
 final class DmaCycleInputs extends Bundle {
@@ -56,27 +59,56 @@ final class GbaCpuIo extends Bundle {
 final class GbaCpu extends Module {
   val io = IO(new GbaCpuIo)
   val status = CpuStatus.reset
+  val sIdle :: sFetch :: Nil = Enum(2)
+  val state = RegInit(sIdle)
+  val pc = RegInit(0.U(32.W))
+  val lastReadReg = RegInit(0.U(32.W))
+  val traceValidReg = RegInit(false.B)
+  val tracePcReg = RegInit(0.U(32.W))
+  val traceInstrReg = RegInit(0.U(32.W))
 
-  io.busReq.addr := 0.U
+  traceValidReg := false.B
+  when(io.coreReset || !io.gbaOn) {
+    state := sIdle
+    pc := 0.U
+    lastReadReg := 0.U
+  }.otherwise {
+    switch(state) {
+      is(sIdle) {
+        state := sFetch
+      }
+      is(sFetch) {
+        when(io.busResp.done) {
+          lastReadReg := io.busResp.readData
+          traceValidReg := true.B
+          tracePcReg := pc
+          traceInstrReg := io.busResp.readData
+          pc := pc + 4.U
+        }
+      }
+    }
+  }
+
+  io.busReq.addr := pc(27, 0)
   io.busReq.writeData := 0.U
   io.busReq.readNotWrite := true.B
-  io.busReq.enable := false.B
+  io.busReq.enable := state === sFetch && io.gbaOn && !io.coreReset
   io.busReq.access := AccessSize.word
   io.busReq.byteEnable := "b1111".U
   io.busReq.reset := io.coreReset
 
-  io.busLowBits := 0.U
-  io.done := false.B
-  io.busIdle := true.B
-  io.pcInBios := false.B
-  io.lastRead := 0.U
+  io.busLowBits := pc(1, 0)
+  io.done := io.busResp.done
+  io.busIdle := state === sIdle
+  io.pcInBios := pc(27, 14) === 0.U
+  io.lastRead := lastReadReg
   io.jump := false.B
 
   io.newCycles := 0.U
   io.newCyclesValid := false.B
 
-  io.trace.valid := false.B
-  io.trace.pc := 0.U
-  io.trace.instr := 0.U
+  io.trace.valid := traceValidReg
+  io.trace.pc := tracePcReg
+  io.trace.instr := traceInstrReg
   io.trace.mixed := status.asDebugMixed
 }
