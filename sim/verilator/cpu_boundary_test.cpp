@@ -81,22 +81,29 @@ int main(int argc, char **argv) {
   expectEq("fetch request enabled", top.io_busReq_enable, 1);
   expectEq("fetch request address", top.io_busReq_addr, 0);
   expectEq("fetch pc in bios", top.io_pcInBios, 1);
-  top.io_busResp_readData = 0xe3a00000;
+  top.io_busResp_readData = 0xe3a00020;
   top.io_busResp_done = 1;
   tick(top);
   expectEq("fetch done follows response", top.io_done, 1);
   expectEq("fetch trace valid", top.io_trace_valid, 1);
   expectEq("fetch trace pc", top.io_trace_pc, 0);
-  expectEq("fetch trace instr", top.io_trace_instr, 0xe3a00000);
-  expectEq("fetch last read", top.io_lastRead, 0xe3a00000);
+  expectEq("fetch trace instr", top.io_trace_instr, 0xe3a00020);
+  expectEq("fetch last read", top.io_lastRead, 0xe3a00020);
   expectEq("next fetch address", top.io_busReq_addr, 4);
+  top.io_busResp_readData = 0xe280f000;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("data processing trace valid", top.io_trace_valid, 1);
+  expectEq("data processing trace pc", top.io_trace_pc, 4);
+  expectEq("data processing trace instr", top.io_trace_instr, 0xe280f000);
+  expectEq("data processing pc writeback", top.io_busReq_addr, 0x20);
   top.io_busResp_readData = 0xea000001;
   top.io_busResp_done = 1;
   tick(top);
   expectEq("branch trace valid", top.io_trace_valid, 1);
-  expectEq("branch trace pc", top.io_trace_pc, 4);
+  expectEq("branch trace pc", top.io_trace_pc, 0x20);
   expectEq("branch trace instr", top.io_trace_instr, 0xea000001);
-  expectEq("branch target address", top.io_busReq_addr, 16);
+  expectEq("branch target address", top.io_busReq_addr, 0x2c);
 
   if (failures != 0) {
     std::cerr << failures << " CPU boundary checks failed\n";

@@ -1,6 +1,7 @@
 package gba.cpu
 
 import chisel3._
+import chisel3.util.Cat
 import chisel3.util.Enum
 import chisel3.util.is
 import chisel3.util.switch
@@ -58,7 +59,21 @@ final class GbaCpuIo extends Bundle {
 
 final class GbaCpu extends Module {
   val io = IO(new GbaCpuIo)
-  val status = CpuStatus.reset
+  val negativeReg = RegInit(false.B)
+  val zeroReg = RegInit(false.B)
+  val carryReg = RegInit(false.B)
+  val overflowReg = RegInit(false.B)
+  val status = Wire(new CpuStatus)
+  status.halt := false.B
+  status.zero := zeroReg
+  status.carry := carryReg
+  status.negative := negativeReg
+  status.overflow := overflowReg
+  status.thumb := false.B
+  status.mode := CpuMode.supervisor
+  status.irqDisable := true.B
+  status.fiqDisable := true.B
+
   val sIdle :: sFetch :: Nil = Enum(2)
   val state = RegInit(sIdle)
   val pc = RegInit(0.U(32.W))
@@ -68,6 +83,7 @@ final class GbaCpu extends Module {
   val traceInstrReg = RegInit(0.U(32.W))
   val fetchedInstruction = io.busResp.readData
   val armBranch = fetchedInstruction(27, 25) === "b101".U
+  val armDataProcessing = fetchedInstruction(27, 26) === "b00".U && fetchedInstruction(7, 4) =/= "b1001".U
   val conditionPass = ArmCondition.shouldExecute(fetchedInstruction(31, 28), status)
   val branchResult = ArmBranch.execute(
     fetchedInstruction,
@@ -77,12 +93,36 @@ final class GbaCpu extends Module {
     0.U,
     false.B
   )
+  val regs = Module(new CpuRegisterFile)
+  regs.io.mode := status.mode
+  regs.io.cpsr := status.asCpsr
+  regs.io.readIndexA := fetchedInstruction(19, 16)
+  regs.io.readIndexB := fetchedInstruction(3, 0)
+  regs.io.readUserBank := false.B
+  regs.io.writeEnable := false.B
+  regs.io.writeIndex := 0.U
+  regs.io.writeData := 0.U
+  regs.io.writeUserBank := false.B
+
+  val rnValue = Mux(fetchedInstruction(19, 16) === 15.U, pc + 8.U, regs.io.readDataA)
+  val rmValue = Mux(fetchedInstruction(3, 0) === 15.U, pc + 8.U, regs.io.readDataB)
+  val dataProcessingResult = ArmDataProcessingExecute.execute(
+    fetchedInstruction,
+    rnValue,
+    rmValue,
+    0.U,
+    carryReg
+  )
 
   traceValidReg := false.B
   when(io.coreReset || !io.gbaOn) {
     state := sIdle
     pc := 0.U
     lastReadReg := 0.U
+    negativeReg := false.B
+    zeroReg := false.B
+    carryReg := false.B
+    overflowReg := false.B
   }.otherwise {
     switch(state) {
       is(sIdle) {
@@ -94,7 +134,28 @@ final class GbaCpu extends Module {
           traceValidReg := true.B
           tracePcReg := pc
           traceInstrReg := fetchedInstruction
-          pc := Mux(armBranch && conditionPass, branchResult.target, pc + 4.U)
+          pc := pc + 4.U
+          when(conditionPass) {
+            when(armBranch) {
+              pc := branchResult.target
+            }.elsewhen(armDataProcessing) {
+              when(dataProcessingResult.writeBack) {
+                when(dataProcessingResult.rd === 15.U) {
+                  pc := Cat(dataProcessingResult.value(31, 2), 0.U(2.W))
+                }.otherwise {
+                  regs.io.writeEnable := true.B
+                  regs.io.writeIndex := dataProcessingResult.rd
+                  regs.io.writeData := dataProcessingResult.value
+                }
+              }
+              when(dataProcessingResult.updateFlags) {
+                zeroReg := dataProcessingResult.zero
+                carryReg := dataProcessingResult.carry
+                negativeReg := dataProcessingResult.negative
+                overflowReg := dataProcessingResult.overflow
+              }
+            }
+          }
         }
       }
     }
