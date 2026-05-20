@@ -4,10 +4,15 @@ VERILOG := ../../generated/GbaTop.v
 RUNNER := runner.cpp
 BIN := gba-chisel-run
 
+MEM_TOP := MemoryMux
+MEM_OBJ_DIR := obj_dir_memorymux
+MEM_VERILOG := ../../generated/MemoryMux.v
+MEM_TEST := memorymux_test.cpp
+
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean
+.PHONY: all clean test-memorymux
 
 all: $(BIN)
 
@@ -18,5 +23,11 @@ $(BIN): $(VERILOG) $(RUNNER)
 	$(MAKE) -C $(OBJ_DIR) -f V$(TOP).mk
 	cp $(OBJ_DIR)/V$(TOP) $(BIN)
 
+test-memorymux: $(MEM_VERILOG) $(MEM_TEST)
+	verilator --cc $(MEM_VERILOG) --exe $(MEM_TEST) --top-module $(MEM_TOP) \
+		--Mdir $(MEM_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(MEM_OBJ_DIR) -f V$(MEM_TOP).mk
+	$(MEM_OBJ_DIR)/V$(MEM_TOP)
+
 clean:
-	rm -rf $(OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(BIN)

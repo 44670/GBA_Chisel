@@ -20,6 +20,7 @@ The generated RTL target is Verilog `.v`, produced by invoking
 
 ```sh
 verilator --lint-only generated/GbaTop.v
+make -C sim/verilator test-memorymux
 ```
 
 The current `GbaTop` is only a build-flow placeholder with a boundary shaped
