@@ -90,6 +90,9 @@ final class GbaCpu extends Module {
   val traceInstrReg = RegInit(0.U(32.W))
   val fetchedInstruction = io.busResp.readData
   val fetchedThumbInstruction = io.busResp.readData(15, 0)
+  val thumbImmediate = thumbReg && fetchedThumbInstruction(15, 13) === "b001".U
+  val thumbImmediateControl = ThumbImmediateDecode.decode(fetchedThumbInstruction)
+  val executeInstruction = Mux(thumbImmediate, thumbImmediateControl.armInstruction, fetchedInstruction)
   val thumbBranchControl = ThumbBranchDecode.decode(fetchedThumbInstruction)
   val thumbConditionalBranch =
     thumbReg && fetchedThumbInstruction(15, 12) === "b1101".U && fetchedThumbInstruction(11, 8) =/= "hF".U
@@ -105,13 +108,13 @@ final class GbaCpu extends Module {
     0.U,
     false.B
   )
-  val armBranch = !thumbReg && fetchedInstruction(27, 25) === "b101".U
-  val armBranchExchange = !thumbReg && fetchedInstruction(27, 4) === "b000100101111111111110001".U
-  val armDataProcessing = !thumbReg && fetchedInstruction(27, 26) === "b00".U && fetchedInstruction(7, 4) =/= "b1001".U
-  val armSingleDataTransfer = !thumbReg && fetchedInstruction(27, 26) === "b01".U
-  val conditionPass = ArmCondition.shouldExecute(fetchedInstruction(31, 28), status)
+  val armBranch = !thumbReg && executeInstruction(27, 25) === "b101".U
+  val armBranchExchange = !thumbReg && executeInstruction(27, 4) === "b000100101111111111110001".U
+  val armDataProcessing = !thumbReg && executeInstruction(27, 26) === "b00".U && executeInstruction(7, 4) =/= "b1001".U
+  val armSingleDataTransfer = !thumbReg && executeInstruction(27, 26) === "b01".U
+  val conditionPass = ArmCondition.shouldExecute(executeInstruction(31, 28), status)
   val branchResult = ArmBranch.execute(
-    fetchedInstruction,
+    executeInstruction,
     pc + 8.U,
     false.B,
     false.B,
@@ -121,19 +124,19 @@ final class GbaCpu extends Module {
   val regs = Module(new CpuRegisterFile)
   regs.io.mode := status.mode
   regs.io.cpsr := status.asCpsr
-  regs.io.readIndexA := fetchedInstruction(19, 16)
-  regs.io.readIndexB := Mux(armSingleDataTransfer, fetchedInstruction(15, 12), fetchedInstruction(3, 0))
+  regs.io.readIndexA := executeInstruction(19, 16)
+  regs.io.readIndexB := Mux(armSingleDataTransfer, executeInstruction(15, 12), executeInstruction(3, 0))
   regs.io.readUserBank := false.B
   regs.io.writeEnable := false.B
   regs.io.writeIndex := 0.U
   regs.io.writeData := 0.U
   regs.io.writeUserBank := false.B
 
-  val rnValue = Mux(fetchedInstruction(19, 16) === 15.U, pc + 8.U, regs.io.readDataA)
-  val rmValue = Mux(fetchedInstruction(3, 0) === 15.U, pc + 8.U, regs.io.readDataB)
-  val rdValue = Mux(fetchedInstruction(15, 12) === 15.U, pc + 8.U, regs.io.readDataB)
+  val rnValue = Mux(executeInstruction(19, 16) === 15.U, pc + Mux(thumbReg, 4.U, 8.U), regs.io.readDataA)
+  val rmValue = Mux(executeInstruction(3, 0) === 15.U, pc + Mux(thumbReg, 4.U, 8.U), regs.io.readDataB)
+  val rdValue = Mux(executeInstruction(15, 12) === 15.U, pc + Mux(thumbReg, 4.U, 8.U), regs.io.readDataB)
   val branchExchangeResult = ArmBranch.execute(
-    fetchedInstruction,
+    executeInstruction,
     pc + 8.U,
     false.B,
     true.B,
@@ -141,7 +144,7 @@ final class GbaCpu extends Module {
     true.B
   )
   val dataProcessingResult = ArmDataProcessingExecute.execute(
-    fetchedInstruction,
+    executeInstruction,
     rnValue,
     rmValue,
     0.U,
@@ -179,6 +182,18 @@ final class GbaCpu extends Module {
           when(thumbReg) {
             when(thumbBranch && thumbConditionPass) {
               pc := thumbBranchResult.target
+            }.elsewhen(thumbImmediate) {
+              when(dataProcessingResult.writeBack) {
+                regs.io.writeEnable := true.B
+                regs.io.writeIndex := dataProcessingResult.rd
+                regs.io.writeData := dataProcessingResult.value
+              }
+              when(dataProcessingResult.updateFlags) {
+                zeroReg := dataProcessingResult.zero
+                carryReg := dataProcessingResult.carry
+                negativeReg := dataProcessingResult.negative
+                overflowReg := dataProcessingResult.overflow
+              }
             }
           }.elsewhen(conditionPass) {
             when(armBranch) {
