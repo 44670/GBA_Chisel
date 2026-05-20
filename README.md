@@ -65,3 +65,6 @@ gba-chisel-run \
   --state out/goodboy.json \
   --trace out/goodboy_trace.csv
 ```
+
+`--bios` is optional for the current runner, but real boot behavior requires a
+16 KiB GBA BIOS image loaded through the generated core's BIOS write port.

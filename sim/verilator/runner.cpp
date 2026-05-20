@@ -20,6 +20,7 @@ constexpr uint64_t kCyclesPerFrame = 280896;
 
 struct Options {
   std::string rom;
+  std::string bios;
   std::string screenshot;
   std::string state;
   std::string trace;
@@ -31,7 +32,7 @@ void usage(const char *argv0) {
   std::cerr << "usage: " << argv0
             << " --rom samples/goodBoyAdv.gba --frames 180"
             << " --screenshot out/goodboy.png --state out/goodboy.json"
-            << " [--trace out/goodboy_trace.csv] [--cycles N]\n";
+            << " [--bios gba_bios.bin] [--trace out/goodboy_trace.csv] [--cycles N]\n";
 }
 
 bool parseUint64(const std::string &text, uint64_t *out) {
@@ -58,6 +59,8 @@ bool parseArgs(int argc, char **argv, Options *opts) {
 
     if (arg == "--rom") {
       if (!needValue(&opts->rom)) return false;
+    } else if (arg == "--bios") {
+      if (!needValue(&opts->bios)) return false;
     } else if (arg == "--screenshot") {
       if (!needValue(&opts->screenshot)) return false;
     } else if (arg == "--state") {
@@ -222,6 +225,20 @@ void tick(VGbaTop &top, uint64_t *time) {
   ++*time;
 }
 
+void loadBios(VGbaTop &top, const std::vector<uint8_t> &bios, uint64_t *time) {
+  const size_t words = (bios.size() + 3) / 4;
+  for (size_t i = 0; i < words && i < 4096; ++i) {
+    top.io_biosWrite_addr = static_cast<uint16_t>(i);
+    top.io_biosWrite_data = readLe32(bios, static_cast<uint32_t>(i * 4));
+    top.io_biosWrite_write = 1;
+    tick(top, time);
+  }
+  top.io_biosWrite_write = 0;
+  top.io_biosWrite_addr = 0;
+  top.io_biosWrite_data = 0;
+  tick(top, time);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -239,6 +256,20 @@ int main(int argc, char **argv) {
     return 1;
   }
 
+  std::vector<uint8_t> bios;
+  if (!opts.bios.empty()) {
+    try {
+      bios = loadFile(opts.bios);
+    } catch (const std::exception &e) {
+      std::cerr << e.what() << "\n";
+      return 1;
+    }
+    if (bios.size() > 16 * 1024) {
+      std::cerr << "BIOS is larger than 16 KiB: " << opts.bios << "\n";
+      return 1;
+    }
+  }
+
   const uint64_t cycleLimit =
       opts.cycles != 0 ? opts.cycles : opts.frames * kCyclesPerFrame;
 
@@ -251,6 +282,9 @@ int main(int argc, char **argv) {
   uint64_t simTime = 0;
 
   for (int i = 0; i < 8; ++i) tick(top, &simTime);
+  if (!bios.empty()) {
+    loadBios(top, bios, &simTime);
+  }
   top.reset = 0;
   top.io_resetN = 1;
   top.io_gbaOn = 1;
@@ -296,7 +330,9 @@ int main(int argc, char **argv) {
   }
   state << "{\n"
         << "  \"rom\": \"" << opts.rom << "\",\n"
+        << "  \"bios\": \"" << opts.bios << "\",\n"
         << "  \"rom_bytes\": " << rom.size() << ",\n"
+        << "  \"bios_bytes\": " << bios.size() << ",\n"
         << "  \"cycles_requested\": " << cycleLimit << ",\n"
         << "  \"pixels_observed\": " << (sawPixel ? "true" : "false") << ",\n"
         << "  \"rom_read_enable\": " << (top.io_rom_readEna ? "true" : "false") << ",\n"

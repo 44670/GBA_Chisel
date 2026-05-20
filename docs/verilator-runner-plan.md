@@ -23,6 +23,8 @@ Initial output contracts:
   been observed. The runner must not create placeholder screenshots.
 - `--state` writes a JSON CPU state snapshot.
 - `--trace` optionally writes a CSV CPU trace.
+- `--bios` optionally loads a 16 KiB BIOS image through the generated top-level
+  BIOS write port before reset is released.
 - Run limits must be deterministic by frame count, cycle count, or time limit.
 
 Current skeleton validation:
