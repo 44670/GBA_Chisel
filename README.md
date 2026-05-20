@@ -31,6 +31,7 @@ make -C sim/verilator test-cpu-boundary
 make -C sim/verilator test-cpu-register-file
 make -C sim/verilator test-masked-ram
 make -C sim/verilator test-memorymux
+make -C sim/verilator test-workram
 make -C sim/verilator test-thumb-alu-decode
 make -C sim/verilator test-thumb-branch-decode
 make -C sim/verilator test-thumb-format0-decode

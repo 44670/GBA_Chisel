@@ -14,6 +14,11 @@ MASKED_RAM_OBJ_DIR := obj_dir_masked_ram
 MASKED_RAM_VERILOG := ../../generated/MaskedRamCheck.v
 MASKED_RAM_TEST := masked_ram_test.cpp
 
+WORKRAM_TOP := WorkRamCheck
+WORKRAM_OBJ_DIR := obj_dir_workram
+WORKRAM_VERILOG := ../../generated/WorkRamCheck.v
+WORKRAM_TEST := workram_test.cpp
+
 CPU_TOP := GbaCpu
 CPU_OBJ_DIR := obj_dir_cpu
 CPU_VERILOG := ../../generated/GbaCpu.v
@@ -82,7 +87,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-cpu-boundary test-cpu-register-file test-masked-ram test-memorymux test-thumb-alu-decode test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-cpu-boundary test-cpu-register-file test-masked-ram test-memorymux test-thumb-alu-decode test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-workram
 
 all: $(BIN)
 
@@ -104,6 +109,12 @@ test-masked-ram: $(MASKED_RAM_VERILOG) $(MASKED_RAM_TEST)
 		--Mdir $(MASKED_RAM_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(MASKED_RAM_OBJ_DIR) -f V$(MASKED_RAM_TOP).mk
 	$(MASKED_RAM_OBJ_DIR)/V$(MASKED_RAM_TOP)
+
+test-workram: $(WORKRAM_VERILOG) $(WORKRAM_TEST)
+	verilator --cc $(WORKRAM_VERILOG) --exe $(WORKRAM_TEST) --top-module $(WORKRAM_TOP) \
+		--Mdir $(WORKRAM_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(WORKRAM_OBJ_DIR) -f V$(WORKRAM_TOP).mk
+	$(WORKRAM_OBJ_DIR)/V$(WORKRAM_TOP)
 
 test-cpu-boundary: $(CPU_VERILOG) $(CPU_TEST)
 	verilator --cc $(CPU_VERILOG) --exe $(CPU_TEST) --top-module $(CPU_TOP) \
@@ -184,4 +195,4 @@ test-arm-shifter: $(SHIFTER_VERILOG) $(SHIFTER_TEST)
 	$(SHIFTER_OBJ_DIR)/V$(SHIFTER_TOP)
 
 clean:
-	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(WORKRAM_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
