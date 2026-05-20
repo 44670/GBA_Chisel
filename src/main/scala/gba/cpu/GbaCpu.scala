@@ -123,6 +123,7 @@ final class GbaCpu extends Module {
   val thumbSpRelativeTransfer = thumbReg && fetchedThumbInstruction(15, 12) === "b1001".U
   val thumbLoadAddress = thumbReg && fetchedThumbInstruction(15, 12) === "b1010".U
   val thumbAdjustSp = thumbReg && fetchedThumbInstruction(15, 8) === "b10110000".U
+  val thumbMultipleTransfer = thumbReg && fetchedThumbInstruction(15, 12) === "b1100".U
   val thumbFormat0Control = ThumbFormat0Decode.decode(fetchedThumbInstruction)
   val thumbImmediateControl = ThumbImmediateDecode.decode(fetchedThumbInstruction)
   val thumbAluControl = ThumbAluDecode.decode(fetchedThumbInstruction)
@@ -197,8 +198,8 @@ final class GbaCpu extends Module {
     thumbHighRegister,
     Cat(fetchedThumbInstruction(7), fetchedThumbInstruction(2, 0)),
     Mux(
-      thumbSpRelativeTransfer || thumbAdjustSp || (thumbLoadAddress && fetchedThumbInstruction(11)),
-      13.U,
+      thumbSpRelativeTransfer || thumbAdjustSp || thumbMultipleTransfer || (thumbLoadAddress && fetchedThumbInstruction(11)),
+      Mux(thumbMultipleTransfer, Cat(0.U(1.W), fetchedThumbInstruction(10, 8)), 13.U),
       Mux(
         armMultiply,
         executeInstruction(15, 12),
@@ -457,6 +458,18 @@ final class GbaCpu extends Module {
               regs.io.writeEnable := true.B
               regs.io.writeIndex := 13.U
               regs.io.writeData := Mux(fetchedThumbInstruction(7), regs.io.readDataA - offset, regs.io.readDataA + offset)
+            }.elsewhen(thumbMultipleTransfer) {
+              val regList = Cat(0.U(8.W), fetchedThumbInstruction(7, 0))
+              val regCount = PopCount(regList)
+              val byteCount = Cat(regCount, 0.U(2.W))
+              blockAddrReg := regs.io.readDataA(27, 0)
+              blockEndAddrReg := regs.io.readDataA + byteCount
+              blockRegListReg := regList
+              blockRegIndexReg := PriorityEncoder(regList)
+              blockLoadReg := fetchedThumbInstruction(11)
+              blockWritebackReg := true.B
+              blockBaseIndexReg := fetchedThumbInstruction(10, 8)
+              state := sBlock
             }.elsewhen(thumbDataProcessing) {
               when(dataProcessingResult.writeBack) {
                 regs.io.writeEnable := true.B
@@ -666,12 +679,18 @@ final class GbaCpu extends Module {
           val nextList = blockRegListReg & ~currentMask
           when(nextList === 0.U) {
             when(blockWritebackReg && blockBaseIndexReg =/= 15.U) {
-              regs.io.writeEnable := true.B
-              regs.io.writeIndex := blockBaseIndexReg
-              regs.io.writeData := blockEndAddrReg
+              when(blockLoadReg) {
+                memWritebackIndexReg := blockBaseIndexReg
+                memWritebackDataReg := blockEndAddrReg
+                memWritebackReg := true.B
+              }.otherwise {
+                regs.io.writeEnable := true.B
+                regs.io.writeIndex := blockBaseIndexReg
+                regs.io.writeData := blockEndAddrReg
+              }
             }
             blockRegListReg := 0.U
-            state := sFetch
+            state := Mux(blockLoadReg && blockWritebackReg && blockBaseIndexReg =/= 15.U, sWriteback, sFetch)
           }.otherwise {
             blockRegListReg := nextList
             blockRegIndexReg := PriorityEncoder(nextList)
