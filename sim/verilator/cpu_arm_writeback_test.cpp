@@ -144,6 +144,33 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("shifted register-offset loaded storeback address", top.io_busReq_addr, 0x88);
   expectEq("shifted register-offset loaded storeback value", top.io_busReq_writeData, 0xab);
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("shifted register-offset loaded storeback next fetch", top.io_busReq_addr, 32);
+
+  top.io_busResp_readData = 0xe4913004;
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("load post-index request address", top.io_busReq_addr, 0x88);
+  expectEq("load post-index request direction", top.io_busReq_readNotWrite, 1);
+
+  top.io_busResp_readData = 0x000000cd;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("load post-index writeback bubble enable", top.io_busReq_enable, 0);
+  top.io_busResp_done = 0;
+  tick(top);
+  expectEq("load post-index next fetch", top.io_busReq_addr, 36);
+
+  top.io_busResp_readData = 0xe5810000;
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("load post-index updated base store address", top.io_busReq_addr, 0x8c);
+  expectEq("load post-index updated base store value", top.io_busReq_writeData, 0x20);
 
   if (failures != 0) {
     std::cerr << failures << " ARM writeback checks failed\n";

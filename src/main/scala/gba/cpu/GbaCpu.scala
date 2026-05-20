@@ -76,7 +76,7 @@ final class GbaCpu extends Module {
   status.irqDisable := true.B
   status.fiqDisable := true.B
 
-  val sIdle :: sFetch :: sMem :: Nil = Enum(3)
+  val sIdle :: sFetch :: sMem :: sWriteback :: Nil = Enum(4)
   val state = RegInit(sIdle)
   val pc = RegInit(0.U(32.W))
   val memAddrReg = RegInit(0.U(28.W))
@@ -417,7 +417,7 @@ final class GbaCpu extends Module {
               val offsetAddress = Mux(fetchedInstruction(23), rnValue + offset, rnValue - offset)
               val preIndexed = fetchedInstruction(24)
               val transferAddress = Mux(preIndexed, offsetAddress, rnValue)
-              val writeback = (!preIndexed || fetchedInstruction(21)) && !fetchedInstruction(20)
+              val writeback = !preIndexed || fetchedInstruction(21)
               memAddrReg := transferAddress(27, 0)
               memWriteDataReg := rdValue
               memWriteReg := !fetchedInstruction(20)
@@ -458,9 +458,22 @@ final class GbaCpu extends Module {
             regs.io.writeIndex := memWritebackIndexReg
             regs.io.writeData := memWritebackDataReg
           }
-          memWritebackReg := false.B
-          state := sFetch
+          when(memLoadReg && memWritebackReg && memWritebackIndexReg =/= 15.U) {
+            state := sWriteback
+          }.otherwise {
+            memWritebackReg := false.B
+            state := sFetch
+          }
         }
+      }
+      is(sWriteback) {
+        when(memWritebackIndexReg =/= 15.U) {
+          regs.io.writeEnable := true.B
+          regs.io.writeIndex := memWritebackIndexReg
+          regs.io.writeData := memWritebackDataReg
+        }
+        memWritebackReg := false.B
+        state := sFetch
       }
     }
   }
