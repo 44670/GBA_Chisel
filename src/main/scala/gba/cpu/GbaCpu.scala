@@ -89,6 +89,22 @@ final class GbaCpu extends Module {
   val tracePcReg = RegInit(0.U(32.W))
   val traceInstrReg = RegInit(0.U(32.W))
   val fetchedInstruction = io.busResp.readData
+  val fetchedThumbInstruction = io.busResp.readData(15, 0)
+  val thumbBranchControl = ThumbBranchDecode.decode(fetchedThumbInstruction)
+  val thumbConditionalBranch =
+    thumbReg && fetchedThumbInstruction(15, 12) === "b1101".U && fetchedThumbInstruction(11, 8) =/= "hF".U
+  val thumbUnconditionalBranch =
+    thumbReg && fetchedThumbInstruction(15, 13) === "b111".U && !fetchedThumbInstruction(12)
+  val thumbBranch = thumbConditionalBranch || thumbUnconditionalBranch
+  val thumbConditionPass = ArmCondition.shouldExecute(thumbBranchControl.condition, status)
+  val thumbBranchResult = ArmBranch.execute(
+    thumbBranchControl.armInstruction,
+    pc + 4.U,
+    true.B,
+    false.B,
+    0.U,
+    false.B
+  )
   val armBranch = !thumbReg && fetchedInstruction(27, 25) === "b101".U
   val armBranchExchange = !thumbReg && fetchedInstruction(27, 4) === "b000100101111111111110001".U
   val armDataProcessing = !thumbReg && fetchedInstruction(27, 26) === "b00".U && fetchedInstruction(7, 4) =/= "b1001".U
@@ -160,7 +176,11 @@ final class GbaCpu extends Module {
           tracePcReg := pc
           traceInstrReg := Mux(thumbReg, io.busResp.readData(15, 0), fetchedInstruction)
           pc := pc + Mux(thumbReg, 2.U, 4.U)
-          when(conditionPass) {
+          when(thumbReg) {
+            when(thumbBranch && thumbConditionPass) {
+              pc := thumbBranchResult.target
+            }
+          }.elsewhen(conditionPass) {
             when(armBranch) {
               pc := branchResult.target
             }.elsewhen(armBranchExchange) {
