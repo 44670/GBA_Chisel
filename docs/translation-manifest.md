@@ -69,7 +69,7 @@ Status values:
 
 | Reference file | Role | Planned Chisel module(s) | Status | Validation | Notes |
 |---|---|---|---|---|---|
-| `rtl/gba_bios.vhd` | BIOS ROM storage/access | `gba.mem.Bios` | `planned` | Not started | Required boot/runtime behavior. |
+| `rtl/gba_bios.vhd` | BIOS ROM storage/access | `gba.mem.Bios` | `planned` | `sbt 'runMain gba.Elaborate'`; `make -C sim/verilator test-bios` | Initial loadable BIOS storage and processor read path exist with byte/halfword/word rotation. Integration into `MemoryMux` and PC-in-BIOS open-bus behavior remain untranslated. |
 | `rtl/gba_joypad.vhd` | Key input and keypad IRQ behavior | `gba.io.Joypad` | `planned` | Not started | Required GBA hardware. |
 | `rtl/reggba_keypad.vhd` | Keypad IO register definitions/access | `gba.reg.KeypadRegs` | `planned` | Not started | Required GBA IO registers. |
 | `rtl/gba_serial.vhd` | Serial/SIO register behavior | `gba.io.Serial` | `planned` | Not started | Required IO behavior even if link transport is not implemented initially. |

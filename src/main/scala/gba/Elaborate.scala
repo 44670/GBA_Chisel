@@ -20,6 +20,7 @@ import gba.cpu.ThumbAluDecodeCheck
 import gba.cpu.ThumbBranchDecodeCheck
 import gba.cpu.ThumbFormat0DecodeCheck
 import gba.cpu.ThumbImmediateDecodeCheck
+import gba.mem.BiosCheck
 import scala.sys.process.Process
 
 object Elaborate extends App {
@@ -36,6 +37,8 @@ object Elaborate extends App {
   val maskedRamVerilogPath = generatedDir.resolve("MaskedRamCheck.v")
   val workRamFirrtlPath = intermediateDir.resolve("WorkRamCheck.fir")
   val workRamVerilogPath = generatedDir.resolve("WorkRamCheck.v")
+  val biosFirrtlPath = intermediateDir.resolve("BiosCheck.fir")
+  val biosVerilogPath = generatedDir.resolve("BiosCheck.v")
   val cpuFirrtlPath = intermediateDir.resolve("GbaCpu.fir")
   val cpuVerilogPath = generatedDir.resolve("GbaCpu.v")
   val cpuRegisterFileFirrtlPath = intermediateDir.resolve("CpuRegisterFileCheck.fir")
@@ -68,6 +71,7 @@ object Elaborate extends App {
   Files.writeString(memoryFirrtlPath, ChiselStage.emitCHIRRTL(new MemoryMux), StandardCharsets.UTF_8)
   Files.writeString(maskedRamFirrtlPath, ChiselStage.emitCHIRRTL(new MaskedRamCheck), StandardCharsets.UTF_8)
   Files.writeString(workRamFirrtlPath, ChiselStage.emitCHIRRTL(new WorkRamCheck), StandardCharsets.UTF_8)
+  Files.writeString(biosFirrtlPath, ChiselStage.emitCHIRRTL(new BiosCheck), StandardCharsets.UTF_8)
   Files.writeString(cpuFirrtlPath, ChiselStage.emitCHIRRTL(new GbaCpu), StandardCharsets.UTF_8)
   Files.writeString(cpuRegisterFileFirrtlPath, ChiselStage.emitCHIRRTL(new CpuRegisterFileCheck), StandardCharsets.UTF_8)
   Files.writeString(thumbAluDecodeFirrtlPath, ChiselStage.emitCHIRRTL(new ThumbAluDecodeCheck), StandardCharsets.UTF_8)
@@ -121,6 +125,7 @@ object Elaborate extends App {
   runFirtool(memoryFirrtlPath, memoryVerilogPath)
   runFirtool(maskedRamFirrtlPath, maskedRamVerilogPath)
   runFirtool(workRamFirrtlPath, workRamVerilogPath)
+  runFirtool(biosFirrtlPath, biosVerilogPath)
   runFirtool(cpuFirrtlPath, cpuVerilogPath)
   runFirtool(cpuRegisterFileFirrtlPath, cpuRegisterFileVerilogPath)
   runFirtool(thumbAluDecodeFirrtlPath, thumbAluDecodeVerilogPath)

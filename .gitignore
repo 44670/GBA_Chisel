@@ -9,6 +9,7 @@
 /sim/verilator/obj_dir_arm_data_processing_execute/
 /sim/verilator/obj_dir_arm_immediate/
 /sim/verilator/obj_dir_arm_shifter/
+/sim/verilator/obj_dir_bios/
 /sim/verilator/obj_dir_cpu/
 /sim/verilator/obj_dir_cpu_register_file/
 /sim/verilator/obj_dir_masked_ram/

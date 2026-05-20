@@ -36,6 +36,7 @@ make -C sim/verilator test-arm-data-processing-decode
 make -C sim/verilator test-arm-data-processing-execute
 make -C sim/verilator test-arm-immediate
 make -C sim/verilator test-arm-shifter
+make -C sim/verilator test-bios
 make -C sim/verilator test-cpu-boundary
 make -C sim/verilator test-cpu-register-file
 make -C sim/verilator test-masked-ram
