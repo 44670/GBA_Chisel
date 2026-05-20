@@ -93,6 +93,7 @@ final class GbaCpu extends Module {
   val thumbFormat0 = thumbReg && fetchedThumbInstruction(15, 13) === "b000".U
   val thumbImmediate = thumbReg && fetchedThumbInstruction(15, 13) === "b001".U
   val thumbAlu = thumbReg && fetchedThumbInstruction(15, 10) === "b010000".U
+  val thumbLoadStoreImmediate = thumbReg && fetchedThumbInstruction(15, 13) === "b011".U
   val thumbFormat0Control = ThumbFormat0Decode.decode(fetchedThumbInstruction)
   val thumbImmediateControl = ThumbImmediateDecode.decode(fetchedThumbInstruction)
   val thumbAluControl = ThumbAluDecode.decode(fetchedThumbInstruction)
@@ -134,8 +135,12 @@ final class GbaCpu extends Module {
   val regs = Module(new CpuRegisterFile)
   regs.io.mode := status.mode
   regs.io.cpsr := status.asCpsr
-  regs.io.readIndexA := executeInstruction(19, 16)
-  regs.io.readIndexB := Mux(armSingleDataTransfer, executeInstruction(15, 12), executeInstruction(3, 0))
+  regs.io.readIndexA := Mux(thumbLoadStoreImmediate, Cat(0.U(1.W), fetchedThumbInstruction(5, 3)), executeInstruction(19, 16))
+  regs.io.readIndexB := Mux(
+    thumbLoadStoreImmediate,
+    Cat(0.U(1.W), fetchedThumbInstruction(2, 0)),
+    Mux(armSingleDataTransfer, executeInstruction(15, 12), executeInstruction(3, 0))
+  )
   regs.io.readUserBank := false.B
   regs.io.writeEnable := false.B
   regs.io.writeIndex := 0.U
@@ -204,6 +209,19 @@ final class GbaCpu extends Module {
                 negativeReg := dataProcessingResult.negative
                 overflowReg := dataProcessingResult.overflow
               }
+            }.elsewhen(thumbLoadStoreImmediate) {
+              val byteAccess = fetchedThumbInstruction(12)
+              val load = fetchedThumbInstruction(11)
+              val offset5 = fetchedThumbInstruction(10, 6)
+              val offset = Mux(byteAccess, offset5, Cat(offset5, 0.U(2.W)))
+              val transferAddress = regs.io.readDataA + offset
+              memAddrReg := transferAddress(27, 0)
+              memWriteDataReg := regs.io.readDataB
+              memWriteReg := !load
+              memLoadReg := load
+              memLoadRdReg := fetchedThumbInstruction(2, 0)
+              memAccessReg := Mux(byteAccess, AccessSize.byte, AccessSize.word)
+              state := sMem
             }
           }.elsewhen(conditionPass) {
             when(armBranch) {
