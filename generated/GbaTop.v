@@ -2,37 +2,91 @@
 module GbaTop(
   input         clock,
                 reset,
-                io_reset_n,
+                io_resetN,
+                io_gbaOn,
+                io_cartFlash1m,
+  input  [24:0] io_cartMaxAddr,
+  output        io_rom_readEna,
+  input         io_rom_readDone,
+  output [24:0] io_rom_readAddr,
+  input  [31:0] io_rom_readData,
+                io_rom_secondDword,
+  output [31:0] io_externalMem_readData,
+  input  [31:0] io_externalMem_writeData,
+  output [25:0] io_externalMem_addr,
+  output        io_externalMem_readNotWrite,
+                io_externalMem_enable,
+  input         io_externalMem_done,
+  input  [11:0] io_biosWrite_addr,
+  input  [31:0] io_biosWrite_data,
+  input         io_biosWrite_write,
+  output        io_saveEeprom,
+                io_saveSram,
+                io_saveFlash,
   input  [9:0]  io_keypad,
-  output [27:0] io_cart_addr,
-  output        io_cart_rd,
-                io_cart_wr,
-  output [15:0] io_cart_wr_data,
-  input  [15:0] io_cart_rd_data,
-  input         io_cart_wait,
+  input  [7:0]  io_analogTiltX,
+                io_analogTiltY,
+  output        io_rumble,
+  input         io_cartGpioEnable,
+  input  [2:0]  io_solarIn,
+  input         io_tiltEnable,
+                io_rtc_timestampNew,
+  input  [31:0] io_rtc_timestampIn,
+                io_rtc_timestampSaved,
+  input  [41:0] io_rtc_savedTimeIn,
+  input         io_rtc_saveLoaded,
+  output [31:0] io_rtc_timestampOut,
+  output [41:0] io_rtc_savedTimeOut,
+  output        io_rtc_inUse,
+  input  [27:0] io_debugBus_addr,
+  input         io_debugBus_readNotWrite,
+  input  [1:0]  io_debugBus_access,
+  input  [31:0] io_debugBus_writeData,
+  output [31:0] io_debugBus_readData,
+  input         io_debugBus_written,
   output [7:0]  io_pixel_out_x,
                 io_pixel_out_y,
-  output [14:0] io_pixel_out_data,
+  output [15:0] io_pixel_out_addr,
+  output [17:0] io_pixel_out_data,
   output        io_pixel_out_we,
   output [15:0] io_audio_left,
                 io_audio_right,
+  output [31:0] io_debug_irq,
+                io_debug_dma,
+                io_debug_mem,
   output        io_trace_valid,
   output [31:0] io_trace_pc,
-                io_trace_instr
+                io_trace_instr,
+                io_trace_mixed
 );
 
-  assign io_cart_addr = 28'h0;
-  assign io_cart_rd = 1'h0;
-  assign io_cart_wr = 1'h0;
-  assign io_cart_wr_data = 16'h0;
+  assign io_rom_readEna = 1'h0;
+  assign io_rom_readAddr = 25'h0;
+  assign io_externalMem_readData = 32'h0;
+  assign io_externalMem_addr = 26'h0;
+  assign io_externalMem_readNotWrite = 1'h1;
+  assign io_externalMem_enable = 1'h0;
+  assign io_saveEeprom = 1'h0;
+  assign io_saveSram = 1'h0;
+  assign io_saveFlash = 1'h0;
+  assign io_rumble = 1'h0;
+  assign io_rtc_timestampOut = 32'h0;
+  assign io_rtc_savedTimeOut = 42'h0;
+  assign io_rtc_inUse = 1'h0;
+  assign io_debugBus_readData = 32'h0;
   assign io_pixel_out_x = 8'h0;
   assign io_pixel_out_y = 8'h0;
-  assign io_pixel_out_data = 15'h0;
+  assign io_pixel_out_addr = 16'h0;
+  assign io_pixel_out_data = 18'h0;
   assign io_pixel_out_we = 1'h0;
   assign io_audio_left = 16'h0;
   assign io_audio_right = 16'h0;
+  assign io_debug_irq = 32'h0;
+  assign io_debug_dma = 32'h0;
+  assign io_debug_mem = 32'h0;
   assign io_trace_valid = 1'h0;
   assign io_trace_pc = 32'h0;
   assign io_trace_instr = 32'h0;
+  assign io_trace_mixed = 32'h0;
 endmodule
 

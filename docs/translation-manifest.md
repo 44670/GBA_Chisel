@@ -20,7 +20,7 @@ Status values:
 
 | Reference file | Role | Planned Chisel module(s) | Status | Validation | Notes |
 |---|---|---|---|---|---|
-| `rtl/gba_top.vhd` | Main GBA core integration boundary | `gba.GbaTop` | `generated` | `sbt 'runMain gba.Elaborate'`; `verilator --lint-only generated/GbaTop.v` | Current Chisel module is only a build-flow placeholder. Must be aligned to reference ports and stripped of excluded platform features. |
+| `rtl/gba_top.vhd` | Main GBA core integration boundary | `gba.GbaTop` | `generated` | `sbt 'runMain gba.Elaborate'`; `verilator --lint-only generated/GbaTop.v` | Current Chisel module is only a build-flow placeholder. Boundary is tracked in `docs/top-boundary.md`; internal behavior is not translated yet. |
 | `rtl/proc_bus_gba.vhd` | Internal processor bus package and proc-register helper using VHDL records/inout tri-state style | `gba.bus.ProcBus`, `gba.reg.ProcReg` | `planned` | Not started | Translate as explicit Chisel Bundles, muxes, and bus response logic. |
 | `rtl/gba_memorymux.vhd` | Main memory map, timing, cartridge/save-memory access, BIOS/WRAM/VRAM/OAM/palette routing | `gba.mem.MemoryMux` | `planned` | Not started | Required for ROM execution and GoodBoy. Savestate hooks excluded; real save-memory behavior remains in scope. |
 | `rtl/cache.vhd` | Cartridge/prefetch cache used by memory path | `gba.mem.Cache` | `planned` | Not started | Required if reference memory timing/cache behavior depends on it. |

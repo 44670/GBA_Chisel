@@ -32,6 +32,8 @@ The reference translation manifest is tracked in
 entries to planned Chisel modules and records excluded non-GBA features such as
 cheats, savestates, and rewind.
 
+The current top-level boundary is documented in `docs/top-boundary.md`.
+
 ## Future Runner Output
 
 The future Verilator CLI runner should write PNG screenshots directly:
