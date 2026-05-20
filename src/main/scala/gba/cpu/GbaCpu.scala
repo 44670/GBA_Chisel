@@ -93,6 +93,8 @@ final class GbaCpu extends Module {
   val thumbFormat0 = thumbReg && fetchedThumbInstruction(15, 13) === "b000".U
   val thumbImmediate = thumbReg && fetchedThumbInstruction(15, 13) === "b001".U
   val thumbAlu = thumbReg && fetchedThumbInstruction(15, 10) === "b010000".U
+  val thumbHighRegister = thumbReg && fetchedThumbInstruction(15, 10) === "b010001".U
+  val thumbHighRegisterBx = thumbHighRegister && fetchedThumbInstruction(9, 8) === "b11".U
   val thumbLoadStoreImmediate = thumbReg && fetchedThumbInstruction(15, 13) === "b011".U
   val thumbFormat0Control = ThumbFormat0Decode.decode(fetchedThumbInstruction)
   val thumbImmediateControl = ThumbImmediateDecode.decode(fetchedThumbInstruction)
@@ -135,11 +137,19 @@ final class GbaCpu extends Module {
   val regs = Module(new CpuRegisterFile)
   regs.io.mode := status.mode
   regs.io.cpsr := status.asCpsr
-  regs.io.readIndexA := Mux(thumbLoadStoreImmediate, Cat(0.U(1.W), fetchedThumbInstruction(5, 3)), executeInstruction(19, 16))
+  regs.io.readIndexA := Mux(
+    thumbHighRegister,
+    Cat(fetchedThumbInstruction(7), fetchedThumbInstruction(2, 0)),
+    Mux(thumbLoadStoreImmediate, Cat(0.U(1.W), fetchedThumbInstruction(5, 3)), executeInstruction(19, 16))
+  )
   regs.io.readIndexB := Mux(
+    thumbHighRegister,
+    Cat(fetchedThumbInstruction(6), fetchedThumbInstruction(5, 3)),
+    Mux(
     thumbLoadStoreImmediate,
     Cat(0.U(1.W), fetchedThumbInstruction(2, 0)),
     Mux(armSingleDataTransfer, executeInstruction(15, 12), executeInstruction(3, 0))
+    )
   )
   regs.io.readUserBank := false.B
   regs.io.writeEnable := false.B
@@ -156,6 +166,14 @@ final class GbaCpu extends Module {
     false.B,
     true.B,
     rmValue,
+    true.B
+  )
+  val thumbBranchExchangeResult = ArmBranch.execute(
+    0.U,
+    pc + 4.U,
+    true.B,
+    true.B,
+    regs.io.readDataB,
     true.B
   )
   val dataProcessingResult = ArmDataProcessingExecute.execute(
@@ -197,6 +215,9 @@ final class GbaCpu extends Module {
           when(thumbReg) {
             when(thumbBranch && thumbConditionPass) {
               pc := thumbBranchResult.target
+            }.elsewhen(thumbHighRegisterBx) {
+              pc := thumbBranchExchangeResult.target
+              thumbReg := thumbBranchExchangeResult.thumb
             }.elsewhen(thumbDataProcessing) {
               when(dataProcessingResult.writeBack) {
                 regs.io.writeEnable := true.B

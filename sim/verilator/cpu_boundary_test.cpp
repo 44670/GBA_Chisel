@@ -240,6 +240,16 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 1;
   tick(top);
   expectEq("thumb load beq target", top.io_busReq_addr, 0x7a);
+  top.io_busResp_readData = 0x00002081;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("thumb bx setup trace pc", top.io_trace_pc, 0x7a);
+  top.io_busResp_readData = 0x00004700;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("thumb bx trace pc", top.io_trace_pc, 0x7c);
+  expectEq("thumb bx target address", top.io_busReq_addr, 0x80);
+  expectEq("thumb bx target fetch access", top.io_busReq_access, 1);
 
   if (failures != 0) {
     std::cerr << failures << " CPU boundary checks failed\n";
