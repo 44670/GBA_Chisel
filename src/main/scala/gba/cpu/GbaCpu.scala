@@ -86,6 +86,9 @@ final class GbaCpu extends Module {
   val memLoadSignedReg = RegInit(false.B)
   val memLoadRdReg = RegInit(0.U(4.W))
   val memAccessReg = RegInit(AccessSize.word)
+  val memWritebackReg = RegInit(false.B)
+  val memWritebackIndexReg = RegInit(0.U(4.W))
+  val memWritebackDataReg = RegInit(0.U(32.W))
   val lastReadReg = RegInit(0.U(32.W))
   val traceValidReg = RegInit(false.B)
   val tracePcReg = RegInit(0.U(32.W))
@@ -229,6 +232,9 @@ final class GbaCpu extends Module {
     memLoadSignedReg := false.B
     memLoadRdReg := 0.U
     memAccessReg := AccessSize.word
+    memWritebackReg := false.B
+    memWritebackIndexReg := 0.U
+    memWritebackDataReg := 0.U
     lastReadReg := 0.U
     negativeReg := false.B
     zeroReg := false.B
@@ -403,6 +409,7 @@ final class GbaCpu extends Module {
               val offsetAddress = Mux(fetchedInstruction(23), rnValue + immediateOffset, rnValue - immediateOffset)
               val preIndexed = fetchedInstruction(24)
               val transferAddress = Mux(preIndexed, offsetAddress, rnValue)
+              val writeback = (!preIndexed || fetchedInstruction(21)) && !fetchedInstruction(20)
               memAddrReg := transferAddress(27, 0)
               memWriteDataReg := rdValue
               memWriteReg := !fetchedInstruction(20)
@@ -410,6 +417,9 @@ final class GbaCpu extends Module {
               memLoadSignedReg := false.B
               memLoadRdReg := fetchedInstruction(15, 12)
               memAccessReg := Mux(fetchedInstruction(22), AccessSize.byte, AccessSize.word)
+              memWritebackReg := writeback
+              memWritebackIndexReg := fetchedInstruction(19, 16)
+              memWritebackDataReg := offsetAddress
               state := sMem
             }
           }
@@ -435,7 +445,12 @@ final class GbaCpu extends Module {
               regs.io.writeIndex := memLoadRdReg
               regs.io.writeData := loadedData
             }
+          }.elsewhen(memWritebackReg && memWritebackIndexReg =/= 15.U) {
+            regs.io.writeEnable := true.B
+            regs.io.writeIndex := memWritebackIndexReg
+            regs.io.writeData := memWritebackDataReg
           }
+          memWritebackReg := false.B
           state := sFetch
         }
       }
