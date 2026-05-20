@@ -54,6 +54,8 @@ module GbaCpu(
   reg         traceValidReg;
   reg  [31:0] tracePcReg;
   reg  [31:0] traceInstrReg;
+  wire [31:0] _branchResult_immediateTarget_T_1 =
+    pc + {{6{io_busResp_readData[23]}}, io_busResp_readData[23:0], 2'h0} + 32'h8;
   wire        _GEN = io_coreReset | ~io_gbaOn;
   wire        _GEN_0 = state & io_busResp_done;
   wire        _GEN_1 = _GEN | ~state;
@@ -73,7 +75,21 @@ module GbaCpu(
         lastReadReg <= 32'h0;
       end
       else if (state & _GEN_0) begin
-        pc <= pc + 32'h4;
+        pc <=
+          io_busResp_readData[27:25] == 3'h5
+          & (io_busResp_readData[31:28] == 4'hE | io_busResp_readData[31:28] != 4'hD
+             & (io_busResp_readData[31:28] == 4'hC | io_busResp_readData[31:28] != 4'hB
+                & (io_busResp_readData[31:28] == 4'hA | io_busResp_readData[31:28] == 4'h9
+                   | io_busResp_readData[31:28] != 4'h8
+                   & (io_busResp_readData[31:28] == 4'h7
+                      | io_busResp_readData[31:28] != 4'h6
+                      & (io_busResp_readData[31:28] == 4'h5
+                         | io_busResp_readData[31:28] != 4'h4
+                         & (io_busResp_readData[31:28] == 4'h3
+                            | io_busResp_readData[31:28] != 4'h2
+                            & io_busResp_readData[31:28] == 4'h1))))))
+            ? {_branchResult_immediateTarget_T_1[31:2], 2'h0}
+            : pc + 32'h4;
         lastReadReg <= io_busResp_readData;
       end
       traceValidReg <= ~_GEN_1 & state & io_busResp_done;

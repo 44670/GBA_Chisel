@@ -66,6 +66,17 @@ final class GbaCpu extends Module {
   val traceValidReg = RegInit(false.B)
   val tracePcReg = RegInit(0.U(32.W))
   val traceInstrReg = RegInit(0.U(32.W))
+  val fetchedInstruction = io.busResp.readData
+  val armBranch = fetchedInstruction(27, 25) === "b101".U
+  val conditionPass = ArmCondition.shouldExecute(fetchedInstruction(31, 28), status)
+  val branchResult = ArmBranch.execute(
+    fetchedInstruction,
+    pc + 8.U,
+    false.B,
+    false.B,
+    0.U,
+    false.B
+  )
 
   traceValidReg := false.B
   when(io.coreReset || !io.gbaOn) {
@@ -79,11 +90,11 @@ final class GbaCpu extends Module {
       }
       is(sFetch) {
         when(io.busResp.done) {
-          lastReadReg := io.busResp.readData
+          lastReadReg := fetchedInstruction
           traceValidReg := true.B
           tracePcReg := pc
-          traceInstrReg := io.busResp.readData
-          pc := pc + 4.U
+          traceInstrReg := fetchedInstruction
+          pc := Mux(armBranch && conditionPass, branchResult.target, pc + 4.U)
         }
       }
     }

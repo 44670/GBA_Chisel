@@ -29,7 +29,7 @@ Status values:
 
 | Reference file | Role | Planned Chisel module(s) | Status | Validation | Notes |
 |---|---|---|---|---|---|
-| `rtl/gba_cpu.vhd` | ARM7TDMI-like CPU implementation and debug outputs | `gba.cpu.GbaCpu` | `planned` | `sbt 'runMain gba.Elaborate'`; `make -C sim/verilator test-cpu-boundary` | Initial CPU boundary and sequential word-fetch loop exist without savestate ports. Fetched instruction trace is exposed, but ARM/Thumb execution, bus timing, exceptions, interrupts, and most trace behavior are not translated yet. |
+| `rtl/gba_cpu.vhd` | ARM7TDMI-like CPU implementation and debug outputs | `gba.cpu.GbaCpu` | `planned` | `sbt 'runMain gba.Elaborate'`; `make -C sim/verilator test-cpu-boundary`; `make -C sim/verilator test-arm-branch` | Initial CPU boundary, sequential word-fetch loop, fetched-instruction trace, and ARM B/BL target update are wired without savestate ports. Most ARM/Thumb execution, register writeback, bus timing, exceptions, interrupts, and full trace behavior are not translated yet. |
 | `rtl/gba_dma.vhd` | DMA controller integration | `gba.dma.DmaController` | `planned` | Not started | Required GBA hardware. Remove savestate load/store hooks. |
 | `rtl/gba_dma_module.vhd` | Per-channel DMA behavior | `gba.dma.DmaChannel` | `planned` | Not started | Required GBA hardware. |
 | `rtl/gba_timer.vhd` | Timer block integration | `gba.timer.TimerBlock` | `planned` | Not started | Required GBA hardware. Remove savestate hooks. |

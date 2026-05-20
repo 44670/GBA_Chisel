@@ -90,6 +90,13 @@ int main(int argc, char **argv) {
   expectEq("fetch trace instr", top.io_trace_instr, 0xe3a00000);
   expectEq("fetch last read", top.io_lastRead, 0xe3a00000);
   expectEq("next fetch address", top.io_busReq_addr, 4);
+  top.io_busResp_readData = 0xea000001;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("branch trace valid", top.io_trace_valid, 1);
+  expectEq("branch trace pc", top.io_trace_pc, 4);
+  expectEq("branch trace instr", top.io_trace_instr, 0xea000001);
+  expectEq("branch target address", top.io_busReq_addr, 16);
 
   if (failures != 0) {
     std::cerr << failures << " CPU boundary checks failed\n";
