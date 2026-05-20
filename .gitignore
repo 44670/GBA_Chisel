@@ -2,6 +2,7 @@
 /project/target/
 /project/project/
 /sim/verilator/obj_dir/
+/sim/verilator/obj_dir_cpu/
 /sim/verilator/obj_dir_memorymux/
 /sim/verilator/gba-chisel-run
 /out/*

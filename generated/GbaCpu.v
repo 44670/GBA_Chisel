@@ -66,6 +66,6 @@ module GbaCpu(
   assign io_trace_valid = 1'h0;
   assign io_trace_pc = 32'h0;
   assign io_trace_instr = 32'h0;
-  assign io_trace_mixed = 32'h0;
+  assign io_trace_mixed = 32'hCC0;
 endmodule
 

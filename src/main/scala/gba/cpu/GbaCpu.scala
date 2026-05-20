@@ -55,6 +55,7 @@ final class GbaCpuIo extends Bundle {
 
 final class GbaCpu extends Module {
   val io = IO(new GbaCpuIo)
+  val status = CpuStatus.reset
 
   io.busReq.addr := 0.U
   io.busReq.writeData := 0.U
@@ -77,5 +78,5 @@ final class GbaCpu extends Module {
   io.trace.valid := false.B
   io.trace.pc := 0.U
   io.trace.instr := 0.U
-  io.trace.mixed := 0.U
+  io.trace.mixed := status.asDebugMixed
 }

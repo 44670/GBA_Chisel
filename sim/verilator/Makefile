@@ -9,10 +9,15 @@ MEM_OBJ_DIR := obj_dir_memorymux
 MEM_VERILOG := ../../generated/MemoryMux.v
 MEM_TEST := memorymux_test.cpp
 
+CPU_TOP := GbaCpu
+CPU_OBJ_DIR := obj_dir_cpu
+CPU_VERILOG := ../../generated/GbaCpu.v
+CPU_TEST := cpu_boundary_test.cpp
+
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-memorymux
+.PHONY: all clean test-cpu-boundary test-memorymux
 
 all: $(BIN)
 
@@ -29,5 +34,11 @@ test-memorymux: $(MEM_VERILOG) $(MEM_TEST)
 	$(MAKE) -C $(MEM_OBJ_DIR) -f V$(MEM_TOP).mk
 	$(MEM_OBJ_DIR)/V$(MEM_TOP)
 
+test-cpu-boundary: $(CPU_VERILOG) $(CPU_TEST)
+	verilator --cc $(CPU_VERILOG) --exe $(CPU_TEST) --top-module $(CPU_TOP) \
+		--Mdir $(CPU_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(CPU_OBJ_DIR) -f V$(CPU_TOP).mk
+	$(CPU_OBJ_DIR)/V$(CPU_TOP)
+
 clean:
-	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(CPU_OBJ_DIR) $(BIN)
