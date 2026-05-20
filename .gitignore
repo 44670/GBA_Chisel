@@ -4,6 +4,7 @@
 /sim/verilator/obj_dir/
 /sim/verilator/obj_dir_arm_alu/
 /sim/verilator/obj_dir_arm_condition/
+/sim/verilator/obj_dir_arm_data_processing_decode/
 /sim/verilator/obj_dir_arm_shifter/
 /sim/verilator/obj_dir_cpu/
 /sim/verilator/obj_dir_cpu_register_file/
