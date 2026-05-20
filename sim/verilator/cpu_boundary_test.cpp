@@ -130,6 +130,24 @@ int main(int argc, char **argv) {
   expectEq("branch trace pc", top.io_trace_pc, 0x12345678);
   expectEq("branch trace instr", top.io_trace_instr, 0xea000001);
   expectEq("branch target address", top.io_busReq_addr, 0x02345684);
+  top.io_busResp_readData = 0xe3a03041;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("bx source mov trace pc", top.io_trace_pc, 0x12345684);
+  expectEq("post bx source mov fetch", top.io_busReq_addr, 0x02345688);
+  top.io_busResp_readData = 0xe12fff13;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("bx trace pc", top.io_trace_pc, 0x12345688);
+  expectEq("bx thumb target address", top.io_busReq_addr, 0x40);
+  expectEq("thumb fetch access", top.io_busReq_access, 1);
+  top.io_busResp_readData = 0x000046c0;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("thumb trace pc", top.io_trace_pc, 0x40);
+  expectEq("thumb trace instr", top.io_trace_instr, 0x46c0);
+  expectEq("next thumb fetch address", top.io_busReq_addr, 0x42);
+  expectEq("next thumb fetch access", top.io_busReq_access, 1);
 
   if (failures != 0) {
     std::cerr << failures << " CPU boundary checks failed\n";

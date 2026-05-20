@@ -63,13 +63,14 @@ final class GbaCpu extends Module {
   val zeroReg = RegInit(false.B)
   val carryReg = RegInit(false.B)
   val overflowReg = RegInit(false.B)
+  val thumbReg = RegInit(false.B)
   val status = Wire(new CpuStatus)
   status.halt := false.B
   status.zero := zeroReg
   status.carry := carryReg
   status.negative := negativeReg
   status.overflow := overflowReg
-  status.thumb := false.B
+  status.thumb := thumbReg
   status.mode := CpuMode.supervisor
   status.irqDisable := true.B
   status.fiqDisable := true.B
@@ -88,9 +89,10 @@ final class GbaCpu extends Module {
   val tracePcReg = RegInit(0.U(32.W))
   val traceInstrReg = RegInit(0.U(32.W))
   val fetchedInstruction = io.busResp.readData
-  val armBranch = fetchedInstruction(27, 25) === "b101".U
-  val armDataProcessing = fetchedInstruction(27, 26) === "b00".U && fetchedInstruction(7, 4) =/= "b1001".U
-  val armSingleDataTransfer = fetchedInstruction(27, 26) === "b01".U
+  val armBranch = !thumbReg && fetchedInstruction(27, 25) === "b101".U
+  val armBranchExchange = !thumbReg && fetchedInstruction(27, 4) === "b000100101111111111110001".U
+  val armDataProcessing = !thumbReg && fetchedInstruction(27, 26) === "b00".U && fetchedInstruction(7, 4) =/= "b1001".U
+  val armSingleDataTransfer = !thumbReg && fetchedInstruction(27, 26) === "b01".U
   val conditionPass = ArmCondition.shouldExecute(fetchedInstruction(31, 28), status)
   val branchResult = ArmBranch.execute(
     fetchedInstruction,
@@ -114,6 +116,14 @@ final class GbaCpu extends Module {
   val rnValue = Mux(fetchedInstruction(19, 16) === 15.U, pc + 8.U, regs.io.readDataA)
   val rmValue = Mux(fetchedInstruction(3, 0) === 15.U, pc + 8.U, regs.io.readDataB)
   val rdValue = Mux(fetchedInstruction(15, 12) === 15.U, pc + 8.U, regs.io.readDataB)
+  val branchExchangeResult = ArmBranch.execute(
+    fetchedInstruction,
+    pc + 8.U,
+    false.B,
+    true.B,
+    rmValue,
+    true.B
+  )
   val dataProcessingResult = ArmDataProcessingExecute.execute(
     fetchedInstruction,
     rnValue,
@@ -137,6 +147,7 @@ final class GbaCpu extends Module {
     zeroReg := false.B
     carryReg := false.B
     overflowReg := false.B
+    thumbReg := false.B
   }.otherwise {
     switch(state) {
       is(sIdle) {
@@ -147,11 +158,14 @@ final class GbaCpu extends Module {
           lastReadReg := fetchedInstruction
           traceValidReg := true.B
           tracePcReg := pc
-          traceInstrReg := fetchedInstruction
-          pc := pc + 4.U
+          traceInstrReg := Mux(thumbReg, io.busResp.readData(15, 0), fetchedInstruction)
+          pc := pc + Mux(thumbReg, 2.U, 4.U)
           when(conditionPass) {
             when(armBranch) {
               pc := branchResult.target
+            }.elsewhen(armBranchExchange) {
+              pc := branchExchangeResult.target
+              thumbReg := branchExchangeResult.thumb
             }.elsewhen(armDataProcessing) {
               when(dataProcessingResult.writeBack) {
                 when(dataProcessingResult.rd === 15.U) {
@@ -206,8 +220,13 @@ final class GbaCpu extends Module {
   io.busReq.writeData := Mux(state === sMem, memWriteDataReg, 0.U)
   io.busReq.readNotWrite := Mux(state === sMem, !memWriteReg, true.B)
   io.busReq.enable := (state === sFetch || state === sMem) && io.gbaOn && !io.coreReset
-  io.busReq.access := Mux(state === sMem, memAccessReg, AccessSize.word)
-  io.busReq.byteEnable := Mux(state === sMem, AccessSize.byteEnable(memAddrReg(1, 0), memAccessReg), "b1111".U)
+  val fetchAccess = Mux(thumbReg, AccessSize.halfword, AccessSize.word)
+  io.busReq.access := Mux(state === sMem, memAccessReg, fetchAccess)
+  io.busReq.byteEnable := Mux(
+    state === sMem,
+    AccessSize.byteEnable(memAddrReg(1, 0), memAccessReg),
+    AccessSize.byteEnable(pc(1, 0), fetchAccess)
+  )
   io.busReq.reset := io.coreReset
 
   io.busLowBits := pc(1, 0)
