@@ -95,6 +95,7 @@ final class GbaCpu extends Module {
   val thumbAlu = thumbReg && fetchedThumbInstruction(15, 10) === "b010000".U
   val thumbHighRegister = thumbReg && fetchedThumbInstruction(15, 10) === "b010001".U
   val thumbHighRegisterBx = thumbHighRegister && fetchedThumbInstruction(9, 8) === "b11".U
+  val thumbHighRegisterData = thumbHighRegister && fetchedThumbInstruction(9, 8) =/= "b11".U
   val thumbLoadStoreImmediate = thumbReg && fetchedThumbInstruction(15, 13) === "b011".U
   val thumbFormat0Control = ThumbFormat0Decode.decode(fetchedThumbInstruction)
   val thumbImmediateControl = ThumbImmediateDecode.decode(fetchedThumbInstruction)
@@ -146,9 +147,9 @@ final class GbaCpu extends Module {
     thumbHighRegister,
     Cat(fetchedThumbInstruction(6), fetchedThumbInstruction(5, 3)),
     Mux(
-    thumbLoadStoreImmediate,
-    Cat(0.U(1.W), fetchedThumbInstruction(2, 0)),
-    Mux(armSingleDataTransfer, executeInstruction(15, 12), executeInstruction(3, 0))
+      thumbLoadStoreImmediate,
+      Cat(0.U(1.W), fetchedThumbInstruction(2, 0)),
+      Mux(armSingleDataTransfer, executeInstruction(15, 12), executeInstruction(3, 0))
     )
   )
   regs.io.readUserBank := false.B
@@ -176,6 +177,8 @@ final class GbaCpu extends Module {
     regs.io.readDataB,
     true.B
   )
+  val thumbHighAdd = ArmAlu.compute(ArmAluOp.add, regs.io.readDataA, regs.io.readDataB, carryReg, false.B)
+  val thumbHighCmp = ArmAlu.compute(ArmAluOp.sub, regs.io.readDataA, regs.io.readDataB, carryReg, false.B)
   val dataProcessingResult = ArmDataProcessingExecute.execute(
     executeInstruction,
     rnValue,
@@ -218,6 +221,35 @@ final class GbaCpu extends Module {
             }.elsewhen(thumbHighRegisterBx) {
               pc := thumbBranchExchangeResult.target
               thumbReg := thumbBranchExchangeResult.thumb
+            }.elsewhen(thumbHighRegisterData) {
+              switch(fetchedThumbInstruction(9, 8)) {
+                is("b00".U) {
+                  when(fetchedThumbInstruction(7, 0) =/= 0.U) {
+                    when(regs.io.readIndexA === 15.U) {
+                      pc := Cat(thumbHighAdd.value(31, 1), 0.U(1.W))
+                    }.otherwise {
+                      regs.io.writeEnable := true.B
+                      regs.io.writeIndex := regs.io.readIndexA
+                      regs.io.writeData := thumbHighAdd.value
+                    }
+                  }
+                }
+                is("b01".U) {
+                  zeroReg := thumbHighCmp.zero
+                  carryReg := thumbHighCmp.carry
+                  negativeReg := thumbHighCmp.negative
+                  overflowReg := thumbHighCmp.overflow
+                }
+                is("b10".U) {
+                  when(regs.io.readIndexA === 15.U) {
+                    pc := Cat(regs.io.readDataB(31, 1), 0.U(1.W))
+                  }.otherwise {
+                    regs.io.writeEnable := true.B
+                    regs.io.writeIndex := regs.io.readIndexA
+                    regs.io.writeData := regs.io.readDataB
+                  }
+                }
+              }
             }.elsewhen(thumbDataProcessing) {
               when(dataProcessingResult.writeBack) {
                 regs.io.writeEnable := true.B
