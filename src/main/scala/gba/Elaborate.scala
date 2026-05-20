@@ -15,6 +15,7 @@ import gba.cpu.GbaCpu
 import gba.cpu.CpuRegisterFileCheck
 import gba.mem.MemoryMux
 import gba.cpu.ThumbAluDecodeCheck
+import gba.cpu.ThumbImmediateDecodeCheck
 import scala.sys.process.Process
 
 object Elaborate extends App {
@@ -33,6 +34,8 @@ object Elaborate extends App {
   val cpuRegisterFileVerilogPath = generatedDir.resolve("CpuRegisterFileCheck.v")
   val thumbAluDecodeFirrtlPath = intermediateDir.resolve("ThumbAluDecodeCheck.fir")
   val thumbAluDecodeVerilogPath = generatedDir.resolve("ThumbAluDecodeCheck.v")
+  val thumbImmediateDecodeFirrtlPath = intermediateDir.resolve("ThumbImmediateDecodeCheck.fir")
+  val thumbImmediateDecodeVerilogPath = generatedDir.resolve("ThumbImmediateDecodeCheck.v")
   val armConditionFirrtlPath = intermediateDir.resolve("ArmConditionCheck.fir")
   val armConditionVerilogPath = generatedDir.resolve("ArmConditionCheck.v")
   val armBranchFirrtlPath = intermediateDir.resolve("ArmBranchCheck.fir")
@@ -54,6 +57,11 @@ object Elaborate extends App {
   Files.writeString(cpuFirrtlPath, ChiselStage.emitCHIRRTL(new GbaCpu), StandardCharsets.UTF_8)
   Files.writeString(cpuRegisterFileFirrtlPath, ChiselStage.emitCHIRRTL(new CpuRegisterFileCheck), StandardCharsets.UTF_8)
   Files.writeString(thumbAluDecodeFirrtlPath, ChiselStage.emitCHIRRTL(new ThumbAluDecodeCheck), StandardCharsets.UTF_8)
+  Files.writeString(
+    thumbImmediateDecodeFirrtlPath,
+    ChiselStage.emitCHIRRTL(new ThumbImmediateDecodeCheck),
+    StandardCharsets.UTF_8
+  )
   Files.writeString(
     armConditionFirrtlPath,
     ChiselStage.emitCHIRRTL(new ArmConditionCheck),
@@ -98,6 +106,7 @@ object Elaborate extends App {
   runFirtool(cpuFirrtlPath, cpuVerilogPath)
   runFirtool(cpuRegisterFileFirrtlPath, cpuRegisterFileVerilogPath)
   runFirtool(thumbAluDecodeFirrtlPath, thumbAluDecodeVerilogPath)
+  runFirtool(thumbImmediateDecodeFirrtlPath, thumbImmediateDecodeVerilogPath)
   runFirtool(armConditionFirrtlPath, armConditionVerilogPath)
   runFirtool(armBranchFirrtlPath, armBranchVerilogPath)
   runFirtool(armDataProcessingFirrtlPath, armDataProcessingVerilogPath)
