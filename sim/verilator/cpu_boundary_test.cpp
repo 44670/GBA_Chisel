@@ -373,6 +373,36 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 1;
   tick(top);
   expectEq("thumb restored sp load beq target", top.io_busReq_addr, 0xa2);
+  top.io_busResp_readData = 0x0000ac01;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("thumb load address from sp trace pc", top.io_trace_pc, 0xa2);
+  top.io_busResp_readData = 0x00006022;
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("thumb load address from sp store request address", top.io_busReq_addr, 0x84);
+  expectEq("thumb load address from sp store request direction", top.io_busReq_readNotWrite, 0);
+  expectEq("thumb load address from sp store request value", top.io_busReq_writeData, 0x55);
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("post thumb load address from sp store fetch address", top.io_busReq_addr, 0xa6);
+  top.io_busResp_readData = 0x0000a500;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("thumb load address from pc trace pc", top.io_trace_pc, 0xa6);
+  top.io_busResp_readData = 0x0000602a;
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("thumb load address from pc store request address", top.io_busReq_addr, 0xa8);
+  expectEq("thumb load address from pc store request direction", top.io_busReq_readNotWrite, 0);
+  expectEq("thumb load address from pc store request value", top.io_busReq_writeData, 0x55);
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("post thumb load address from pc store fetch address", top.io_busReq_addr, 0xaa);
 
   if (failures != 0) {
     std::cerr << failures << " CPU boundary checks failed\n";

@@ -99,6 +99,7 @@ final class GbaCpu extends Module {
   val thumbPcRelativeLoad = thumbReg && fetchedThumbInstruction(15, 11) === "b01001".U
   val thumbLoadStoreImmediate = thumbReg && fetchedThumbInstruction(15, 13) === "b011".U
   val thumbSpRelativeTransfer = thumbReg && fetchedThumbInstruction(15, 12) === "b1001".U
+  val thumbLoadAddress = thumbReg && fetchedThumbInstruction(15, 12) === "b1010".U
   val thumbAdjustSp = thumbReg && fetchedThumbInstruction(15, 8) === "b10110000".U
   val thumbFormat0Control = ThumbFormat0Decode.decode(fetchedThumbInstruction)
   val thumbImmediateControl = ThumbImmediateDecode.decode(fetchedThumbInstruction)
@@ -145,7 +146,7 @@ final class GbaCpu extends Module {
     thumbHighRegister,
     Cat(fetchedThumbInstruction(7), fetchedThumbInstruction(2, 0)),
     Mux(
-      thumbSpRelativeTransfer || thumbAdjustSp,
+      thumbSpRelativeTransfer || thumbAdjustSp || (thumbLoadAddress && fetchedThumbInstruction(11)),
       13.U,
       Mux(thumbLoadStoreImmediate, Cat(0.U(1.W), fetchedThumbInstruction(5, 3)), executeInstruction(19, 16))
     )
@@ -282,6 +283,12 @@ final class GbaCpu extends Module {
               memLoadRdReg := Cat(0.U(1.W), fetchedThumbInstruction(10, 8))
               memAccessReg := AccessSize.word
               state := sMem
+            }.elsewhen(thumbLoadAddress) {
+              val offset = Cat(0.U(22.W), fetchedThumbInstruction(7, 0), 0.U(2.W))
+              val pcBase = Cat(thumbPcPlusFour(31, 2), 0.U(2.W))
+              regs.io.writeEnable := true.B
+              regs.io.writeIndex := Cat(0.U(1.W), fetchedThumbInstruction(10, 8))
+              regs.io.writeData := Mux(fetchedThumbInstruction(11), regs.io.readDataA, pcBase) + offset
             }.elsewhen(thumbAdjustSp) {
               val offset = Cat(0.U(23.W), fetchedThumbInstruction(6, 0), 0.U(2.W))
               regs.io.writeEnable := true.B
