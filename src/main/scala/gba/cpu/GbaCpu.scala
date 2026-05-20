@@ -97,6 +97,8 @@ final class GbaCpu extends Module {
   val thumbHighRegisterBx = thumbHighRegister && fetchedThumbInstruction(9, 8) === "b11".U
   val thumbHighRegisterData = thumbHighRegister && fetchedThumbInstruction(9, 8) =/= "b11".U
   val thumbPcRelativeLoad = thumbReg && fetchedThumbInstruction(15, 11) === "b01001".U
+  val thumbRegisterOffsetTransfer =
+    thumbReg && fetchedThumbInstruction(15, 12) === "b0101".U && !fetchedThumbInstruction(9)
   val thumbLoadStoreImmediate = thumbReg && fetchedThumbInstruction(15, 13) === "b011".U
   val thumbHalfwordImmediateTransfer = thumbReg && fetchedThumbInstruction(15, 12) === "b1000".U
   val thumbSpRelativeTransfer = thumbReg && fetchedThumbInstruction(15, 12) === "b1001".U
@@ -150,7 +152,7 @@ final class GbaCpu extends Module {
       thumbSpRelativeTransfer || thumbAdjustSp || (thumbLoadAddress && fetchedThumbInstruction(11)),
       13.U,
       Mux(
-        thumbLoadStoreImmediate || thumbHalfwordImmediateTransfer,
+        thumbRegisterOffsetTransfer || thumbLoadStoreImmediate || thumbHalfwordImmediateTransfer,
         Cat(0.U(1.W), fetchedThumbInstruction(5, 3)),
         executeInstruction(19, 16)
       )
@@ -163,13 +165,13 @@ final class GbaCpu extends Module {
       thumbSpRelativeTransfer,
       Cat(0.U(1.W), fetchedThumbInstruction(10, 8)),
       Mux(
-        thumbLoadStoreImmediate || thumbHalfwordImmediateTransfer,
+        thumbRegisterOffsetTransfer || thumbLoadStoreImmediate || thumbHalfwordImmediateTransfer,
         Cat(0.U(1.W), fetchedThumbInstruction(2, 0)),
         Mux(armSingleDataTransfer, executeInstruction(15, 12), executeInstruction(3, 0))
       )
     )
   )
-  regs.io.readIndexC := 0.U
+  regs.io.readIndexC := Mux(thumbRegisterOffsetTransfer, Cat(0.U(1.W), fetchedThumbInstruction(8, 6)), 0.U)
   regs.io.readUserBank := false.B
   regs.io.writeEnable := false.B
   regs.io.writeIndex := 0.U
@@ -278,6 +280,17 @@ final class GbaCpu extends Module {
               memLoadReg := true.B
               memLoadRdReg := Cat(0.U(1.W), fetchedThumbInstruction(10, 8))
               memAccessReg := AccessSize.word
+              state := sMem
+            }.elsewhen(thumbRegisterOffsetTransfer) {
+              val byteAccess = fetchedThumbInstruction(10)
+              val load = fetchedThumbInstruction(11)
+              val transferAddress = regs.io.readDataA + regs.io.readDataC
+              memAddrReg := transferAddress(27, 0)
+              memWriteDataReg := regs.io.readDataB
+              memWriteReg := !load
+              memLoadReg := load
+              memLoadRdReg := fetchedThumbInstruction(2, 0)
+              memAccessReg := Mux(byteAccess, AccessSize.byte, AccessSize.word)
               state := sMem
             }.elsewhen(thumbSpRelativeTransfer) {
               val offset = Cat(0.U(22.W), fetchedThumbInstruction(7, 0), 0.U(2.W))
