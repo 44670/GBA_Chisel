@@ -106,6 +106,44 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 1;
   tick(top);
   expectEq("writeback base store next fetch", top.io_busReq_addr, 16);
+  top.io_busResp_readData = 0xe3a02004;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("post mov r2 fetch", top.io_busReq_addr, 20);
+
+  top.io_busResp_readData = 0xe7810002;
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("register-offset store request address", top.io_busReq_addr, 0x8c);
+  expectEq("register-offset store request direction", top.io_busReq_readNotWrite, 0);
+  expectEq("register-offset store request value", top.io_busReq_writeData, 0x20);
+
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("register-offset store next fetch", top.io_busReq_addr, 24);
+
+  top.io_busResp_readData = 0xe7913082;
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("shifted register-offset load request address", top.io_busReq_addr, 0x90);
+  expectEq("shifted register-offset load request direction", top.io_busReq_readNotWrite, 1);
+
+  top.io_busResp_readData = 0x000000ab;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("shifted register-offset load next fetch", top.io_busReq_addr, 28);
+
+  top.io_busResp_readData = 0xe5813000;
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("shifted register-offset loaded storeback address", top.io_busReq_addr, 0x88);
+  expectEq("shifted register-offset loaded storeback value", top.io_busReq_writeData, 0xab);
 
   if (failures != 0) {
     std::cerr << failures << " ARM writeback checks failed\n";

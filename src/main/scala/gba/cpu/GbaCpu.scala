@@ -181,7 +181,7 @@ final class GbaCpu extends Module {
   regs.io.readIndexC := Mux(
     thumbRegisterOffsetTransfer || thumbRegisterOffsetSpecial,
     Cat(0.U(1.W), fetchedThumbInstruction(8, 6)),
-    0.U
+    Mux(armSingleDataTransfer && executeInstruction(25), executeInstruction(3, 0), 0.U)
   )
   regs.io.readUserBank := false.B
   regs.io.writeEnable := false.B
@@ -406,7 +406,15 @@ final class GbaCpu extends Module {
               }
             }.elsewhen(armSingleDataTransfer) {
               val immediateOffset = fetchedInstruction(11, 0)
-              val offsetAddress = Mux(fetchedInstruction(23), rnValue + immediateOffset, rnValue - immediateOffset)
+              val shiftedRegisterOffset = ArmShifter.compute(
+                regs.io.readDataC,
+                fetchedInstruction(6, 5),
+                Cat(0.U(3.W), fetchedInstruction(11, 7)),
+                false.B,
+                carryReg
+              )
+              val offset = Mux(fetchedInstruction(25), shiftedRegisterOffset.value, immediateOffset)
+              val offsetAddress = Mux(fetchedInstruction(23), rnValue + offset, rnValue - offset)
               val preIndexed = fetchedInstruction(24)
               val transferAddress = Mux(preIndexed, offsetAddress, rnValue)
               val writeback = (!preIndexed || fetchedInstruction(21)) && !fetchedInstruction(20)
