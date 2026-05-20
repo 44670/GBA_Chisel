@@ -403,6 +403,38 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 1;
   tick(top);
   expectEq("post thumb load address from pc store fetch address", top.io_busReq_addr, 0xaa);
+  top.io_busResp_readData = 0x00008062;
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("thumb halfword store request address", top.io_busReq_addr, 0x86);
+  expectEq("thumb halfword store request access", top.io_busReq_access, 1);
+  expectEq("thumb halfword store request direction", top.io_busReq_readNotWrite, 0);
+  expectEq("thumb halfword store request value", top.io_busReq_writeData, 0x55);
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("post thumb halfword store fetch address", top.io_busReq_addr, 0xac);
+  top.io_busResp_readData = 0x00008863;
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("thumb halfword load request address", top.io_busReq_addr, 0x86);
+  expectEq("thumb halfword load request access", top.io_busReq_access, 1);
+  expectEq("thumb halfword load request direction", top.io_busReq_readNotWrite, 1);
+  top.io_busResp_readData = 0x00000066;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("post thumb halfword load fetch address", top.io_busReq_addr, 0xae);
+  top.io_busResp_readData = 0x00002b66;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("thumb halfword loaded cmp pc", top.io_trace_pc, 0xae);
+  top.io_busResp_readData = 0x0000d001;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("thumb halfword load beq target", top.io_busReq_addr, 0xb6);
 
   if (failures != 0) {
     std::cerr << failures << " CPU boundary checks failed\n";
