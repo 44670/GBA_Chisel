@@ -140,6 +140,12 @@ final class GbaCpu extends Module {
   val armBranchExchange = !thumbReg && executeInstruction(27, 4) === "b000100101111111111110001".U
   val armMultiply =
     !thumbReg && executeInstruction(27, 22) === 0.U && executeInstruction(7, 4) === "b1001".U
+  val armHalfwordTransfer =
+    !thumbReg &&
+      executeInstruction(27, 25) === 0.U &&
+      executeInstruction(7) &&
+      executeInstruction(4) &&
+      executeInstruction(6, 5) =/= 0.U
   val armDataProcessing = !thumbReg && executeInstruction(27, 26) === "b00".U && executeInstruction(7, 4) =/= "b1001".U
   val armSingleDataTransfer = !thumbReg && executeInstruction(27, 26) === "b01".U
   val conditionPass = ArmCondition.shouldExecute(executeInstruction(31, 28), status)
@@ -164,7 +170,8 @@ final class GbaCpu extends Module {
         armMultiply,
         executeInstruction(15, 12),
         Mux(
-          thumbRegisterOffsetTransfer || thumbRegisterOffsetSpecial || thumbLoadStoreImmediate || thumbHalfwordImmediateTransfer,
+          thumbRegisterOffsetTransfer || thumbRegisterOffsetSpecial || thumbLoadStoreImmediate ||
+            thumbHalfwordImmediateTransfer,
           Cat(0.U(1.W), fetchedThumbInstruction(5, 3)),
           executeInstruction(19, 16)
         )
@@ -178,9 +185,14 @@ final class GbaCpu extends Module {
       thumbSpRelativeTransfer,
       Cat(0.U(1.W), fetchedThumbInstruction(10, 8)),
       Mux(
-        thumbRegisterOffsetTransfer || thumbRegisterOffsetSpecial || thumbLoadStoreImmediate || thumbHalfwordImmediateTransfer,
-        Cat(0.U(1.W), fetchedThumbInstruction(2, 0)),
-        Mux(armSingleDataTransfer, executeInstruction(15, 12), executeInstruction(3, 0))
+        armHalfwordTransfer,
+        executeInstruction(15, 12),
+        Mux(
+          thumbRegisterOffsetTransfer || thumbRegisterOffsetSpecial || thumbLoadStoreImmediate ||
+            thumbHalfwordImmediateTransfer,
+          Cat(0.U(1.W), fetchedThumbInstruction(2, 0)),
+          Mux(armSingleDataTransfer, executeInstruction(15, 12), executeInstruction(3, 0))
+        )
       )
     )
   )
@@ -190,7 +202,11 @@ final class GbaCpu extends Module {
     Mux(
       armMultiply,
       executeInstruction(11, 8),
-      Mux(armSingleDataTransfer && executeInstruction(25), executeInstruction(3, 0), 0.U)
+      Mux(
+        armHalfwordTransfer && !executeInstruction(22),
+        executeInstruction(3, 0),
+        Mux(armSingleDataTransfer && executeInstruction(25), executeInstruction(3, 0), 0.U)
+      )
     )
   )
   regs.io.readUserBank := false.B
@@ -409,6 +425,25 @@ final class GbaCpu extends Module {
                 zeroReg := multiplyResult === 0.U
                 negativeReg := multiplyResult(31)
               }
+            }.elsewhen(armHalfwordTransfer) {
+              val immediateOffset = Cat(0.U(24.W), fetchedInstruction(11, 8), fetchedInstruction(3, 0))
+              val offset = Mux(fetchedInstruction(22), immediateOffset, regs.io.readDataC)
+              val offsetAddress = Mux(fetchedInstruction(23), rnValue + offset, rnValue - offset)
+              val preIndexed = fetchedInstruction(24)
+              val transferAddress = Mux(preIndexed, offsetAddress, rnValue)
+              val signedByte = fetchedInstruction(6) && !fetchedInstruction(5)
+              val load = fetchedInstruction(20)
+              memAddrReg := transferAddress(27, 0)
+              memWriteDataReg := regs.io.readDataB
+              memWriteReg := !load
+              memLoadReg := load
+              memLoadSignedReg := fetchedInstruction(6)
+              memLoadRdReg := fetchedInstruction(15, 12)
+              memAccessReg := Mux(signedByte, AccessSize.byte, AccessSize.halfword)
+              memWritebackReg := !preIndexed || fetchedInstruction(21)
+              memWritebackIndexReg := fetchedInstruction(19, 16)
+              memWritebackDataReg := offsetAddress
+              state := sMem
             }.elsewhen(armDataProcessing) {
               when(dataProcessingResult.writeBack) {
                 when(dataProcessingResult.rd === 15.U) {
