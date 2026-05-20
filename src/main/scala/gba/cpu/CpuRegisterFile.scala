@@ -9,9 +9,11 @@ final class CpuRegisterFileIo extends Bundle {
 
   val readIndexA = Input(UInt(5.W))
   val readIndexB = Input(UInt(5.W))
+  val readIndexC = Input(UInt(5.W))
   val readUserBank = Input(Bool())
   val readDataA = Output(UInt(32.W))
   val readDataB = Output(UInt(32.W))
+  val readDataC = Output(UInt(32.W))
 
   val writeEnable = Input(Bool())
   val writeIndex = Input(UInt(5.W))
@@ -131,6 +133,7 @@ final class CpuRegisterFile extends Module {
 
   io.readDataA := read(io.readIndexA)
   io.readDataB := read(io.readIndexB)
+  io.readDataC := read(io.readIndexC)
 
   when(io.writeEnable) {
     val userBank = io.writeUserBank || isUserOrSystem(io.mode)

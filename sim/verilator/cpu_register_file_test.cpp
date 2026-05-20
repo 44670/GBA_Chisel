@@ -33,6 +33,7 @@ void initializeInputs(VCpuRegisterFileCheck &top) {
   top.io_cpsr = 0xa00000d3;
   top.io_readIndexA = 0;
   top.io_readIndexB = 0;
+  top.io_readIndexC = 0;
   top.io_readUserBank = 0;
   top.io_writeEnable = 0;
   top.io_writeIndex = 0;
@@ -91,6 +92,12 @@ int main(int argc, char **argv) {
 
   writeReg(top, kSupervisor, 0, 0x11111111);
   expectEq("shared r0 visible in irq", readReg(top, kIrq, 0), 0x11111111);
+  top.io_mode = kIrq;
+  top.io_readIndexB = 0;
+  top.io_readIndexC = 0;
+  top.eval();
+  expectEq("shared r0 visible on read port b", top.io_readDataB, 0x11111111);
+  expectEq("shared r0 visible on read port c", top.io_readDataC, 0x11111111);
 
   writeReg(top, kSupervisor, 13, 0x33330013);
   expectEq("supervisor r13", readReg(top, kSupervisor, 13), 0x33330013);

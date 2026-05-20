@@ -169,6 +169,7 @@ final class GbaCpu extends Module {
       )
     )
   )
+  regs.io.readIndexC := 0.U
   regs.io.readUserBank := false.B
   regs.io.writeEnable := false.B
   regs.io.writeIndex := 0.U
