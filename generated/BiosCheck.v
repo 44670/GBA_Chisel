@@ -125,7 +125,7 @@ module Bios(
     .RW0_rdata (_mem_ext_RW0_rdata)
   );
   assign io_resp_readData = readReg;
-  assign io_resp_done = readDoneReg;
+  assign io_resp_done = readDoneReg | inRange & ~io_req_readNotWrite;
   assign io_resp_unread = io_req_enable & ~inRange;
 endmodule
 

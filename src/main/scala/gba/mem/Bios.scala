@@ -21,6 +21,7 @@ final class Bios extends Module {
   val mem = SyncReadMem(4096, UInt(32.W))
   val inRange = io.req.enable && io.req.addr(27, 14) === 0.U
   val read = inRange && io.req.readNotWrite
+  val ignoredWrite = inRange && !io.req.readNotWrite
 
   val readAddr = io.req.addr(13, 2)
   val readData = mem.read(readAddr, read && !io.load.write)
@@ -37,7 +38,7 @@ final class Bios extends Module {
   }
 
   io.resp.readData := readReg
-  io.resp.done := readDoneReg
+  io.resp.done := readDoneReg || ignoredWrite
   io.resp.unread := io.req.enable && !inRange
 }
 

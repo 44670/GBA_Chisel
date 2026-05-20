@@ -128,6 +128,9 @@ final class GbaTop extends Module {
   memoryMux.io.rom.data := io.rom.readData
   memoryMux.io.rom.secondDword := io.rom.secondDword
   memoryMux.io.rom.done := io.rom.readDone
+  memoryMux.io.biosLoad.addr := io.biosWrite.addr
+  memoryMux.io.biosLoad.data := io.biosWrite.data
+  memoryMux.io.biosLoad.write := io.biosWrite.write
 
   io.externalMem.readData := 0.U
   io.externalMem.addr := 0.U

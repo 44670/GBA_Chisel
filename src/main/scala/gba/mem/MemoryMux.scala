@@ -17,6 +17,7 @@ final class MemoryMuxIo extends Bundle {
   val req = Input(new ProcBusRequest)
   val resp = Output(new ProcBusResponse)
   val rom = new RomReadBus
+  val biosLoad = new BiosLoadPort
 }
 
 final class MemoryMux extends Module {
@@ -28,8 +29,15 @@ final class MemoryMux extends Module {
       region === "hA".U || region === "hB".U ||
       region === "hC".U || region === "hD".U
   val isWorkRam = region === "h2".U || region === "h3".U
+  val isBios = region === "h0".U && io.req.addr(27, 14) === 0.U
   val isRead = io.req.enable && io.req.readNotWrite
   val romRead = isRead && isGamePakRom
+  val bios = Module(new Bios)
+  bios.io.req := io.req
+  bios.io.load.addr := io.biosLoad.addr
+  bios.io.load.data := io.biosLoad.data
+  bios.io.load.write := io.biosLoad.write
+
   val workRam = Module(new WorkRam)
   workRam.io.req := io.req
 
@@ -55,7 +63,11 @@ final class MemoryMux extends Module {
     )
   )
 
-  io.resp.readData := Mux(isGamePakRom, readData, workRam.io.resp.readData)
-  io.resp.done := Mux(isGamePakRom, romRead && io.rom.done, Mux(isWorkRam, workRam.io.resp.done, false.B))
-  io.resp.unread := io.req.enable && !isGamePakRom && !isWorkRam
+  io.resp.readData := Mux(isBios, bios.io.resp.readData, Mux(isGamePakRom, readData, workRam.io.resp.readData))
+  io.resp.done := Mux(
+    isBios,
+    bios.io.resp.done,
+    Mux(isGamePakRom, romRead && io.rom.done, Mux(isWorkRam, workRam.io.resp.done, false.B))
+  )
+  io.resp.unread := io.req.enable && !isBios && !isGamePakRom && !isWorkRam
 }

@@ -33,6 +33,9 @@ void initialize(VMemoryMux &top) {
   top.io_rom_data = kRomData;
   top.io_rom_secondDword = 0x88776655;
   top.io_rom_done = 1;
+  top.io_biosLoad_addr = 0;
+  top.io_biosLoad_data = 0;
+  top.io_biosLoad_write = 0;
   tick(top);
   top.reset = 0;
   tick(top);
@@ -72,6 +75,16 @@ void waitDone(VMemoryMux &top) {
   for (int i = 0; i < 8 && !top.io_resp_done; ++i) {
     tick(top);
   }
+}
+
+void loadBiosWord(VMemoryMux &top, uint16_t addr, uint32_t data) {
+  waitIdle(top);
+  top.io_biosLoad_addr = addr;
+  top.io_biosLoad_data = data;
+  top.io_biosLoad_write = 1;
+  tick(top);
+  top.io_biosLoad_write = 0;
+  tick(top);
 }
 
 void writeRam(VMemoryMux &top, uint32_t addr, uint32_t data, uint8_t access) {
@@ -126,6 +139,13 @@ int main(int argc, char **argv) {
   evalRead(top, 0x0D000004, 2);
   expectEq("waitstate 2 rom enable", top.io_rom_enable, 1);
   expectEq("waitstate 2 rom addr", top.io_rom_addr, 0x01000004);
+
+  loadBiosWord(top, 0, 0xaabbccdd);
+  loadBiosWord(top, 1, 0x11223344);
+  expectEq("bios word read", readRam(top, 0x00000000, 2), 0xaabbccdd);
+  expectEq("bios second word read", readRam(top, 0x00000004, 2), 0x11223344);
+  expectEq("bios byte read", readRam(top, 0x00000001, 0), 0x000000cc);
+  expectEq("bios rom disabled", top.io_rom_enable, 0);
 
   writeRam(top, 0x02000000, 0x11223344, 2);
   expectEq("ewram word read", readRam(top, 0x02000000, 2), 0x11223344);
