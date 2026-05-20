@@ -101,6 +101,7 @@ final class GbaCpu extends Module {
   val blockLoadReg = RegInit(false.B)
   val blockWritebackReg = RegInit(false.B)
   val blockBaseIndexReg = RegInit(0.U(4.W))
+  val thumbBlBaseReg = RegInit(0.U(32.W))
   val lastReadReg = RegInit(0.U(32.W))
   val traceValidReg = RegInit(false.B)
   val tracePcReg = RegInit(0.U(32.W))
@@ -140,6 +141,8 @@ final class GbaCpu extends Module {
   val thumbUnconditionalBranch =
     thumbReg && fetchedThumbInstruction(15, 13) === "b111".U && !fetchedThumbInstruction(12)
   val thumbBranch = thumbConditionalBranch || thumbUnconditionalBranch
+  val thumbLongBranchWithLink =
+    thumbReg && fetchedThumbInstruction(15, 12) === "b1111".U
   val thumbConditionPass = ArmCondition.shouldExecute(thumbBranchControl.condition, status)
   val thumbBranchResult = ArmBranch.execute(
     thumbBranchControl.armInstruction,
@@ -246,7 +249,11 @@ final class GbaCpu extends Module {
         Mux(
           armHalfwordTransfer && !executeInstruction(22),
           executeInstruction(3, 0),
-          Mux(armSingleDataTransfer && executeInstruction(25), executeInstruction(3, 0), 0.U)
+          Mux(
+            thumbLongBranchWithLink && fetchedThumbInstruction(11),
+            14.U,
+            Mux(armSingleDataTransfer && executeInstruction(25), executeInstruction(3, 0), 0.U)
+          )
         )
       )
     )
@@ -335,6 +342,7 @@ final class GbaCpu extends Module {
     blockLoadReg := false.B
     blockWritebackReg := false.B
     blockBaseIndexReg := 0.U
+    thumbBlBaseReg := 0.U
     lastReadReg := 0.U
     negativeReg := false.B
     zeroReg := false.B
@@ -357,8 +365,23 @@ final class GbaCpu extends Module {
           traceInstrReg := Mux(thumbReg, io.busResp.readData(15, 0), fetchedInstruction)
           pc := pc + Mux(thumbReg, 2.U, 4.U)
           when(thumbReg) {
-            when(thumbBranch && thumbConditionPass) {
+          when(thumbBranch && thumbConditionPass) {
               pc := thumbBranchResult.target
+            }.elsewhen(thumbLongBranchWithLink) {
+              when(fetchedThumbInstruction(11)) {
+                val target = Cat(thumbBlBaseReg(31, 1), 0.U(1.W)) +
+                  Cat(0.U(20.W), fetchedThumbInstruction(10, 0), 0.U(1.W))
+                pc := Cat(target(31, 1), 0.U(1.W))
+                regs.io.writeEnable := true.B
+                regs.io.writeIndex := 14.U
+                regs.io.writeData := (pc + 2.U) | 1.U
+              }.otherwise {
+                val highOffset = Cat(Fill(9, fetchedThumbInstruction(10)), fetchedThumbInstruction(10, 0), 0.U(12.W))
+                thumbBlBaseReg := thumbPcPlusFour + highOffset
+                regs.io.writeEnable := true.B
+                regs.io.writeIndex := 14.U
+                regs.io.writeData := thumbPcPlusFour + highOffset
+              }
             }.elsewhen(thumbHighRegisterBx) {
               pc := thumbBranchExchangeResult.target
               thumbReg := thumbBranchExchangeResult.thumb

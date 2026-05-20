@@ -65,6 +65,8 @@ THUMB_IMM_VERILOG := ../../generated/ThumbImmediateDecodeCheck.v
 THUMB_IMM_TEST := thumb_immediate_decode_test.cpp
 THUMB_BLOCK_OBJ_DIR := obj_dir_thumb_block
 THUMB_BLOCK_TEST := cpu_thumb_block_test.cpp
+THUMB_BL_OBJ_DIR := obj_dir_thumb_bl
+THUMB_BL_TEST := cpu_thumb_bl_test.cpp
 
 COND_TOP := ArmConditionCheck
 COND_OBJ_DIR := obj_dir_arm_condition
@@ -104,7 +106,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-register-file test-masked-ram test-memorymux test-thumb-alu-decode test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-workram
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-register-file test-masked-ram test-memorymux test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-workram
 
 all: $(BIN)
 
@@ -211,6 +213,12 @@ test-thumb-block: $(CPU_VERILOG) $(THUMB_BLOCK_TEST)
 	$(MAKE) -C $(THUMB_BLOCK_OBJ_DIR) -f V$(CPU_TOP).mk
 	$(THUMB_BLOCK_OBJ_DIR)/V$(CPU_TOP)
 
+test-thumb-bl: $(CPU_VERILOG) $(THUMB_BL_TEST)
+	verilator --cc $(CPU_VERILOG) --exe $(THUMB_BL_TEST) --top-module $(CPU_TOP) \
+		--Mdir $(THUMB_BL_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(THUMB_BL_OBJ_DIR) -f V$(CPU_TOP).mk
+	$(THUMB_BL_OBJ_DIR)/V$(CPU_TOP)
+
 test-arm-condition: $(COND_VERILOG) $(COND_TEST)
 	verilator --cc $(COND_VERILOG) --exe $(COND_TEST) --top-module $(COND_TOP) \
 		--Mdir $(COND_OBJ_DIR) -CFLAGS "-std=c++17"
@@ -254,4 +262,4 @@ test-arm-shifter: $(SHIFTER_VERILOG) $(SHIFTER_TEST)
 	$(SHIFTER_OBJ_DIR)/V$(SHIFTER_TOP)
 
 clean:
-	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(WORKRAM_OBJ_DIR) $(BIOS_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_ARM_HALF_OBJ_DIR) $(CPU_ARM_BLOCK_OBJ_DIR) $(CPU_ARM_MUL_OBJ_DIR) $(CPU_ARM_PSR_OBJ_DIR) $(CPU_ARM_WB_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_BLOCK_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(WORKRAM_OBJ_DIR) $(BIOS_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_ARM_HALF_OBJ_DIR) $(CPU_ARM_BLOCK_OBJ_DIR) $(CPU_ARM_MUL_OBJ_DIR) $(CPU_ARM_PSR_OBJ_DIR) $(CPU_ARM_WB_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_BL_OBJ_DIR) $(THUMB_BLOCK_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
