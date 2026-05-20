@@ -25,6 +25,13 @@ verilator --lint-only generated/GbaTop.v
 The current `GbaTop` is only a build-flow placeholder with a boundary shaped
 toward `gba_top.vhd`. It is not a behavioral GBA implementation.
 
+## Translation Tracking
+
+The reference translation manifest is tracked in
+`docs/translation-manifest.md`. It maps required `gba.qip` and `mem.qip`
+entries to planned Chisel modules and records excluded non-GBA features such as
+cheats, savestates, and rewind.
+
 ## Future Runner Output
 
 The future Verilator CLI runner should write PNG screenshots directly:

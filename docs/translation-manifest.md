@@ -1,0 +1,111 @@
+# Translation Manifest
+
+This manifest accounts for the VHDL files listed by:
+
+- `ref/GBA_MiSTer/rtl/gba.qip`
+- `ref/GBA_MiSTer/rtl/mem.qip`
+
+Scope rule: translate true GBA hardware behavior into Chisel. Exclude MiSTer or
+emulator convenience features that are not part of the original GBA hardware,
+including cheats, real-time save, rewind, and savestates. Excluded features stay
+tracked here with an explicit reason.
+
+Status values:
+
+- `planned`: required GBA behavior, not translated yet
+- `excluded`: intentionally not part of this Chisel core
+- `generated`: Chisel placeholder/build-flow artifact exists
+
+## Core Integration and Buses
+
+| Reference file | Role | Planned Chisel module(s) | Status | Validation | Notes |
+|---|---|---|---|---|---|
+| `rtl/gba_top.vhd` | Main GBA core integration boundary | `gba.GbaTop` | `generated` | `sbt 'runMain gba.Elaborate'`; `verilator --lint-only generated/GbaTop.v` | Current Chisel module is only a build-flow placeholder. Must be aligned to reference ports and stripped of excluded platform features. |
+| `rtl/proc_bus_gba.vhd` | Internal processor bus package and proc-register helper using VHDL records/inout tri-state style | `gba.bus.ProcBus`, `gba.reg.ProcReg` | `planned` | Not started | Translate as explicit Chisel Bundles, muxes, and bus response logic. |
+| `rtl/gba_memorymux.vhd` | Main memory map, timing, cartridge/save-memory access, BIOS/WRAM/VRAM/OAM/palette routing | `gba.mem.MemoryMux` | `planned` | Not started | Required for ROM execution and GoodBoy. Savestate hooks excluded; real save-memory behavior remains in scope. |
+| `rtl/cache.vhd` | Cartridge/prefetch cache used by memory path | `gba.mem.Cache` | `planned` | Not started | Required if reference memory timing/cache behavior depends on it. |
+
+## CPU, DMA, Timers, Interrupt-Visible Registers
+
+| Reference file | Role | Planned Chisel module(s) | Status | Validation | Notes |
+|---|---|---|---|---|---|
+| `rtl/gba_cpu.vhd` | ARM7TDMI-like CPU implementation and debug outputs | `gba.cpu.GbaCpu` | `planned` | Not started | Translate ARM/Thumb state, decode, execution, bus timing, exceptions, interrupts, and trace outputs. |
+| `rtl/gba_dma.vhd` | DMA controller integration | `gba.dma.DmaController` | `planned` | Not started | Required GBA hardware. Remove savestate load/store hooks. |
+| `rtl/gba_dma_module.vhd` | Per-channel DMA behavior | `gba.dma.DmaChannel` | `planned` | Not started | Required GBA hardware. |
+| `rtl/gba_timer.vhd` | Timer block integration | `gba.timer.TimerBlock` | `planned` | Not started | Required GBA hardware. Remove savestate hooks. |
+| `rtl/gba_timer_module.vhd` | Per-timer behavior | `gba.timer.TimerChannel` | `planned` | Not started | Required GBA hardware. |
+| `rtl/reggba_dma.vhd` | DMA IO register definitions/access | `gba.reg.DmaRegs` | `planned` | Not started | Required GBA IO registers. |
+| `rtl/reggba_timer.vhd` | Timer IO register definitions/access | `gba.reg.TimerRegs` | `planned` | Not started | Required GBA IO registers. |
+| `rtl/reggba_system.vhd` | System/interrupt/waitstate IO registers | `gba.reg.SystemRegs` | `planned` | Not started | Required for IME/IE/IF, WAITCNT, HALTCNT, etc. |
+| `rtl/gba_reservedregs.vhd` | Reserved IO register bus behavior | `gba.reg.ReservedRegs` | `planned` | Not started | Required for reference-compatible IO behavior. |
+
+## Video
+
+| Reference file | Role | Planned Chisel module(s) | Status | Validation | Notes |
+|---|---|---|---|---|---|
+| `rtl/gba_gpu.vhd` | GPU integration, video registers, pixel output | `gba.gpu.Gpu` | `planned` | Not started | Required for PNG capture from real `pixel_out_*` equivalents. Remove savestate hooks and non-core HD output paths. |
+| `rtl/gba_gpu_timing.vhd` | PPU timing, HBlank/VBlank, IRQ timing | `gba.gpu.GpuTiming` | `planned` | Not started | Required GBA hardware. |
+| `rtl/gba_gpu_drawer.vhd` | Pixel pipeline/drawer integration | `gba.gpu.GpuDrawer` | `planned` | Not started | Required GBA hardware. |
+| `rtl/gba_gpu_colorshade.vhd` | Color effects/shading | `gba.gpu.ColorEffects` | `planned` | Not started | Translate GBA color effects; exclude MiSTer display-only shade modes if separate from GBA registers. |
+| `rtl/gba_drawer_merge.vhd` | Layer/object merge and priority | `gba.gpu.DrawerMerge` | `planned` | Not started | Required GBA PPU behavior. |
+| `rtl/gba_drawer_mode0.vhd` | BG modes 0/1 tile rendering path | `gba.gpu.DrawerMode0` | `planned` | Not started | Required GBA PPU behavior. |
+| `rtl/gba_drawer_mode2.vhd` | Affine BG mode 2 path | `gba.gpu.DrawerMode2` | `planned` | Not started | Required GBA PPU behavior. |
+| `rtl/gba_drawer_mode345.vhd` | Bitmap modes 3/4/5 path | `gba.gpu.DrawerMode345` | `planned` | Not started | Required GBA PPU behavior. |
+| `rtl/gba_drawer_obj.vhd` | Sprite/object rendering path | `gba.gpu.DrawerObj` | `planned` | Not started | Required GBA PPU behavior. |
+| `rtl/reggba_display.vhd` | Display IO register definitions/access | `gba.reg.DisplayRegs` | `planned` | Not started | Required GBA IO registers. |
+
+## Audio
+
+| Reference file | Role | Planned Chisel module(s) | Status | Validation | Notes |
+|---|---|---|---|---|---|
+| `rtl/gba_sound.vhd` | APU integration/mixer/FIFOs/DMA requests | `gba.apu.Apu` | `planned` | Not started | Required GBA hardware. Remove savestate/turbosound-only hooks. |
+| `rtl/gba_sound_ch1.vhd` | Square channel 1 | `gba.apu.SoundChannel1` | `planned` | Not started | Required GBA hardware. |
+| `rtl/gba_sound_ch3.vhd` | Wave channel 3 | `gba.apu.SoundChannel3` | `planned` | Not started | Required GBA hardware. |
+| `rtl/gba_sound_ch4.vhd` | Noise channel 4 | `gba.apu.SoundChannel4` | `planned` | Not started | Required GBA hardware. |
+| `rtl/gba_sound_dma.vhd` | Direct Sound FIFO/DMA audio path | `gba.apu.SoundDma` | `planned` | Not started | Required GBA hardware. |
+| `rtl/reggba_sound.vhd` | Sound IO register definitions/access | `gba.reg.SoundRegs` | `planned` | Not started | Required GBA IO registers. |
+
+## Input, Serial, BIOS, Cartridge Peripherals
+
+| Reference file | Role | Planned Chisel module(s) | Status | Validation | Notes |
+|---|---|---|---|---|---|
+| `rtl/gba_bios.vhd` | BIOS ROM storage/access | `gba.mem.Bios` | `planned` | Not started | Required boot/runtime behavior. |
+| `rtl/gba_joypad.vhd` | Key input and keypad IRQ behavior | `gba.io.Joypad` | `planned` | Not started | Required GBA hardware. |
+| `rtl/reggba_keypad.vhd` | Keypad IO register definitions/access | `gba.reg.KeypadRegs` | `planned` | Not started | Required GBA IO registers. |
+| `rtl/gba_serial.vhd` | Serial/SIO register behavior | `gba.io.Serial` | `planned` | Not started | Required IO behavior even if link transport is not implemented initially. |
+| `rtl/reggba_serial.vhd` | Serial IO register definitions/access | `gba.reg.SerialRegs` | `planned` | Not started | Required GBA IO registers. |
+| `rtl/gba_gpioRTCSolarGyro.vhd` | Game Pak GPIO peripherals: RTC, solar sensor, gyro/tilt hooks | `gba.cart.GpioPeripheral` | `planned` | Not started | Real cartridge peripherals, not MiSTer convenience features. May be staged after GoodBoy if ROM does not require them. |
+
+## Memory Helper Library
+
+| Reference file | Role | Planned Chisel module(s) | Status | Validation | Notes |
+|---|---|---|---|---|---|
+| `rtl/SyncFifo.vhd` | Synchronous FIFO helper | `gba.mem.SyncFifo` or Chisel Queue wrapper | `planned` | Not started | Required where used by translated core behavior. |
+| `rtl/SyncRam.vhd` | Single-port synchronous RAM helper | `gba.mem.SyncRam` | `planned` | Not started | Translate with Chisel memories. |
+| `rtl/SyncRamDual.vhd` | Dual-port synchronous RAM helper | `gba.mem.SyncRamDual` | `planned` | Not started | Translate with Chisel memories. |
+| `rtl/SyncRamDualNotPow2.vhd` | Dual-port RAM helper for non-power-of-two depth | `gba.mem.SyncRamDualNotPow2` | `planned` | Not started | Translate with explicit bounds behavior. |
+| `rtl/SyncRamDualByteEnable.vhd` | Dual-port RAM helper with byte enables | `gba.mem.SyncRamDualByteEnable` | `planned` | Not started | Required for byte-addressed memories. |
+
+## Excluded Non-GBA Features
+
+| Reference file | Role | Planned Chisel module(s) | Status | Validation | Exclusion reason |
+|---|---|---|---|---|---|
+| `rtl/gba_cheats.vhd` | Cheat engine that watches/applies memory patches | None | `excluded` | Manifest only | Not original GBA hardware; explicit user exclusion. |
+| `rtl/gba_savestates.vhd` | Save/load complete emulator state to external storage | None | `excluded` | Manifest only | Real-time save/savestate convenience feature, not original GBA hardware. |
+| `rtl/gba_statemanager.vhd` | Savestate/rewind request manager | None | `excluded` | Manifest only | Rewind/savestate convenience feature, not original GBA hardware. |
+| `rtl/reg_savestates.vhd` | Savestate register package/map | None | `excluded` | Manifest only | Only supports excluded savestate machinery. |
+
+## QIP Entries Not In Scope
+
+These files exist under `ref/GBA_MiSTer/rtl/` but are not listed by
+`gba.qip` or `mem.qip`, so they are not part of the required VHDL translation
+set for this core milestone:
+
+- `rtl/ddram.sv`
+- `rtl/sdram.sv`
+- `rtl/savestate_ui.sv`
+- `rtl/gba_gpiodummy.vhd`
+- `rtl/pll.qip`
+- `rtl/pll.v`
+- `rtl/pll/pll_0002.qip`
+- `rtl/pll/pll_0002.v`

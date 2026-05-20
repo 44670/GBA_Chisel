@@ -13,8 +13,12 @@ snapshot, and optional CPU trace.
 - The primary source for the new core must be Chisel/Scala.
 - Every VHDL file required by the GBA core must be accounted for and translated
   into equivalent Chisel behavior; do not omit CPU, GPU, APU, memory, DMA,
-  timers, keypad, cartridge hardware, savestates, rewind, or debug behavior that
-  exists in the reference core.
+  timers, keypad, cartridge hardware, debug behavior, or other true GBA
+  hardware behavior that exists in the reference core.
+- Exclude non-GBA platform/emulator convenience features such as cheats,
+  real-time save, rewind, savestates, and MiSTer/vendor UI glue. Excluded
+  features must still be listed in the translation manifest with the source
+  file/module and exclusion reason.
 - Do not modify `ref/`; treat it as read-only reference material.
 - Verilator validation must use generated Verilog from Chisel, not VHDL sources
   or hand-written replacement RTL.
