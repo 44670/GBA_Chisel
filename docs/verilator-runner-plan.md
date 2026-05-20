@@ -30,6 +30,7 @@ Current skeleton validation:
 ```sh
 make -C sim/verilator
 make -C sim/verilator test-arm-alu
+make -C sim/verilator test-arm-branch
 make -C sim/verilator test-arm-condition
 make -C sim/verilator test-arm-data-processing-decode
 make -C sim/verilator test-arm-data-processing-execute

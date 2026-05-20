@@ -21,6 +21,7 @@ The generated RTL target is Verilog `.v`, produced by invoking
 ```sh
 verilator --lint-only generated/GbaTop.v
 make -C sim/verilator test-arm-alu
+make -C sim/verilator test-arm-branch
 make -C sim/verilator test-arm-condition
 make -C sim/verilator test-arm-data-processing-decode
 make -C sim/verilator test-arm-data-processing-execute
