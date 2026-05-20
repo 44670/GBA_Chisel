@@ -24,10 +24,15 @@ ALU_OBJ_DIR := obj_dir_arm_alu
 ALU_VERILOG := ../../generated/ArmAluCheck.v
 ALU_TEST := arm_alu_test.cpp
 
+SHIFTER_TOP := ArmShifterCheck
+SHIFTER_OBJ_DIR := obj_dir_arm_shifter
+SHIFTER_VERILOG := ../../generated/ArmShifterCheck.v
+SHIFTER_TEST := arm_shifter_test.cpp
+
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-condition test-cpu-boundary test-memorymux
+.PHONY: all clean test-arm-alu test-arm-condition test-arm-shifter test-cpu-boundary test-memorymux
 
 all: $(BIN)
 
@@ -62,5 +67,11 @@ test-arm-alu: $(ALU_VERILOG) $(ALU_TEST)
 	$(MAKE) -C $(ALU_OBJ_DIR) -f V$(ALU_TOP).mk
 	$(ALU_OBJ_DIR)/V$(ALU_TOP)
 
+test-arm-shifter: $(SHIFTER_VERILOG) $(SHIFTER_TEST)
+	verilator --cc $(SHIFTER_VERILOG) --exe $(SHIFTER_TEST) --top-module $(SHIFTER_TOP) \
+		--Mdir $(SHIFTER_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(SHIFTER_OBJ_DIR) -f V$(SHIFTER_TOP).mk
+	$(SHIFTER_OBJ_DIR)/V$(SHIFTER_TOP)
+
 clean:
-	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(CPU_OBJ_DIR) $(COND_OBJ_DIR) $(ALU_OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(CPU_OBJ_DIR) $(COND_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
