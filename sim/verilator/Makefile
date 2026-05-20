@@ -14,6 +14,11 @@ CPU_OBJ_DIR := obj_dir_cpu
 CPU_VERILOG := ../../generated/GbaCpu.v
 CPU_TEST := cpu_boundary_test.cpp
 
+CPU_REG_TOP := CpuRegisterFileCheck
+CPU_REG_OBJ_DIR := obj_dir_cpu_register_file
+CPU_REG_VERILOG := ../../generated/CpuRegisterFileCheck.v
+CPU_REG_TEST := cpu_register_file_test.cpp
+
 COND_TOP := ArmConditionCheck
 COND_OBJ_DIR := obj_dir_arm_condition
 COND_VERILOG := ../../generated/ArmConditionCheck.v
@@ -32,7 +37,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-condition test-arm-shifter test-cpu-boundary test-memorymux
+.PHONY: all clean test-arm-alu test-arm-condition test-arm-shifter test-cpu-boundary test-cpu-register-file test-memorymux
 
 all: $(BIN)
 
@@ -55,6 +60,12 @@ test-cpu-boundary: $(CPU_VERILOG) $(CPU_TEST)
 	$(MAKE) -C $(CPU_OBJ_DIR) -f V$(CPU_TOP).mk
 	$(CPU_OBJ_DIR)/V$(CPU_TOP)
 
+test-cpu-register-file: $(CPU_REG_VERILOG) $(CPU_REG_TEST)
+	verilator --cc $(CPU_REG_VERILOG) --exe $(CPU_REG_TEST) --top-module $(CPU_REG_TOP) \
+		--Mdir $(CPU_REG_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(CPU_REG_OBJ_DIR) -f V$(CPU_REG_TOP).mk
+	$(CPU_REG_OBJ_DIR)/V$(CPU_REG_TOP)
+
 test-arm-condition: $(COND_VERILOG) $(COND_TEST)
 	verilator --cc $(COND_VERILOG) --exe $(COND_TEST) --top-module $(COND_TOP) \
 		--Mdir $(COND_OBJ_DIR) -CFLAGS "-std=c++17"
@@ -74,4 +85,4 @@ test-arm-shifter: $(SHIFTER_VERILOG) $(SHIFTER_TEST)
 	$(SHIFTER_OBJ_DIR)/V$(SHIFTER_TOP)
 
 clean:
-	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(CPU_OBJ_DIR) $(COND_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(COND_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)

@@ -6,6 +6,7 @@
 /sim/verilator/obj_dir_arm_condition/
 /sim/verilator/obj_dir_arm_shifter/
 /sim/verilator/obj_dir_cpu/
+/sim/verilator/obj_dir_cpu_register_file/
 /sim/verilator/obj_dir_memorymux/
 /sim/verilator/gba-chisel-run
 /out/*

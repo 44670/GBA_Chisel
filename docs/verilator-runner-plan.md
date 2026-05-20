@@ -33,6 +33,7 @@ make -C sim/verilator test-arm-alu
 make -C sim/verilator test-arm-condition
 make -C sim/verilator test-arm-shifter
 make -C sim/verilator test-cpu-boundary
+make -C sim/verilator test-cpu-register-file
 make -C sim/verilator test-memorymux
 sim/verilator/gba-chisel-run \
   --rom samples/goodBoyAdv.gba \

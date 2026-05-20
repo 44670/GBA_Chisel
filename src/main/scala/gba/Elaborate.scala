@@ -8,6 +8,7 @@ import gba.cpu.ArmAluCheck
 import gba.cpu.ArmConditionCheck
 import gba.cpu.ArmShifterCheck
 import gba.cpu.GbaCpu
+import gba.cpu.CpuRegisterFileCheck
 import gba.mem.MemoryMux
 import scala.sys.process.Process
 
@@ -23,6 +24,8 @@ object Elaborate extends App {
   val memoryVerilogPath = generatedDir.resolve("MemoryMux.v")
   val cpuFirrtlPath = intermediateDir.resolve("GbaCpu.fir")
   val cpuVerilogPath = generatedDir.resolve("GbaCpu.v")
+  val cpuRegisterFileFirrtlPath = intermediateDir.resolve("CpuRegisterFileCheck.fir")
+  val cpuRegisterFileVerilogPath = generatedDir.resolve("CpuRegisterFileCheck.v")
   val armConditionFirrtlPath = intermediateDir.resolve("ArmConditionCheck.fir")
   val armConditionVerilogPath = generatedDir.resolve("ArmConditionCheck.v")
   val armAluFirrtlPath = intermediateDir.resolve("ArmAluCheck.fir")
@@ -34,6 +37,7 @@ object Elaborate extends App {
   Files.writeString(firrtlPath, firrtl, StandardCharsets.UTF_8)
   Files.writeString(memoryFirrtlPath, ChiselStage.emitCHIRRTL(new MemoryMux), StandardCharsets.UTF_8)
   Files.writeString(cpuFirrtlPath, ChiselStage.emitCHIRRTL(new GbaCpu), StandardCharsets.UTF_8)
+  Files.writeString(cpuRegisterFileFirrtlPath, ChiselStage.emitCHIRRTL(new CpuRegisterFileCheck), StandardCharsets.UTF_8)
   Files.writeString(
     armConditionFirrtlPath,
     ChiselStage.emitCHIRRTL(new ArmConditionCheck),
@@ -64,6 +68,7 @@ object Elaborate extends App {
   runFirtool(firrtlPath, verilogPath)
   runFirtool(memoryFirrtlPath, memoryVerilogPath)
   runFirtool(cpuFirrtlPath, cpuVerilogPath)
+  runFirtool(cpuRegisterFileFirrtlPath, cpuRegisterFileVerilogPath)
   runFirtool(armConditionFirrtlPath, armConditionVerilogPath)
   runFirtool(armAluFirrtlPath, armAluVerilogPath)
   runFirtool(armShifterFirrtlPath, armShifterVerilogPath)
