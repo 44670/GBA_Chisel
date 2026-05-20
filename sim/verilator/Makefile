@@ -19,6 +19,11 @@ CPU_REG_OBJ_DIR := obj_dir_cpu_register_file
 CPU_REG_VERILOG := ../../generated/CpuRegisterFileCheck.v
 CPU_REG_TEST := cpu_register_file_test.cpp
 
+THUMB_ALU_TOP := ThumbAluDecodeCheck
+THUMB_ALU_OBJ_DIR := obj_dir_thumb_alu_decode
+THUMB_ALU_VERILOG := ../../generated/ThumbAluDecodeCheck.v
+THUMB_ALU_TEST := thumb_alu_decode_test.cpp
+
 COND_TOP := ArmConditionCheck
 COND_OBJ_DIR := obj_dir_arm_condition
 COND_VERILOG := ../../generated/ArmConditionCheck.v
@@ -57,7 +62,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-cpu-boundary test-cpu-register-file test-memorymux
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-cpu-boundary test-cpu-register-file test-memorymux test-thumb-alu-decode
 
 all: $(BIN)
 
@@ -85,6 +90,12 @@ test-cpu-register-file: $(CPU_REG_VERILOG) $(CPU_REG_TEST)
 		--Mdir $(CPU_REG_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(CPU_REG_OBJ_DIR) -f V$(CPU_REG_TOP).mk
 	$(CPU_REG_OBJ_DIR)/V$(CPU_REG_TOP)
+
+test-thumb-alu-decode: $(THUMB_ALU_VERILOG) $(THUMB_ALU_TEST)
+	verilator --cc $(THUMB_ALU_VERILOG) --exe $(THUMB_ALU_TEST) --top-module $(THUMB_ALU_TOP) \
+		--Mdir $(THUMB_ALU_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(THUMB_ALU_OBJ_DIR) -f V$(THUMB_ALU_TOP).mk
+	$(THUMB_ALU_OBJ_DIR)/V$(THUMB_ALU_TOP)
 
 test-arm-condition: $(COND_VERILOG) $(COND_TEST)
 	verilator --cc $(COND_VERILOG) --exe $(COND_TEST) --top-module $(COND_TOP) \
@@ -129,4 +140,4 @@ test-arm-shifter: $(SHIFTER_VERILOG) $(SHIFTER_TEST)
 	$(SHIFTER_OBJ_DIR)/V$(SHIFTER_TOP)
 
 clean:
-	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)

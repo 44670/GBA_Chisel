@@ -39,6 +39,7 @@ make -C sim/verilator test-arm-shifter
 make -C sim/verilator test-cpu-boundary
 make -C sim/verilator test-cpu-register-file
 make -C sim/verilator test-memorymux
+make -C sim/verilator test-thumb-alu-decode
 sim/verilator/gba-chisel-run \
   --rom samples/goodBoyAdv.gba \
   --cycles 16 \

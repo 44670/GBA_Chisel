@@ -14,6 +14,7 @@ import gba.cpu.ArmShifterCheck
 import gba.cpu.GbaCpu
 import gba.cpu.CpuRegisterFileCheck
 import gba.mem.MemoryMux
+import gba.cpu.ThumbAluDecodeCheck
 import scala.sys.process.Process
 
 object Elaborate extends App {
@@ -30,6 +31,8 @@ object Elaborate extends App {
   val cpuVerilogPath = generatedDir.resolve("GbaCpu.v")
   val cpuRegisterFileFirrtlPath = intermediateDir.resolve("CpuRegisterFileCheck.fir")
   val cpuRegisterFileVerilogPath = generatedDir.resolve("CpuRegisterFileCheck.v")
+  val thumbAluDecodeFirrtlPath = intermediateDir.resolve("ThumbAluDecodeCheck.fir")
+  val thumbAluDecodeVerilogPath = generatedDir.resolve("ThumbAluDecodeCheck.v")
   val armConditionFirrtlPath = intermediateDir.resolve("ArmConditionCheck.fir")
   val armConditionVerilogPath = generatedDir.resolve("ArmConditionCheck.v")
   val armBranchFirrtlPath = intermediateDir.resolve("ArmBranchCheck.fir")
@@ -50,6 +53,7 @@ object Elaborate extends App {
   Files.writeString(memoryFirrtlPath, ChiselStage.emitCHIRRTL(new MemoryMux), StandardCharsets.UTF_8)
   Files.writeString(cpuFirrtlPath, ChiselStage.emitCHIRRTL(new GbaCpu), StandardCharsets.UTF_8)
   Files.writeString(cpuRegisterFileFirrtlPath, ChiselStage.emitCHIRRTL(new CpuRegisterFileCheck), StandardCharsets.UTF_8)
+  Files.writeString(thumbAluDecodeFirrtlPath, ChiselStage.emitCHIRRTL(new ThumbAluDecodeCheck), StandardCharsets.UTF_8)
   Files.writeString(
     armConditionFirrtlPath,
     ChiselStage.emitCHIRRTL(new ArmConditionCheck),
@@ -93,6 +97,7 @@ object Elaborate extends App {
   runFirtool(memoryFirrtlPath, memoryVerilogPath)
   runFirtool(cpuFirrtlPath, cpuVerilogPath)
   runFirtool(cpuRegisterFileFirrtlPath, cpuRegisterFileVerilogPath)
+  runFirtool(thumbAluDecodeFirrtlPath, thumbAluDecodeVerilogPath)
   runFirtool(armConditionFirrtlPath, armConditionVerilogPath)
   runFirtool(armBranchFirrtlPath, armBranchVerilogPath)
   runFirtool(armDataProcessingFirrtlPath, armDataProcessingVerilogPath)

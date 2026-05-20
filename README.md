@@ -30,6 +30,7 @@ make -C sim/verilator test-arm-shifter
 make -C sim/verilator test-cpu-boundary
 make -C sim/verilator test-cpu-register-file
 make -C sim/verilator test-memorymux
+make -C sim/verilator test-thumb-alu-decode
 ```
 
 The current `GbaTop` is only a build-flow placeholder with a boundary shaped
