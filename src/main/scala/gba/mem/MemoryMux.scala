@@ -1,0 +1,58 @@
+package gba.mem
+
+import chisel3._
+import chisel3.util.Fill
+import chisel3.util.MuxLookup
+import gba.common._
+
+final class RomReadBus extends Bundle {
+  val enable = Output(Bool())
+  val addr = Output(UInt(25.W))
+  val data = Input(UInt(32.W))
+  val secondDword = Input(UInt(32.W))
+  val done = Input(Bool())
+}
+
+final class MemoryMuxIo extends Bundle {
+  val req = Input(new ProcBusRequest)
+  val resp = Output(new ProcBusResponse)
+  val rom = new RomReadBus
+}
+
+final class MemoryMux extends Module {
+  val io = IO(new MemoryMuxIo)
+
+  val region = io.req.addr(27, 24)
+  val isGamePakRom =
+    region === "h8".U || region === "h9".U ||
+      region === "hA".U || region === "hB".U ||
+      region === "hC".U || region === "hD".U
+  val isRead = io.req.enable && io.req.readNotWrite
+  val romRead = isRead && isGamePakRom
+
+  io.rom.enable := romRead
+  io.rom.addr := io.req.addr(24, 0)
+
+  val byteLane = io.req.addr(1, 0)
+  val halfLane = io.req.addr(1)
+  val selectedByte = MuxLookup(byteLane, io.rom.data(7, 0))(
+    Seq(
+      0.U -> io.rom.data(7, 0),
+      1.U -> io.rom.data(15, 8),
+      2.U -> io.rom.data(23, 16),
+      3.U -> io.rom.data(31, 24)
+    )
+  )
+  val selectedHalf = Mux(halfLane, io.rom.data(31, 16), io.rom.data(15, 0))
+  val readData = MuxLookup(io.req.access, io.rom.data)(
+    Seq(
+      AccessSize.byte -> Fill(4, selectedByte),
+      AccessSize.halfword -> Fill(2, selectedHalf),
+      AccessSize.word -> io.rom.data
+    )
+  )
+
+  io.resp.readData := Mux(romRead, readData, 0.U)
+  io.resp.done := romRead && io.rom.done
+  io.resp.unread := io.req.enable && !romRead
+}

@@ -23,10 +23,14 @@ snapshot, and optional CPU trace.
 - Verilator validation must use generated Verilog from Chisel, not VHDL sources
   or hand-written replacement RTL.
 - The generated RTL target is Verilog (`.v`), not SystemVerilog (`.sv`).
-  Chisel/CIRCT options and coding style should be chosen to avoid
-  SystemVerilog-only output wherever possible. Any unavoidable SystemVerilog
-  construct emitted by firtool must be documented as a deviation with the
-  reason and validation status.
+  Use firtool Verilog lowering options to keep generated RTL Verilog-compatible;
+  do not work around FIRRTL lowering issues by distorting otherwise reasonable
+  Chisel structure unless the firtool options are insufficient. The baseline
+  firtool invocation must include `--verilog` and
+  `--lowering-options=disallowPackedArrays,disallowLocalVariables,disallowPortDeclSharing`.
+  `always_comb` output is acceptable. Any other unavoidable SystemVerilog-only
+  construct emitted by firtool must be documented as a deviation with the reason
+  and validation status.
 - No feature may be stubbed, simplified, or removed unless it is platform-only
   MiSTer/vendor glue outside the GBA core and is explicitly isolated.
 - Target `samples/goodBoyAdv.gba` first.

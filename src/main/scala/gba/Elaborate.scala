@@ -4,6 +4,7 @@ import _root_.circt.stage.ChiselStage
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+import gba.mem.MemoryMux
 import scala.sys.process.Process
 
 object Elaborate extends App {
@@ -14,23 +15,32 @@ object Elaborate extends App {
 
   val firrtlPath = intermediateDir.resolve("GbaTop.fir")
   val verilogPath = generatedDir.resolve("GbaTop.v")
+  val memoryFirrtlPath = intermediateDir.resolve("MemoryMux.fir")
+  val memoryVerilogPath = generatedDir.resolve("MemoryMux.v")
 
   val firrtl = ChiselStage.emitCHIRRTL(new GbaTop)
   Files.writeString(firrtlPath, firrtl, StandardCharsets.UTF_8)
+  Files.writeString(memoryFirrtlPath, ChiselStage.emitCHIRRTL(new MemoryMux), StandardCharsets.UTF_8)
 
-  val firtoolCommand = Seq(
-    "firtool",
-    "--verilog",
-    "-disable-all-randomization",
-    "-strip-debug-info",
-    "-default-layer-specialization=enable",
-    firrtlPath.toString,
-    "-o",
-    verilogPath.toString
-  )
+  def runFirtool(input: Path, output: Path): Unit = {
+    val firtoolCommand = Seq(
+      "firtool",
+      "--verilog",
+      "--lowering-options=disallowPackedArrays,disallowLocalVariables,disallowPortDeclSharing",
+      "-disable-all-randomization",
+      "-strip-debug-info",
+      "-default-layer-specialization=enable",
+      input.toString,
+      "-o",
+      output.toString
+    )
 
-  val exitCode = Process(firtoolCommand).!
-  if (exitCode != 0) {
-    sys.error(s"firtool failed with exit code $exitCode")
+    val exitCode = Process(firtoolCommand).!
+    if (exitCode != 0) {
+      sys.error(s"firtool failed for $input with exit code $exitCode")
+    }
   }
+
+  runFirtool(firrtlPath, verilogPath)
+  runFirtool(memoryFirrtlPath, memoryVerilogPath)
 }
