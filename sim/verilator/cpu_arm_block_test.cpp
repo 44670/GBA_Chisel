@@ -1,0 +1,149 @@
+#include "VGbaCpu.h"
+#include "verilated.h"
+
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void tick(VGbaCpu &top) {
+  top.clock = 0;
+  top.eval();
+  top.clock = 1;
+  top.eval();
+  top.clock = 0;
+  top.eval();
+}
+
+void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
+  if (actual != expected) {
+    std::cerr << name << ": expected 0x" << std::hex << expected
+              << ", got 0x" << actual << std::dec << "\n";
+    ++failures;
+  }
+}
+
+void initializeInputs(VGbaCpu &top) {
+  top.clock = 0;
+  top.reset = 0;
+  top.io_gbaOn = 1;
+  top.io_coreReset = 0;
+  top.io_busResp_readData = 0;
+  top.io_busResp_done = 0;
+  top.io_busResp_unread = 0;
+  top.io_waitCntValue = 0;
+  top.io_waitCntUpdate = 0;
+  top.io_settle = 0;
+  top.io_dmaOn = 0;
+  top.io_doStep = 0;
+  top.io_dmaCycles_newCycles = 0;
+  top.io_dmaCycles_firstCycles = 0;
+  top.io_dmaCycles_dwordCycles = 0;
+  top.io_dmaCycles_toRom = 0;
+  top.io_dmaCycles_initCycles = 0;
+  top.io_dmaCycles_addrUp = 0;
+  top.io_irqFlags = 0;
+  top.io_irqPending = 0;
+  top.io_newHalt = 0;
+  top.io_debugIn_dispstat = 0;
+  top.io_debugIn_fifoCount = 0;
+  top.io_debugIn_timer0 = 0;
+  top.io_debugIn_timer1 = 0;
+  top.io_debugIn_timer2 = 0;
+  top.io_debugIn_timer3 = 0;
+}
+
+void fetch(VGbaCpu &top, uint32_t instruction, uint32_t nextAddress) {
+  top.io_busResp_readData = instruction;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("next fetch address", top.io_busReq_addr, nextAddress);
+}
+
+void completeStore(VGbaCpu &top, const std::string &name, uint32_t address,
+                   uint32_t value) {
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq(name + " address", top.io_busReq_addr, address);
+  expectEq(name + " direction", top.io_busReq_readNotWrite, 0);
+  expectEq(name + " value", top.io_busReq_writeData, value);
+  top.io_busResp_done = 1;
+  tick(top);
+}
+
+void completeLoad(VGbaCpu &top, const std::string &name, uint32_t address,
+                  uint32_t value) {
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq(name + " address", top.io_busReq_addr, address);
+  expectEq(name + " direction", top.io_busReq_readNotWrite, 1);
+  top.io_busResp_readData = value;
+  top.io_busResp_done = 1;
+  tick(top);
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  VerilatedContext context;
+  context.commandArgs(argc, argv);
+  VGbaCpu top{&context};
+  initializeInputs(top);
+  top.reset = 1;
+  tick(top);
+  top.reset = 0;
+  top.eval();
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  expectEq("initial fetch address", top.io_busReq_addr, 0);
+
+  fetch(top, 0xe3a00002, 4);   // MOV r0,#2
+  fetch(top, 0xe1a00c00, 8);   // MOV r0,r0,LSL #24 -> 0x02000000
+  fetch(top, 0xe3a01011, 12);  // MOV r1,#0x11
+  fetch(top, 0xe3a02022, 16);  // MOV r2,#0x22
+  fetch(top, 0xe3a03033, 20);  // MOV r3,#0x33
+
+  top.io_busResp_readData = 0xe8a0000e;  // STMIA r0!,{r1-r3}
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, "stm r1", 0x02000000, 0x11);
+  completeStore(top, "stm r2", 0x02000004, 0x22);
+  completeStore(top, "stm r3", 0x02000008, 0x33);
+  expectEq("post stm fetch", top.io_busReq_addr, 24);
+
+  fetch(top, 0xe240400c, 28);  // SUB r4,r0,#12
+  top.io_busResp_readData = 0xe89400e0;  // LDMIA r4,{r5-r7}
+  top.io_busResp_done = 1;
+  tick(top);
+  completeLoad(top, "ldm r5", 0x02000000, 0x11);
+  completeLoad(top, "ldm r6", 0x02000004, 0x22);
+  completeLoad(top, "ldm r7", 0x02000008, 0x33);
+  expectEq("post ldm fetch", top.io_busReq_addr, 32);
+
+  top.io_busResp_readData = 0xe584500c;  // STR r5,[r4,#12]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, "store loaded r5", 0x0200000c, 0x11);
+  top.io_busResp_readData = 0xe5846010;  // STR r6,[r4,#16]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, "store loaded r6", 0x02000010, 0x22);
+  top.io_busResp_readData = 0xe5847014;  // STR r7,[r4,#20]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, "store loaded r7", 0x02000014, 0x33);
+
+  if (failures != 0) {
+    std::cerr << failures << " ARM block transfer checks failed\n";
+    return 1;
+  }
+
+  std::cout << "ARM block transfer checks passed\n";
+  return 0;
+}

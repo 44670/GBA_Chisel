@@ -4,6 +4,8 @@ import chisel3._
 import chisel3.util.Cat
 import chisel3.util.Enum
 import chisel3.util.Fill
+import chisel3.util.PopCount
+import chisel3.util.PriorityEncoder
 import chisel3.util.is
 import chisel3.util.switch
 import gba.common._
@@ -79,7 +81,7 @@ final class GbaCpu extends Module {
   status.irqDisable := irqDisableReg
   status.fiqDisable := fiqDisableReg
 
-  val sIdle :: sFetch :: sMem :: sWriteback :: Nil = Enum(4)
+  val sIdle :: sFetch :: sMem :: sWriteback :: sBlock :: Nil = Enum(5)
   val state = RegInit(sIdle)
   val pc = RegInit(0.U(32.W))
   val memAddrReg = RegInit(0.U(28.W))
@@ -92,6 +94,13 @@ final class GbaCpu extends Module {
   val memWritebackReg = RegInit(false.B)
   val memWritebackIndexReg = RegInit(0.U(4.W))
   val memWritebackDataReg = RegInit(0.U(32.W))
+  val blockAddrReg = RegInit(0.U(28.W))
+  val blockEndAddrReg = RegInit(0.U(32.W))
+  val blockRegListReg = RegInit(0.U(16.W))
+  val blockRegIndexReg = RegInit(0.U(4.W))
+  val blockLoadReg = RegInit(false.B)
+  val blockWritebackReg = RegInit(false.B)
+  val blockBaseIndexReg = RegInit(0.U(4.W))
   val lastReadReg = RegInit(0.U(32.W))
   val traceValidReg = RegInit(false.B)
   val tracePcReg = RegInit(0.U(32.W))
@@ -167,6 +176,7 @@ final class GbaCpu extends Module {
       executeInstruction(7) &&
       executeInstruction(4) &&
       executeInstruction(6, 5) =/= 0.U
+  val armBlockTransfer = !thumbReg && executeInstruction(27, 25) === "b100".U
   val armDataProcessing =
     !thumbReg && executeInstruction(27, 26) === "b00".U && executeInstruction(7, 4) =/= "b1001".U &&
       !armMrs && !armMsr
@@ -202,6 +212,9 @@ final class GbaCpu extends Module {
     )
   )
   regs.io.readIndexB := Mux(
+    state === sBlock,
+    blockRegIndexReg,
+    Mux(
     thumbHighRegister,
     Cat(fetchedThumbInstruction(6), fetchedThumbInstruction(5, 3)),
     Mux(
@@ -217,6 +230,7 @@ final class GbaCpu extends Module {
           Mux(armSingleDataTransfer, executeInstruction(15, 12), executeInstruction(3, 0))
         )
       )
+    )
     )
   )
   regs.io.readIndexC := Mux(
@@ -313,6 +327,13 @@ final class GbaCpu extends Module {
     memWritebackReg := false.B
     memWritebackIndexReg := 0.U
     memWritebackDataReg := 0.U
+    blockAddrReg := 0.U
+    blockEndAddrReg := 0.U
+    blockRegListReg := 0.U
+    blockRegIndexReg := 0.U
+    blockLoadReg := false.B
+    blockWritebackReg := false.B
+    blockBaseIndexReg := 0.U
     lastReadReg := 0.U
     negativeReg := false.B
     zeroReg := false.B
@@ -521,6 +542,26 @@ final class GbaCpu extends Module {
               memWritebackIndexReg := fetchedInstruction(19, 16)
               memWritebackDataReg := offsetAddress
               state := sMem
+            }.elsewhen(armBlockTransfer) {
+              val regCount = PopCount(fetchedInstruction(15, 0))
+              val byteCount = Cat(regCount, 0.U(2.W))
+              val decrementStart = rnValue - byteCount
+              val decrementAfterStart = rnValue - byteCount + 4.U
+              val incrementBeforeStart = rnValue + 4.U
+              val startAddress = Mux(
+                fetchedInstruction(23),
+                Mux(fetchedInstruction(24), incrementBeforeStart, rnValue),
+                Mux(fetchedInstruction(24), decrementStart, decrementAfterStart)
+              )
+              val endAddress = Mux(fetchedInstruction(23), rnValue + byteCount, rnValue - byteCount)
+              blockAddrReg := startAddress(27, 0)
+              blockEndAddrReg := endAddress
+              blockRegListReg := fetchedInstruction(15, 0)
+              blockRegIndexReg := PriorityEncoder(fetchedInstruction(15, 0))
+              blockLoadReg := fetchedInstruction(20)
+              blockWritebackReg := fetchedInstruction(21)
+              blockBaseIndexReg := fetchedInstruction(19, 16)
+              state := sBlock
             }.elsewhen(armDataProcessing) {
               when(dataProcessingResult.writeBack) {
                 when(dataProcessingResult.rd === 15.U) {
@@ -608,19 +649,54 @@ final class GbaCpu extends Module {
         memWritebackReg := false.B
         state := sFetch
       }
+      is(sBlock) {
+        when(io.busResp.done) {
+          lastReadReg := io.busResp.readData
+          when(blockLoadReg) {
+            when(blockRegIndexReg === 15.U) {
+              pc := Cat(io.busResp.readData(31, 2), 0.U(2.W))
+            }.otherwise {
+              regs.io.writeEnable := true.B
+              regs.io.writeIndex := blockRegIndexReg
+              regs.io.writeData := io.busResp.readData
+            }
+          }
+
+          val currentMask = (1.U(16.W) << blockRegIndexReg)(15, 0)
+          val nextList = blockRegListReg & ~currentMask
+          when(nextList === 0.U) {
+            when(blockWritebackReg && blockBaseIndexReg =/= 15.U) {
+              regs.io.writeEnable := true.B
+              regs.io.writeIndex := blockBaseIndexReg
+              regs.io.writeData := blockEndAddrReg
+            }
+            blockRegListReg := 0.U
+            state := sFetch
+          }.otherwise {
+            blockRegListReg := nextList
+            blockRegIndexReg := PriorityEncoder(nextList)
+            blockAddrReg := blockAddrReg + 4.U
+          }
+        }
+      }
     }
   }
 
-  io.busReq.addr := Mux(state === sMem, memAddrReg, pc(27, 0))
-  io.busReq.writeData := Mux(state === sMem, memWriteDataReg, 0.U)
-  io.busReq.readNotWrite := Mux(state === sMem, !memWriteReg, true.B)
-  io.busReq.enable := (state === sFetch || state === sMem) && io.gbaOn && !io.coreReset
+  val blockWriteData = Mux(blockRegIndexReg === 15.U, pc + 8.U, regs.io.readDataB)
+  io.busReq.addr := Mux(state === sBlock, blockAddrReg, Mux(state === sMem, memAddrReg, pc(27, 0)))
+  io.busReq.writeData := Mux(state === sBlock, blockWriteData, Mux(state === sMem, memWriteDataReg, 0.U))
+  io.busReq.readNotWrite := Mux(state === sBlock, blockLoadReg, Mux(state === sMem, !memWriteReg, true.B))
+  io.busReq.enable := (state === sFetch || state === sMem || state === sBlock) && io.gbaOn && !io.coreReset
   val fetchAccess = Mux(thumbReg, AccessSize.halfword, AccessSize.word)
-  io.busReq.access := Mux(state === sMem, memAccessReg, fetchAccess)
+  io.busReq.access := Mux(state === sBlock, AccessSize.word, Mux(state === sMem, memAccessReg, fetchAccess))
   io.busReq.byteEnable := Mux(
+    state === sBlock,
+    AccessSize.byteEnable(blockAddrReg(1, 0), AccessSize.word),
+    Mux(
     state === sMem,
     AccessSize.byteEnable(memAddrReg(1, 0), memAccessReg),
     AccessSize.byteEnable(pc(1, 0), fetchAccess)
+    )
   )
   io.busReq.reset := io.coreReset
 
