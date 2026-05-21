@@ -355,6 +355,7 @@ int main(int argc, char **argv) {
   VerilatedContext context;
   VGbaTop top{&context};
   initializeInputs(top);
+  top.io_cartMaxAddr = static_cast<uint32_t>((rom.size() + 3) / 4);
 
   std::array<uint32_t, kWidth * kHeight> framebuffer{};
   std::array<uint8_t, kSaveMemoryBytes> saveMemory{};

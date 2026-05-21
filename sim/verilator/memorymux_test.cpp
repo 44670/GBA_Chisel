@@ -38,6 +38,7 @@ void initialize(VMemoryMux &top) {
   top.io_saveMemory_writeData = 0;
   top.io_saveMemory_done = 1;
   top.io_cartFlash1m = 0;
+  top.io_cartMaxAddr = 0;
   top.io_dmaEepromCount = 0;
   top.io_cartGpioEnable = 0;
   top.io_gpio_done = 0;
@@ -271,6 +272,15 @@ int main(int argc, char **argv) {
   expectEq("eeprom idle read data", top.io_resp_readData, 1);
   expectEq("eeprom idle read done", top.io_resp_done, 1);
   expectEq("eeprom disables rom", top.io_rom_enable, 0);
+
+  top.io_cartMaxAddr = 4;
+  evalRead(top, 0x08000010, 2);
+  expectEq("after pak disables rom", top.io_rom_enable, 0);
+  expectEq("after pak word data", top.io_resp_readData, 0x00090008);
+  expectEq("after pak read done", top.io_resp_done, 1);
+  evalRead(top, 0x08000012, 1);
+  expectEq("after pak halfword lane", top.io_resp_readData, 0x00000009);
+  top.io_cartMaxAddr = 0;
 
   top.io_cartGpioEnable = 1;
   top.io_gpio_done = 0;

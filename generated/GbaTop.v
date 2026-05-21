@@ -6845,6 +6845,7 @@ module MemoryMux(
   output        io_saveMemory_enable,
   input         io_saveMemory_done,
   input         io_cartFlash1m,
+  input  [24:0] io_cartMaxAddr,
   input  [16:0] io_dmaEepromCount,
   input         io_cartGpioEnable,
   output        io_gpio_readEna,
@@ -6986,11 +6987,15 @@ module MemoryMux(
   wire        isGpio =
     io_cartGpioEnable & _isGpio_T & io_req_addr > 28'h80000C3 & io_req_addr < 28'h80000C9;
   wire        isRead = io_req_enable & io_req_readNotWrite;
+  wire        _romRead_T = isRead & isGamePakRom;
+  wire        romAfterPak =
+    _romRead_T & ~isGpio & (|io_cartMaxAddr)
+    & {2'h0, io_req_addr[24:2]} >= io_cartMaxAddr;
   wire        isUnmapped =
     io_req_enable & ~isBios & ~isGamePakRom & io_req_addr[27:24] != 4'h4
     & io_req_addr[27:24] != 4'h5 & io_req_addr[27:24] != 4'h6 & io_req_addr[27:24] != 4'h7
     & ~isWorkRam & io_req_addr[27:24] != 4'hD & ~isSram;
-  wire        romRead = isRead & isGamePakRom & ~isGpio;
+  wire        romRead = _romRead_T & ~isGpio & ~romAfterPak;
   reg  [2:0]  eepromMode;
   reg         eepromRnw;
   reg  [9:0]  eepromAddress;
@@ -7049,17 +7054,19 @@ module MemoryMux(
     & ~flashEraseStart;
   reg  [31:0] openBusReg;
   reg         pendingOpenBusUpdateReg;
+  wire [31:0] romReadWord =
+    romAfterPak ? {io_req_addr[16:2], 1'h1, io_req_addr[16:2], 1'h0} : io_rom_data;
   reg  [7:0]  casez_tmp;
   always_comb begin
     casez (io_req_addr[1:0])
       2'b00:
-        casez_tmp = io_rom_data[7:0];
+        casez_tmp = romReadWord[7:0];
       2'b01:
-        casez_tmp = io_rom_data[15:8];
+        casez_tmp = romReadWord[15:8];
       2'b10:
-        casez_tmp = io_rom_data[23:16];
+        casez_tmp = romReadWord[23:16];
       default:
-        casez_tmp = io_rom_data[31:24];
+        casez_tmp = romReadWord[31:24];
     endcase
   end // always_comb
   reg  [31:0] casez_tmp_0;
@@ -7068,11 +7075,11 @@ module MemoryMux(
       2'b00:
         casez_tmp_0 = {24'h0, casez_tmp};
       2'b01:
-        casez_tmp_0 = {16'h0, io_req_addr[1] ? io_rom_data[31:16] : io_rom_data[15:0]};
+        casez_tmp_0 = {16'h0, io_req_addr[1] ? romReadWord[31:16] : romReadWord[15:0]};
       2'b10:
-        casez_tmp_0 = io_rom_data;
+        casez_tmp_0 = romReadWord;
       default:
-        casez_tmp_0 = io_rom_data;
+        casez_tmp_0 = romReadWord;
     endcase
   end // always_comb
   reg  [31:0] casez_tmp_1;
@@ -7135,7 +7142,7 @@ module MemoryMux(
       : isGpio
           ? (isRead ? io_gpio_done : io_req_enable)
           : isGamePakRom
-              ? (isRead ? romRead & io_rom_done : io_req_enable)
+              ? (isRead ? romAfterPak | romRead & io_rom_done : io_req_enable)
               : isEeprom
                   ? eepromDone
                   : isSram
@@ -8777,6 +8784,7 @@ module GbaTop(
     .io_saveMemory_enable       (io_externalMem_enable),
     .io_saveMemory_done         (io_externalMem_done),
     .io_cartFlash1m             (io_cartFlash1m),
+    .io_cartMaxAddr             (io_cartMaxAddr),
     .io_dmaEepromCount          (_dma_io_eepromCount),
     .io_cartGpioEnable          (io_cartGpioEnable),
     .io_gpio_readEna            (_memoryMux_io_gpio_readEna),

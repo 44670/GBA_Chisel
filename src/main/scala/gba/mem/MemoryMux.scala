@@ -43,6 +43,7 @@ final class MemoryMuxIo extends Bundle {
   val rom = new RomReadBus
   val saveMemory = new SaveMemoryBus
   val cartFlash1m = Input(Bool())
+  val cartMaxAddr = Input(UInt(25.W))
   val dmaEepromCount = Input(UInt(17.W))
   val cartGpioEnable = Input(Bool())
   val gpio = Flipped(new GpioPeripheralBus)
@@ -119,9 +120,11 @@ final class MemoryMux extends Module {
   val isGpio = io.cartGpioEnable && region === "h8".U &&
     io.req.addr(27, 0) >= "h80000c4".U(28.W) && io.req.addr(27, 0) <= "h80000c8".U(28.W)
   val isRead = io.req.enable && io.req.readNotWrite
+  val romAfterPak = isRead && isGamePakRom && !isGpio && io.cartMaxAddr =/= 0.U &&
+    Cat(0.U(2.W), io.req.addr(24, 2)) >= io.cartMaxAddr
   val isUnmapped =
     io.req.enable && !isBios && !isGamePakRom && !isIo && !isPalette && !isVram && !isOam && !isWorkRam && !isEeprom && !isSram
-  val romRead = isRead && isGamePakRom && !isGpio
+  val romRead = isRead && isGamePakRom && !isGpio && !romAfterPak
   val eepromIdle :: eepromAddressMode :: eepromReadDummy :: eepromReadDataMode :: eepromWriteDataMode :: Nil = Enum(5)
   val eepromMode = RegInit(eepromIdle)
   val eepromRnw = RegInit(false.B)
@@ -280,20 +283,22 @@ final class MemoryMux extends Module {
 
   val byteLane = io.req.addr(1, 0)
   val halfLane = io.req.addr(1)
-  val selectedByte = MuxLookup(byteLane, io.rom.data(7, 0))(
+  val afterPakData = Cat(io.req.addr(16, 2), 1.U(1.W), io.req.addr(16, 2), 0.U(1.W))
+  val romReadWord = Mux(romAfterPak, afterPakData, io.rom.data)
+  val selectedByte = MuxLookup(byteLane, romReadWord(7, 0))(
     Seq(
-      0.U -> io.rom.data(7, 0),
-      1.U -> io.rom.data(15, 8),
-      2.U -> io.rom.data(23, 16),
-      3.U -> io.rom.data(31, 24)
+      0.U -> romReadWord(7, 0),
+      1.U -> romReadWord(15, 8),
+      2.U -> romReadWord(23, 16),
+      3.U -> romReadWord(31, 24)
     )
   )
-  val selectedHalf = Mux(halfLane, io.rom.data(31, 16), io.rom.data(15, 0))
-  val readData = MuxLookup(io.req.access, io.rom.data)(
+  val selectedHalf = Mux(halfLane, romReadWord(31, 16), romReadWord(15, 0))
+  val readData = MuxLookup(io.req.access, romReadWord)(
     Seq(
       AccessSize.byte -> Cat(0.U(24.W), selectedByte),
       AccessSize.halfword -> Cat(0.U(16.W), selectedHalf),
-      AccessSize.word -> io.rom.data
+      AccessSize.word -> romReadWord
     )
   )
   val saveReadByte = io.saveMemory.writeData(7, 0)
@@ -369,7 +374,7 @@ final class MemoryMux extends Module {
       Mux(isRead, io.gpio.done, io.req.enable),
       Mux(
       isGamePakRom,
-      Mux(isRead, romRead && io.rom.done, io.req.enable),
+      Mux(isRead, Mux(romAfterPak, true.B, romRead && io.rom.done), io.req.enable),
       Mux(
         isEeprom,
         eepromDone,

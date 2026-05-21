@@ -182,6 +182,7 @@ final class GbaTop extends Module {
   memoryMux.io.rom.secondDword := io.rom.secondDword
   memoryMux.io.rom.done := io.rom.readDone
   memoryMux.io.cartFlash1m := io.cartFlash1m
+  memoryMux.io.cartMaxAddr := io.cartMaxAddr
   memoryMux.io.dmaEepromCount := dma.io.eepromCount
   memoryMux.io.cartGpioEnable := io.cartGpioEnable
   gpio.io.gpio <> memoryMux.io.gpio
