@@ -6888,6 +6888,7 @@ module MemoryMux(
   input  [7:0]  io_oamScanAddr,
   output [31:0] io_oamScanReadData,
   output        io_oamScanReadValid,
+  output        io_saveEeprom,
   output        io_saveSram,
   output        io_saveFlash
 );
@@ -6976,6 +6977,23 @@ module MemoryMux(
     & io_req_addr[27:24] != 4'h5 & io_req_addr[27:24] != 4'h6 & io_req_addr[27:24] != 4'h7
     & ~isWorkRam & io_req_addr[27:24] != 4'hD & ~isSram;
   wire        romRead = isRead & isGamePakRom;
+  reg  [2:0]  eepromMode;
+  reg         eepromRnw;
+  reg  [9:0]  eepromAddress;
+  reg  [6:0]  eepromBits;
+  reg  [2:0]  eepromByte;
+  reg  [7:0]  eepromBuffer;
+  wire        eepromWrite = io_req_enable & isEeprom & ~io_req_readNotWrite;
+  wire        _eepromWriteData_T = eepromMode == 3'h4;
+  wire        eepromWriteByteReady =
+    eepromWrite & _eepromWriteData_T & (&(eepromBits[2:0]));
+  wire        _eepromReadData_T = isRead & isEeprom;
+  wire        _eepromReadResponse_T_2 = eepromMode == 3'h3;
+  wire        eepromReadData = _eepromReadData_T & _eepromReadResponse_T_2;
+  wire        eepromSaveAccess = eepromWriteByteReady | eepromReadData;
+  wire [7:0]  _eepromReadBit_T_3 = io_saveMemory_writeData[7:0] >> 3'h7 - eepromBits[2:0];
+  wire        _eepromReadResponse_T = eepromMode == 3'h2;
+  wire        eepromDone = eepromSaveAccess ? io_saveMemory_done : io_req_enable;
   wire        _saveMemAccess_T = io_req_enable & isSram;
   wire        saveWrite = _saveMemAccess_T & ~io_req_readNotWrite;
   reg  [3:0]  flashState;
@@ -7068,7 +7086,11 @@ module MemoryMux(
       : isGamePakRom
           ? casez_tmp_0
           : isEeprom
-              ? 32'h1
+              ? (_eepromReadResponse_T_2
+                   ? (io_req_addr[1]
+                        ? {15'h0, _eepromReadBit_T_3[0], 16'h0}
+                        : {31'h0, _eepromReadBit_T_3[0]})
+                   : {31'h0, ~_eepromReadResponse_T})
               : isSram
                   ? casez_tmp_1
                   : isIo
@@ -7095,7 +7117,7 @@ module MemoryMux(
       : isGamePakRom
           ? romRead & io_rom_done
           : isEeprom
-              ? io_req_enable
+              ? eepromDone
               : isSram
                   ? flashAutoselectRead | flashImmediateWrite | _flashEraseDone_T
                     & _flashEraseDone_T_1 | saveMemAccess & io_saveMemory_done
@@ -7121,24 +7143,43 @@ module MemoryMux(
                                   : isOam
                                       ? _oam_io_resp_done
                                       : isWorkRam ? _workRam_io_resp_done : io_req_enable;
-  wire        _GEN = flashState == 4'h0;
-  wire        _GEN_0 = saveAddr5555 & saveWriteAa;
-  wire        _GEN_1 = flashState == 4'h1;
-  wire        _GEN_2 = saveAddr2aaa & saveWrite55;
-  wire        _GEN_3 = flashState == 4'h2;
-  wire        _GEN_4 = saveWriteB0 & io_cartFlash1m;
-  wire        _GEN_5 = flashState == 4'h3;
-  wire        _GEN_6 = flashState == 4'h4;
-  wire        _GEN_7 = flashState == 4'h5;
-  wire        _GEN_8 = saveWrite30 | saveWrite10;
-  wire        _GEN_9 = _GEN | _GEN_1 | _GEN_3 | _GEN_5 | _GEN_6 | _GEN_7;
-  wire        _GEN_10 = saveWrite & flashMode & ~flashEraseActive;
-  wire        _GEN_11 = ~_GEN_10 | _GEN_9 | ~_flashEraseStart_T_1;
-  wire        _GEN_12 = flashState == 4'h8;
-  wire        _GEN_13 = _flashProgramWrite_T_1 ? io_saveMemory_done : _GEN_12;
-  wire        _GEN_14 = _flashEraseDone_T & _flashEraseDone_T_1;
+  wire        _GEN = eepromBits == 7'h3;
+  wire        _GEN_0 = eepromWrite & eepromDone;
+  wire        _GEN_1 = eepromMode == 3'h0;
+  wire        _GEN_2 = eepromMode == 3'h1;
+  wire        _GEN_3 = eepromBits == 7'h1;
+  wire        _GEN_4 = eepromBits == 7'h8;
+  wire [2:0]  _GEN_5 = eepromRnw ? 3'h2 : 3'h4;
+  wire [6:0]  _GEN_6 = _GEN_4 ? 7'h0 : eepromBits + 7'h1;
+  wire [2:0]  _eepromByte_T = eepromByte + 3'h1;
+  wire        _GEN_7 = eepromBits == 7'h3F;
+  wire [6:0]  _GEN_8 = _GEN_7 ? 7'h0 : eepromBits + 7'h1;
+  wire        _GEN_9 =
+    _eepromWriteData_T ? _GEN_7 : _eepromReadResponse_T | _eepromReadResponse_T_2;
+  wire        _GEN_10 = flashState == 4'h0;
+  wire        _GEN_11 = saveAddr5555 & saveWriteAa;
+  wire        _GEN_12 = flashState == 4'h1;
+  wire        _GEN_13 = saveAddr2aaa & saveWrite55;
+  wire        _GEN_14 = flashState == 4'h2;
+  wire        _GEN_15 = saveWriteB0 & io_cartFlash1m;
+  wire        _GEN_16 = flashState == 4'h3;
+  wire        _GEN_17 = flashState == 4'h4;
+  wire        _GEN_18 = flashState == 4'h5;
+  wire        _GEN_19 = saveWrite30 | saveWrite10;
+  wire        _GEN_20 = _GEN_10 | _GEN_12 | _GEN_14 | _GEN_16 | _GEN_17 | _GEN_18;
+  wire        _GEN_21 = saveWrite & flashMode & ~flashEraseActive;
+  wire        _GEN_22 = ~_GEN_21 | _GEN_20 | ~_flashEraseStart_T_1;
+  wire        _GEN_23 = flashState == 4'h8;
+  wire        _GEN_24 = _flashProgramWrite_T_1 ? io_saveMemory_done : _GEN_23;
+  wire        _GEN_25 = _flashEraseDone_T & _flashEraseDone_T_1;
   always @(posedge clock) begin
     if (reset) begin
+      eepromMode <= 3'h0;
+      eepromRnw <= 1'h0;
+      eepromAddress <= 10'h0;
+      eepromBits <= 7'h0;
+      eepromByte <= 3'h0;
+      eepromBuffer <= 8'h0;
       flashState <= 4'h0;
       flashReadState <= 4'h0;
       flashNotSram <= 1'h0;
@@ -7151,40 +7192,171 @@ module MemoryMux(
       pendingOpenBusUpdateReg <= 1'h0;
     end
     else begin
-      if (_GEN_14)
+      if (_eepromReadData_T & eepromDone) begin
+        if (_eepromReadResponse_T) begin
+          if (_GEN) begin
+            eepromMode <= 3'h3;
+            eepromByte <= 3'h0;
+          end
+          else if (_GEN_0) begin
+            if (_GEN_1) begin
+              eepromMode <= 3'h1;
+              eepromByte <= 3'h0;
+            end
+            else if (_GEN_2) begin
+              if (_GEN_4) begin
+                eepromMode <= _GEN_5;
+                eepromByte <= 3'h0;
+              end
+            end
+            else begin
+              if (_GEN_9)
+                eepromMode <= 3'h0;
+              if (_eepromWriteData_T) begin
+                if (_GEN_7)
+                  eepromByte <= 3'h0;
+                else if (eepromWriteByteReady)
+                  eepromByte <= _eepromByte_T;
+              end
+            end
+          end
+          eepromBits <= _GEN ? 7'h0 : eepromBits + 7'h1;
+        end
+        else begin
+          if (_eepromReadResponse_T_2 & _GEN_7)
+            eepromMode <= 3'h0;
+          else if (_GEN_0) begin
+            if (_GEN_1)
+              eepromMode <= 3'h1;
+            else if (_GEN_2) begin
+              if (_GEN_4)
+                eepromMode <= _GEN_5;
+            end
+            else if (_GEN_9)
+              eepromMode <= 3'h0;
+          end
+          if (_eepromReadResponse_T_2) begin
+            eepromBits <= _GEN_7 ? 7'h0 : eepromBits + 7'h1;
+            if (_GEN_7)
+              eepromByte <= 3'h0;
+            else if (&(eepromBits[2:0]))
+              eepromByte <= eepromByte + 3'h1;
+            else if (_GEN_0) begin
+              if (_GEN_1)
+                eepromByte <= 3'h0;
+              else if (_GEN_2) begin
+                if (_GEN_4)
+                  eepromByte <= 3'h0;
+              end
+              else if (_eepromWriteData_T) begin
+                if (_GEN_7)
+                  eepromByte <= 3'h0;
+                else if (eepromWriteByteReady)
+                  eepromByte <= _eepromByte_T;
+              end
+            end
+          end
+          else if (_GEN_0) begin
+            if (_GEN_1) begin
+              eepromBits <= 7'h1;
+              eepromByte <= 3'h0;
+            end
+            else if (_GEN_2) begin
+              eepromBits <= _GEN_6;
+              if (_GEN_4)
+                eepromByte <= 3'h0;
+            end
+            else if (_eepromWriteData_T) begin
+              eepromBits <= _GEN_8;
+              if (_GEN_7)
+                eepromByte <= 3'h0;
+              else if (eepromWriteByteReady)
+                eepromByte <= _eepromByte_T;
+            end
+          end
+        end
+      end
+      else if (_GEN_0) begin
+        if (_GEN_1) begin
+          eepromMode <= 3'h1;
+          eepromBits <= 7'h1;
+          eepromByte <= 3'h0;
+        end
+        else if (_GEN_2) begin
+          if (_GEN_4) begin
+            eepromMode <= _GEN_5;
+            eepromByte <= 3'h0;
+          end
+          eepromBits <= _GEN_6;
+        end
+        else begin
+          if (_GEN_9)
+            eepromMode <= 3'h0;
+          if (_eepromWriteData_T) begin
+            eepromBits <= _GEN_8;
+            if (_GEN_7)
+              eepromByte <= 3'h0;
+            else if (eepromWriteByteReady)
+              eepromByte <= _eepromByte_T;
+          end
+        end
+      end
+      if (~_GEN_0 | _GEN_1 | ~(_GEN_2 & _GEN_3)) begin
+      end
+      else
+        eepromRnw <= io_req_writeData[0];
+      if (_GEN_0) begin
+        if (_GEN_1) begin
+          eepromAddress <= 10'h0;
+          eepromBuffer <= 8'h0;
+        end
+        else begin
+          if (~_GEN_2 | _GEN_3 | ~((|(eepromBits[6:1])) & eepromBits < 7'h8)) begin
+          end
+          else
+            eepromAddress <= {4'h0, eepromAddress[4:0], io_req_writeData[0]};
+          if (_GEN_2) begin
+            if (_GEN_4)
+              eepromBuffer <= 8'h0;
+          end
+          else if (_eepromWriteData_T)
+            eepromBuffer <= {eepromBuffer[6:0], io_req_writeData[0]};
+        end
+      end
+      if (_GEN_25)
         flashState <= 4'h0;
-      else if (_GEN_10) begin
-        if (_GEN) begin
-          if (_GEN_0)
+      else if (_GEN_21) begin
+        if (_GEN_10) begin
+          if (_GEN_11)
             flashState <= 4'h1;
         end
-        else if (_GEN_1)
-          flashState <= {2'h0, _GEN_2, 1'h0};
-        else if (_GEN_3)
+        else if (_GEN_12)
+          flashState <= {2'h0, _GEN_13, 1'h0};
+        else if (_GEN_14)
           flashState <=
             saveAddr5555
               ? (saveWrite90
                    ? 4'h3
                    : saveWrite80
                        ? 4'h4
-                       : saveWriteF0 ? 4'h0 : saveWriteA0 ? 4'h7 : {_GEN_4, 3'h0})
+                       : saveWriteF0 ? 4'h0 : saveWriteA0 ? 4'h7 : {_GEN_15, 3'h0})
               : 4'h0;
-        else if (_GEN_5)
-          flashState <= saveWriteF0 ? 4'h0 : {3'h0, _GEN_0};
-        else if (_GEN_6)
-          flashState <= _GEN_0 ? 4'h5 : 4'h0;
-        else if (_GEN_7)
-          flashState <= _GEN_2 ? 4'h6 : 4'h0;
-        else if (_flashEraseStart_T_1 | _GEN_13)
+        else if (_GEN_16)
+          flashState <= saveWriteF0 ? 4'h0 : {3'h0, _GEN_11};
+        else if (_GEN_17)
+          flashState <= _GEN_11 ? 4'h5 : 4'h0;
+        else if (_GEN_18)
+          flashState <= _GEN_13 ? 4'h6 : 4'h0;
+        else if (_flashEraseStart_T_1 | _GEN_24)
           flashState <= 4'h0;
       end
-      if (~_GEN_10 | _GEN | _GEN_1) begin
+      if (~_GEN_21 | _GEN_10 | _GEN_12) begin
       end
-      else if (_GEN_3) begin
+      else if (_GEN_14) begin
         if (saveAddr5555) begin
           if (saveWrite90)
             flashReadState <= 4'h3;
-          else if (saveWrite80 | ~(saveWriteF0 | ~(saveWriteA0 | _GEN_4))) begin
+          else if (saveWrite80 | ~(saveWriteF0 | ~(saveWriteA0 | _GEN_15))) begin
           end
           else
             flashReadState <= 4'h0;
@@ -7192,34 +7364,35 @@ module MemoryMux(
         else
           flashReadState <= 4'h0;
       end
-      else if (_GEN_5) begin
-        if (saveWriteF0 | ~_GEN_0)
+      else if (_GEN_16) begin
+        if (saveWriteF0 | ~_GEN_11)
           flashReadState <= 4'h0;
       end
-      else if (_GEN_6) begin
-        if (~_GEN_0)
+      else if (_GEN_17) begin
+        if (~_GEN_11)
           flashReadState <= 4'h0;
       end
-      else if (_GEN_7) begin
-        if (~_GEN_2)
+      else if (_GEN_18) begin
+        if (~_GEN_13)
           flashReadState <= 4'h0;
       end
       else if (_flashEraseStart_T_1)
-        flashReadState <= _GEN_8 ? 4'h3 : 4'h0;
-      else if (_GEN_13)
+        flashReadState <= _GEN_19 ? 4'h3 : 4'h0;
+      else if (_GEN_24)
         flashReadState <= 4'h0;
       flashNotSram <= firstFlashDetect | flashNotSram;
       flashSramDecided <= saveWrite & ~flashSramDecided | flashSramDecided;
-      if (~_GEN_10 | _GEN | _GEN_1 | _GEN_3 | _GEN_5 | _GEN_6 | _GEN_7
+      if (~_GEN_21 | _GEN_10 | _GEN_12 | _GEN_14 | _GEN_16 | _GEN_17 | _GEN_18
           | _flashEraseStart_T_1 | _flashProgramWrite_T_1
-          | ~(_GEN_12 & saveAddr0000)) begin
+          | ~(_GEN_23 & saveAddr0000)) begin
       end
       else
         flashBank <= io_req_writeData[0];
       flashEraseActive <=
-        ~_GEN_14 & (_GEN_10 & ~_GEN_9 & _flashEraseStart_T_1 & _GEN_8 | flashEraseActive);
+        ~_GEN_25
+        & (_GEN_21 & ~_GEN_20 & _flashEraseStart_T_1 & _GEN_19 | flashEraseActive);
       if (~_flashEraseDone_T | _flashEraseDone_T_1) begin
-        if (_GEN_11) begin
+        if (_GEN_22) begin
         end
         else if (saveWrite30)
           flashEraseAddr <= {flashBank, io_req_addr[15:12], 12'h0};
@@ -7230,7 +7403,7 @@ module MemoryMux(
         flashEraseAddr <= flashEraseAddr + 17'h1;
       if (_flashEraseDone_T)
         flashEraseRemaining <= _flashEraseDone_T_1 ? 18'h0 : flashEraseRemaining - 18'h1;
-      else if (_GEN_11) begin
+      else if (_GEN_22) begin
       end
       else if (saveWrite30)
         flashEraseRemaining <= 18'h1000;
@@ -7473,16 +7646,22 @@ module MemoryMux(
   assign io_rom_enable = romRead;
   assign io_rom_addr = {io_req_addr[24:2], 2'h0};
   assign io_saveMemory_readData =
-    flashEraseActive ? 32'hFF : {24'h0, io_req_writeData[7:0]};
+    eepromWriteByteReady
+      ? {24'h0, eepromBuffer[6:0], io_req_writeData[0]}
+      : flashEraseActive ? 32'hFF : {24'h0, io_req_writeData[7:0]};
   assign io_saveMemory_addr =
-    flashEraseActive
-      ? {9'h0, flashEraseAddr}
-      : {flashMode ? {9'h0, flashBank} : 10'h0, io_req_addr[15:0]};
-  assign io_saveMemory_readNotWrite = io_req_readNotWrite & ~flashEraseActive;
-  assign io_saveMemory_enable = saveMemAccess;
+    eepromSaveAccess
+      ? {13'h0, eepromAddress, eepromByte}
+      : flashEraseActive
+          ? {9'h0, flashEraseAddr}
+          : {flashMode ? {9'h0, flashBank} : 10'h0, io_req_addr[15:0]};
+  assign io_saveMemory_readNotWrite =
+    eepromSaveAccess ? eepromReadData : io_req_readNotWrite & ~flashEraseActive;
+  assign io_saveMemory_enable = saveMemAccess | eepromSaveAccess;
   assign io_soundDmaReq = {_soundDmaB_io_dmaReq, _soundDmaA_io_dmaReq};
   assign io_audioLeft = _soundDmaA_io_soundOutLeft + _soundDmaB_io_soundOutLeft;
   assign io_audioRight = _soundDmaA_io_soundOutRight + _soundDmaB_io_soundOutRight;
+  assign io_saveEeprom = eepromSaveAccess;
   assign io_saveSram = saveMemAccess & ~flashMode;
   assign io_saveFlash = flashProgramWrite | flashEraseActive;
 endmodule
@@ -8562,6 +8741,7 @@ module GbaTop(
     .io_oamScanAddr             (_objRenderer_io_oamScanAddr),
     .io_oamScanReadData         (_memoryMux_io_oamScanReadData),
     .io_oamScanReadValid        (_memoryMux_io_oamScanReadValid),
+    .io_saveEeprom              (io_saveEeprom),
     .io_saveSram                (io_saveSram),
     .io_saveFlash               (io_saveFlash)
   );
@@ -8633,7 +8813,6 @@ module GbaTop(
     .W1_clk  (clock),
     .W1_data (19'h0)
   );
-  assign io_saveEeprom = 1'h0;
   assign io_rumble = 1'h0;
   assign io_rtc_timestampOut = 32'h0;
   assign io_rtc_savedTimeOut = 42'h0;

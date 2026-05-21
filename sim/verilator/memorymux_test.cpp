@@ -1,6 +1,7 @@
 #include "VMemoryMux.h"
 #include "verilated.h"
 
+#include <array>
 #include <cstdint>
 #include <iostream>
 #include <string>
@@ -171,6 +172,54 @@ void expectFlashErase(VMemoryMux &top, uint32_t firstExpected, uint32_t countExp
   expectEq("flash erase first addr", firstAddr, firstExpected);
   expectEq("flash erase last addr", lastAddr, firstExpected + countExpected - 1);
   expectEq("flash erase write count", writes, countExpected);
+}
+
+void writeEepromBit(VMemoryMux &top, std::array<uint8_t, 8192> &eeprom, uint8_t bit) {
+  waitIdle(top);
+  top.io_req_addr = 0x0d000000;
+  top.io_req_writeData = bit & 1;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x1;
+  top.io_saveMemory_done = 1;
+  top.eval();
+  if (top.io_saveMemory_enable && !top.io_saveMemory_readNotWrite) {
+    eeprom[top.io_saveMemory_addr % eeprom.size()] =
+        static_cast<uint8_t>(top.io_saveMemory_readData);
+  }
+  tick(top);
+  top.io_req_enable = 0;
+  tick(top);
+}
+
+uint8_t readEepromBit(VMemoryMux &top, std::array<uint8_t, 8192> &eeprom) {
+  waitIdle(top);
+  top.io_req_addr = 0x0d000000;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x1;
+  top.io_saveMemory_writeData = eeprom[top.io_saveMemory_addr % eeprom.size()];
+  top.io_saveMemory_done = 1;
+  top.eval();
+  top.io_saveMemory_writeData = eeprom[top.io_saveMemory_addr % eeprom.size()];
+  top.eval();
+  const uint8_t bit = static_cast<uint8_t>(top.io_resp_readData & 1);
+  tick(top);
+  top.io_req_enable = 0;
+  tick(top);
+  return bit;
+}
+
+void writeEepromCommand(VMemoryMux &top, std::array<uint8_t, 8192> &eeprom, uint8_t op, uint8_t addr) {
+  writeEepromBit(top, eeprom, 1);
+  writeEepromBit(top, eeprom, op);
+  for (int bit = 5; bit >= 0; --bit) {
+    writeEepromBit(top, eeprom, static_cast<uint8_t>((addr >> bit) & 1));
+  }
+  writeEepromBit(top, eeprom, 0);
 }
 
 uint8_t byteEnable(uint32_t addr, uint8_t access) {
@@ -360,6 +409,32 @@ int main(int argc, char **argv) {
   flashChipEraseTop.io_req_byteEnable = 0x1;
   flashChipEraseTop.io_saveMemory_done = 1;
   expectFlashErase(flashChipEraseTop, 0x00000, 131072);
+
+  VMemoryMux eepromSerialTop{&context};
+  std::array<uint8_t, 8192> eepromBacking{};
+  initialize(eepromSerialTop);
+  const uint8_t eepromAddr = 3;
+  const std::array<uint8_t, 8> eepromPayload{{0xa5, 0x5a, 0xc3, 0x3c, 0x00, 0xff, 0x81, 0x18}};
+  writeEepromCommand(eepromSerialTop, eepromBacking, 0, eepromAddr);
+  for (uint8_t value : eepromPayload) {
+    for (int bit = 7; bit >= 0; --bit) {
+      writeEepromBit(eepromSerialTop, eepromBacking, static_cast<uint8_t>((value >> bit) & 1));
+    }
+  }
+  for (size_t i = 0; i < eepromPayload.size(); ++i) {
+    expectEq("eeprom serial write byte", eepromBacking[eepromAddr * 8 + i], eepromPayload[i]);
+  }
+  writeEepromCommand(eepromSerialTop, eepromBacking, 1, eepromAddr);
+  for (int i = 0; i < 4; ++i) {
+    expectEq("eeprom read dummy bit", readEepromBit(eepromSerialTop, eepromBacking), 0);
+  }
+  for (uint8_t expected : eepromPayload) {
+    uint8_t actual = 0;
+    for (int bit = 7; bit >= 0; --bit) {
+      actual = static_cast<uint8_t>((actual << 1) | readEepromBit(eepromSerialTop, eepromBacking));
+    }
+    expectEq("eeprom serial read byte", actual, expected);
+  }
 
   initialize(top);
   expectEq("soundbias through memory mux", readRam(top, 0x04000088, 1), 0x0200);

@@ -116,6 +116,31 @@ final class MemoryMux extends Module {
   val isUnmapped =
     io.req.enable && !isBios && !isGamePakRom && !isIo && !isPalette && !isVram && !isOam && !isWorkRam && !isEeprom && !isSram
   val romRead = isRead && isGamePakRom
+  val eepromIdle :: eepromAddressMode :: eepromReadDummy :: eepromReadDataMode :: eepromWriteDataMode :: Nil = Enum(5)
+  val eepromMode = RegInit(eepromIdle)
+  val eepromRnw = RegInit(false.B)
+  val eepromAddress = RegInit(0.U(10.W))
+  val eepromBits = RegInit(0.U(7.W))
+  val eepromByte = RegInit(0.U(3.W))
+  val eepromBuffer = RegInit(0.U(8.W))
+  val eepromWrite = io.req.enable && isEeprom && !io.req.readNotWrite
+  val eepromWriteBit = io.req.writeData(0)
+  val eepromNextBuffer = Cat(eepromBuffer(6, 0), eepromWriteBit)
+  val eepromWriteData = eepromWrite && eepromMode === eepromWriteDataMode
+  val eepromWriteByteReady = eepromWriteData && eepromBits(2, 0) === 7.U
+  val eepromReadData = isRead && isEeprom && eepromMode === eepromReadDataMode
+  val eepromSaveAccess = eepromWriteByteReady || eepromReadData
+  val eepromSaveAddr = Cat(0.U(13.W), eepromAddress, eepromByte)
+  val eepromReadByte = io.saveMemory.writeData(7, 0)
+  val eepromReadBit = eepromReadByte(7.U - eepromBits(2, 0))
+  val eepromReadBitData = Mux(io.req.addr(1), Cat(0.U(15.W), eepromReadBit, 0.U(16.W)), Cat(0.U(31.W), eepromReadBit))
+  val eepromReadResponse = MuxLookup(eepromMode, 1.U(32.W))(
+    Seq(
+      eepromReadDummy -> 0.U(32.W),
+      eepromReadDataMode -> eepromReadBitData
+    )
+  )
+  val eepromDone = Mux(eepromSaveAccess, io.saveMemory.done, io.req.enable)
   val saveWrite = io.req.enable && isSram && !io.req.readNotWrite
   val (
     flashReadArray :: flashCmd1 :: flashCmd2 :: flashAutoselect :: flashCmd3 :: flashCmd4 :: flashCmd5 ::
@@ -222,15 +247,17 @@ final class MemoryMux extends Module {
 
   io.rom.enable := romRead
   io.rom.addr := Cat(io.req.addr(24, 2), 0.U(2.W))
-  io.saveMemory.readData := Mux(flashEraseActive, "hff".U(32.W), Cat(0.U(24.W), io.req.writeData(7, 0)))
-  io.saveMemory.addr := Mux(
+  val flashSaveReadData = Mux(flashEraseActive, "hff".U(32.W), Cat(0.U(24.W), io.req.writeData(7, 0)))
+  val flashSaveAddr = Mux(
     flashEraseActive,
     Cat(0.U(9.W), flashEraseAddr),
     Mux(flashMode, Cat(0.U(9.W), flashBank, io.req.addr(15, 0)), Cat(0.U(10.W), io.req.addr(15, 0)))
   )
-  io.saveMemory.readNotWrite := io.req.readNotWrite && !flashEraseActive
-  io.saveMemory.enable := saveMemAccess
-  io.saveEeprom := false.B
+  io.saveMemory.readData := Mux(eepromWriteByteReady, Cat(0.U(24.W), eepromNextBuffer), flashSaveReadData)
+  io.saveMemory.addr := Mux(eepromSaveAccess, eepromSaveAddr, flashSaveAddr)
+  io.saveMemory.readNotWrite := Mux(eepromSaveAccess, eepromReadData, io.req.readNotWrite && !flashEraseActive)
+  io.saveMemory.enable := saveMemAccess || eepromSaveAccess
+  io.saveEeprom := eepromSaveAccess
   io.saveSram := saveMemAccess && !flashMode
   io.saveFlash := flashProgramWrite || flashEraseActive
 
@@ -279,7 +306,7 @@ final class MemoryMux extends Module {
         readData,
         Mux(
           isEeprom,
-          1.U,
+          eepromReadResponse,
           Mux(
           isSram,
           saveReadData,
@@ -321,7 +348,7 @@ final class MemoryMux extends Module {
       romRead && io.rom.done,
       Mux(
         isEeprom,
-        io.req.enable,
+        eepromDone,
         Mux(
         isSram,
         Mux(flashAutoselectRead || flashImmediateWrite || flashEraseDone, true.B, saveMemAccess && io.saveMemory.done && !flashEraseActive),
@@ -359,6 +386,80 @@ final class MemoryMux extends Module {
     )
   )
   io.resp.unread := isUnmapped || isReservedIo
+  when(eepromWrite && eepromDone) {
+    switch(eepromMode) {
+      is(eepromIdle) {
+        eepromMode := eepromAddressMode
+        eepromBits := 1.U
+        eepromAddress := 0.U
+        eepromByte := 0.U
+        eepromBuffer := 0.U
+      }
+      is(eepromAddressMode) {
+        when(eepromBits === 1.U) {
+          eepromRnw := eepromWriteBit
+        }.elsewhen(eepromBits >= 2.U && eepromBits <= 7.U) {
+          eepromAddress := Cat(0.U(4.W), eepromAddress(4, 0), eepromWriteBit)
+        }
+        when(eepromBits === 8.U) {
+          eepromBits := 0.U
+          eepromByte := 0.U
+          eepromBuffer := 0.U
+          when(eepromRnw) {
+            eepromMode := eepromReadDummy
+          }.otherwise {
+            eepromMode := eepromWriteDataMode
+          }
+        }.otherwise {
+          eepromBits := eepromBits + 1.U
+        }
+      }
+      is(eepromWriteDataMode) {
+        eepromBuffer := eepromNextBuffer
+        when(eepromWriteByteReady) {
+          eepromByte := eepromByte + 1.U
+        }
+        when(eepromBits === 63.U) {
+          eepromMode := eepromIdle
+          eepromBits := 0.U
+          eepromByte := 0.U
+        }.otherwise {
+          eepromBits := eepromBits + 1.U
+        }
+      }
+      is(eepromReadDummy) {
+        eepromMode := eepromIdle
+      }
+      is(eepromReadDataMode) {
+        eepromMode := eepromIdle
+      }
+    }
+  }
+  when(isRead && isEeprom && eepromDone) {
+    switch(eepromMode) {
+      is(eepromReadDummy) {
+        when(eepromBits === 3.U) {
+          eepromMode := eepromReadDataMode
+          eepromBits := 0.U
+          eepromByte := 0.U
+        }.otherwise {
+          eepromBits := eepromBits + 1.U
+        }
+      }
+      is(eepromReadDataMode) {
+        when(eepromBits(2, 0) === 7.U) {
+          eepromByte := eepromByte + 1.U
+        }
+        when(eepromBits === 63.U) {
+          eepromMode := eepromIdle
+          eepromBits := 0.U
+          eepromByte := 0.U
+        }.otherwise {
+          eepromBits := eepromBits + 1.U
+        }
+      }
+    }
+  }
   when(saveWrite) {
     when(!flashSramDecided) {
       flashSramDecided := true.B
