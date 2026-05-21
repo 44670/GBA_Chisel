@@ -78,6 +78,31 @@ int main(int argc, char **argv) {
   expectEq("initial cycle count", top.io_newCycles, 0);
   expectEq("initial debug mixed", top.io_trace_mixed, 0x00000cc0);
 
+  top.io_dmaCycles_initCycles = 1;
+  top.eval();
+  expectEq("dma init cycle valid", top.io_newCyclesValid, 1);
+  expectEq("dma init cycles", top.io_newCycles, 2);
+  top.io_dmaCycles_initCycles = 0;
+  top.io_dmaCycles_newCycles = 1;
+  top.io_dmaCycles_firstCycles = 1;
+  top.io_dmaCycles_dwordCycles = 0;
+  top.io_dmaCycles_toRom = 1;
+  top.io_dmaCycles_addrUp = 8;
+  top.eval();
+  expectEq("dma first rom halfword cycle valid", top.io_newCyclesValid, 1);
+  expectEq("dma first rom halfword cycles", top.io_newCycles, 7);
+  top.io_dmaCycles_firstCycles = 0;
+  top.io_dmaCycles_dwordCycles = 1;
+  top.io_dmaCycles_toRom = 0;
+  top.io_dmaCycles_addrUp = 12;
+  top.eval();
+  expectEq("dma sequential rom2 word cycle valid", top.io_newCyclesValid, 1);
+  expectEq("dma sequential rom2 word cycles", top.io_newCycles, 18);
+  top.io_dmaCycles_newCycles = 0;
+  top.io_dmaCycles_dwordCycles = 0;
+  top.io_dmaCycles_addrUp = 0;
+  top.eval();
+
   top.io_coreReset = 1;
   top.eval();
   expectEq("bus reset follows core reset", top.io_busReq_reset, 1);

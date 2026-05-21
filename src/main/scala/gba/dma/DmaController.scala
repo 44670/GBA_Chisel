@@ -20,6 +20,12 @@ final class DmaControllerIo extends Bundle {
   val active = Output(Bool())
   val irqFlags = Output(UInt(16.W))
   val eepromCount = Output(UInt(17.W))
+  val dmaNewCycles = Output(Bool())
+  val dmaFirstCycles = Output(Bool())
+  val dmaDwordCycles = Output(Bool())
+  val dmaToRom = Output(Bool())
+  val dmaInitCycles = Output(Bool())
+  val dmaCyclesAddrUp = Output(UInt(4.W))
   val debug = Output(UInt(32.W))
 }
 
@@ -43,7 +49,9 @@ final class DmaController extends Module {
   val lastDmaValueReg = RegInit(0.U(32.W))
   val srcStepReg = RegInit(0.S(4.W))
   val dstStepReg = RegInit(0.S(4.W))
+  val firstCycleReg = RegInit(false.B)
   val irqPulse = WireDefault(0.U(16.W))
+  val dmaInitPulse = WireDefault(false.B)
 
   val hit = io.cpuReq.enable && io.cpuReq.addr(27, 24) === "h4".U
   val offset = io.cpuReq.addr(11, 0)
@@ -122,6 +130,8 @@ final class DmaController extends Module {
     accessReg := Mux(isWord, AccessSize.word, AccessSize.halfword)
     srcStepReg := sourceStepFor(control(8, 7), isWord, startSource)
     dstStepReg := stepFor(control(6, 5), isWord)
+    firstCycleReg := true.B
+    dmaInitPulse := true.B
   }
 
   when(dmaWrite) {
@@ -219,6 +229,9 @@ final class DmaController extends Module {
 
   when(activeReg && !requestIssuedReg) {
     requestIssuedReg := true.B
+    when(readPhaseReg) {
+      firstCycleReg := false.B
+    }
   }
 
   when(activeReg && io.busResp.done) {
@@ -272,6 +285,14 @@ final class DmaController extends Module {
   io.busReq.access := accessReg
   io.busReq.byteEnable := AccessSize.byteEnable(alignedBusAddr(1, 0), accessReg)
   io.busReq.reset := false.B
+  val dmaReadCyclePulse = io.busReq.enable && readPhaseReg
+  val dmaWriteCyclePulse = io.busReq.enable && !readPhaseReg
+  io.dmaNewCycles := dmaReadCyclePulse || dmaWriteCyclePulse
+  io.dmaFirstCycles := dmaReadCyclePulse && firstCycleReg
+  io.dmaDwordCycles := accessReg === AccessSize.word
+  io.dmaToRom := srcAddrReg(27) === 0.U && dstAddrReg(27) === 1.U
+  io.dmaInitCycles := dmaInitPulse
+  io.dmaCyclesAddrUp := Mux(dmaWriteCyclePulse, dstAddrReg(27, 24), srcAddrReg(27, 24))
   val readableControlMask = Mux(dmaChannel === 3.U, "hffe0".U(16.W), "hf7e0".U(16.W))
   val cpuReadWord = Cat(controlRegs(dmaChannel) & readableControlMask, 0.U(16.W))
   io.cpuResp.readData := WorkRamReadData.rotate(cpuReadWord, io.cpuReq.addr(1, 0), io.cpuReq.access)

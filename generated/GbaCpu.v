@@ -1678,6 +1678,252 @@ module GbaCpu(
         casez_tmp_9 = 7'hF;
     endcase
   end // always_comb
+  wire         _dmaSeqCycles_T_485 = io_dmaCycles_addrUp == 4'h2;
+  wire         _dmaSeqCycles_T_487 = io_dmaCycles_addrUp == 4'h8;
+  wire         _dmaSeqCycles_T_489 = io_dmaCycles_addrUp == 4'h9;
+  wire         _dmaSeqCycles_T_491 = io_dmaCycles_addrUp == 4'hA;
+  wire         _dmaSeqCycles_T_493 = io_dmaCycles_addrUp == 4'hB;
+  wire         _dmaSeqCycles_T_495 = io_dmaCycles_addrUp == 4'hC;
+  wire         _dmaSeqCycles_T_497 = io_dmaCycles_addrUp == 4'hD;
+  wire         _dmaSeqCycles_T_499 = io_dmaCycles_addrUp == 4'hE;
+  reg  [7:0]   casez_tmp_10;
+  always_comb begin
+    casez (io_dmaCycles_addrUp)
+      4'b0000:
+        casez_tmp_10 = 8'h0;
+      4'b0001:
+        casez_tmp_10 = 8'h0;
+      4'b0010:
+        casez_tmp_10 = 8'h5;
+      4'b0011:
+        casez_tmp_10 = 8'h0;
+      4'b0100:
+        casez_tmp_10 = 8'h0;
+      4'b0101:
+        casez_tmp_10 = 8'h1;
+      4'b0110:
+        casez_tmp_10 = 8'h1;
+      4'b0111:
+        casez_tmp_10 = 8'h0;
+      4'b1000:
+        casez_tmp_10 =
+          {3'h0,
+           {3'h0, io_waitCntValue[4] ? 2'h1 : 2'h2}
+             + {1'h0,
+                (&(io_waitCntValue[3:2]))
+                  ? 4'h8
+                  : {1'h0,
+                     io_waitCntValue[3:2] == 2'h2
+                       ? 3'h2
+                       : io_waitCntValue[3:2] == 2'h1 ? 3'h3 : 3'h4}}} + 8'h1;
+      4'b1001:
+        casez_tmp_10 =
+          {3'h0,
+           {3'h0, io_waitCntValue[4] ? 2'h1 : 2'h2}
+             + {1'h0,
+                (&(io_waitCntValue[3:2]))
+                  ? 4'h8
+                  : {1'h0,
+                     io_waitCntValue[3:2] == 2'h2
+                       ? 3'h2
+                       : io_waitCntValue[3:2] == 2'h1 ? 3'h3 : 3'h4}}} + 8'h1;
+      4'b1010:
+        casez_tmp_10 =
+          {3'h0,
+           {2'h0, io_waitCntValue[7] ? 3'h1 : 3'h4}
+             + {1'h0,
+                (&(io_waitCntValue[6:5]))
+                  ? 4'h8
+                  : {1'h0,
+                     io_waitCntValue[6:5] == 2'h2
+                       ? 3'h2
+                       : io_waitCntValue[6:5] == 2'h1 ? 3'h3 : 3'h4}}} + 8'h1;
+      4'b1011:
+        casez_tmp_10 =
+          {3'h0,
+           {2'h0, io_waitCntValue[7] ? 3'h1 : 3'h4}
+             + {1'h0,
+                (&(io_waitCntValue[6:5]))
+                  ? 4'h8
+                  : {1'h0,
+                     io_waitCntValue[6:5] == 2'h2
+                       ? 3'h2
+                       : io_waitCntValue[6:5] == 2'h1 ? 3'h3 : 3'h4}}} + 8'h1;
+      4'b1100:
+        casez_tmp_10 =
+          {3'h0,
+           {1'h0, io_waitCntValue[10] ? 4'h1 : 4'h8}
+             + {1'h0,
+                (&(io_waitCntValue[9:8]))
+                  ? 4'h8
+                  : {1'h0,
+                     io_waitCntValue[9:8] == 2'h2
+                       ? 3'h2
+                       : io_waitCntValue[9:8] == 2'h1 ? 3'h3 : 3'h4}}} + 8'h1;
+      4'b1101:
+        casez_tmp_10 =
+          {3'h0,
+           {1'h0, io_waitCntValue[10] ? 4'h1 : 4'h8}
+             + {1'h0,
+                (&(io_waitCntValue[9:8]))
+                  ? 4'h8
+                  : {1'h0,
+                     io_waitCntValue[9:8] == 2'h2
+                       ? 3'h2
+                       : io_waitCntValue[9:8] == 2'h1 ? 3'h3 : 3'h4}}} + 8'h1;
+      4'b1110:
+        casez_tmp_10 = 8'h4;
+      default:
+        casez_tmp_10 = 8'h0;
+    endcase
+  end // always_comb
+  reg  [7:0]   casez_tmp_11;
+  always_comb begin
+    casez (io_dmaCycles_addrUp)
+      4'b0000:
+        casez_tmp_11 = 8'h0;
+      4'b0001:
+        casez_tmp_11 = 8'h0;
+      4'b0010:
+        casez_tmp_11 = 8'h5;
+      4'b0011:
+        casez_tmp_11 = 8'h0;
+      4'b0100:
+        casez_tmp_11 = 8'h0;
+      4'b0101:
+        casez_tmp_11 = 8'h1;
+      4'b0110:
+        casez_tmp_11 = 8'h1;
+      4'b0111:
+        casez_tmp_11 = 8'h0;
+      4'b1000:
+        casez_tmp_11 =
+          {3'h0,
+           {3'h0, io_waitCntValue[4] ? 2'h1 : 2'h2}
+             + {1'h0,
+                (&(io_waitCntValue[3:2]))
+                  ? 4'h8
+                  : {1'h0,
+                     io_waitCntValue[3:2] == 2'h2
+                       ? 3'h2
+                       : io_waitCntValue[3:2] == 2'h1 ? 3'h3 : 3'h4}}} + 8'h1;
+      4'b1001:
+        casez_tmp_11 =
+          {3'h0,
+           {3'h0, io_waitCntValue[4] ? 2'h1 : 2'h2}
+             + {1'h0,
+                (&(io_waitCntValue[3:2]))
+                  ? 4'h8
+                  : {1'h0,
+                     io_waitCntValue[3:2] == 2'h2
+                       ? 3'h2
+                       : io_waitCntValue[3:2] == 2'h1 ? 3'h3 : 3'h4}}} + 8'h1;
+      4'b1010:
+        casez_tmp_11 =
+          {3'h0,
+           {2'h0, io_waitCntValue[7] ? 3'h1 : 3'h4}
+             + {1'h0,
+                (&(io_waitCntValue[6:5]))
+                  ? 4'h8
+                  : {1'h0,
+                     io_waitCntValue[6:5] == 2'h2
+                       ? 3'h2
+                       : io_waitCntValue[6:5] == 2'h1 ? 3'h3 : 3'h4}}} + 8'h1;
+      4'b1011:
+        casez_tmp_11 =
+          {3'h0,
+           {2'h0, io_waitCntValue[7] ? 3'h1 : 3'h4}
+             + {1'h0,
+                (&(io_waitCntValue[6:5]))
+                  ? 4'h8
+                  : {1'h0,
+                     io_waitCntValue[6:5] == 2'h2
+                       ? 3'h2
+                       : io_waitCntValue[6:5] == 2'h1 ? 3'h3 : 3'h4}}} + 8'h1;
+      4'b1100:
+        casez_tmp_11 =
+          {3'h0,
+           {1'h0, io_waitCntValue[10] ? 4'h1 : 4'h8}
+             + {1'h0,
+                (&(io_waitCntValue[9:8]))
+                  ? 4'h8
+                  : {1'h0,
+                     io_waitCntValue[9:8] == 2'h2
+                       ? 3'h2
+                       : io_waitCntValue[9:8] == 2'h1 ? 3'h3 : 3'h4}}} + 8'h1;
+      4'b1101:
+        casez_tmp_11 =
+          {3'h0,
+           {1'h0, io_waitCntValue[10] ? 4'h1 : 4'h8}
+             + {1'h0,
+                (&(io_waitCntValue[9:8]))
+                  ? 4'h8
+                  : {1'h0,
+                     io_waitCntValue[9:8] == 2'h2
+                       ? 3'h2
+                       : io_waitCntValue[9:8] == 2'h1 ? 3'h3 : 3'h4}}} + 8'h1;
+      4'b1110:
+        casez_tmp_11 = 8'h4;
+      default:
+        casez_tmp_11 = 8'h0;
+    endcase
+  end // always_comb
+  reg  [7:0]   casez_tmp_12;
+  always_comb begin
+    casez (io_dmaCycles_addrUp)
+      4'b0000:
+        casez_tmp_12 = 8'h0;
+      4'b0001:
+        casez_tmp_12 = 8'h0;
+      4'b0010:
+        casez_tmp_12 = 8'h5;
+      4'b0011:
+        casez_tmp_12 = 8'h0;
+      4'b0100:
+        casez_tmp_12 = 8'h0;
+      4'b0101:
+        casez_tmp_12 = 8'h1;
+      4'b0110:
+        casez_tmp_12 = 8'h1;
+      4'b0111:
+        casez_tmp_12 = 8'h0;
+      4'b1000:
+        casez_tmp_12 =
+          {5'h0,
+           {1'h0, io_waitCntValue[4] ? 2'h1 : 2'h2}
+             + {1'h0, io_waitCntValue[4] ? 2'h1 : 2'h2}} + 8'h1;
+      4'b1001:
+        casez_tmp_12 =
+          {5'h0,
+           {1'h0, io_waitCntValue[4] ? 2'h1 : 2'h2}
+             + {1'h0, io_waitCntValue[4] ? 2'h1 : 2'h2}} + 8'h1;
+      4'b1010:
+        casez_tmp_12 =
+          {4'h0,
+           {1'h0, io_waitCntValue[7] ? 3'h1 : 3'h4}
+             + {1'h0, io_waitCntValue[7] ? 3'h1 : 3'h4}} + 8'h1;
+      4'b1011:
+        casez_tmp_12 =
+          {4'h0,
+           {1'h0, io_waitCntValue[7] ? 3'h1 : 3'h4}
+             + {1'h0, io_waitCntValue[7] ? 3'h1 : 3'h4}} + 8'h1;
+      4'b1100:
+        casez_tmp_12 =
+          {3'h0,
+           {1'h0, io_waitCntValue[10] ? 4'h1 : 4'h8}
+             + {1'h0, io_waitCntValue[10] ? 4'h1 : 4'h8}} + 8'h1;
+      4'b1101:
+        casez_tmp_12 =
+          {3'h0,
+           {1'h0, io_waitCntValue[10] ? 4'h1 : 4'h8}
+             + {1'h0, io_waitCntValue[10] ? 4'h1 : 4'h8}} + 8'h1;
+      4'b1110:
+        casez_tmp_12 = 8'h4;
+      default:
+        casez_tmp_12 = 8'h0;
+    endcase
+  end // always_comb
+  wire         dmaCycleValid = io_dmaCycles_initCycles | io_dmaCycles_newCycles;
   wire         completedCpuBeat = io_busResp_done & io_gbaOn & ~io_coreReset;
   wire [23:0]  thumbBranchResult_imm24 =
     thumbBranchControl_isConditionalGroup
@@ -2995,8 +3241,176 @@ module GbaCpu(
   assign io_lastRead = lastReadReg;
   assign io_debugPc = pc;
   assign io_jump = 1'h0;
-  assign io_newCycles = {5'h0, haltCycleReg ? 3'h6 : {2'h0, completedCpuBeat}};
-  assign io_newCyclesValid = haltCycleReg | completedCpuBeat;
+  assign io_newCycles =
+    dmaCycleValid
+      ? (io_dmaCycles_initCycles
+           ? 8'h2
+           : io_dmaCycles_firstCycles
+               ? (io_dmaCycles_dwordCycles
+                    ? (io_dmaCycles_toRom ? casez_tmp_10 + 8'h3 : casez_tmp_11 + 8'h1)
+                    : io_dmaCycles_toRom
+                        ? (_dmaSeqCycles_T_499
+                             ? {4'h0,
+                                (&(io_waitCntValue[1:0]))
+                                  ? 4'h8
+                                  : {1'h0,
+                                     io_waitCntValue[1:0] == 2'h2
+                                       ? 3'h2
+                                       : io_waitCntValue[1:0] == 2'h1 ? 3'h3 : 3'h4}}
+                             : _dmaSeqCycles_T_497
+                                 ? {4'h0,
+                                    (&(io_waitCntValue[9:8]))
+                                      ? 4'h8
+                                      : {1'h0,
+                                         io_waitCntValue[9:8] == 2'h2
+                                           ? 3'h2
+                                           : io_waitCntValue[9:8] == 2'h1 ? 3'h3 : 3'h4}}
+                                 : _dmaSeqCycles_T_495
+                                     ? {4'h0,
+                                        (&(io_waitCntValue[9:8]))
+                                          ? 4'h8
+                                          : {1'h0,
+                                             io_waitCntValue[9:8] == 2'h2
+                                               ? 3'h2
+                                               : io_waitCntValue[9:8] == 2'h1
+                                                   ? 3'h3
+                                                   : 3'h4}}
+                                     : _dmaSeqCycles_T_493
+                                         ? {4'h0,
+                                            (&(io_waitCntValue[6:5]))
+                                              ? 4'h8
+                                              : {1'h0,
+                                                 io_waitCntValue[6:5] == 2'h2
+                                                   ? 3'h2
+                                                   : io_waitCntValue[6:5] == 2'h1
+                                                       ? 3'h3
+                                                       : 3'h4}}
+                                         : _dmaSeqCycles_T_491
+                                             ? {4'h0,
+                                                (&(io_waitCntValue[6:5]))
+                                                  ? 4'h8
+                                                  : {1'h0,
+                                                     io_waitCntValue[6:5] == 2'h2
+                                                       ? 3'h2
+                                                       : io_waitCntValue[6:5] == 2'h1
+                                                           ? 3'h3
+                                                           : 3'h4}}
+                                             : _dmaSeqCycles_T_489
+                                                 ? {4'h0,
+                                                    (&(io_waitCntValue[3:2]))
+                                                      ? 4'h8
+                                                      : {1'h0,
+                                                         io_waitCntValue[3:2] == 2'h2
+                                                           ? 3'h2
+                                                           : io_waitCntValue[3:2] == 2'h1
+                                                               ? 3'h3
+                                                               : 3'h4}}
+                                                 : _dmaSeqCycles_T_487
+                                                     ? {4'h0,
+                                                        (&(io_waitCntValue[3:2]))
+                                                          ? 4'h8
+                                                          : {1'h0,
+                                                             io_waitCntValue[3:2] == 2'h2
+                                                               ? 3'h2
+                                                               : io_waitCntValue[3:2] == 2'h1
+                                                                   ? 3'h3
+                                                                   : 3'h4}}
+                                                     : {6'h0, _dmaSeqCycles_T_485, 1'h0})
+                          + 8'h3
+                        : (_dmaSeqCycles_T_499
+                             ? {4'h0,
+                                (&(io_waitCntValue[1:0]))
+                                  ? 4'h8
+                                  : {1'h0,
+                                     io_waitCntValue[1:0] == 2'h2
+                                       ? 3'h2
+                                       : io_waitCntValue[1:0] == 2'h1 ? 3'h3 : 3'h4}}
+                             : _dmaSeqCycles_T_497
+                                 ? {4'h0,
+                                    (&(io_waitCntValue[9:8]))
+                                      ? 4'h8
+                                      : {1'h0,
+                                         io_waitCntValue[9:8] == 2'h2
+                                           ? 3'h2
+                                           : io_waitCntValue[9:8] == 2'h1 ? 3'h3 : 3'h4}}
+                                 : _dmaSeqCycles_T_495
+                                     ? {4'h0,
+                                        (&(io_waitCntValue[9:8]))
+                                          ? 4'h8
+                                          : {1'h0,
+                                             io_waitCntValue[9:8] == 2'h2
+                                               ? 3'h2
+                                               : io_waitCntValue[9:8] == 2'h1
+                                                   ? 3'h3
+                                                   : 3'h4}}
+                                     : _dmaSeqCycles_T_493
+                                         ? {4'h0,
+                                            (&(io_waitCntValue[6:5]))
+                                              ? 4'h8
+                                              : {1'h0,
+                                                 io_waitCntValue[6:5] == 2'h2
+                                                   ? 3'h2
+                                                   : io_waitCntValue[6:5] == 2'h1
+                                                       ? 3'h3
+                                                       : 3'h4}}
+                                         : _dmaSeqCycles_T_491
+                                             ? {4'h0,
+                                                (&(io_waitCntValue[6:5]))
+                                                  ? 4'h8
+                                                  : {1'h0,
+                                                     io_waitCntValue[6:5] == 2'h2
+                                                       ? 3'h2
+                                                       : io_waitCntValue[6:5] == 2'h1
+                                                           ? 3'h3
+                                                           : 3'h4}}
+                                             : _dmaSeqCycles_T_489
+                                                 ? {4'h0,
+                                                    (&(io_waitCntValue[3:2]))
+                                                      ? 4'h8
+                                                      : {1'h0,
+                                                         io_waitCntValue[3:2] == 2'h2
+                                                           ? 3'h2
+                                                           : io_waitCntValue[3:2] == 2'h1
+                                                               ? 3'h3
+                                                               : 3'h4}}
+                                                 : _dmaSeqCycles_T_487
+                                                     ? {4'h0,
+                                                        (&(io_waitCntValue[3:2]))
+                                                          ? 4'h8
+                                                          : {1'h0,
+                                                             io_waitCntValue[3:2] == 2'h2
+                                                               ? 3'h2
+                                                               : io_waitCntValue[3:2] == 2'h1
+                                                                   ? 3'h3
+                                                                   : 3'h4}}
+                                                     : {6'h0, _dmaSeqCycles_T_485, 1'h0})
+                          + 8'h1)
+               : io_dmaCycles_dwordCycles
+                   ? casez_tmp_12 + 8'h1
+                   : (_dmaSeqCycles_T_499
+                        ? {4'h0,
+                           (&(io_waitCntValue[1:0]))
+                             ? 4'h8
+                             : {1'h0,
+                                io_waitCntValue[1:0] == 2'h2
+                                  ? 3'h2
+                                  : io_waitCntValue[1:0] == 2'h1 ? 3'h3 : 3'h4}}
+                        : _dmaSeqCycles_T_497
+                            ? {4'h0, io_waitCntValue[10] ? 4'h1 : 4'h8}
+                            : _dmaSeqCycles_T_495
+                                ? {4'h0, io_waitCntValue[10] ? 4'h1 : 4'h8}
+                                : _dmaSeqCycles_T_493
+                                    ? {5'h0, io_waitCntValue[7] ? 3'h1 : 3'h4}
+                                    : _dmaSeqCycles_T_491
+                                        ? {5'h0, io_waitCntValue[7] ? 3'h1 : 3'h4}
+                                        : {6'h0,
+                                           _dmaSeqCycles_T_489
+                                             ? (io_waitCntValue[4] ? 2'h1 : 2'h2)
+                                             : _dmaSeqCycles_T_487
+                                                 ? (io_waitCntValue[4] ? 2'h1 : 2'h2)
+                                                 : {_dmaSeqCycles_T_485, 1'h0}}) + 8'h1)
+      : {5'h0, haltCycleReg ? 3'h6 : {2'h0, completedCpuBeat}};
+  assign io_newCyclesValid = dmaCycleValid | haltCycleReg | completedCpuBeat;
   assign io_trace_valid = traceValidReg;
   assign io_trace_pc = tracePcReg;
   assign io_trace_instr = traceInstrReg;

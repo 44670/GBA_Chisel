@@ -4,6 +4,7 @@ import chisel3._
 import chisel3.util.Cat
 import chisel3.util.Enum
 import chisel3.util.Fill
+import chisel3.util.MuxLookup
 import chisel3.util.PopCount
 import chisel3.util.PriorityEncoder
 import chisel3.util.is
@@ -1037,9 +1038,82 @@ final class GbaCpu extends Module {
   io.debugR12 := regs.io.debugR12
   io.jump := false.B
 
+  def gamePakWaitState(select: UInt): UInt = MuxLookup(select, 4.U(8.W))(
+    Seq(0.U -> 4.U, 1.U -> 3.U, 2.U -> 2.U, 3.U -> 8.U)
+  )
+
+  def memoryWait16(region: UInt): UInt = MuxLookup(region, 0.U(8.W))(
+    Seq(
+      2.U -> 2.U,
+      8.U -> gamePakWaitState(io.waitCntValue(3, 2)),
+      9.U -> gamePakWaitState(io.waitCntValue(3, 2)),
+      10.U -> gamePakWaitState(io.waitCntValue(6, 5)),
+      11.U -> gamePakWaitState(io.waitCntValue(6, 5)),
+      12.U -> gamePakWaitState(io.waitCntValue(9, 8)),
+      13.U -> gamePakWaitState(io.waitCntValue(9, 8)),
+      14.U -> gamePakWaitState(io.waitCntValue(1, 0))
+    )
+  )
+
+  def memoryWaitSeq16(region: UInt): UInt = MuxLookup(region, 0.U(8.W))(
+    Seq(
+      2.U -> 2.U,
+      8.U -> Mux(io.waitCntValue(4), 1.U, 2.U),
+      9.U -> Mux(io.waitCntValue(4), 1.U, 2.U),
+      10.U -> Mux(io.waitCntValue(7), 1.U, 4.U),
+      11.U -> Mux(io.waitCntValue(7), 1.U, 4.U),
+      12.U -> Mux(io.waitCntValue(10), 1.U, 8.U),
+      13.U -> Mux(io.waitCntValue(10), 1.U, 8.U),
+      14.U -> gamePakWaitState(io.waitCntValue(1, 0))
+    )
+  )
+
+  def memoryWait32(region: UInt): UInt = MuxLookup(region, 0.U(8.W))(
+    Seq(
+      2.U -> 5.U,
+      5.U -> 1.U,
+      6.U -> 1.U,
+      8.U -> (memoryWait16(8.U) + memoryWaitSeq16(8.U) + 1.U),
+      9.U -> (memoryWait16(9.U) + memoryWaitSeq16(9.U) + 1.U),
+      10.U -> (memoryWait16(10.U) + memoryWaitSeq16(10.U) + 1.U),
+      11.U -> (memoryWait16(11.U) + memoryWaitSeq16(11.U) + 1.U),
+      12.U -> (memoryWait16(12.U) + memoryWaitSeq16(12.U) + 1.U),
+      13.U -> (memoryWait16(13.U) + memoryWaitSeq16(13.U) + 1.U),
+      14.U -> 4.U
+    )
+  )
+
+  def memoryWaitSeq32(region: UInt): UInt = MuxLookup(region, 0.U(8.W))(
+    Seq(
+      2.U -> 5.U,
+      5.U -> 1.U,
+      6.U -> 1.U,
+      8.U -> (memoryWaitSeq16(8.U) + memoryWaitSeq16(8.U) + 1.U),
+      9.U -> (memoryWaitSeq16(9.U) + memoryWaitSeq16(9.U) + 1.U),
+      10.U -> (memoryWaitSeq16(10.U) + memoryWaitSeq16(10.U) + 1.U),
+      11.U -> (memoryWaitSeq16(11.U) + memoryWaitSeq16(11.U) + 1.U),
+      12.U -> (memoryWaitSeq16(12.U) + memoryWaitSeq16(12.U) + 1.U),
+      13.U -> (memoryWaitSeq16(13.U) + memoryWaitSeq16(13.U) + 1.U),
+      14.U -> 4.U
+    )
+  )
+
+  val dmaCycleRegion = io.dmaCycles.addrUp
+  val dmaFirstCycles = Mux(
+    io.dmaCycles.dwordCycles,
+    Mux(io.dmaCycles.toRom, 3.U + memoryWait32(dmaCycleRegion), 1.U + memoryWait32(dmaCycleRegion)),
+    Mux(io.dmaCycles.toRom, 3.U + memoryWait16(dmaCycleRegion), 1.U + memoryWait16(dmaCycleRegion))
+  )
+  val dmaSeqCycles = Mux(
+    io.dmaCycles.dwordCycles,
+    1.U + memoryWaitSeq32(dmaCycleRegion),
+    1.U + memoryWaitSeq16(dmaCycleRegion)
+  )
+  val dmaCycleCount = Mux(io.dmaCycles.initCycles, 2.U, Mux(io.dmaCycles.firstCycles, dmaFirstCycles, dmaSeqCycles))
+  val dmaCycleValid = io.dmaCycles.initCycles || io.dmaCycles.newCycles
   val completedCpuBeat = io.busResp.done && io.gbaOn && !io.coreReset
-  io.newCycles := Mux(haltCycleReg, 6.U, Mux(completedCpuBeat, 1.U, 0.U))
-  io.newCyclesValid := haltCycleReg || completedCpuBeat
+  io.newCycles := Mux(dmaCycleValid, dmaCycleCount, Mux(haltCycleReg, 6.U, Mux(completedCpuBeat, 1.U, 0.U)))
+  io.newCyclesValid := dmaCycleValid || haltCycleReg || completedCpuBeat
 
   io.trace.valid := traceValidReg
   io.trace.pc := tracePcReg
