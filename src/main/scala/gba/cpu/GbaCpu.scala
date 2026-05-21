@@ -85,7 +85,7 @@ final class GbaCpu extends Module {
   status.irqDisable := irqDisableReg
   status.fiqDisable := fiqDisableReg
 
-  val sIdle :: sFetch :: sMem :: sWriteback :: sBlock :: sBlockGap :: sLongMultiplyWriteback :: Nil = Enum(7)
+  val sIdle :: sFetch :: sMem :: sWriteback :: sBlock :: sBlockGap :: sLongMultiplyWriteback :: sSwapStore :: Nil = Enum(8)
   val state = RegInit(sIdle)
   val pc = RegInit(0.U(32.W))
   val memAddrReg = RegInit(0.U(28.W))
@@ -98,6 +98,7 @@ final class GbaCpu extends Module {
   val memWritebackReg = RegInit(false.B)
   val memWritebackIndexReg = RegInit(0.U(4.W))
   val memWritebackDataReg = RegInit(0.U(32.W))
+  val swapPendingReg = RegInit(false.B)
   val blockAddrReg = RegInit(0.U(28.W))
   val blockEndAddrReg = RegInit(0.U(32.W))
   val blockRegListReg = RegInit(0.U(16.W))
@@ -186,6 +187,11 @@ final class GbaCpu extends Module {
   val armMsr = armMsrRegister || armMsrImmediate
   val armLongMultiply =
     !thumbReg && executeInstruction(27, 23) === "b00001".U && executeInstruction(7, 4) === "b1001".U
+  val armSwap =
+    !thumbReg &&
+      executeInstruction(27, 23) === "b00010".U &&
+      executeInstruction(21, 20) === 0.U &&
+      executeInstruction(11, 4) === "h09".U
   val armMultiply =
     (!thumbReg || thumbMultiply) && executeInstruction(27, 22) === 0.U && executeInstruction(7, 4) === "b1001".U
   val armHalfwordTransfer =
@@ -363,6 +369,7 @@ final class GbaCpu extends Module {
     memWritebackReg := false.B
     memWritebackIndexReg := 0.U
     memWritebackDataReg := 0.U
+    swapPendingReg := false.B
     blockAddrReg := 0.U
     blockEndAddrReg := 0.U
     blockRegListReg := 0.U
@@ -678,6 +685,17 @@ final class GbaCpu extends Module {
                   negativeReg := longMultiplyProduct(63)
                 }
               }
+            }.elsewhen(armSwap) {
+              memAddrReg := rnValue(27, 0)
+              memWriteDataReg := regs.io.readDataB
+              memWriteReg := false.B
+              memLoadReg := true.B
+              memLoadSignedReg := false.B
+              memLoadRdReg := executeInstruction(15, 12)
+              memAccessReg := Mux(executeInstruction(22), AccessSize.byte, AccessSize.word)
+              memWritebackReg := false.B
+              swapPendingReg := true.B
+              state := sMem
             }.elsewhen(armMultiply) {
               regs.io.writeEnable := true.B
               regs.io.writeIndex := executeInstruction(19, 16)
@@ -809,7 +827,11 @@ final class GbaCpu extends Module {
             regs.io.writeIndex := memWritebackIndexReg
             regs.io.writeData := memWritebackDataReg
           }
-          when(memLoadReg && memWritebackReg && memWritebackIndexReg =/= 15.U) {
+          when(swapPendingReg) {
+            memWriteReg := true.B
+            memLoadReg := false.B
+            state := sSwapStore
+          }.elsewhen(memLoadReg && memWritebackReg && memWritebackIndexReg =/= 15.U) {
             state := sWriteback
           }.otherwise {
             memWritebackReg := false.B
@@ -872,23 +894,31 @@ final class GbaCpu extends Module {
           regs.io.writeData := longMultiplyHighDataReg
           state := sFetch
         }
+        is(sSwapStore) {
+          when(io.busResp.done) {
+            swapPendingReg := false.B
+            memWriteReg := false.B
+            state := sFetch
+          }
+        }
       }
     }
   }
 
   val blockWriteData = Mux(blockRegIndexReg === 15.U, pc + 8.U, regs.io.readDataB)
-  io.busReq.addr := Mux(state === sBlock, blockAddrReg, Mux(state === sMem, memAddrReg, pc(27, 0)))
-  io.busReq.writeData := Mux(state === sBlock, blockWriteData, Mux(state === sMem, memWriteDataReg, 0.U))
-  io.busReq.readNotWrite := Mux(state === sBlock, blockLoadReg, Mux(state === sMem, !memWriteReg, true.B))
-  val requestState = state === sFetch || state === sMem || state === sBlock
+  val memoryState = state === sMem || state === sSwapStore
+  io.busReq.addr := Mux(state === sBlock, blockAddrReg, Mux(memoryState, memAddrReg, pc(27, 0)))
+  io.busReq.writeData := Mux(state === sBlock, blockWriteData, Mux(memoryState, memWriteDataReg, 0.U))
+  io.busReq.readNotWrite := Mux(state === sBlock, blockLoadReg, Mux(memoryState, !memWriteReg, true.B))
+  val requestState = state === sFetch || memoryState || state === sBlock
   io.busReq.enable := requestState && !requestIssuedReg && !io.dmaOn && !haltReg && io.gbaOn && !io.coreReset
   val fetchAccess = Mux(thumbReg, AccessSize.halfword, AccessSize.word)
-  io.busReq.access := Mux(state === sBlock, AccessSize.word, Mux(state === sMem, memAccessReg, fetchAccess))
+  io.busReq.access := Mux(state === sBlock, AccessSize.word, Mux(memoryState, memAccessReg, fetchAccess))
   io.busReq.byteEnable := Mux(
     state === sBlock,
     AccessSize.byteEnable(blockAddrReg(1, 0), AccessSize.word),
     Mux(
-    state === sMem,
+    memoryState,
     AccessSize.byteEnable(memAddrReg(1, 0), memAccessReg),
     AccessSize.byteEnable(pc(1, 0), fetchAccess)
     )
