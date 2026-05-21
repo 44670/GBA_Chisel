@@ -259,7 +259,7 @@ final class ObjRenderer extends Module {
   io.pixel.x := objPixelX
   io.pixel.y := objPixelY
   io.pixel.addr := objPixelAddr
-  io.pixel.data := rgb15ToRgb18(objPixelColor)
+  io.pixel.data := rgb15ToRgb18(ColorEffects.applyBrightness(objPixelColor, io.display.bldcnt, io.display.bldy, io.display.bldcnt(4)))
   io.pixel.we := objPixelValid
   io.debug := Cat(nonzeroCount, pixelOutCount, objPixelX, objPixelY)
 }

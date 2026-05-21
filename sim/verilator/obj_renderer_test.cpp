@@ -36,6 +36,9 @@ void initialize(VObjRendererCheck &top) {
   top.io_display_bg3cnt = 0;
   top.io_display_bg3hofs = 0;
   top.io_display_bg3vofs = 0;
+  top.io_display_bldcnt = 0;
+  top.io_display_bldalpha = 0;
+  top.io_display_bldy = 0;
   top.io_oamScanReadData = 0;
   top.io_oamScanReadValid = 0;
   top.io_vramScanReadData = 0;
@@ -135,6 +138,24 @@ int main(int argc, char **argv) {
   expectEq("wrapped object pixel x", top.io_pixel_x, 0);
   expectEq("wrapped object pixel y", top.io_pixel_y, 0);
   expectEq("wrapped object pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_display_bldcnt = (2u << 6) | (1u << 4);
+  top.io_display_bldy = 16;
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  tick(top);
+  top.io_oamScanReadData = (0x0007u << 16) | 0x0005u;
+  waitUntil(top, "bright object attr2 address", [&] { return top.io_oamScanAddr == 1; });
+  top.io_oamScanReadData = 0x2003u;
+  waitUntil(top, "bright object tile address", [&] { return top.io_vramScanAddr == 0x4018; });
+  top.io_vramScanReadData = 0x00000005u;
+  waitUntil(top, "bright object palette address", [&] { return top.io_paletteScanAddr == 0x92; });
+  top.io_paletteScanReadData = 0x00000000u;
+  waitUntil(top, "bright object pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("object brightness increase", top.io_pixel_data, expandRgb15(0x7fff));
 
   if (failures != 0) {
     std::cerr << failures << " OBJ renderer checks failed\n";
