@@ -1,6 +1,7 @@
 package gba.mem
 
 import chisel3._
+import chisel3.util.Cat
 import gba.common._
 
 final class PaletteRamIo extends Bundle {
@@ -12,6 +13,7 @@ final class PaletteRamIo extends Bundle {
   val scanAddr2 = Input(UInt(8.W))
   val scanReadData2 = Output(UInt(32.W))
   val scanReadValid2 = Output(Bool())
+  val backdropColor = Output(UInt(15.W))
 }
 
 final class PaletteRam extends Module {
@@ -32,6 +34,16 @@ final class PaletteRam extends Module {
   val accessReg2 = RegNext(accessReg, AccessSize.word)
   val addrLowReg2 = RegNext(addrLowReg, 0.U)
   val doneReg = RegNext(ram.io.cpu.done, false.B)
+  val backdropReg = RegInit(0.U(15.W))
+  val oldBackdropHalf = Cat(0.U(1.W), backdropReg)
+  val nextBackdropHalf = Cat(
+    Mux(ram.io.cpu.byteEnable(1), ram.io.cpu.writeData(15, 8), oldBackdropHalf(15, 8)),
+    Mux(ram.io.cpu.byteEnable(0), ram.io.cpu.writeData(7, 0), oldBackdropHalf(7, 0))
+  )
+
+  when(ram.io.cpu.enable && ram.io.cpu.write && ram.io.cpu.addr === 0.U && (ram.io.cpu.byteEnable(0) || ram.io.cpu.byteEnable(1))) {
+    backdropReg := nextBackdropHalf(14, 0)
+  }
 
   io.resp.readData := WorkRamReadData.rotate(ram.io.cpu.readData, addrLowReg2, accessReg2)
   io.resp.done := doneReg
@@ -40,6 +52,7 @@ final class PaletteRam extends Module {
   io.scanReadValid := ram.io.scanReadValid
   io.scanReadData2 := ram.io.scanReadData2
   io.scanReadValid2 := ram.io.scanReadValid2
+  io.backdropColor := backdropReg
 }
 
 final class PaletteRamCheck extends Module {

@@ -618,11 +618,14 @@ module PaletteRam(
   output        io_scanReadValid,
   input  [7:0]  io_scanAddr2,
   output [31:0] io_scanReadData2,
-  output        io_scanReadValid2
+  output        io_scanReadValid2,
+  output [14:0] io_backdropColor
 );
 
   wire [31:0] _ram_io_cpu_readData;
   wire        _ram_io_cpu_done;
+  wire        hit = io_req_enable & io_req_addr[27:24] == 4'h5;
+  wire        ram_io_cpu_write = ~io_req_readNotWrite & (|io_req_access);
   reg  [31:0] casez_tmp;
   always_comb begin
     casez (io_req_addr[1:0])
@@ -670,6 +673,7 @@ module PaletteRam(
   reg  [1:0]  accessReg2;
   reg  [1:0]  addrLowReg2;
   reg         doneReg;
+  reg  [14:0] backdropReg;
   reg  [7:0]  casez_tmp_2;
   always_comb begin
     casez (addrLowReg2)
@@ -729,6 +733,7 @@ module PaletteRam(
       accessReg2 <= 2'h2;
       addrLowReg2 <= 2'h0;
       doneReg <= 1'h0;
+      backdropReg <= 15'h0;
     end
     else begin
       accessReg <= io_req_access;
@@ -736,13 +741,18 @@ module PaletteRam(
       accessReg2 <= accessReg;
       addrLowReg2 <= addrLowReg;
       doneReg <= _ram_io_cpu_done;
+      if (hit & ram_io_cpu_write & io_req_addr[9:2] == 8'h0
+          & (casez_tmp_1[0] | casez_tmp_1[1]))
+        backdropReg <=
+          {casez_tmp_1[1] ? casez_tmp_0[14:8] : backdropReg[14:8],
+           casez_tmp_1[0] ? casez_tmp_0[7:0] : backdropReg[7:0]};
     end
   end // always @(posedge)
   ScannableMaskedRam ram (
     .clock             (clock),
     .reset             (reset),
-    .io_cpu_enable     (io_req_enable & io_req_addr[27:24] == 4'h5),
-    .io_cpu_write      (~io_req_readNotWrite & (|io_req_access)),
+    .io_cpu_enable     (hit),
+    .io_cpu_write      (ram_io_cpu_write),
     .io_cpu_addr       (io_req_addr[9:2]),
     .io_cpu_writeData  (casez_tmp_0),
     .io_cpu_byteEnable (casez_tmp_1[3:0]),
@@ -757,6 +767,7 @@ module PaletteRam(
   );
   assign io_resp_readData = casez_tmp_5;
   assign io_resp_done = doneReg;
+  assign io_backdropColor = backdropReg;
 endmodule
 
 // VCS coverage exclude_file
@@ -4686,6 +4697,7 @@ module MemoryMux(
   input  [7:0]  io_paletteObjScanAddr,
   output [31:0] io_paletteObjScanReadData,
   output        io_paletteObjScanReadValid,
+  output [14:0] io_paletteBackdropColor,
   input  [7:0]  io_oamScanAddr,
   output [31:0] io_oamScanReadData,
   output        io_oamScanReadValid,
@@ -5436,7 +5448,8 @@ module MemoryMux(
     .io_scanReadValid    (io_paletteScanReadValid),
     .io_scanAddr2        (io_paletteObjScanAddr),
     .io_scanReadData2    (io_paletteObjScanReadData),
-    .io_scanReadValid2   (io_paletteObjScanReadValid)
+    .io_scanReadValid2   (io_paletteObjScanReadValid),
+    .io_backdropColor    (io_paletteBackdropColor)
   );
   Vram vram (
     .clock               (clock),

@@ -85,6 +85,7 @@ final class MemoryMuxIo extends Bundle {
   val paletteObjScanAddr = Input(UInt(8.W))
   val paletteObjScanReadData = Output(UInt(32.W))
   val paletteObjScanReadValid = Output(Bool())
+  val paletteBackdropColor = Output(UInt(15.W))
   val oamScanAddr = Input(UInt(8.W))
   val oamScanReadData = Output(UInt(32.W))
   val oamScanReadValid = Output(Bool())
@@ -769,6 +770,7 @@ final class MemoryMux extends Module {
   io.paletteScanReadValid := paletteRam.io.scanReadValid
   io.paletteObjScanReadData := paletteRam.io.scanReadData2
   io.paletteObjScanReadValid := paletteRam.io.scanReadValid2
+  io.paletteBackdropColor := paletteRam.io.backdropColor
   io.oamScanReadData := oam.io.scanReadData
   io.oamScanReadValid := oam.io.scanReadValid
 }

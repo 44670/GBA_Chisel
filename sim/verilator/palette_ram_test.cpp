@@ -85,20 +85,26 @@ int main(int argc, char **argv) {
   context.commandArgs(argc, argv);
   VPaletteRamCheck top{&context};
   initialize(top);
+  expectEq("initial backdrop", top.io_backdropColor, 0);
 
   write(top, 0x05000000, 0x11223344, 2);
   expectEq("word read", read(top, 0x05000000, 2), 0x11223344);
+  expectEq("word write updates backdrop", top.io_backdropColor, 0x3344);
   write(top, 0x05000001, 0x000000aa, 0);
   expectEq("byte write ignored", read(top, 0x05000000, 2), 0x11223344);
+  expectEq("byte write does not update backdrop", top.io_backdropColor, 0x3344);
   expectEq("half low", read(top, 0x05000000, 1), 0x3344);
   expectEq("half high", read(top, 0x05000002, 1), 0x1122);
 
   write(top, 0x05000002, 0x0000a55a, 1);
   expectEq("halfword write high lane", read(top, 0x05000000, 2), 0xa55a3344);
+  expectEq("high half write leaves backdrop", top.io_backdropColor, 0x3344);
+  write(top, 0x05000000, 0x0000fc1f, 1);
+  expectEq("low half write updates backdrop", top.io_backdropColor, 0x7c1f);
 
   top.io_scanAddr = 0;
   tick(top);
-  expectEq("scan read first word", top.io_scanReadData, 0xa55a3344);
+  expectEq("scan read first word", top.io_scanReadData, 0xa55afc1f);
   expectEq("scan read valid", top.io_scanReadValid, 1);
 
   if (failures != 0) {

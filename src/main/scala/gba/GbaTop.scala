@@ -269,7 +269,7 @@ final class GbaTop extends Module {
   drawerMerge.io.obj.priority := overlayReadData(16, 15)
   drawerMerge.io.obj.firstTarget := overlayReadData(18)
   drawerMerge.io.obj.secondTarget := overlayReadData(17)
-  drawerMerge.io.backdrop := 0.U
+  drawerMerge.io.backdrop := memoryMux.io.paletteBackdropColor
   drawerMerge.io.bldcnt := memoryMux.io.displayState.bldcnt
   drawerMerge.io.bldalpha := memoryMux.io.displayState.bldalpha
   drawerMerge.io.bldy := memoryMux.io.displayState.bldy
