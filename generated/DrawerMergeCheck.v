@@ -25,40 +25,40 @@ module DrawerMerge(
   wire [14:0] topColor = objWins ? io_obj_color : bgWins ? io_bg_color : io_backdrop;
   wire        topFirstTarget =
     objWins ? io_obj_firstTarget : bgWins ? io_bg_firstTarget : io_bldcnt[5];
-  wire        _GEN = bgWins & io_obj_valid;
+  wire        bgSecondCandidate = io_bg_valid & io_bg_secondTarget;
+  wire        objSecondCandidate = io_obj_valid & io_obj_secondTarget;
   wire [14:0] secondColor =
     objWins
-      ? (io_bg_valid ? io_bg_color : io_backdrop)
-      : _GEN ? io_obj_color : io_backdrop;
+      ? (bgSecondCandidate ? io_bg_color : io_backdrop)
+      : bgWins & objSecondCandidate ? io_obj_color : io_backdrop;
   wire        secondTarget =
     objWins
-      ? (io_bg_valid ? io_bg_secondTarget : io_bldcnt[13])
-      : _GEN ? io_obj_secondTarget : io_bldcnt[13];
-  wire [9:0]  _GEN_0 = {5'h0, io_bldalpha[4:0] > 5'h10 ? 5'h10 : io_bldalpha[4:0]};
-  wire [9:0]  _GEN_1 = {5'h0, io_bldalpha[12:8] > 5'h10 ? 5'h10 : io_bldalpha[12:8]};
+      ? bgSecondCandidate | io_bldcnt[13]
+      : bgWins & objSecondCandidate | io_bldcnt[13];
+  wire [9:0]  _GEN = {5'h0, io_bldalpha[4:0] > 5'h10 ? 5'h10 : io_bldalpha[4:0]};
+  wire [9:0]  _GEN_0 = {5'h0, io_bldalpha[12:8] > 5'h10 ? 5'h10 : io_bldalpha[12:8]};
   wire [10:0] _alphaColor_mixed_T_2 =
-    {1'h0, {5'h0, topColor[14:10]} * _GEN_0}
-    + {1'h0, {5'h0, secondColor[14:10]} * _GEN_1};
+    {1'h0, {5'h0, topColor[14:10]} * _GEN} + {1'h0, {5'h0, secondColor[14:10]} * _GEN_0};
   wire [10:0] _alphaColor_mixed_T_5 =
-    {1'h0, {5'h0, topColor[9:5]} * _GEN_0} + {1'h0, {5'h0, secondColor[9:5]} * _GEN_1};
+    {1'h0, {5'h0, topColor[9:5]} * _GEN} + {1'h0, {5'h0, secondColor[9:5]} * _GEN_0};
   wire [10:0] _alphaColor_mixed_T_8 =
-    {1'h0, {5'h0, topColor[4:0]} * _GEN_0} + {1'h0, {5'h0, secondColor[4:0]} * _GEN_1};
-  wire [8:0]  _GEN_2 = {4'h0, io_bldy > 5'h10 ? 5'h10 : io_bldy};
+    {1'h0, {5'h0, topColor[4:0]} * _GEN} + {1'h0, {5'h0, secondColor[4:0]} * _GEN_0};
+  wire [8:0]  _GEN_1 = {4'h0, io_bldy > 5'h10 ? 5'h10 : io_bldy};
   wire [8:0]  _brightnessColor_brighter_delta_T_2 =
-    {4'h0, 5'h1F - topColor[14:10]} * _GEN_2;
+    {4'h0, 5'h1F - topColor[14:10]} * _GEN_1;
   wire [5:0]  brightnessColor_brighter_bright =
     {1'h0, topColor[14:10]} + {1'h0, _brightnessColor_brighter_delta_T_2[8:4]};
   wire [8:0]  _brightnessColor_brighter_delta_T_6 =
-    {4'h0, 5'h1F - topColor[9:5]} * _GEN_2;
+    {4'h0, 5'h1F - topColor[9:5]} * _GEN_1;
   wire [5:0]  brightnessColor_brighter_bright_1 =
     {1'h0, topColor[9:5]} + {1'h0, _brightnessColor_brighter_delta_T_6[8:4]};
   wire [8:0]  _brightnessColor_brighter_delta_T_10 =
-    {4'h0, 5'h1F - topColor[4:0]} * _GEN_2;
+    {4'h0, 5'h1F - topColor[4:0]} * _GEN_1;
   wire [5:0]  brightnessColor_brighter_bright_2 =
     {1'h0, topColor[4:0]} + {1'h0, _brightnessColor_brighter_delta_T_10[8:4]};
-  wire [8:0]  _brightnessColor_darker_delta_T = {4'h0, topColor[14:10]} * _GEN_2;
-  wire [8:0]  _brightnessColor_darker_delta_T_2 = {4'h0, topColor[9:5]} * _GEN_2;
-  wire [8:0]  _brightnessColor_darker_delta_T_4 = {4'h0, topColor[4:0]} * _GEN_2;
+  wire [8:0]  _brightnessColor_darker_delta_T = {4'h0, topColor[14:10]} * _GEN_1;
+  wire [8:0]  _brightnessColor_darker_delta_T_2 = {4'h0, topColor[9:5]} * _GEN_1;
+  wire [8:0]  _brightnessColor_darker_delta_T_4 = {4'h0, topColor[4:0]} * _GEN_1;
   wire [14:0] finalColor =
     objWins & io_obj_semiTransparent & secondTarget | topFirstTarget & secondTarget
     & io_bldcnt[7:6] == 2'h1

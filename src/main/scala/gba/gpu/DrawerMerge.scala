@@ -38,15 +38,17 @@ final class DrawerMerge extends Module {
   val topColor = Mux(objWins, io.obj.color, Mux(bgWins, io.bg.color, io.backdrop))
   val topFirstTarget = Mux(objWins, io.obj.firstTarget, Mux(bgWins, io.bg.firstTarget, backdropFirstTarget))
 
+  val bgSecondCandidate = io.bg.valid && io.bg.secondTarget
+  val objSecondCandidate = io.obj.valid && io.obj.secondTarget
   val secondColor = Mux(
     objWins,
-    Mux(io.bg.valid, io.bg.color, io.backdrop),
-    Mux(bgWins, Mux(io.obj.valid, io.obj.color, io.backdrop), io.backdrop)
+    Mux(bgSecondCandidate, io.bg.color, io.backdrop),
+    Mux(bgWins, Mux(objSecondCandidate, io.obj.color, io.backdrop), io.backdrop)
   )
   val secondTarget = Mux(
     objWins,
-    Mux(io.bg.valid, io.bg.secondTarget, backdropSecondTarget),
-    Mux(bgWins, Mux(io.obj.valid, io.obj.secondTarget, backdropSecondTarget), backdropSecondTarget)
+    bgSecondCandidate || backdropSecondTarget,
+    Mux(bgWins, objSecondCandidate || backdropSecondTarget, backdropSecondTarget)
   )
 
   val mode = io.bldcnt(7, 6)

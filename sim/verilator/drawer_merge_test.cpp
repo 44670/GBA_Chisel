@@ -130,6 +130,21 @@ int main(int argc, char **argv) {
 
   setDefaults(top);
   top.io_bgValid = 1;
+  top.io_bgColor = 0x03e0;
+  top.io_bgPriority = 0;
+  top.io_bgFirstTarget = 1;
+  top.io_objValid = 1;
+  top.io_objColor = 0x7c00;
+  top.io_objPriority = 1;
+  top.io_objSecondTarget = 0;
+  top.io_backdrop = 0x001f;
+  top.io_bldcnt = 0x2040;
+  top.io_bldalpha = 0x0808;
+  top.eval();
+  expectEq("alpha skips non-target obj to backdrop", top.io_outColor, blendRef(0x03e0, 0x001f, 0x0808));
+
+  setDefaults(top);
+  top.io_bgValid = 1;
   top.io_bgColor = 0x001f;
   top.io_bgPriority = 2;
   top.io_bgSecondTarget = 1;
@@ -141,6 +156,21 @@ int main(int argc, char **argv) {
   top.io_bldalpha = 0x0808;
   top.eval();
   expectEq("semi-transparent obj forces alpha", top.io_outColor, blendRef(0x7c00, 0x001f, 0x0808));
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x03e0;
+  top.io_bgPriority = 2;
+  top.io_bgSecondTarget = 0;
+  top.io_objValid = 1;
+  top.io_objColor = 0x7c00;
+  top.io_objPriority = 0;
+  top.io_objSemiTransparent = 1;
+  top.io_backdrop = 0x001f;
+  top.io_bldcnt = 0x2000;
+  top.io_bldalpha = 0x0808;
+  top.eval();
+  expectEq("semi-transparent obj skips non-target bg to backdrop", top.io_outColor, blendRef(0x7c00, 0x001f, 0x0808));
 
   setDefaults(top);
   top.io_bgValid = 1;
