@@ -51,6 +51,13 @@ The reference translation manifest is tracked in
 entries to planned Chisel modules and records excluded non-GBA features such as
 cheats, savestates, and rewind.
 
+```sh
+scripts/check_manifest.py
+```
+
+This checks that every QIP-listed VHDL file has a manifest row and that manifest
+status values use the documented vocabulary.
+
 The current top-level boundary is documented in `docs/top-boundary.md`.
 Shared Chisel bus and address-map types are under `src/main/scala/gba/common/`.
 
