@@ -261,6 +261,50 @@ int main(int argc, char **argv) {
   expectEq("obj window enables obj layer", top.io_outLayer, 1);
   expectEq("obj window obj color", top.io_outColor, 0x7c00);
 
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x03e0;
+  top.io_bgLayer = 0;
+  top.io_bgPriority = 0;
+  top.io_dispcnt = 1u << 13;
+  top.io_win0h = 0xe60a;
+  top.io_win0v = 0x000a;
+  top.io_winin = 0x003e;
+  top.io_winout = 0x003f;
+  top.io_x = 235;
+  top.io_y = 4;
+  top.eval();
+  expectEq("wrapped win0 disables bg at high x", top.io_outLayer, 2);
+  expectEq("wrapped win0 high x backdrop", top.io_outColor, 0x001f);
+
+  top.io_x = 20;
+  top.eval();
+  expectEq("wrapped win0 outside uses winout layer", top.io_outLayer, 0);
+  expectEq("wrapped win0 outside uses winout color", top.io_outColor, 0x03e0);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x03e0;
+  top.io_bgLayer = 0;
+  top.io_bgPriority = 0;
+  top.io_dispcnt = (1u << 13) | (1u << 14);
+  top.io_win0h = 0x000a;
+  top.io_win0v = 0x000a;
+  top.io_win1h = 0x000f;
+  top.io_win1v = 0x000f;
+  top.io_winin = 0x3f3e;
+  top.io_x = 4;
+  top.io_y = 4;
+  top.eval();
+  expectEq("win0 has priority over overlapping win1 layer", top.io_outLayer, 2);
+  expectEq("win0 has priority over overlapping win1 color", top.io_outColor, 0x001f);
+
+  top.io_x = 12;
+  top.io_y = 4;
+  top.eval();
+  expectEq("win1 applies outside win0 layer", top.io_outLayer, 0);
+  expectEq("win1 applies outside win0 color", top.io_outColor, 0x03e0);
+
   if (failures != 0) {
     std::cerr << failures << " drawer merge checks failed\n";
     return 1;
