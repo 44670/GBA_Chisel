@@ -66,6 +66,12 @@ void pulseCpuCycle(VSoundSquareChannelCheck &top) {
   tick(top);
 }
 
+void pulseCpuCycles(VSoundSquareChannelCheck &top, int cycles) {
+  for (int i = 0; i < cycles; ++i) {
+    pulseCpuCycle(top);
+  }
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -112,6 +118,44 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("gb off clears sound on", top.io_soundOn, 0);
   expectEq("gb off clears output", soundOut(top), 0);
+
+  initialize(top);
+  top.io_gbOn = 1;
+  top.io_initialVolume = 2;
+  top.io_initialVolumeWritten = 1;
+  tick(top);
+  top.io_initialVolumeWritten = 0;
+  top.io_soundLength = 63;
+  top.io_soundLengthWritten = 1;
+  tick(top);
+  top.io_soundLengthWritten = 0;
+  top.io_lengthEnable = 1;
+  top.io_initial = 1;
+  top.io_initialWritten = 1;
+  tick(top);
+  top.io_initialWritten = 0;
+  top.io_initial = 0;
+  expectEq("length test starts", top.io_soundOn, 1);
+  pulseCpuCycles(top, 16384);
+  expectEq("length counter disables channel", top.io_soundOn, 0);
+
+  initialize(top);
+  top.io_gbOn = 1;
+  top.io_initialVolume = 2;
+  top.io_initialVolumeWritten = 1;
+  tick(top);
+  top.io_initialVolumeWritten = 0;
+  top.io_envelopeIncrease = 1;
+  top.io_envelopeStepTime = 1;
+  top.io_initial = 1;
+  top.io_initialWritten = 1;
+  tick(top);
+  top.io_initialWritten = 0;
+  top.io_initial = 0;
+  pulseCpuCycles(top, 65536);
+  tick(top);
+  tick(top);
+  expectEq("envelope increments volume", (top.io_debug >> 25) & 0xf, 3);
 
   if (failures != 0) {
     std::cerr << failures << " sound square checks failed\n";
