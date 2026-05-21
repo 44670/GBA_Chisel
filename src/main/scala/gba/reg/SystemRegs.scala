@@ -26,12 +26,12 @@ final class SystemRegs extends Module {
 
   val ieReg = RegInit(0.U(16.W))
   val ifReg = RegInit(0.U(16.W))
-  val waitCntReg = RegInit(0.U(16.W))
-  val imeReg = RegInit(false.B)
+  val waitCntReg = RegInit(0.U(15.W))
+  val imeReg = RegInit(0.U(32.W))
   val postFlagReg = RegInit(false.B)
   val haltPulseReg = RegInit(false.B)
 
-  ifReg := ifReg | io.irqLineFlags
+  val ifClearMask = WireDefault(0.U(16.W))
   haltPulseReg := false.B
 
   val hit = io.req.enable && io.req.addr(27, 24) === "h4".U
@@ -49,20 +49,26 @@ final class SystemRegs extends Module {
     Cat(Mux(highEnable, highByte, oldValue(15, 8)), Mux(lowEnable, lowByte, oldValue(7, 0)))
   }
 
+  def merged32(oldValue: UInt): UInt = {
+    Cat(
+      Mux(io.req.byteEnable(3), writeBytes(3), oldValue(31, 24)),
+      Mux(io.req.byteEnable(2), writeBytes(2), oldValue(23, 16)),
+      Mux(io.req.byteEnable(1), writeBytes(1), oldValue(15, 8)),
+      Mux(io.req.byteEnable(0), writeBytes(0), oldValue(7, 0))
+    )
+  }
+
   when(write) {
     switch(wordOffset) {
       is("h200".U) {
         ieReg := merged16(ieReg, writeBytes(0), writeBytes(1), io.req.byteEnable(0), io.req.byteEnable(1))
-        val clearMask = merged16(0.U(16.W), writeBytes(2), writeBytes(3), io.req.byteEnable(2), io.req.byteEnable(3))
-        ifReg := (ifReg | io.irqLineFlags) & ~clearMask
+        ifClearMask := merged16(0.U(16.W), writeBytes(2), writeBytes(3), io.req.byteEnable(2), io.req.byteEnable(3))
       }
       is("h204".U) {
-        waitCntReg := merged16(waitCntReg, writeBytes(0), writeBytes(1), io.req.byteEnable(0), io.req.byteEnable(1))
+        waitCntReg := merged16(Cat(0.U(1.W), waitCntReg), writeBytes(0), writeBytes(1), io.req.byteEnable(0), io.req.byteEnable(1))(14, 0)
       }
       is("h208".U) {
-        when(io.req.byteEnable(0)) {
-          imeReg := writeBytes(0)(0)
-        }
+        imeReg := merged32(imeReg)
       }
       is("h300".U) {
         when(io.req.byteEnable(0)) {
@@ -74,12 +80,13 @@ final class SystemRegs extends Module {
       }
     }
   }
+  ifReg := (ifReg & ~ifClearMask) | io.irqLineFlags
 
   val readWord = MuxLookup(wordOffset, 0.U(32.W))(
     Seq(
       "h200".U -> Cat(ifReg, ieReg),
-      "h204".U -> Cat(0.U(16.W), waitCntReg),
-      "h208".U -> Cat(0.U(31.W), imeReg),
+      "h204".U -> Cat(0.U(17.W), waitCntReg),
+      "h208".U -> imeReg,
       "h300".U -> Cat(0.U(16.W), 0.U(8.W), postFlagReg)
     )
   )
@@ -88,9 +95,9 @@ final class SystemRegs extends Module {
   io.resp.done := hit
   io.resp.unread := io.req.enable && !hit
   io.irqFlags := ifReg
-  io.irqPending := imeReg && ((ieReg & ifReg) =/= 0.U)
+  io.irqPending := imeReg(0) && ((ieReg & ifReg) =/= 0.U)
   io.irqEnable := ieReg
-  io.irqMasterEnable := imeReg
+  io.irqMasterEnable := imeReg(0)
   io.waitCnt := waitCntReg(14, 0)
   io.halt := haltPulseReg
 }

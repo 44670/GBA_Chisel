@@ -8326,8 +8326,8 @@ module SystemRegs(
 
   reg  [15:0] ieReg;
   reg  [15:0] ifReg;
-  reg  [15:0] waitCntReg;
-  reg         imeReg;
+  reg  [14:0] waitCntReg;
+  reg  [31:0] imeReg;
   reg         postFlagReg;
   reg         haltPulseReg;
   wire        hit = io_req_enable & io_req_addr[27:24] == 4'h4;
@@ -8364,9 +8364,9 @@ module SystemRegs(
     io_req_addr[11:2] == 10'hC0
       ? {31'h0, postFlagReg}
       : io_req_addr[11:2] == 10'h82
-          ? {31'h0, imeReg}
+          ? imeReg
           : io_req_addr[11:2] == 10'h81
-              ? {16'h0, waitCntReg}
+              ? {17'h0, waitCntReg}
               : io_req_addr[11:2] == 10'h80 ? {ifReg, ieReg} : 32'h0;
   reg  [7:0]  casez_tmp_1;
   always_comb begin
@@ -8431,8 +8431,8 @@ module SystemRegs(
     if (reset) begin
       ieReg <= 16'h0;
       ifReg <= 16'h0;
-      waitCntReg <= 16'h0;
-      imeReg <= 1'h0;
+      waitCntReg <= 15'h0;
+      imeReg <= 32'h0;
       postFlagReg <= 1'h0;
       haltPulseReg <= 1'h0;
     end
@@ -8442,20 +8442,25 @@ module SystemRegs(
           {io_req_byteEnable[1] ? casez_tmp_0[15:8] : ieReg[15:8],
            io_req_byteEnable[0] ? casez_tmp_0[7:0] : ieReg[7:0]};
       ifReg <=
-        ({16{~_GEN_0}}
-         | ~{io_req_byteEnable[3] ? casez_tmp_0[31:24] : 8'h0,
-             io_req_byteEnable[2] ? casez_tmp_0[23:16] : 8'h0})
-        & (ifReg | io_irqLineFlags);
+        ifReg
+        & ~(_GEN_0
+              ? {io_req_byteEnable[3] ? casez_tmp_0[31:24] : 8'h0,
+                 io_req_byteEnable[2] ? casez_tmp_0[23:16] : 8'h0}
+              : 16'h0) | io_irqLineFlags;
       if (~write | _GEN | ~_GEN_1) begin
       end
       else
         waitCntReg <=
-          {io_req_byteEnable[1] ? casez_tmp_0[15:8] : waitCntReg[15:8],
+          {io_req_byteEnable[1] ? casez_tmp_0[14:8] : waitCntReg[14:8],
            io_req_byteEnable[0] ? casez_tmp_0[7:0] : waitCntReg[7:0]};
-      if (~write | _GEN | _GEN_1 | ~(_GEN_2 & io_req_byteEnable[0])) begin
+      if (~write | _GEN | _GEN_1 | ~_GEN_2) begin
       end
       else
-        imeReg <= casez_tmp_0[0];
+        imeReg <=
+          {io_req_byteEnable[3] ? casez_tmp_0[31:24] : imeReg[31:24],
+           io_req_byteEnable[2] ? casez_tmp_0[23:16] : imeReg[23:16],
+           io_req_byteEnable[1] ? casez_tmp_0[15:8] : imeReg[15:8],
+           io_req_byteEnable[0] ? casez_tmp_0[7:0] : imeReg[7:0]};
       if (~write | _GEN_4 | ~(_GEN_3 & io_req_byteEnable[0])) begin
       end
       else
@@ -8467,9 +8472,9 @@ module SystemRegs(
   assign io_resp_readData = casez_tmp_4;
   assign io_resp_done = hit;
   assign io_irqFlags = ifReg;
-  assign io_irqPending = imeReg & (|(ieReg & ifReg));
+  assign io_irqPending = imeReg[0] & (|(ieReg & ifReg));
   assign io_irqEnable = ieReg;
-  assign io_irqMasterEnable = imeReg;
+  assign io_irqMasterEnable = imeReg[0];
   assign io_halt = haltPulseReg;
 endmodule
 

@@ -87,8 +87,8 @@ int main(int argc, char **argv) {
   expectEq("if latched", read(top, 0x04000202, 1), 0x00000001);
   expectEq("irq disabled by ime", top.io_irqPending, 0);
 
-  write(top, 0x04000202, 0x00000001, 1, 0xc); // IF halfword write-one-to-clear at +2.
   top.io_irqLineFlags = 0;
+  write(top, 0x04000202, 0x00000001, 1, 0xc); // IF halfword write-one-to-clear at +2.
   tick(top);
   expectEq("if cleared by high halfword write", read(top, 0x04000202, 1), 0);
 
@@ -96,19 +96,36 @@ int main(int argc, char **argv) {
   expectEq("ime read", read(top, 0x04000208, 1), 1);
   expectEq("irq pending after cleared IF", top.io_irqPending, 0);
 
+  write(top, 0x04000208, 0x12345679, 2, 0xf);
+  expectEq("ime full readback", read(top, 0x04000208, 2), 0x12345679);
+
   top.io_irqLineFlags = 0x0001;
   tick(top);
   expectEq("irq pending", top.io_irqPending, 1);
 
-  write(top, 0x04000202, 0x00010000, 2, 0xf); // IF write-one-to-clear bit 0.
   top.io_irqLineFlags = 0;
+  write(top, 0x04000202, 0x00010000, 2, 0xf); // IF write-one-to-clear bit 0.
   tick(top);
   expectEq("if cleared", read(top, 0x04000202, 1), 0);
   expectEq("irq no longer pending", top.io_irqPending, 0);
 
+  top.io_irqLineFlags = 0x0008;
+  tick(top);
+  expectEq("if timer0 latched", read(top, 0x04000202, 1), 0x0008);
+  write(top, 0x04000202, 0x00080000, 2, 0xf); // Clear while the line is still asserted.
+  top.io_irqLineFlags = 0;
+  tick(top);
+  expectEq("if clear loses to same-cycle irq", read(top, 0x04000202, 1), 0x0008);
+  write(top, 0x04000202, 0x00080000, 2, 0xf);
+  tick(top);
+  expectEq("if clears after irq line drops", read(top, 0x04000202, 1), 0);
+
   write(top, 0x04000204, 0x00004317, 1, 0x3);
   expectEq("waitcnt read", read(top, 0x04000204, 1), 0x4317);
   expectEq("waitcnt output", top.io_waitCnt, 0x4317 & 0x7fff);
+  write(top, 0x04000204, 0x0000ffff, 1, 0x3);
+  expectEq("waitcnt iscgb reads zero", read(top, 0x04000204, 1), 0x7fff);
+  expectEq("waitcnt output masks iscgb", top.io_waitCnt, 0x7fff);
 
   write(top, 0x04000300, 0x00000001, 2, 0xf);
   expectEq("postflg read", read(top, 0x04000300, 0), 1);
