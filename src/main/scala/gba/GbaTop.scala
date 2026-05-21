@@ -225,7 +225,7 @@ final class GbaTop extends Module {
   io.debugBus.readData := 0.U
 
   val overlayWords = 240 * 160
-  val objOverlay = SyncReadMem(overlayWords, UInt(20.W))
+  val objOverlay = SyncReadMem(overlayWords, UInt(21.W))
   val overlayClearAddr = RegInit(0.U(16.W))
   val overlayClearing = RegInit(true.B)
   val displayVblankPrev = RegNext(memoryMux.io.displayState.vblank, false.B)
@@ -234,7 +234,7 @@ final class GbaTop extends Module {
   val objOverlayReadData = objOverlay.read(objRenderer.io.pixel.addr, objRenderer.io.pixel.we && !overlayClearing)
   val bitmapPixelReg = RegNext(bitmapRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
   val objPixelWriteReg = RegNext(objRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
-  val objOverlayReadDataReg = RegNext(objOverlayReadData, 0.U(20.W))
+  val objOverlayReadDataReg = RegNext(objOverlayReadData, 0.U(21.W))
 
   when(displayVblankEnter) {
     overlayClearing := true.B
@@ -246,11 +246,12 @@ final class GbaTop extends Module {
     }.otherwise {
       overlayClearAddr := overlayClearAddr + 1.U
     }
-  }.elsewhen(objPixelWriteReg.we && !objOverlayReadDataReg(19)) {
+  }.elsewhen(objPixelWriteReg.we && !objOverlayReadDataReg(20)) {
     objOverlay.write(
       objPixelWriteReg.addr,
       Cat(
         1.U(1.W),
+        objPixelWriteReg.semiTransparent,
         objPixelWriteReg.firstTarget,
         objPixelWriteReg.secondTarget,
         objPixelWriteReg.priority,
@@ -264,11 +265,13 @@ final class GbaTop extends Module {
   drawerMerge.io.bg.priority := bitmapPixelReg.priority
   drawerMerge.io.bg.firstTarget := bitmapPixelReg.firstTarget
   drawerMerge.io.bg.secondTarget := bitmapPixelReg.secondTarget
-  drawerMerge.io.obj.valid := overlayReadData(19)
+  drawerMerge.io.bg.semiTransparent := false.B
+  drawerMerge.io.obj.valid := overlayReadData(20)
   drawerMerge.io.obj.color := overlayReadData(14, 0)
   drawerMerge.io.obj.priority := overlayReadData(16, 15)
   drawerMerge.io.obj.firstTarget := overlayReadData(18)
   drawerMerge.io.obj.secondTarget := overlayReadData(17)
+  drawerMerge.io.obj.semiTransparent := overlayReadData(19)
   drawerMerge.io.backdrop := memoryMux.io.paletteBackdropColor
   drawerMerge.io.bldcnt := memoryMux.io.displayState.bldcnt
   drawerMerge.io.bldalpha := memoryMux.io.displayState.bldalpha

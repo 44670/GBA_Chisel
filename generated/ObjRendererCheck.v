@@ -20,6 +20,7 @@ module ObjRenderer(
   output [1:0]  io_pixel_priority,
   output        io_pixel_firstTarget,
   output        io_pixel_secondTarget,
+  output        io_pixel_semiTransparent,
   output [17:0] io_pixel_data,
   output        io_pixel_we,
   output [31:0] io_debug
@@ -46,8 +47,8 @@ module ObjRenderer(
   reg  [7:0]  pixelOutCount;
   wire        enabled = io_display_dispcnt[12] & ~(io_display_dispcnt[7]);
   wire        supportedObj =
-    enabled & ~(attr0[8]) & ~(~(attr0[8]) & attr0[9]) & attr0[11:10] == 2'h0
-    & attr0[15:14] != 2'h3;
+    enabled & ~(attr0[8]) & ~(~(attr0[8]) & attr0[9])
+    & (attr0[11:10] == 2'h0 | attr0[11:10] == 2'h1) & attr0[15:14] != 2'h3;
   wire [8:0]  _screenXFull_T = attr1[8:0] + {2'h0, pixelX};
   wire [7:0]  _screenYFull_T = attr0[7:0] + {1'h0, pixelY};
   wire        pixelVisible = _screenXFull_T < 9'hF0 & _screenYFull_T < 8'hA0;
@@ -349,8 +350,9 @@ module ObjRenderer(
   assign io_pixel_addr = {8'h0, objPixelY} * 16'hF0 + {8'h0, objPixelX};
   assign io_pixel_color15 = objPixelColor;
   assign io_pixel_priority = attr2[11:10];
-  assign io_pixel_firstTarget = io_display_bldcnt[4];
+  assign io_pixel_firstTarget = io_display_bldcnt[4] | attr0[11:10] == 2'h1;
   assign io_pixel_secondTarget = io_display_bldcnt[12];
+  assign io_pixel_semiTransparent = attr0[11:10] == 2'h1;
   assign io_pixel_data =
     {objPixelColor[14:10],
      objPixelColor[14],
@@ -421,35 +423,37 @@ module ObjRendererCheck(
   output [1:0]  io_pixel_priority,
   output        io_pixel_firstTarget,
   output        io_pixel_secondTarget,
+  output        io_pixel_semiTransparent,
   output [17:0] io_pixel_data,
   output        io_pixel_we,
   output [31:0] io_debug
 );
 
   ObjRenderer renderer (
-    .clock                   (clock),
-    .reset                   (reset),
-    .io_display_dispcnt      (io_display_dispcnt),
-    .io_display_bldcnt       (io_display_bldcnt),
-    .io_oamScanAddr          (io_oamScanAddr),
-    .io_oamScanReadData      (io_oamScanReadData),
-    .io_oamScanReadValid     (io_oamScanReadValid),
-    .io_vramScanAddr         (io_vramScanAddr),
-    .io_vramScanReadData     (io_vramScanReadData),
-    .io_vramScanReadValid    (io_vramScanReadValid),
-    .io_paletteScanAddr      (io_paletteScanAddr),
-    .io_paletteScanReadData  (io_paletteScanReadData),
-    .io_paletteScanReadValid (io_paletteScanReadValid),
-    .io_pixel_x              (io_pixel_x),
-    .io_pixel_y              (io_pixel_y),
-    .io_pixel_addr           (io_pixel_addr),
-    .io_pixel_color15        (io_pixel_color15),
-    .io_pixel_priority       (io_pixel_priority),
-    .io_pixel_firstTarget    (io_pixel_firstTarget),
-    .io_pixel_secondTarget   (io_pixel_secondTarget),
-    .io_pixel_data           (io_pixel_data),
-    .io_pixel_we             (io_pixel_we),
-    .io_debug                (io_debug)
+    .clock                    (clock),
+    .reset                    (reset),
+    .io_display_dispcnt       (io_display_dispcnt),
+    .io_display_bldcnt        (io_display_bldcnt),
+    .io_oamScanAddr           (io_oamScanAddr),
+    .io_oamScanReadData       (io_oamScanReadData),
+    .io_oamScanReadValid      (io_oamScanReadValid),
+    .io_vramScanAddr          (io_vramScanAddr),
+    .io_vramScanReadData      (io_vramScanReadData),
+    .io_vramScanReadValid     (io_vramScanReadValid),
+    .io_paletteScanAddr       (io_paletteScanAddr),
+    .io_paletteScanReadData   (io_paletteScanReadData),
+    .io_paletteScanReadValid  (io_paletteScanReadValid),
+    .io_pixel_x               (io_pixel_x),
+    .io_pixel_y               (io_pixel_y),
+    .io_pixel_addr            (io_pixel_addr),
+    .io_pixel_color15         (io_pixel_color15),
+    .io_pixel_priority        (io_pixel_priority),
+    .io_pixel_firstTarget     (io_pixel_firstTarget),
+    .io_pixel_secondTarget    (io_pixel_secondTarget),
+    .io_pixel_semiTransparent (io_pixel_semiTransparent),
+    .io_pixel_data            (io_pixel_data),
+    .io_pixel_we              (io_pixel_we),
+    .io_debug                 (io_debug)
   );
 endmodule
 

@@ -48,11 +48,13 @@ void setDefaults(VDrawerMergeCheck &top) {
   top.io_bgPriority = 0;
   top.io_bgFirstTarget = 0;
   top.io_bgSecondTarget = 0;
+  top.io_bgSemiTransparent = 0;
   top.io_objValid = 0;
   top.io_objColor = 0;
   top.io_objPriority = 0;
   top.io_objFirstTarget = 0;
   top.io_objSecondTarget = 0;
+  top.io_objSemiTransparent = 0;
   top.io_backdrop = 0x001f;
   top.io_bldcnt = 0;
   top.io_bldalpha = 0;
@@ -125,6 +127,20 @@ int main(int argc, char **argv) {
   top.io_bldalpha = 0x0808;
   top.eval();
   expectEq("alpha blend selected", top.io_outColor, blendRef(0x7c00, 0x001f, 0x0808));
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x001f;
+  top.io_bgPriority = 2;
+  top.io_bgSecondTarget = 1;
+  top.io_objValid = 1;
+  top.io_objColor = 0x7c00;
+  top.io_objPriority = 0;
+  top.io_objSemiTransparent = 1;
+  top.io_bldcnt = 0;
+  top.io_bldalpha = 0x0808;
+  top.eval();
+  expectEq("semi-transparent obj forces alpha", top.io_outColor, blendRef(0x7c00, 0x001f, 0x0808));
 
   setDefaults(top);
   top.io_bgValid = 1;

@@ -10,6 +10,7 @@ module DrawerMerge(
   input  [1:0]  io_obj_priority,
   input         io_obj_firstTarget,
   input         io_obj_secondTarget,
+  input         io_obj_semiTransparent,
   input  [14:0] io_backdrop,
   input  [15:0] io_bldcnt,
   input  [15:0] io_bldalpha,
@@ -29,6 +30,10 @@ module DrawerMerge(
     objWins
       ? (io_bg_valid ? io_bg_color : io_backdrop)
       : _GEN ? io_obj_color : io_backdrop;
+  wire        secondTarget =
+    objWins
+      ? (io_bg_valid ? io_bg_secondTarget : io_bldcnt[13])
+      : _GEN ? io_obj_secondTarget : io_bldcnt[13];
   wire [9:0]  _GEN_0 = {5'h0, io_bldalpha[4:0] > 5'h10 ? 5'h10 : io_bldalpha[4:0]};
   wire [9:0]  _GEN_1 = {5'h0, io_bldalpha[12:8] > 5'h10 ? 5'h10 : io_bldalpha[12:8]};
   wire [10:0] _alphaColor_mixed_T_2 =
@@ -55,10 +60,8 @@ module DrawerMerge(
   wire [8:0]  _brightnessColor_darker_delta_T_2 = {4'h0, topColor[9:5]} * _GEN_2;
   wire [8:0]  _brightnessColor_darker_delta_T_4 = {4'h0, topColor[4:0]} * _GEN_2;
   wire [14:0] finalColor =
-    topFirstTarget
-    & (objWins
-         ? (io_bg_valid ? io_bg_secondTarget : io_bldcnt[13])
-         : _GEN ? io_obj_secondTarget : io_bldcnt[13]) & io_bldcnt[7:6] == 2'h1
+    objWins & io_obj_semiTransparent & secondTarget | topFirstTarget & secondTarget
+    & io_bldcnt[7:6] == 2'h1
       ? {(|(_alphaColor_mixed_T_2[10:9])) ? 5'h1F : _alphaColor_mixed_T_2[8:4],
          (|(_alphaColor_mixed_T_5[10:9])) ? 5'h1F : _alphaColor_mixed_T_5[8:4],
          (|(_alphaColor_mixed_T_8[10:9])) ? 5'h1F : _alphaColor_mixed_T_8[8:4]}
@@ -95,7 +98,6 @@ module DrawerMerge(
      finalColor[4]};
   assign io_outLayer = objWins ? 2'h1 : {~bgWins, 1'h0};
 endmodule
-
 module DrawerMergeCheck(
   input         clock,
   input         reset,
@@ -104,11 +106,13 @@ module DrawerMergeCheck(
   input  [1:0]  io_bgPriority,
   input         io_bgFirstTarget,
   input         io_bgSecondTarget,
+  input         io_bgSemiTransparent,
   input         io_objValid,
   input  [14:0] io_objColor,
   input  [1:0]  io_objPriority,
   input         io_objFirstTarget,
   input         io_objSecondTarget,
+  input         io_objSemiTransparent,
   input  [14:0] io_backdrop,
   input  [15:0] io_bldcnt,
   input  [15:0] io_bldalpha,
@@ -119,22 +123,23 @@ module DrawerMergeCheck(
 );
 
   DrawerMerge merge (
-    .io_bg_valid         (io_bgValid),
-    .io_bg_color         (io_bgColor),
-    .io_bg_priority      (io_bgPriority),
-    .io_bg_firstTarget   (io_bgFirstTarget),
-    .io_bg_secondTarget  (io_bgSecondTarget),
-    .io_obj_valid        (io_objValid),
-    .io_obj_color        (io_objColor),
-    .io_obj_priority     (io_objPriority),
-    .io_obj_firstTarget  (io_objFirstTarget),
-    .io_obj_secondTarget (io_objSecondTarget),
-    .io_backdrop         (io_backdrop),
-    .io_bldcnt           (io_bldcnt),
-    .io_bldalpha         (io_bldalpha),
-    .io_bldy             (io_bldy),
-    .io_outColor         (io_outColor),
-    .io_outRgb18         (io_outRgb18),
-    .io_outLayer         (io_outLayer)
+    .io_bg_valid            (io_bgValid),
+    .io_bg_color            (io_bgColor),
+    .io_bg_priority         (io_bgPriority),
+    .io_bg_firstTarget      (io_bgFirstTarget),
+    .io_bg_secondTarget     (io_bgSecondTarget),
+    .io_obj_valid           (io_objValid),
+    .io_obj_color           (io_objColor),
+    .io_obj_priority        (io_objPriority),
+    .io_obj_firstTarget     (io_objFirstTarget),
+    .io_obj_secondTarget    (io_objSecondTarget),
+    .io_obj_semiTransparent (io_objSemiTransparent),
+    .io_backdrop            (io_backdrop),
+    .io_bldcnt              (io_bldcnt),
+    .io_bldalpha            (io_bldalpha),
+    .io_bldy                (io_bldy),
+    .io_outColor            (io_outColor),
+    .io_outRgb18            (io_outRgb18),
+    .io_outLayer            (io_outLayer)
   );
 endmodule

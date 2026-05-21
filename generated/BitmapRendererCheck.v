@@ -549,6 +549,7 @@ module BitmapRendererCheck(
   output [1:0]  io_pixel_priority,
   output        io_pixel_firstTarget,
   output        io_pixel_secondTarget,
+  output        io_pixel_semiTransparent,
   output [17:0] io_pixel_data,
   output        io_pixel_we
 );
@@ -600,5 +601,6 @@ module BitmapRendererCheck(
     .io_pixel_data           (io_pixel_data),
     .io_pixel_we             (io_pixel_we)
   );
+  assign io_pixel_semiTransparent = 1'h0;
 endmodule
 

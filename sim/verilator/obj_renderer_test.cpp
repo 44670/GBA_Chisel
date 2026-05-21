@@ -212,6 +212,25 @@ int main(int argc, char **argv) {
   expectEq("object first target metadata", top.io_pixel_firstTarget, 1);
   expectEq("object raw pixel data", top.io_pixel_data, expandRgb15(0x0000));
 
+  initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_display_bldcnt = 0;
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  tick(top);
+  top.io_oamScanReadData = (0x0007u << 16) | 0x0405u; // OBJ mode 1, semi-transparent.
+  waitUntil(top, "semi-transparent object attr2 address", [&] { return top.io_oamScanAddr == 1; });
+  top.io_oamScanReadData = 0x2003u;
+  waitUntil(top, "semi-transparent object tile address", [&] { return top.io_vramScanAddr == 0x4018; });
+  top.io_vramScanReadData = 0x00000005u;
+  waitUntil(top, "semi-transparent object palette address", [&] { return top.io_paletteScanAddr == 0x92; });
+  top.io_paletteScanReadData = 0x7c00001fu;
+  waitUntil(top, "semi-transparent object pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("semi-transparent object metadata", top.io_pixel_semiTransparent, 1);
+  expectEq("semi-transparent object first target", top.io_pixel_firstTarget, 1);
+  expectEq("semi-transparent object color", top.io_pixel_color15, 0x7c00);
+
   if (failures != 0) {
     std::cerr << failures << " OBJ renderer checks failed\n";
     return 1;

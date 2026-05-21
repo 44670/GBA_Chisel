@@ -106,7 +106,8 @@ final class ObjRenderer extends Module {
   val rawX = attr1(8, 0)
   val tileNumber = attr2(9, 0)
   val paletteBank = attr2(15, 12)
-  val supportedObj = enabled && !affine && !disabled && objMode === 0.U && shape =/= 3.U
+  val normalOrSemiTransparent = objMode === 0.U || objMode === 1.U
+  val supportedObj = enabled && !affine && !disabled && normalOrSemiTransparent && shape =/= 3.U
 
   val screenXFull = rawX + pixelX
   val screenYFull = rawY + pixelY
@@ -261,8 +262,9 @@ final class ObjRenderer extends Module {
   io.pixel.addr := objPixelAddr
   io.pixel.color15 := objPixelColor
   io.pixel.priority := attr2(11, 10)
-  io.pixel.firstTarget := io.display.bldcnt(4)
+  io.pixel.firstTarget := io.display.bldcnt(4) || attr0(11, 10) === 1.U
   io.pixel.secondTarget := io.display.bldcnt(12)
+  io.pixel.semiTransparent := attr0(11, 10) === 1.U
   io.pixel.data := rgb15ToRgb18(objPixelColor)
   io.pixel.we := objPixelValid
   io.debug := Cat(nonzeroCount, pixelOutCount, objPixelX, objPixelY)

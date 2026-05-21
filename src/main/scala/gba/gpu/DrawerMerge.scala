@@ -9,6 +9,7 @@ final class MergeLayerPixel extends Bundle {
   val priority = UInt(2.W)
   val firstTarget = Bool()
   val secondTarget = Bool()
+  val semiTransparent = Bool()
 }
 
 final class DrawerMergeIo extends Bundle {
@@ -51,7 +52,8 @@ final class DrawerMerge extends Module {
   val mode = io.bldcnt(7, 6)
   val alphaColor = ColorEffects.alphaBlend(topColor, secondColor, io.bldalpha)
   val brightnessColor = ColorEffects.applyBrightness(topColor, io.bldcnt, io.bldy, topFirstTarget)
-  val finalColor = Mux(topFirstTarget && secondTarget && mode === 1.U, alphaColor, brightnessColor)
+  val semiTransparentObjAlpha = objWins && io.obj.semiTransparent && secondTarget
+  val finalColor = Mux(semiTransparentObjAlpha || (topFirstTarget && secondTarget && mode === 1.U), alphaColor, brightnessColor)
 
   io.outColor := finalColor
   io.outRgb18 := rgb15ToRgb18(finalColor)
@@ -65,11 +67,13 @@ final class DrawerMergeCheck extends Module {
     val bgPriority = Input(UInt(2.W))
     val bgFirstTarget = Input(Bool())
     val bgSecondTarget = Input(Bool())
+    val bgSemiTransparent = Input(Bool())
     val objValid = Input(Bool())
     val objColor = Input(UInt(15.W))
     val objPriority = Input(UInt(2.W))
     val objFirstTarget = Input(Bool())
     val objSecondTarget = Input(Bool())
+    val objSemiTransparent = Input(Bool())
     val backdrop = Input(UInt(15.W))
     val bldcnt = Input(UInt(16.W))
     val bldalpha = Input(UInt(16.W))
@@ -85,11 +89,13 @@ final class DrawerMergeCheck extends Module {
   merge.io.bg.priority := io.bgPriority
   merge.io.bg.firstTarget := io.bgFirstTarget
   merge.io.bg.secondTarget := io.bgSecondTarget
+  merge.io.bg.semiTransparent := io.bgSemiTransparent
   merge.io.obj.valid := io.objValid
   merge.io.obj.color := io.objColor
   merge.io.obj.priority := io.objPriority
   merge.io.obj.firstTarget := io.objFirstTarget
   merge.io.obj.secondTarget := io.objSecondTarget
+  merge.io.obj.semiTransparent := io.objSemiTransparent
   merge.io.backdrop := io.backdrop
   merge.io.bldcnt := io.bldcnt
   merge.io.bldalpha := io.bldalpha
