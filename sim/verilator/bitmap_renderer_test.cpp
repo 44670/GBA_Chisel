@@ -43,6 +43,18 @@ void expectEq(const char *name, uint64_t got, uint64_t want) {
   }
 }
 
+template <typename Predicate>
+void waitUntil(VBitmapRendererCheck &top, const char *name, Predicate pred) {
+  for (int i = 0; i < 128; ++i) {
+    if (pred()) {
+      return;
+    }
+    tick(top);
+  }
+  std::cerr << name << ": timed out\n";
+  ++failures;
+}
+
 constexpr uint32_t expandRgb15(uint16_t color) {
   const uint32_t r = ((color >> 10) & 0x1f) << 1 | ((color >> 14) & 1);
   const uint32_t g = ((color >> 5) & 0x1f) << 1 | ((color >> 9) & 1);
@@ -114,22 +126,19 @@ int main(int argc, char **argv) {
   top.io_paletteScanReadData = 0;
   top.io_paletteScanReadValid = 1;
   top.eval();
-  tick(top);
+  waitUntil(top, "mode0 map address", [&] { return top.io_vramScanAddr == 0x400; });
   expectEq("mode0 map address", top.io_vramScanAddr, 0x400);
 
   top.io_vramScanReadData = 0x00002001; // tile 1, palette bank 2.
-  tick(top);
-  tick(top);
+  waitUntil(top, "mode0 tile address", [&] { return top.io_vramScanAddr == 8; });
   expectEq("mode0 tile address", top.io_vramScanAddr, 8);
 
   top.io_vramScanReadData = 0x00000005; // first pixel color index 5.
-  tick(top);
-  tick(top);
+  waitUntil(top, "mode0 palette address", [&] { return top.io_paletteScanAddr == 0x12; });
   expectEq("mode0 palette address", top.io_paletteScanAddr, 0x12);
 
   top.io_paletteScanReadData = 0x7c00001f;
-  tick(top);
-  tick(top);
+  waitUntil(top, "mode0 pixel we", [&] { return top.io_pixel_we == 1; });
   expectEq("mode0 pixel we", top.io_pixel_we, 1);
   expectEq("mode0 pixel x", top.io_pixel_x, 0);
   expectEq("mode0 pixel y", top.io_pixel_y, 0);
@@ -150,76 +159,61 @@ int main(int argc, char **argv) {
   top.io_paletteScanReadData = 0;
   top.io_paletteScanReadValid = 1;
   top.eval();
-  tick(top);
+  waitUntil(top, "mode1 bg0 map address", [&] { return top.io_vramScanAddr == 0x3000; });
   expectEq("mode1 bg0 map address", top.io_vramScanAddr, 0x3000);
 
   top.io_vramScanReadData = 0x00000002; // tile 2.
-  tick(top);
-  tick(top);
+  waitUntil(top, "mode1 bg0 8bpp tile address", [&] { return top.io_vramScanAddr == 0x20; });
   expectEq("mode1 bg0 8bpp tile address", top.io_vramScanAddr, 0x20);
 
   top.io_vramScanReadData = 0x00000007; // first pixel palette index 7.
-  tick(top);
-  tick(top);
+  waitUntil(top, "mode1 bg0 8bpp palette address", [&] { return top.io_paletteScanAddr == 3; });
   expectEq("mode1 bg0 8bpp palette address", top.io_paletteScanAddr, 3);
 
   top.io_paletteScanReadData = 0x03e07c00;
-  tick(top);
-  tick(top);
+  waitUntil(top, "mode1 bg0 8bpp pixel we", [&] { return top.io_pixel_we == 1; });
   expectEq("mode1 bg0 8bpp pixel we", top.io_pixel_we, 1);
   expectEq("mode1 bg0 8bpp pixel data", top.io_pixel_data, expandRgb15(0x03e0));
   expectEq("mode1 bg0 8bpp pixel x0", top.io_pixel_x, 0);
 
   top.io_vramScanReadData = 0x00000002; // Same tile for x=1.
-  tick(top);
-  tick(top);
-  tick(top);
+  waitUntil(top, "mode1 bg0 8bpp x1 tile address", [&] { return top.io_vramScanAddr == 0x20; });
   expectEq("mode1 bg0 8bpp x1 tile address", top.io_vramScanAddr, 0x20);
 
   top.io_vramScanReadData = 0x04030201; // x=1 uses byte lane 1, palette index 2.
-  tick(top);
-  tick(top);
+  waitUntil(top, "mode1 bg0 8bpp x1 palette address", [&] { return top.io_paletteScanAddr == 1; });
   expectEq("mode1 bg0 8bpp x1 palette address", top.io_paletteScanAddr, 1);
 
   top.io_paletteScanReadData = 0x7c00001f;
-  tick(top);
-  tick(top);
+  waitUntil(top, "mode1 bg0 8bpp pixel x1 we", [&] { return top.io_pixel_we == 1; });
   expectEq("mode1 bg0 8bpp pixel x1 we", top.io_pixel_we, 1);
   expectEq("mode1 bg0 8bpp pixel x1", top.io_pixel_x, 1);
   expectEq("mode1 bg0 8bpp pixel x1 data", top.io_pixel_data, expandRgb15(0x001f));
 
   top.io_vramScanReadData = 0x00000002; // Same tile for x=2.
-  tick(top);
-  tick(top);
-  tick(top);
+  waitUntil(top, "mode1 bg0 8bpp x2 tile address", [&] { return top.io_vramScanAddr == 0x20; });
   expectEq("mode1 bg0 8bpp x2 tile address", top.io_vramScanAddr, 0x20);
 
   top.io_vramScanReadData = 0x04030201; // x=2 uses byte lane 2, palette index 3.
-  tick(top);
-  tick(top);
+  waitUntil(top, "mode1 bg0 8bpp x2 palette address", [&] { return top.io_paletteScanAddr == 1; });
   expectEq("mode1 bg0 8bpp x2 palette address", top.io_paletteScanAddr, 1);
 
   top.io_paletteScanReadData = 0x03e0001f;
-  tick(top);
-  tick(top);
+  waitUntil(top, "mode1 bg0 8bpp pixel x2 we", [&] { return top.io_pixel_we == 1; });
   expectEq("mode1 bg0 8bpp pixel x2 we", top.io_pixel_we, 1);
   expectEq("mode1 bg0 8bpp pixel x2", top.io_pixel_x, 2);
   expectEq("mode1 bg0 8bpp pixel x2 data", top.io_pixel_data, expandRgb15(0x03e0));
 
   top.io_vramScanReadData = 0x00000002; // Same tile for x=3.
-  tick(top);
-  tick(top);
-  tick(top);
+  waitUntil(top, "mode1 bg0 8bpp x3 tile address", [&] { return top.io_vramScanAddr == 0x20; });
   expectEq("mode1 bg0 8bpp x3 tile address", top.io_vramScanAddr, 0x20);
 
   top.io_vramScanReadData = 0x04030201; // x=3 uses byte lane 3, palette index 4.
-  tick(top);
-  tick(top);
+  waitUntil(top, "mode1 bg0 8bpp x3 palette address", [&] { return top.io_paletteScanAddr == 2; });
   expectEq("mode1 bg0 8bpp x3 palette address", top.io_paletteScanAddr, 2);
 
   top.io_paletteScanReadData = 0x001f7c00;
-  tick(top);
-  tick(top);
+  waitUntil(top, "mode1 bg0 8bpp pixel x3 we", [&] { return top.io_pixel_we == 1; });
   expectEq("mode1 bg0 8bpp pixel x3 we", top.io_pixel_we, 1);
   expectEq("mode1 bg0 8bpp pixel x3", top.io_pixel_x, 3);
   expectEq("mode1 bg0 8bpp pixel x3 data", top.io_pixel_data, expandRgb15(0x7c00));

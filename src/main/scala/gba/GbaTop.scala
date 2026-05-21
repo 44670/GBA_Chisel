@@ -98,6 +98,10 @@ final class GbaTopIo extends Bundle {
   val debug_bus_addr = Output(UInt(28.W))
   val debug_bus_write = Output(Bool())
   val debug_bus_writeData = Output(UInt(32.W))
+  val debug_bus_readData = Output(UInt(32.W))
+  val debug_bus_done = Output(Bool())
+  val debug_bus_access = Output(UInt(2.W))
+  val debug_bus_byteEnable = Output(UInt(4.W))
   val debug_cpu_pc = Output(UInt(32.W))
   val debug_cpu_r7 = Output(UInt(32.W))
   val debug_cpu_r12 = Output(UInt(32.W))
@@ -231,6 +235,10 @@ final class GbaTop extends Module {
   io.debug_bus_addr := memoryMux.io.req.addr
   io.debug_bus_write := memoryMux.io.req.enable && !memoryMux.io.req.readNotWrite
   io.debug_bus_writeData := memoryMux.io.req.writeData
+  io.debug_bus_readData := memoryMux.io.resp.readData
+  io.debug_bus_done := memoryMux.io.resp.done
+  io.debug_bus_access := memoryMux.io.req.access
+  io.debug_bus_byteEnable := memoryMux.io.req.byteEnable
   io.debug_cpu_pc := cpu.io.debugPc
   io.debug_cpu_r7 := cpu.io.debugR7
   io.debug_cpu_r12 := cpu.io.debugR12

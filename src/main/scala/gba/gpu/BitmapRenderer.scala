@@ -97,8 +97,8 @@ final class BitmapRenderer extends Module {
   val palettedColor = Mux(paletteHalfSelectReg, paletteWordReg(30, 16), paletteWordReg(14, 0))
   val color15 = Mux(modeReg2 === 4.U, palettedColor, directColorReg(14, 0))
 
-  val tileIdle :: tileMapReq :: tileMapWait :: tileTileReq :: tileTileWait :: tilePaletteReq :: tilePaletteWait :: Nil =
-    Enum(7)
+  val tileIdle :: tileMapReq :: tileMapWait0 :: tileMapWait1 :: tileTileReq :: tileTileWait0 :: tileTileWait1 :: tilePaletteReq :: tilePaletteWait0 :: tilePaletteWait1 :: Nil =
+    Enum(10)
   val tileState = RegInit(tileIdle)
   val tileX = RegInit(0.U(8.W))
   val tileY = RegInit(0.U(8.W))
@@ -163,9 +163,12 @@ final class BitmapRenderer extends Module {
         tileState := tileMapReq
       }
       is(tileMapReq) {
-        tileState := tileMapWait
+        tileState := tileMapWait0
       }
-      is(tileMapWait) {
+      is(tileMapWait0) {
+        tileState := tileMapWait1
+      }
+      is(tileMapWait1) {
         when(io.vramScanReadValid) {
           tilePaletteBank := mapEntry(15, 12)
           tileByteLane := tileByteOffset(1, 0)
@@ -175,9 +178,12 @@ final class BitmapRenderer extends Module {
         }
       }
       is(tileTileReq) {
-        tileState := tileTileWait
+        tileState := tileTileWait0
       }
-      is(tileTileWait) {
+      is(tileTileWait0) {
+        tileState := tileTileWait1
+      }
+      is(tileTileWait1) {
         when(io.vramScanReadValid) {
           val nextColorIndex = Mux(bg0FourBpp, Cat(0.U(4.W), tileNibble), tileByte)
           val nextPaletteIndex =
@@ -189,9 +195,12 @@ final class BitmapRenderer extends Module {
         }
       }
       is(tilePaletteReq) {
-        tileState := tilePaletteWait
+        tileState := tilePaletteWait0
       }
-      is(tilePaletteWait) {
+      is(tilePaletteWait0) {
+        tileState := tilePaletteWait1
+      }
+      is(tilePaletteWait1) {
         when(io.paletteScanReadValid) {
           tilePixelColor := tilePaletteColor
           tilePixelValid := true.B

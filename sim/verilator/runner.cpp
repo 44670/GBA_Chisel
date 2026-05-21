@@ -30,6 +30,8 @@ struct Options {
   uint64_t traceLimit = 0;
   uint64_t watchWriteAddr = UINT64_MAX;
   uint64_t watchWriteSize = 4;
+  uint64_t watchReadAddr = UINT64_MAX;
+  uint64_t watchReadSize = 4;
   uint64_t watchPcAddr = UINT64_MAX;
   uint64_t watchPcSize = 4;
   uint64_t watchStart = 0;
@@ -42,6 +44,7 @@ void usage(const char *argv0) {
             << " [--bios gba_bios.bin] [--trace out/goodboy_trace.csv]"
             << " [--trace-start N] [--trace-limit N] [--cycles N]"
             << " [--watch-write-addr N] [--watch-write-size N]"
+            << " [--watch-read-addr N] [--watch-read-size N]"
             << " [--watch-pc-addr N] [--watch-pc-size N] [--watch-start N]\n";
 }
 
@@ -96,6 +99,12 @@ bool parseArgs(int argc, char **argv, Options *opts) {
     } else if (arg == "--watch-write-size") {
       std::string value;
       if (!needValue(&value) || !parseUint64(value, &opts->watchWriteSize)) return false;
+    } else if (arg == "--watch-read-addr") {
+      std::string value;
+      if (!needValue(&value) || !parseUint64(value, &opts->watchReadAddr)) return false;
+    } else if (arg == "--watch-read-size") {
+      std::string value;
+      if (!needValue(&value) || !parseUint64(value, &opts->watchReadSize)) return false;
     } else if (arg == "--watch-pc-addr") {
       std::string value;
       if (!needValue(&value) || !parseUint64(value, &opts->watchPcAddr)) return false;
@@ -355,6 +364,21 @@ int main(int argc, char **argv) {
         top.io_debug_bus_addr < opts.watchWriteAddr + opts.watchWriteSize) {
       std::cerr << "watch_write cycle=" << cycle << " addr=0x" << std::hex
                 << top.io_debug_bus_addr << " data=0x" << top.io_debug_bus_writeData
+                << " access=" << std::dec << static_cast<unsigned>(top.io_debug_bus_access)
+                << " be=0x" << std::hex << static_cast<unsigned>(top.io_debug_bus_byteEnable)
+                << " cpu_pc=0x" << top.io_debug_cpu_pc << " r7=0x" << top.io_debug_cpu_r7
+                << " r12=0x" << top.io_debug_cpu_r12
+                << " pc=0x" << top.io_trace_pc << " instr=0x" << top.io_trace_instr
+                << " mixed=0x" << top.io_trace_mixed << std::dec << "\n";
+    }
+    if (opts.watchReadAddr != UINT64_MAX && !top.io_debug_bus_write &&
+        top.io_debug_bus_done && cycle >= opts.watchStart &&
+        top.io_debug_bus_addr >= opts.watchReadAddr &&
+        top.io_debug_bus_addr < opts.watchReadAddr + opts.watchReadSize) {
+      std::cerr << "watch_read cycle=" << cycle << " addr=0x" << std::hex
+                << top.io_debug_bus_addr << " data=0x" << top.io_debug_bus_readData
+                << " access=" << std::dec << static_cast<unsigned>(top.io_debug_bus_access)
+                << " be=0x" << std::hex << static_cast<unsigned>(top.io_debug_bus_byteEnable)
                 << " cpu_pc=0x" << top.io_debug_cpu_pc << " r7=0x" << top.io_debug_cpu_r7
                 << " r12=0x" << top.io_debug_cpu_r12
                 << " pc=0x" << top.io_trace_pc << " instr=0x" << top.io_trace_instr
