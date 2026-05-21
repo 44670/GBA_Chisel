@@ -1,0 +1,53 @@
+#include "VColorEffectsCheck.h"
+#include "verilated.h"
+
+#include <cstdint>
+#include <iostream>
+
+namespace {
+
+int failures = 0;
+
+uint16_t blendRef(uint16_t first, uint16_t second, uint16_t bldalpha) {
+  const uint32_t eva = (bldalpha & 0x1f) > 16 ? 16 : (bldalpha & 0x1f);
+  const uint32_t evb = ((bldalpha >> 8) & 0x1f) > 16 ? 16 : ((bldalpha >> 8) & 0x1f);
+  uint16_t out = 0;
+  for (int shift : {0, 5, 10}) {
+    const uint32_t a = (first >> shift) & 0x1f;
+    const uint32_t b = (second >> shift) & 0x1f;
+    const uint32_t mixed = (a * eva + b * evb) >> 4;
+    out |= static_cast<uint16_t>((mixed > 31 ? 31 : mixed) << shift);
+  }
+  return out;
+}
+
+void expectBlend(VColorEffectsCheck &top, const char *name, uint16_t first, uint16_t second, uint16_t bldalpha) {
+  top.io_first = first;
+  top.io_second = second;
+  top.io_bldalpha = bldalpha;
+  top.eval();
+  const uint16_t want = blendRef(first, second, bldalpha);
+  if (top.io_blended != want) {
+    std::cerr << name << ": got 0x" << std::hex << top.io_blended << " want 0x" << want << std::dec << "\n";
+    ++failures;
+  }
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  VerilatedContext context;
+  context.commandArgs(argc, argv);
+  VColorEffectsCheck top{&context};
+
+  expectBlend(top, "half red plus half blue", 0x7c00, 0x001f, 0x0808);
+  expectBlend(top, "full green plus none", 0x03e0, 0x7c1f, 0x0010);
+  expectBlend(top, "coefficient clamp", 0x001f, 0x7c00, 0x1f1f);
+  expectBlend(top, "saturating white", 0x7fff, 0x7fff, 0x1010);
+  expectBlend(top, "mixed channels", 0x4210, 0x1ce7, 0x0c04);
+
+  if (failures != 0) {
+    return 1;
+  }
+  return 0;
+}
