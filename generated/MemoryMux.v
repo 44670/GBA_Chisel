@@ -1200,9 +1200,21 @@ module DisplayRegs(
   output [15:0] io_state_bg2cnt,
   output [8:0]  io_state_bg2hofs,
   output [8:0]  io_state_bg2vofs,
+  output [15:0] io_state_bg2pa,
+  output [15:0] io_state_bg2pb,
+  output [15:0] io_state_bg2pc,
+  output [15:0] io_state_bg2pd,
+  output [27:0] io_state_bg2x,
+  output [27:0] io_state_bg2y,
   output [15:0] io_state_bg3cnt,
   output [8:0]  io_state_bg3hofs,
   output [8:0]  io_state_bg3vofs,
+  output [15:0] io_state_bg3pa,
+  output [15:0] io_state_bg3pb,
+  output [15:0] io_state_bg3pc,
+  output [15:0] io_state_bg3pd,
+  output [27:0] io_state_bg3x,
+  output [27:0] io_state_bg3y,
   output [15:0] io_state_win0h,
   output [15:0] io_state_win1h,
   output [15:0] io_state_win0v,
@@ -1653,18 +1665,18 @@ module DisplayRegs(
       halfRegs_13 <= 16'h0;
       halfRegs_14 <= 16'h0;
       halfRegs_15 <= 16'h0;
-      halfRegs_16 <= 16'h0;
+      halfRegs_16 <= 16'h100;
       halfRegs_17 <= 16'h0;
       halfRegs_18 <= 16'h0;
-      halfRegs_19 <= 16'h0;
+      halfRegs_19 <= 16'h100;
       halfRegs_20 <= 16'h0;
       halfRegs_21 <= 16'h0;
       halfRegs_22 <= 16'h0;
       halfRegs_23 <= 16'h0;
-      halfRegs_24 <= 16'h0;
+      halfRegs_24 <= 16'h100;
       halfRegs_25 <= 16'h0;
       halfRegs_26 <= 16'h0;
-      halfRegs_27 <= 16'h0;
+      halfRegs_27 <= 16'h100;
       halfRegs_28 <= 16'h0;
       halfRegs_29 <= 16'h0;
       halfRegs_30 <= 16'h0;
@@ -1777,7 +1789,8 @@ module DisplayRegs(
           {io_req_byteEnable[1] ? casez_tmp_0[15:8] : halfRegs_20[15:8],
            io_req_byteEnable[0] ? casez_tmp_0[7:0] : halfRegs_20[7:0]};
         halfRegs_21 <=
-          {io_req_byteEnable[3] ? casez_tmp_0[31:24] : halfRegs_21[15:8],
+          {4'h0,
+           io_req_byteEnable[3] ? casez_tmp_0[27:24] : halfRegs_21[11:8],
            io_req_byteEnable[2] ? casez_tmp_0[23:16] : halfRegs_21[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'hB) begin
@@ -1785,7 +1798,8 @@ module DisplayRegs(
           {io_req_byteEnable[1] ? casez_tmp_0[15:8] : halfRegs_22[15:8],
            io_req_byteEnable[0] ? casez_tmp_0[7:0] : halfRegs_22[7:0]};
         halfRegs_23 <=
-          {io_req_byteEnable[3] ? casez_tmp_0[31:24] : halfRegs_23[15:8],
+          {4'h0,
+           io_req_byteEnable[3] ? casez_tmp_0[27:24] : halfRegs_23[11:8],
            io_req_byteEnable[2] ? casez_tmp_0[23:16] : halfRegs_23[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'hC) begin
@@ -1809,7 +1823,8 @@ module DisplayRegs(
           {io_req_byteEnable[1] ? casez_tmp_0[15:8] : halfRegs_28[15:8],
            io_req_byteEnable[0] ? casez_tmp_0[7:0] : halfRegs_28[7:0]};
         halfRegs_29 <=
-          {io_req_byteEnable[3] ? casez_tmp_0[31:24] : halfRegs_29[15:8],
+          {4'h0,
+           io_req_byteEnable[3] ? casez_tmp_0[27:24] : halfRegs_29[11:8],
            io_req_byteEnable[2] ? casez_tmp_0[23:16] : halfRegs_29[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'hF) begin
@@ -1817,7 +1832,8 @@ module DisplayRegs(
           {io_req_byteEnable[1] ? casez_tmp_0[15:8] : halfRegs_30[15:8],
            io_req_byteEnable[0] ? casez_tmp_0[7:0] : halfRegs_30[7:0]};
         halfRegs_31 <=
-          {io_req_byteEnable[3] ? casez_tmp_0[31:24] : halfRegs_31[15:8],
+          {4'h0,
+           io_req_byteEnable[3] ? casez_tmp_0[27:24] : halfRegs_31[11:8],
            io_req_byteEnable[2] ? casez_tmp_0[23:16] : halfRegs_31[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'h10) begin
@@ -1919,9 +1935,21 @@ module DisplayRegs(
   assign io_state_bg2cnt = halfRegs_6;
   assign io_state_bg2hofs = halfRegs_12[8:0];
   assign io_state_bg2vofs = halfRegs_13[8:0];
+  assign io_state_bg2pa = halfRegs_16;
+  assign io_state_bg2pb = halfRegs_17;
+  assign io_state_bg2pc = halfRegs_18;
+  assign io_state_bg2pd = halfRegs_19;
+  assign io_state_bg2x = {halfRegs_21[11:0], halfRegs_20};
+  assign io_state_bg2y = {halfRegs_23[11:0], halfRegs_22};
   assign io_state_bg3cnt = halfRegs_7;
   assign io_state_bg3hofs = halfRegs_14[8:0];
   assign io_state_bg3vofs = halfRegs_15[8:0];
+  assign io_state_bg3pa = halfRegs_24;
+  assign io_state_bg3pb = halfRegs_25;
+  assign io_state_bg3pc = halfRegs_26;
+  assign io_state_bg3pd = halfRegs_27;
+  assign io_state_bg3x = {halfRegs_29[11:0], halfRegs_28};
+  assign io_state_bg3y = {halfRegs_31[11:0], halfRegs_30};
   assign io_state_win0h = halfRegs_32;
   assign io_state_win1h = halfRegs_33;
   assign io_state_win0v = halfRegs_34;
@@ -3445,9 +3473,21 @@ module MemoryMux(
   output [15:0] io_displayState_bg2cnt,
   output [8:0]  io_displayState_bg2hofs,
   output [8:0]  io_displayState_bg2vofs,
+  output [15:0] io_displayState_bg2pa,
+  output [15:0] io_displayState_bg2pb,
+  output [15:0] io_displayState_bg2pc,
+  output [15:0] io_displayState_bg2pd,
+  output [27:0] io_displayState_bg2x,
+  output [27:0] io_displayState_bg2y,
   output [15:0] io_displayState_bg3cnt,
   output [8:0]  io_displayState_bg3hofs,
   output [8:0]  io_displayState_bg3vofs,
+  output [15:0] io_displayState_bg3pa,
+  output [15:0] io_displayState_bg3pb,
+  output [15:0] io_displayState_bg3pc,
+  output [15:0] io_displayState_bg3pd,
+  output [27:0] io_displayState_bg3x,
+  output [27:0] io_displayState_bg3y,
   output [15:0] io_displayState_win0h,
   output [15:0] io_displayState_win1h,
   output [15:0] io_displayState_win0v,
@@ -4133,9 +4173,21 @@ module MemoryMux(
     .io_state_bg2cnt     (io_displayState_bg2cnt),
     .io_state_bg2hofs    (io_displayState_bg2hofs),
     .io_state_bg2vofs    (io_displayState_bg2vofs),
+    .io_state_bg2pa      (io_displayState_bg2pa),
+    .io_state_bg2pb      (io_displayState_bg2pb),
+    .io_state_bg2pc      (io_displayState_bg2pc),
+    .io_state_bg2pd      (io_displayState_bg2pd),
+    .io_state_bg2x       (io_displayState_bg2x),
+    .io_state_bg2y       (io_displayState_bg2y),
     .io_state_bg3cnt     (io_displayState_bg3cnt),
     .io_state_bg3hofs    (io_displayState_bg3hofs),
     .io_state_bg3vofs    (io_displayState_bg3vofs),
+    .io_state_bg3pa      (io_displayState_bg3pa),
+    .io_state_bg3pb      (io_displayState_bg3pb),
+    .io_state_bg3pc      (io_displayState_bg3pc),
+    .io_state_bg3pd      (io_displayState_bg3pd),
+    .io_state_bg3x       (io_displayState_bg3x),
+    .io_state_bg3y       (io_displayState_bg3y),
     .io_state_win0h      (io_displayState_win0h),
     .io_state_win1h      (io_displayState_win1h),
     .io_state_win0v      (io_displayState_win0v),

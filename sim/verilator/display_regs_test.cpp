@@ -83,6 +83,23 @@ int main(int argc, char **argv) {
   write(top, 0x04000004, 0x00003f08, 1, 0x3);
   expectEq("dispstat writable bits", read(top, 0x04000004, 1) & 0xfff8, 0x3f08);
 
+  expectEq("bg2pa reset", top.io_state_bg2pa, 0x0100);
+  expectEq("bg2pd reset", top.io_state_bg2pd, 0x0100);
+  expectEq("bg3pa reset", top.io_state_bg3pa, 0x0100);
+  expectEq("bg3pd reset", top.io_state_bg3pd, 0x0100);
+  write(top, 0x04000020, 0x33441122, 2, 0xf);
+  expectEq("bg2pa state", top.io_state_bg2pa, 0x1122);
+  expectEq("bg2pb state", top.io_state_bg2pb, 0x3344);
+  write(top, 0x04000024, 0x77885566, 2, 0xf);
+  expectEq("bg2pc state", top.io_state_bg2pc, 0x5566);
+  expectEq("bg2pd state", top.io_state_bg2pd, 0x7788);
+  write(top, 0x04000028, 0xffffffff, 2, 0xf);
+  expectEq("bg2x read mask", read(top, 0x04000028, 2), 0x0fffffff);
+  expectEq("bg2x state", top.io_state_bg2x, 0x0fffffff);
+  write(top, 0x04000038, 0x89abcdef, 2, 0xf);
+  expectEq("bg3x read mask", read(top, 0x04000038, 2), 0x09abcdef);
+  expectEq("bg3x state", top.io_state_bg3x, 0x09abcdef);
+
   write(top, 0x04000040, 0x44332211, 2, 0xf);
   expectEq("win0h state", top.io_state_win0h, 0x2211);
   expectEq("win1h state", top.io_state_win1h, 0x4433);

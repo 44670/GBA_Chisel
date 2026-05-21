@@ -23,9 +23,21 @@ final class DisplayState extends Bundle {
   val bg2cnt = UInt(16.W)
   val bg2hofs = UInt(9.W)
   val bg2vofs = UInt(9.W)
+  val bg2pa = UInt(16.W)
+  val bg2pb = UInt(16.W)
+  val bg2pc = UInt(16.W)
+  val bg2pd = UInt(16.W)
+  val bg2x = UInt(28.W)
+  val bg2y = UInt(28.W)
   val bg3cnt = UInt(16.W)
   val bg3hofs = UInt(9.W)
   val bg3vofs = UInt(9.W)
+  val bg3pa = UInt(16.W)
+  val bg3pb = UInt(16.W)
+  val bg3pc = UInt(16.W)
+  val bg3pd = UInt(16.W)
+  val bg3x = UInt(28.W)
+  val bg3y = UInt(28.W)
   val win0h = UInt(16.W)
   val win1h = UInt(16.W)
   val win0v = UInt(16.W)
@@ -49,7 +61,11 @@ final class DisplayRegsIo extends Bundle {
 final class DisplayRegs extends Module {
   val io = IO(new DisplayRegsIo)
 
-  val halfRegs = RegInit(VecInit(Seq.fill(48)(0.U(16.W))))
+  val halfRegInit = Seq.tabulate(48) {
+    case 16 | 19 | 24 | 27 => "h0100".U(16.W)
+    case _ => 0.U(16.W)
+  }
+  val halfRegs = RegInit(VecInit(halfRegInit))
   val lineCounter = RegInit(0.U(8.W))
   val dotCounter = RegInit(0.U(11.W))
   val vblankReg = RegInit(false.B)
@@ -97,6 +113,8 @@ final class DisplayRegs extends Module {
       val merged = Cat(highByte, lowByte)
       if (i == 2) {
         halfRegs(i) := Cat(merged(15, 8), 0.U(2.W), merged(5, 3), vcounterReg, hblankReg, vblankReg)
+      } else if (i == 21 || i == 23 || i == 29 || i == 31) {
+        halfRegs(i) := merged & "h0fff".U
       } else if (i == 36 || i == 37) {
         halfRegs(i) := merged & "h3f3f".U
       } else if (i == 40) {
@@ -142,9 +160,21 @@ final class DisplayRegs extends Module {
   io.state.bg2cnt := halfRegs(6)
   io.state.bg2hofs := halfRegs(12)(8, 0)
   io.state.bg2vofs := halfRegs(13)(8, 0)
+  io.state.bg2pa := halfRegs(16)
+  io.state.bg2pb := halfRegs(17)
+  io.state.bg2pc := halfRegs(18)
+  io.state.bg2pd := halfRegs(19)
+  io.state.bg2x := Cat(halfRegs(21)(11, 0), halfRegs(20))
+  io.state.bg2y := Cat(halfRegs(23)(11, 0), halfRegs(22))
   io.state.bg3cnt := halfRegs(7)
   io.state.bg3hofs := halfRegs(14)(8, 0)
   io.state.bg3vofs := halfRegs(15)(8, 0)
+  io.state.bg3pa := halfRegs(24)
+  io.state.bg3pb := halfRegs(25)
+  io.state.bg3pc := halfRegs(26)
+  io.state.bg3pd := halfRegs(27)
+  io.state.bg3x := Cat(halfRegs(29)(11, 0), halfRegs(28))
+  io.state.bg3y := Cat(halfRegs(31)(11, 0), halfRegs(30))
   io.state.win0h := halfRegs(32)
   io.state.win1h := halfRegs(33)
   io.state.win0v := halfRegs(34)
