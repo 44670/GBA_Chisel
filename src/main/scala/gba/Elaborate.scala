@@ -14,6 +14,7 @@ import gba.cpu.ArmImmediateCheck
 import gba.cpu.ArmShifterCheck
 import gba.cpu.GbaCpu
 import gba.cpu.CpuRegisterFileCheck
+import gba.dma.DmaControllerCheck
 import gba.mem.MemoryMux
 import gba.mem.MaskedRamCheck
 import gba.mem.PaletteRamCheck
@@ -72,6 +73,8 @@ object Elaborate extends App {
   val syncRamDualNotPow2VerilogPath = generatedDir.resolve("SyncRamDualNotPow2Check.v")
   val syncRamDualByteEnableFirrtlPath = intermediateDir.resolve("SyncRamDualByteEnableCheck.fir")
   val syncRamDualByteEnableVerilogPath = generatedDir.resolve("SyncRamDualByteEnableCheck.v")
+  val dmaControllerFirrtlPath = intermediateDir.resolve("DmaControllerCheck.fir")
+  val dmaControllerVerilogPath = generatedDir.resolve("DmaControllerCheck.v")
   val cpuFirrtlPath = intermediateDir.resolve("GbaCpu.fir")
   val cpuVerilogPath = generatedDir.resolve("GbaCpu.v")
   val cpuRegisterFileFirrtlPath = intermediateDir.resolve("CpuRegisterFileCheck.fir")
@@ -139,6 +142,7 @@ object Elaborate extends App {
     ChiselStage.emitCHIRRTL(new SyncRamDualByteEnableCheck),
     StandardCharsets.UTF_8
   )
+  Files.writeString(dmaControllerFirrtlPath, ChiselStage.emitCHIRRTL(new DmaControllerCheck), StandardCharsets.UTF_8)
   Files.writeString(cpuFirrtlPath, ChiselStage.emitCHIRRTL(new GbaCpu), StandardCharsets.UTF_8)
   Files.writeString(cpuRegisterFileFirrtlPath, ChiselStage.emitCHIRRTL(new CpuRegisterFileCheck), StandardCharsets.UTF_8)
   Files.writeString(thumbAluDecodeFirrtlPath, ChiselStage.emitCHIRRTL(new ThumbAluDecodeCheck), StandardCharsets.UTF_8)
@@ -210,6 +214,7 @@ object Elaborate extends App {
   runFirtool(syncRamDualFirrtlPath, syncRamDualVerilogPath)
   runFirtool(syncRamDualNotPow2FirrtlPath, syncRamDualNotPow2VerilogPath)
   runFirtool(syncRamDualByteEnableFirrtlPath, syncRamDualByteEnableVerilogPath)
+  runFirtool(dmaControllerFirrtlPath, dmaControllerVerilogPath)
   runFirtool(cpuFirrtlPath, cpuVerilogPath)
   runFirtool(cpuRegisterFileFirrtlPath, cpuRegisterFileVerilogPath)
   runFirtool(thumbAluDecodeFirrtlPath, thumbAluDecodeVerilogPath)

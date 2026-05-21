@@ -147,7 +147,7 @@ final class GbaTop extends Module {
   memoryMux.io.timerNewCycles := cpu.io.newCycles
   memoryMux.io.timerNewCyclesValid := cpu.io.newCyclesValid
   dma.io.busResp := memoryMux.io.resp
-  memoryMux.io.irqLineFlags := 0.U
+  memoryMux.io.irqLineFlags := dma.io.irqFlags
   bitmapRenderer.io.display := memoryMux.io.displayState
   bitmapRenderer.io.vramScanReadData := memoryMux.io.vramScanReadData
   bitmapRenderer.io.vramScanReadValid := memoryMux.io.vramScanReadValid

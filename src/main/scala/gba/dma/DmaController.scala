@@ -13,6 +13,7 @@ final class DmaControllerIo extends Bundle {
   val busReq = Output(new ProcBusRequest)
   val busResp = Input(new ProcBusResponse)
   val active = Output(Bool())
+  val irqFlags = Output(UInt(16.W))
   val debug = Output(UInt(32.W))
 }
 
@@ -35,6 +36,7 @@ final class DmaController extends Module {
   val readDataReg = RegInit(0.U(32.W))
   val srcStepReg = RegInit(0.S(4.W))
   val dstStepReg = RegInit(0.S(4.W))
+  val irqPulse = WireDefault(0.U(16.W))
 
   val hit = io.cpuReq.enable && io.cpuReq.addr(27, 24) === "h4".U
   val offset = io.cpuReq.addr(11, 0)
@@ -137,6 +139,9 @@ final class DmaController extends Module {
       readPhaseReg := true.B
       when(nextRemaining === 0.U) {
         activeReg := false.B
+        when(controlRegs(channelReg)(14)) {
+          irqPulse := 1.U(16.W) << (channelReg + 8.U)
+        }
         controlRegs(channelReg) := controlRegs(channelReg) & "h7fff".U
       }
     }
@@ -150,5 +155,12 @@ final class DmaController extends Module {
   io.busReq.byteEnable := AccessSize.byteEnable(Mux(readPhaseReg, srcAddrReg(1, 0), dstAddrReg(1, 0)), accessReg)
   io.busReq.reset := false.B
   io.active := activeReg
+  io.irqFlags := irqPulse
   io.debug := Cat(channelReg, activeReg, readPhaseReg, remainingReg(11, 0), controlRegs(channelReg)(15, 0))
+}
+
+final class DmaControllerCheck extends Module {
+  val io = IO(new DmaControllerIo)
+  val dma = Module(new DmaController)
+  dma.io <> io
 }

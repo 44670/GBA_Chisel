@@ -1,0 +1,103 @@
+#include "VDmaControllerCheck.h"
+#include "verilated.h"
+
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void tick(VDmaControllerCheck &top) {
+  top.clock = 0;
+  top.eval();
+  top.clock = 1;
+  top.eval();
+  top.clock = 0;
+  top.eval();
+}
+
+void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
+  if (actual != expected) {
+    std::cerr << name << ": expected 0x" << std::hex << expected
+              << ", got 0x" << actual << std::dec << "\n";
+    ++failures;
+  }
+}
+
+void initialize(VDmaControllerCheck &top) {
+  top.clock = 0;
+  top.reset = 1;
+  top.io_cpuReq_addr = 0;
+  top.io_cpuReq_writeData = 0;
+  top.io_cpuReq_readNotWrite = 1;
+  top.io_cpuReq_enable = 0;
+  top.io_cpuReq_access = 2;
+  top.io_cpuReq_byteEnable = 0xf;
+  top.io_cpuReq_reset = 0;
+  top.io_busResp_readData = 0;
+  top.io_busResp_done = 0;
+  top.io_busResp_unread = 0;
+  tick(top);
+  top.reset = 0;
+  tick(top);
+}
+
+void writeReg(VDmaControllerCheck &top, uint32_t addr, uint32_t data,
+              uint8_t byteEnable = 0xf) {
+  top.io_cpuReq_addr = addr;
+  top.io_cpuReq_writeData = data;
+  top.io_cpuReq_readNotWrite = 0;
+  top.io_cpuReq_enable = 1;
+  top.io_cpuReq_access = 2;
+  top.io_cpuReq_byteEnable = byteEnable;
+  tick(top);
+  top.io_cpuReq_enable = 0;
+  top.io_cpuReq_readNotWrite = 1;
+  top.io_cpuReq_writeData = 0;
+  top.eval();
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  VerilatedContext context;
+  context.commandArgs(argc, argv);
+  VDmaControllerCheck top{&context};
+  initialize(top);
+
+  writeReg(top, 0x040000b0, 0x02000000);
+  writeReg(top, 0x040000b4, 0x03000000);
+  writeReg(top, 0x040000b8, 0xc4000001);
+
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0x11223344;
+  top.eval();
+  expectEq("dma active after enable", top.io_active, 1);
+  expectEq("first bus request is read", top.io_busReq_readNotWrite, 1);
+  expectEq("read source address", top.io_busReq_addr, 0x02000000);
+  expectEq("word access", top.io_busReq_access, 2);
+  tick(top);
+
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("second bus request is write", top.io_busReq_readNotWrite, 0);
+  expectEq("write destination address", top.io_busReq_addr, 0x03000000);
+  expectEq("write data latched", top.io_busReq_writeData, 0x11223344);
+  expectEq("dma0 irq pulse on final beat", top.io_irqFlags, 0x0100);
+  tick(top);
+
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("dma inactive after one word", top.io_active, 0);
+  expectEq("irq pulse clears", top.io_irqFlags, 0x0000);
+
+  if (failures != 0) {
+    std::cerr << failures << " DMA controller checks failed\n";
+    return 1;
+  }
+
+  std::cout << "DMA controller checks passed\n";
+  return 0;
+}
