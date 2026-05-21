@@ -6,7 +6,6 @@ module SoundDma(
   input         io_fifoWriteEnable,
   input  [3:0]  io_fifoByteEnable,
   input         io_settingsNew,
-  input         io_masterEnable,
   input         io_enableRight,
   input         io_enableLeft,
   input         io_timerSelect,
@@ -38,7 +37,7 @@ module SoundDma(
   reg  [31:0] afterFifoDataReg;
   reg         sampleRequestReg;
   reg         dmaReqReg;
-  wire        anyOn = io_masterEnable & (io_enableLeft | io_enableRight);
+  wire        anyOn = io_enableLeft | io_enableRight;
   reg  [7:0]  casez_tmp;
   always_comb begin
     casez (afterFifoCountReg)
@@ -175,8 +174,8 @@ module SoundDma(
     end
   end // always @(posedge)
   assign io_dmaReq = dmaReqReg;
-  assign io_soundOutLeft = io_masterEnable & io_enableLeft ? _GEN : 16'h0;
-  assign io_soundOutRight = io_masterEnable & io_enableRight ? _GEN : 16'h0;
+  assign io_soundOutLeft = io_enableLeft ? _GEN : 16'h0;
+  assign io_soundOutRight = io_enableRight ? _GEN : 16'h0;
   assign io_soundOn = anyOn;
   assign io_newSample = sampleRequestReg;
   assign io_fifoCount = fifoCountReg;
@@ -212,7 +211,6 @@ module SoundDmaCheck(
     .io_fifoWriteEnable (io_fifoWriteEnable),
     .io_fifoByteEnable  (io_fifoByteEnable),
     .io_settingsNew     (io_settingsNew),
-    .io_masterEnable    (io_masterEnable),
     .io_enableRight     (io_enableRight),
     .io_enableLeft      (io_enableLeft),
     .io_timerSelect     (io_timerSelect),

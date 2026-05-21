@@ -6766,7 +6766,6 @@ module SoundDma(
   input         io_fifoWriteEnable,
   input  [3:0]  io_fifoByteEnable,
   input         io_settingsNew,
-  input         io_masterEnable,
   input         io_enableRight,
   input         io_enableLeft,
   input         io_timerSelect,
@@ -6925,15 +6924,15 @@ module SoundDma(
         fifoDinReg <= nextFifoDin;
       sampleRequestReg <=
         ~_GEN_3 & _GEN_2
-        & (io_masterEnable & (io_enableLeft | io_enableRight)
+        & ((io_enableLeft | io_enableRight)
            & (io_timerSelect ? io_timer1Tick : io_timer0Tick) | sampleRequestReg);
       dmaReqReg <=
         ~(_GEN_3 | io_fifoWriteEnable) & sampleRequestReg & fifoCountReg < 4'h4;
     end
   end // always @(posedge)
   assign io_dmaReq = dmaReqReg;
-  assign io_soundOutLeft = io_masterEnable & io_enableLeft ? _GEN : 16'h0;
-  assign io_soundOutRight = io_masterEnable & io_enableRight ? _GEN : 16'h0;
+  assign io_soundOutLeft = io_enableLeft ? _GEN : 16'h0;
+  assign io_soundOutRight = io_enableRight ? _GEN : 16'h0;
 endmodule
 
 module SoundSquareChannel(
@@ -9527,7 +9526,6 @@ module MemoryMux(
     .io_fifoWriteEnable (_soundRegs_io_fifoAWriteEnable),
     .io_fifoByteEnable  (_soundRegs_io_fifoAByteEnable),
     .io_settingsNew     (_soundRegs_io_soundCntHWritten),
-    .io_masterEnable    (_soundRegs_io_masterEnable),
     .io_enableRight     (_soundRegs_io_dmaAEnableRight),
     .io_enableLeft      (_soundRegs_io_dmaAEnableLeft),
     .io_timerSelect     (_soundRegs_io_dmaATimerSelect),
@@ -9546,7 +9544,6 @@ module MemoryMux(
     .io_fifoWriteEnable (_soundRegs_io_fifoBWriteEnable),
     .io_fifoByteEnable  (_soundRegs_io_fifoBByteEnable),
     .io_settingsNew     (_soundRegs_io_soundCntHWritten),
-    .io_masterEnable    (_soundRegs_io_masterEnable),
     .io_enableRight     (_soundRegs_io_dmaBEnableRight),
     .io_enableLeft      (_soundRegs_io_dmaBEnableLeft),
     .io_timerSelect     (_soundRegs_io_dmaBTimerSelect),
@@ -9728,11 +9725,15 @@ module MemoryMux(
   assign io_gpio_addr = io_req_addr[2:1] - 2'h2;
   assign io_soundDmaReq = {_soundDmaB_io_dmaReq, _soundDmaA_io_dmaReq};
   assign io_audioLeft =
-    (_soundRegs_io_masterEnable ? {casez_tmp_2[11:0], 4'h0} : 16'h0)
-    - _soundDmaA_io_soundOutLeft - _soundDmaB_io_soundOutLeft;
+    _soundRegs_io_masterEnable
+      ? {casez_tmp_2[11:0], 4'h0} - _soundDmaA_io_soundOutLeft
+        - _soundDmaB_io_soundOutLeft
+      : 16'h0;
   assign io_audioRight =
-    (_soundRegs_io_masterEnable ? {casez_tmp_3[11:0], 4'h0} : 16'h0)
-    - _soundDmaA_io_soundOutRight - _soundDmaB_io_soundOutRight;
+    _soundRegs_io_masterEnable
+      ? {casez_tmp_3[11:0], 4'h0} - _soundDmaA_io_soundOutRight
+        - _soundDmaB_io_soundOutRight
+      : 16'h0;
   assign io_saveEeprom = eepromSaveAccess;
   assign io_saveSram = saveMemAccess & ~flashMode;
   assign io_saveFlash = flashProgramWrite | flashEraseActive;
