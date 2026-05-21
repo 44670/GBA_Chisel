@@ -159,6 +159,15 @@ int main(int argc, char **argv) {
   expectEq("count/control word read returns masked control", readReg(top, 0x040000b8, 2), 0x44000000);
   expectEq("count/control word read done", top.io_cpuResp_done, 1);
 
+  writeReg(top, 0x040000b0, 0x02002000);
+  writeReg(top, 0x040000b4, 0x03002000);
+  writeReg(top, 0x040000b8, 0x84000002);
+  top.eval();
+  expectEq("dma active before disable write", top.io_active, 1);
+  writeReg(top, 0x040000ba, 0x00000000);
+  expectEq("dma inactive after disable write", top.io_active, 0);
+  expectEq("dma bus disabled after disable write", top.io_busReq_enable, 0);
+
   writeReg(top, 0x040000b0, 0x01000000);
   writeReg(top, 0x040000b4, 0x03000010);
   writeReg(top, 0x040000b8, 0x84000001);

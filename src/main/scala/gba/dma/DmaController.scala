@@ -151,7 +151,11 @@ final class DmaController extends Module {
             io.cpuReq.byteEnable(3)
           )
           controlRegs(dmaChannel) := nextControl
-          when(nextControl(15) && nextControl(13, 12) === 0.U && !activeReg) {
+          when(!nextControl(15) && activeReg && dmaChannel === channelReg) {
+            activeReg := false.B
+            requestIssuedReg := false.B
+            readPhaseReg := true.B
+          }.elsewhen(nextControl(15) && nextControl(13, 12) === 0.U && !activeReg) {
             val rawCount = Mux(io.cpuReq.addr(1), countRegs(dmaChannel), nextCount)
             startDma(dmaChannel, nextControl, rawCount)
           }
