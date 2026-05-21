@@ -116,22 +116,28 @@ final class MemoryMux extends Module {
     io.req.enable && !isBios && !isGamePakRom && !isIo && !isPalette && !isVram && !isOam && !isWorkRam && !isSram
   val romRead = isRead && isGamePakRom
   val saveWrite = io.req.enable && isSram && !io.req.readNotWrite
-  val flashReadArray :: flashCmd1 :: flashCmd2 :: flashAutoselect :: Nil = Enum(4)
+  val flashReadArray :: flashCmd1 :: flashCmd2 :: flashAutoselect :: flashProgram :: flashSetBank :: Nil = Enum(6)
   val flashState = RegInit(flashReadArray)
   val flashReadState = RegInit(flashReadArray)
   val flashNotSram = RegInit(false.B)
   val flashSramDecided = RegInit(false.B)
+  val flashBank = RegInit(false.B)
   val saveAddr5555 = dontTouch(WireDefault(io.req.addr(15, 0) === "h5555".U))
   val saveAddr2aaa = dontTouch(WireDefault(io.req.addr(15, 0) === "h2aaa".U))
+  val saveAddr0000 = dontTouch(WireDefault(io.req.addr(15, 0) === 0.U))
   val saveWriteByte = io.req.writeData(7, 0)
   val saveWriteAa = dontTouch(WireDefault(saveWriteByte === "haa".U))
   val saveWrite55 = dontTouch(WireDefault(saveWriteByte === "h55".U))
   val saveWrite90 = dontTouch(WireDefault(saveWriteByte === "h90".U))
+  val saveWriteA0 = dontTouch(WireDefault(saveWriteByte === "ha0".U))
+  val saveWriteB0 = dontTouch(WireDefault(saveWriteByte === "hb0".U))
   val saveWriteF0 = dontTouch(WireDefault(saveWriteByte === "hf0".U))
   val firstFlashDetect = saveWrite && !flashSramDecided && region === "hE".U && saveAddr5555
   val flashMode = flashNotSram || firstFlashDetect
   val flashAutoselectRead = isRead && isSram && flashMode && flashReadState === flashAutoselect
-  val saveMemAccess = io.req.enable && isSram && !flashAutoselectRead && !(saveWrite && flashMode)
+  val flashProgramWrite = saveWrite && flashMode && flashState === flashProgram
+  val flashImmediateWrite = saveWrite && flashMode && !flashProgramWrite
+  val saveMemAccess = io.req.enable && isSram && !flashAutoselectRead && !flashImmediateWrite
   val openBusReg = RegInit(0.U(32.W))
   val pendingOpenBusUpdateReg = RegInit(false.B)
   val bios = Module(new Bios)
@@ -205,12 +211,12 @@ final class MemoryMux extends Module {
   io.rom.enable := romRead
   io.rom.addr := Cat(io.req.addr(24, 2), 0.U(2.W))
   io.saveMemory.readData := Cat(0.U(24.W), io.req.writeData(7, 0))
-  io.saveMemory.addr := Cat(0.U(10.W), io.req.addr(15, 0))
+  io.saveMemory.addr := Mux(flashMode, Cat(0.U(9.W), flashBank, io.req.addr(15, 0)), Cat(0.U(10.W), io.req.addr(15, 0)))
   io.saveMemory.readNotWrite := io.req.readNotWrite
   io.saveMemory.enable := saveMemAccess
   io.saveEeprom := false.B
-  io.saveSram := saveMemAccess
-  io.saveFlash := false.B
+  io.saveSram := saveMemAccess && !flashMode
+  io.saveFlash := flashProgramWrite
 
   val byteLane = io.req.addr(1, 0)
   val halfLane = io.req.addr(1)
@@ -295,7 +301,7 @@ final class MemoryMux extends Module {
       romRead && io.rom.done,
       Mux(
         isSram,
-        Mux(flashAutoselectRead || (saveWrite && flashMode), true.B, saveMemAccess && io.saveMemory.done),
+        Mux(flashAutoselectRead || flashImmediateWrite, true.B, saveMemAccess && io.saveMemory.done),
         Mux(
           isReservedIo,
           io.req.enable,
@@ -358,6 +364,10 @@ final class MemoryMux extends Module {
             }.elsewhen(saveWriteF0) {
               flashState := flashReadArray
               flashReadState := flashReadArray
+            }.elsewhen(saveWriteA0) {
+              flashState := flashProgram
+            }.elsewhen(saveWriteB0 && io.cartFlash1m) {
+              flashState := flashSetBank
             }.otherwise {
               flashState := flashReadArray
               flashReadState := flashReadArray
@@ -377,6 +387,19 @@ final class MemoryMux extends Module {
             flashState := flashReadArray
             flashReadState := flashReadArray
           }
+        }
+        is(flashProgram) {
+          when(io.saveMemory.done) {
+            flashState := flashReadArray
+            flashReadState := flashReadArray
+          }
+        }
+        is(flashSetBank) {
+          when(saveAddr0000) {
+            flashBank := saveWriteByte(0)
+          }
+          flashState := flashReadArray
+          flashReadState := flashReadArray
         }
       }
     }

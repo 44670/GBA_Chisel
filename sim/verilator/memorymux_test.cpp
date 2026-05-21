@@ -250,6 +250,48 @@ int main(int argc, char **argv) {
   expectEq("flash reset returns to array read", flashTop.io_saveMemory_enable, 1);
   expectEq("flash array read after reset", flashTop.io_resp_readData, 0x5c);
 
+  VMemoryMux flashProgramTop{&context};
+  initialize(flashProgramTop);
+  writeRam(flashProgramTop, 0x0e005555, 0x000000aa, 0);
+  writeRam(flashProgramTop, 0x0e002aaa, 0x00000055, 0);
+  writeRam(flashProgramTop, 0x0e005555, 0x000000a0, 0);
+  flashProgramTop.io_req_addr = 0x0e001234;
+  flashProgramTop.io_req_writeData = 0x00000077;
+  flashProgramTop.io_req_readNotWrite = 0;
+  flashProgramTop.io_req_enable = 1;
+  flashProgramTop.io_req_access = 0;
+  flashProgramTop.io_req_byteEnable = 0x1;
+  flashProgramTop.io_saveMemory_done = 1;
+  flashProgramTop.eval();
+  expectEq("flash program enable", flashProgramTop.io_saveMemory_enable, 1);
+  expectEq("flash program addr", flashProgramTop.io_saveMemory_addr, 0x1234);
+  expectEq("flash program direction", flashProgramTop.io_saveMemory_readNotWrite, 0);
+  expectEq("flash program data", flashProgramTop.io_saveMemory_readData, 0x77);
+  expectEq("flash program flag", flashProgramTop.io_saveFlash, 1);
+  expectEq("flash program not sram flag", flashProgramTop.io_saveSram, 0);
+  expectEq("flash program done", flashProgramTop.io_resp_done, 1);
+
+  VMemoryMux flashBankTop{&context};
+  initialize(flashBankTop);
+  flashBankTop.io_cartFlash1m = 1;
+  writeRam(flashBankTop, 0x0e005555, 0x000000aa, 0);
+  writeRam(flashBankTop, 0x0e002aaa, 0x00000055, 0);
+  writeRam(flashBankTop, 0x0e005555, 0x000000b0, 0);
+  writeRam(flashBankTop, 0x0e000000, 0x00000001, 0);
+  writeRam(flashBankTop, 0x0e005555, 0x000000aa, 0);
+  writeRam(flashBankTop, 0x0e002aaa, 0x00000055, 0);
+  writeRam(flashBankTop, 0x0e005555, 0x000000a0, 0);
+  flashBankTop.io_req_addr = 0x0e000004;
+  flashBankTop.io_req_writeData = 0x00000088;
+  flashBankTop.io_req_readNotWrite = 0;
+  flashBankTop.io_req_enable = 1;
+  flashBankTop.io_req_access = 0;
+  flashBankTop.io_req_byteEnable = 0x1;
+  flashBankTop.io_saveMemory_done = 1;
+  flashBankTop.eval();
+  expectEq("flash banked program addr", flashBankTop.io_saveMemory_addr, 0x10004);
+  expectEq("flash banked program data", flashBankTop.io_saveMemory_readData, 0x88);
+
   initialize(top);
   expectEq("soundbias through memory mux", readRam(top, 0x04000088, 1), 0x0200);
   writeRam(top, 0x04000090, 0x11223344, 2);

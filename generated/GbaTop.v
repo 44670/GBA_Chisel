@@ -6888,7 +6888,8 @@ module MemoryMux(
   input  [7:0]  io_oamScanAddr,
   output [31:0] io_oamScanReadData,
   output        io_oamScanReadValid,
-  output        io_saveSram
+  output        io_saveSram,
+  output        io_saveFlash
 );
 
   wire [31:0] _systemRegs_io_resp_readData;
@@ -6977,23 +6978,30 @@ module MemoryMux(
   wire        romRead = isRead & isGamePakRom;
   wire        _saveMemAccess_T = io_req_enable & isSram;
   wire        saveWrite = _saveMemAccess_T & ~io_req_readNotWrite;
-  reg  [1:0]  flashState;
-  reg  [1:0]  flashReadState;
+  reg  [2:0]  flashState;
+  reg  [2:0]  flashReadState;
   reg         flashNotSram;
   reg         flashSramDecided;
+  reg         flashBank;
   wire        saveAddr5555 = io_req_addr[15:0] == 16'h5555;
   wire        saveAddr2aaa = io_req_addr[15:0] == 16'h2AAA;
+  wire        saveAddr0000 = io_req_addr[15:0] == 16'h0;
   wire        saveWriteAa = io_req_writeData[7:0] == 8'hAA;
   wire        saveWrite55 = io_req_writeData[7:0] == 8'h55;
   wire        saveWrite90 = io_req_writeData[7:0] == 8'h90;
+  wire        saveWriteA0 = io_req_writeData[7:0] == 8'hA0;
+  wire        saveWriteB0 = io_req_writeData[7:0] == 8'hB0;
   wire        saveWriteF0 = io_req_writeData[7:0] == 8'hF0;
   wire        firstFlashDetect =
     saveWrite & ~flashSramDecided & _firstFlashDetect_T_2 & saveAddr5555;
   wire        flashMode = flashNotSram | firstFlashDetect;
-  wire        flashAutoselectRead = isRead & isSram & flashMode & (&flashReadState);
-  wire        _io_resp_done_T_1 = saveWrite & flashMode;
+  wire        flashAutoselectRead = isRead & isSram & flashMode & flashReadState == 3'h3;
+  wire        _flashImmediateWrite_T = saveWrite & flashMode;
+  wire        _flashProgramWrite_T_1 = flashState == 3'h4;
+  wire        flashProgramWrite = _flashImmediateWrite_T & _flashProgramWrite_T_1;
+  wire        flashImmediateWrite = _flashImmediateWrite_T & ~flashProgramWrite;
   wire        saveMemAccess =
-    _saveMemAccess_T & ~flashAutoselectRead & ~_io_resp_done_T_1;
+    _saveMemAccess_T & ~flashAutoselectRead & ~flashImmediateWrite;
   reg  [31:0] openBusReg;
   reg         pendingOpenBusUpdateReg;
   reg  [7:0]  casez_tmp;
@@ -7072,7 +7080,7 @@ module MemoryMux(
       : isGamePakRom
           ? romRead & io_rom_done
           : isSram
-              ? flashAutoselectRead | _io_resp_done_T_1 | saveMemAccess
+              ? flashAutoselectRead | flashImmediateWrite | saveMemAccess
                 & io_saveMemory_done
               : isReservedIo
                   ? io_req_enable
@@ -7095,42 +7103,66 @@ module MemoryMux(
                               : isOam
                                   ? _oam_io_resp_done
                                   : isWorkRam ? _workRam_io_resp_done : io_req_enable;
-  wire        _GEN = saveAddr5555 & saveWriteAa;
-  wire [1:0]  _GEN_0 = {2{saveAddr5555 & saveWrite90}};
-  reg  [1:0]  casez_tmp_2;
-  always_comb begin
-    casez (flashState)
-      2'b00:
-        casez_tmp_2 = _GEN ? 2'h1 : flashState;
-      2'b01:
-        casez_tmp_2 = {saveAddr2aaa & saveWrite55, 1'h0};
-      2'b10:
-        casez_tmp_2 = _GEN_0;
-      default:
-        casez_tmp_2 = saveWriteF0 ? 2'h0 : {1'h0, _GEN};
-    endcase
-  end // always_comb
-  wire        _GEN_1 = saveWrite & flashMode;
+  wire        _GEN = flashState == 3'h0;
+  wire        _GEN_0 = saveAddr5555 & saveWriteAa;
+  wire        _GEN_1 = flashState == 3'h1;
+  wire        _GEN_2 = flashState == 3'h2;
+  wire        _GEN_3 = saveWriteB0 & io_cartFlash1m;
+  wire        _GEN_4 = flashState == 3'h3;
+  wire        _GEN_5 = flashState == 3'h5;
+  wire        _GEN_6 = saveWrite & flashMode;
+  wire        _GEN_7 = _flashProgramWrite_T_1 ? io_saveMemory_done : _GEN_5;
   always @(posedge clock) begin
     if (reset) begin
-      flashState <= 2'h0;
-      flashReadState <= 2'h0;
+      flashState <= 3'h0;
+      flashReadState <= 3'h0;
       flashNotSram <= 1'h0;
       flashSramDecided <= 1'h0;
+      flashBank <= 1'h0;
       openBusReg <= 32'h0;
       pendingOpenBusUpdateReg <= 1'h0;
     end
     else begin
-      if (_GEN_1)
-        flashState <= casez_tmp_2;
-      if (~_GEN_1 | flashState == 2'h0 | flashState == 2'h1) begin
+      if (_GEN_6) begin
+        if (_GEN) begin
+          if (_GEN_0)
+            flashState <= 3'h1;
+        end
+        else if (_GEN_1)
+          flashState <= {1'h0, saveAddr2aaa & saveWrite55, 1'h0};
+        else if (_GEN_2)
+          flashState <=
+            saveAddr5555
+              ? (saveWrite90
+                   ? 3'h3
+                   : saveWriteF0 ? 3'h0 : saveWriteA0 ? 3'h4 : _GEN_3 ? 3'h5 : 3'h0)
+              : 3'h0;
+        else if (_GEN_4)
+          flashState <= saveWriteF0 ? 3'h0 : {2'h0, _GEN_0};
+        else if (_GEN_7)
+          flashState <= 3'h0;
       end
-      else if (flashState == 2'h2)
-        flashReadState <= _GEN_0;
-      else if ((&flashState) & (saveWriteF0 | ~_GEN))
-        flashReadState <= 2'h0;
+      if (~_GEN_6 | _GEN | _GEN_1) begin
+      end
+      else if (_GEN_2) begin
+        if (saveAddr5555) begin
+          if (saveWrite90)
+            flashReadState <= 3'h3;
+          else if (saveWriteF0 | ~(saveWriteA0 | _GEN_3))
+            flashReadState <= 3'h0;
+        end
+        else
+          flashReadState <= 3'h0;
+      end
+      else if (_GEN_4 ? saveWriteF0 | ~_GEN_0 : _GEN_7)
+        flashReadState <= 3'h0;
       flashNotSram <= firstFlashDetect | flashNotSram;
       flashSramDecided <= saveWrite & ~flashSramDecided | flashSramDecided;
+      if (~_GEN_6 | _GEN | _GEN_1 | _GEN_2 | _GEN_4 | _flashProgramWrite_T_1
+          | ~(_GEN_5 & saveAddr0000)) begin
+      end
+      else
+        flashBank <= io_req_writeData[0];
       if (isRead & io_resp_done_0 & ~isUnmapped & ~isReservedIo | pendingOpenBusUpdateReg
           & io_resp_done_0)
         openBusReg <= mappedReadData;
@@ -7368,13 +7400,14 @@ module MemoryMux(
   assign io_rom_enable = romRead;
   assign io_rom_addr = {io_req_addr[24:2], 2'h0};
   assign io_saveMemory_readData = {24'h0, io_req_writeData[7:0]};
-  assign io_saveMemory_addr = {10'h0, io_req_addr[15:0]};
+  assign io_saveMemory_addr = {flashMode ? {9'h0, flashBank} : 10'h0, io_req_addr[15:0]};
   assign io_saveMemory_readNotWrite = io_req_readNotWrite;
   assign io_saveMemory_enable = saveMemAccess;
   assign io_soundDmaReq = {_soundDmaB_io_dmaReq, _soundDmaA_io_dmaReq};
   assign io_audioLeft = _soundDmaA_io_soundOutLeft + _soundDmaB_io_soundOutLeft;
   assign io_audioRight = _soundDmaA_io_soundOutRight + _soundDmaB_io_soundOutRight;
-  assign io_saveSram = saveMemAccess;
+  assign io_saveSram = saveMemAccess & ~flashMode;
+  assign io_saveFlash = flashProgramWrite;
 endmodule
 
 module BitmapRenderer(
@@ -8452,7 +8485,8 @@ module GbaTop(
     .io_oamScanAddr             (_objRenderer_io_oamScanAddr),
     .io_oamScanReadData         (_memoryMux_io_oamScanReadData),
     .io_oamScanReadValid        (_memoryMux_io_oamScanReadValid),
-    .io_saveSram                (io_saveSram)
+    .io_saveSram                (io_saveSram),
+    .io_saveFlash               (io_saveFlash)
   );
   BitmapRenderer bitmapRenderer (
     .clock                   (clock),
@@ -8523,7 +8557,6 @@ module GbaTop(
     .W1_data (19'h0)
   );
   assign io_saveEeprom = 1'h0;
-  assign io_saveFlash = 1'h0;
   assign io_rumble = 1'h0;
   assign io_rtc_timestampOut = 32'h0;
   assign io_rtc_savedTimeOut = 42'h0;
