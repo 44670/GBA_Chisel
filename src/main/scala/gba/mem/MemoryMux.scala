@@ -23,11 +23,21 @@ final class RomReadBus extends Bundle {
   val done = Input(Bool())
 }
 
+final class SaveMemoryBus extends Bundle {
+  val readData = Output(UInt(32.W))
+  val writeData = Input(UInt(32.W))
+  val addr = Output(UInt(26.W))
+  val readNotWrite = Output(Bool())
+  val enable = Output(Bool())
+  val done = Input(Bool())
+}
+
 final class MemoryMuxIo extends Bundle {
   val req = Input(new ProcBusRequest)
   val pcInBios = Input(Bool())
   val resp = Output(new ProcBusResponse)
   val rom = new RomReadBus
+  val saveMemory = new SaveMemoryBus
   val biosLoad = new BiosLoadPort
   val irqLineFlags = Input(UInt(16.W))
   val irqFlags = Output(UInt(16.W))
@@ -66,6 +76,9 @@ final class MemoryMuxIo extends Bundle {
   val oamScanAddr = Input(UInt(8.W))
   val oamScanReadData = Output(UInt(32.W))
   val oamScanReadValid = Output(Bool())
+  val saveEeprom = Output(Bool())
+  val saveSram = Output(Bool())
+  val saveFlash = Output(Bool())
 }
 
 final class MemoryMux extends Module {
@@ -93,9 +106,12 @@ final class MemoryMux extends Module {
   val isPalette = region === "h5".U
   val isVram = region === "h6".U
   val isOam = region === "h7".U
+  val isSram = region === "hE".U || region === "hF".U
   val isRead = io.req.enable && io.req.readNotWrite
-  val isUnmapped = io.req.enable && !isBios && !isGamePakRom && !isIo && !isPalette && !isVram && !isOam && !isWorkRam
+  val isUnmapped =
+    io.req.enable && !isBios && !isGamePakRom && !isIo && !isPalette && !isVram && !isOam && !isWorkRam && !isSram
   val romRead = isRead && isGamePakRom
+  val saveMemAccess = io.req.enable && isSram
   val openBusReg = RegInit(0.U(32.W))
   val pendingOpenBusUpdateReg = RegInit(false.B)
   val bios = Module(new Bios)
@@ -168,6 +184,13 @@ final class MemoryMux extends Module {
 
   io.rom.enable := romRead
   io.rom.addr := Cat(io.req.addr(24, 2), 0.U(2.W))
+  io.saveMemory.readData := Cat(0.U(24.W), io.req.writeData(7, 0))
+  io.saveMemory.addr := Cat(0.U(10.W), io.req.addr(15, 0))
+  io.saveMemory.readNotWrite := io.req.readNotWrite
+  io.saveMemory.enable := saveMemAccess
+  io.saveEeprom := false.B
+  io.saveSram := saveMemAccess
+  io.saveFlash := false.B
 
   val byteLane = io.req.addr(1, 0)
   val halfLane = io.req.addr(1)
@@ -187,6 +210,14 @@ final class MemoryMux extends Module {
       AccessSize.word -> io.rom.data
     )
   )
+  val saveReadByte = io.saveMemory.writeData(7, 0)
+  val saveReadData = MuxLookup(io.req.access, Fill(4, saveReadByte))(
+    Seq(
+      AccessSize.byte -> Cat(0.U(24.W), saveReadByte),
+      AccessSize.halfword -> Cat(0.U(16.W), saveReadByte, saveReadByte),
+      AccessSize.word -> Fill(4, saveReadByte)
+    )
+  )
 
   val mappedReadData =
     Mux(
@@ -196,28 +227,32 @@ final class MemoryMux extends Module {
         isGamePakRom,
         readData,
         Mux(
-          isIo,
+          isSram,
+          saveReadData,
           Mux(
-            isDisplayIo,
-            displayRegs.io.resp.readData,
+            isIo,
             Mux(
-              isSoundIo,
-              soundRegs.io.resp.readData,
+              isDisplayIo,
+              displayRegs.io.resp.readData,
               Mux(
-                isTimerIo,
-                timerBlock.io.resp.readData,
+                isSoundIo,
+                soundRegs.io.resp.readData,
                 Mux(
-                  isKeypadIo,
-                  keypadRegs.io.resp.readData,
-                  Mux(isSerialIo, serialBlock.io.resp.readData, systemRegs.io.resp.readData)
+                  isTimerIo,
+                  timerBlock.io.resp.readData,
+                  Mux(
+                    isKeypadIo,
+                    keypadRegs.io.resp.readData,
+                    Mux(isSerialIo, serialBlock.io.resp.readData, systemRegs.io.resp.readData)
+                  )
                 )
               )
+            ),
+            Mux(
+              isPalette,
+              paletteRam.io.resp.readData,
+              Mux(isVram, vram.io.resp.readData, Mux(isOam, oam.io.resp.readData, workRam.io.resp.readData))
             )
-          ),
-          Mux(
-            isPalette,
-            paletteRam.io.resp.readData,
-            Mux(isVram, vram.io.resp.readData, Mux(isOam, oam.io.resp.readData, workRam.io.resp.readData))
           )
         )
       )
@@ -230,27 +265,35 @@ final class MemoryMux extends Module {
       isGamePakRom,
       romRead && io.rom.done,
       Mux(
-        isReservedIo,
-        io.req.enable,
+        isSram,
+        saveMemAccess && io.saveMemory.done,
         Mux(
-          isIo,
+          isReservedIo,
+          io.req.enable,
           Mux(
-            isDisplayIo,
-            displayRegs.io.resp.done,
+            isIo,
             Mux(
-              isSoundIo,
-              soundRegs.io.resp.done,
+              isDisplayIo,
+              displayRegs.io.resp.done,
               Mux(
-                isTimerIo,
-                timerBlock.io.resp.done,
-                Mux(isKeypadIo, keypadRegs.io.resp.done, Mux(isSerialIo, serialBlock.io.resp.done, systemRegs.io.resp.done))
+                isSoundIo,
+                soundRegs.io.resp.done,
+                Mux(
+                  isTimerIo,
+                  timerBlock.io.resp.done,
+                  Mux(
+                    isKeypadIo,
+                    keypadRegs.io.resp.done,
+                    Mux(isSerialIo, serialBlock.io.resp.done, systemRegs.io.resp.done)
+                  )
+                )
               )
+            ),
+            Mux(
+              isPalette,
+              paletteRam.io.resp.done,
+              Mux(isVram, vram.io.resp.done, Mux(isOam, oam.io.resp.done, Mux(isWorkRam, workRam.io.resp.done, io.req.enable)))
             )
-          ),
-          Mux(
-            isPalette,
-            paletteRam.io.resp.done,
-            Mux(isVram, vram.io.resp.done, Mux(isOam, oam.io.resp.done, Mux(isWorkRam, workRam.io.resp.done, io.req.enable)))
           )
         )
       )

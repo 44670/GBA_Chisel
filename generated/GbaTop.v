@@ -6835,6 +6835,12 @@ module MemoryMux(
   output [24:0] io_rom_addr,
   input  [31:0] io_rom_data,
   input         io_rom_done,
+  output [31:0] io_saveMemory_readData,
+  input  [31:0] io_saveMemory_writeData,
+  output [25:0] io_saveMemory_addr,
+  output        io_saveMemory_readNotWrite,
+  output        io_saveMemory_enable,
+  input         io_saveMemory_done,
   input  [11:0] io_biosLoad_addr,
   input  [31:0] io_biosLoad_data,
   input         io_biosLoad_write,
@@ -6880,7 +6886,8 @@ module MemoryMux(
   output        io_paletteObjScanReadValid,
   input  [7:0]  io_oamScanAddr,
   output [31:0] io_oamScanReadData,
-  output        io_oamScanReadValid
+  output        io_oamScanReadValid,
+  output        io_saveSram
 );
 
   wire [31:0] _systemRegs_io_resp_readData;
@@ -6959,12 +6966,14 @@ module MemoryMux(
   wire        isPalette = io_req_addr[27:24] == 4'h5;
   wire        isVram = io_req_addr[27:24] == 4'h6;
   wire        isOam = io_req_addr[27:24] == 4'h7;
+  wire        isSram = io_req_addr[27:24] == 4'hE | (&(io_req_addr[27:24]));
   wire        isRead = io_req_enable & io_req_readNotWrite;
   wire        isUnmapped =
     io_req_enable & ~isBios & ~isGamePakRom & io_req_addr[27:24] != 4'h4
     & io_req_addr[27:24] != 4'h5 & io_req_addr[27:24] != 4'h6 & io_req_addr[27:24] != 4'h7
-    & ~isWorkRam;
+    & ~isWorkRam & ~isSram;
   wire        romRead = isRead & isGamePakRom;
+  wire        saveMemAccess = io_req_enable & isSram;
   reg  [31:0] openBusReg;
   reg         pendingOpenBusUpdateReg;
   reg  [7:0]  casez_tmp;
@@ -6993,55 +7002,72 @@ module MemoryMux(
         casez_tmp_0 = io_rom_data;
     endcase
   end // always_comb
+  reg  [31:0] casez_tmp_1;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_1 = {24'h0, io_saveMemory_writeData[7:0]};
+      2'b01:
+        casez_tmp_1 = {16'h0, {2{io_saveMemory_writeData[7:0]}}};
+      2'b10:
+        casez_tmp_1 = {4{io_saveMemory_writeData[7:0]}};
+      default:
+        casez_tmp_1 = {4{io_saveMemory_writeData[7:0]}};
+    endcase
+  end // always_comb
   wire [31:0] mappedReadData =
     isBios
       ? _bios_io_resp_readData
       : isGamePakRom
           ? casez_tmp_0
-          : isIo
-              ? (isDisplayIo
-                   ? _displayRegs_io_resp_readData
-                   : isSoundIo
-                       ? _soundRegs_io_resp_readData
-                       : isTimerIo
-                           ? _timerBlock_io_resp_readData
-                           : isKeypadIo
-                               ? _keypadRegs_io_resp_readData
-                               : isSerialIo
-                                   ? _serialBlock_io_resp_readData
-                                   : _systemRegs_io_resp_readData)
-              : isPalette
-                  ? _paletteRam_io_resp_readData
-                  : isVram
-                      ? _vram_io_resp_readData
-                      : isOam ? _oam_io_resp_readData : _workRam_io_resp_readData;
+          : isSram
+              ? casez_tmp_1
+              : isIo
+                  ? (isDisplayIo
+                       ? _displayRegs_io_resp_readData
+                       : isSoundIo
+                           ? _soundRegs_io_resp_readData
+                           : isTimerIo
+                               ? _timerBlock_io_resp_readData
+                               : isKeypadIo
+                                   ? _keypadRegs_io_resp_readData
+                                   : isSerialIo
+                                       ? _serialBlock_io_resp_readData
+                                       : _systemRegs_io_resp_readData)
+                  : isPalette
+                      ? _paletteRam_io_resp_readData
+                      : isVram
+                          ? _vram_io_resp_readData
+                          : isOam ? _oam_io_resp_readData : _workRam_io_resp_readData;
   wire        io_resp_unread_0 = isUnmapped | isReservedIo;
   wire        io_resp_done_0 =
     isBios
       ? _bios_io_resp_done
       : isGamePakRom
           ? romRead & io_rom_done
-          : isReservedIo
-              ? io_req_enable
-              : isIo
-                  ? (isDisplayIo
-                       ? _displayRegs_io_resp_done
-                       : isSoundIo
-                           ? _soundRegs_io_resp_done
-                           : isTimerIo
-                               ? _timerBlock_io_resp_done
-                               : isKeypadIo
-                                   ? _keypadRegs_io_resp_done
-                                   : isSerialIo
-                                       ? _serialBlock_io_resp_done
-                                       : _systemRegs_io_resp_done)
-                  : isPalette
-                      ? _paletteRam_io_resp_done
-                      : isVram
-                          ? _vram_io_resp_done
-                          : isOam
-                              ? _oam_io_resp_done
-                              : isWorkRam ? _workRam_io_resp_done : io_req_enable;
+          : isSram
+              ? saveMemAccess & io_saveMemory_done
+              : isReservedIo
+                  ? io_req_enable
+                  : isIo
+                      ? (isDisplayIo
+                           ? _displayRegs_io_resp_done
+                           : isSoundIo
+                               ? _soundRegs_io_resp_done
+                               : isTimerIo
+                                   ? _timerBlock_io_resp_done
+                                   : isKeypadIo
+                                       ? _keypadRegs_io_resp_done
+                                       : isSerialIo
+                                           ? _serialBlock_io_resp_done
+                                           : _systemRegs_io_resp_done)
+                      : isPalette
+                          ? _paletteRam_io_resp_done
+                          : isVram
+                              ? _vram_io_resp_done
+                              : isOam
+                                  ? _oam_io_resp_done
+                                  : isWorkRam ? _workRam_io_resp_done : io_req_enable;
   always @(posedge clock) begin
     if (reset) begin
       openBusReg <= 32'h0;
@@ -7284,9 +7310,14 @@ module MemoryMux(
   assign io_resp_unread = io_resp_unread_0;
   assign io_rom_enable = romRead;
   assign io_rom_addr = {io_req_addr[24:2], 2'h0};
+  assign io_saveMemory_readData = {24'h0, io_req_writeData[7:0]};
+  assign io_saveMemory_addr = {10'h0, io_req_addr[15:0]};
+  assign io_saveMemory_readNotWrite = io_req_readNotWrite;
+  assign io_saveMemory_enable = saveMemAccess;
   assign io_soundDmaReq = {_soundDmaB_io_dmaReq, _soundDmaA_io_dmaReq};
   assign io_audioLeft = _soundDmaA_io_soundOutLeft + _soundDmaB_io_soundOutLeft;
   assign io_audioRight = _soundDmaA_io_soundOutRight + _soundDmaB_io_soundOutRight;
+  assign io_saveSram = saveMemAccess;
 endmodule
 
 module BitmapRenderer(
@@ -8311,6 +8342,12 @@ module GbaTop(
     .io_rom_addr                (io_rom_readAddr),
     .io_rom_data                (io_rom_readData),
     .io_rom_done                (io_rom_readDone),
+    .io_saveMemory_readData     (io_externalMem_readData),
+    .io_saveMemory_writeData    (io_externalMem_writeData),
+    .io_saveMemory_addr         (io_externalMem_addr),
+    .io_saveMemory_readNotWrite (io_externalMem_readNotWrite),
+    .io_saveMemory_enable       (io_externalMem_enable),
+    .io_saveMemory_done         (io_externalMem_done),
     .io_biosLoad_addr           (io_biosWrite_addr),
     .io_biosLoad_data           (io_biosWrite_data),
     .io_biosLoad_write          (io_biosWrite_write),
@@ -8356,7 +8393,8 @@ module GbaTop(
     .io_paletteObjScanReadValid (_memoryMux_io_paletteObjScanReadValid),
     .io_oamScanAddr             (_objRenderer_io_oamScanAddr),
     .io_oamScanReadData         (_memoryMux_io_oamScanReadData),
-    .io_oamScanReadValid        (_memoryMux_io_oamScanReadValid)
+    .io_oamScanReadValid        (_memoryMux_io_oamScanReadValid),
+    .io_saveSram                (io_saveSram)
   );
   BitmapRenderer bitmapRenderer (
     .clock                   (clock),
@@ -8426,12 +8464,7 @@ module GbaTop(
     .W1_clk  (clock),
     .W1_data (19'h0)
   );
-  assign io_externalMem_readData = 32'h0;
-  assign io_externalMem_addr = 26'h0;
-  assign io_externalMem_readNotWrite = 1'h1;
-  assign io_externalMem_enable = 1'h0;
   assign io_saveEeprom = 1'h0;
-  assign io_saveSram = 1'h0;
   assign io_saveFlash = 1'h0;
   assign io_rumble = 1'h0;
   assign io_rtc_timestampOut = 32'h0;

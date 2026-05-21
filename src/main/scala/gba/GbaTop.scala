@@ -183,14 +183,16 @@ final class GbaTop extends Module {
   memoryMux.io.biosLoad.data := io.biosWrite.data
   memoryMux.io.biosLoad.write := io.biosWrite.write
 
-  io.externalMem.readData := 0.U
-  io.externalMem.addr := 0.U
-  io.externalMem.readNotWrite := true.B
-  io.externalMem.enable := false.B
+  io.externalMem.readData := memoryMux.io.saveMemory.readData
+  io.externalMem.addr := memoryMux.io.saveMemory.addr
+  io.externalMem.readNotWrite := memoryMux.io.saveMemory.readNotWrite
+  io.externalMem.enable := memoryMux.io.saveMemory.enable
+  memoryMux.io.saveMemory.writeData := io.externalMem.writeData
+  memoryMux.io.saveMemory.done := io.externalMem.done
 
-  io.saveEeprom := false.B
-  io.saveSram := false.B
-  io.saveFlash := false.B
+  io.saveEeprom := memoryMux.io.saveEeprom
+  io.saveSram := memoryMux.io.saveSram
+  io.saveFlash := memoryMux.io.saveFlash
 
   io.rumble := false.B
 

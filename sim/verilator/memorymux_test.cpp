@@ -34,6 +34,8 @@ void initialize(VMemoryMux &top) {
   top.io_rom_data = kRomData;
   top.io_rom_secondDword = 0x88776655;
   top.io_rom_done = 1;
+  top.io_saveMemory_writeData = 0;
+  top.io_saveMemory_done = 1;
   top.io_biosLoad_addr = 0;
   top.io_biosLoad_data = 0;
   top.io_biosLoad_write = 0;
@@ -70,6 +72,7 @@ void evalRead(VMemoryMux &top, uint32_t addr, uint32_t access) {
   top.io_rom_data = kRomData;
   top.io_rom_secondDword = 0x88776655;
   top.io_rom_done = 1;
+  top.io_saveMemory_done = 1;
   top.eval();
 }
 
@@ -207,6 +210,29 @@ int main(int argc, char **argv) {
   evalRead(top, 0x040000e0, 2);
   expectEq("reserved dma gap completes as unread", top.io_resp_done, 1);
   expectEq("reserved dma gap unread", top.io_resp_unread, 1);
+
+  top.io_saveMemory_writeData = 0x0000005a;
+  evalRead(top, 0x0e001234, 0);
+  expectEq("sram read enable", top.io_saveMemory_enable, 1);
+  expectEq("sram read addr", top.io_saveMemory_addr, 0x1234);
+  expectEq("sram read direction", top.io_saveMemory_readNotWrite, 1);
+  expectEq("sram read byte", top.io_resp_readData, 0x5a);
+  expectEq("sram read done", top.io_resp_done, 1);
+  expectEq("sram read flag", top.io_saveSram, 1);
+  top.io_req_addr = 0x0e001235;
+  top.io_req_writeData = 0x000000a5;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x2;
+  top.io_saveMemory_done = 1;
+  top.eval();
+  expectEq("sram write enable", top.io_saveMemory_enable, 1);
+  expectEq("sram write addr", top.io_saveMemory_addr, 0x1235);
+  expectEq("sram write direction", top.io_saveMemory_readNotWrite, 0);
+  expectEq("sram write data", top.io_saveMemory_readData, 0xa5);
+  expectEq("sram write done", top.io_resp_done, 1);
+  expectEq("sram write flag", top.io_saveSram, 1);
 
   expectEq("soundbias through memory mux", readRam(top, 0x04000088, 1), 0x0200);
   writeRam(top, 0x04000090, 0x11223344, 2);

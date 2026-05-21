@@ -17,6 +17,7 @@ namespace {
 constexpr int kWidth = 240;
 constexpr int kHeight = 160;
 constexpr uint64_t kCyclesPerFrame = 280896;
+constexpr size_t kSaveMemoryBytes = 128 * 1024;
 
 struct Options {
   std::string rom;
@@ -186,6 +187,23 @@ void driveRomPort(VGbaTop &top, const std::vector<uint8_t> &rom) {
   top.io_rom_readDone = 1;
 }
 
+void driveExternalMemory(VGbaTop &top, std::array<uint8_t, kSaveMemoryBytes> &saveMemory) {
+  top.io_externalMem_done = 0;
+  top.io_externalMem_writeData = 0;
+
+  if (!top.io_externalMem_enable) {
+    return;
+  }
+
+  const size_t addr = static_cast<size_t>(top.io_externalMem_addr) % saveMemory.size();
+  if (top.io_externalMem_readNotWrite) {
+    top.io_externalMem_writeData = saveMemory[addr];
+  } else {
+    saveMemory[addr] = static_cast<uint8_t>(top.io_externalMem_readData);
+  }
+  top.io_externalMem_done = 1;
+}
+
 bool writePng(const std::string &path, const std::array<uint32_t, kWidth * kHeight> &fb) {
   FILE *fp = std::fopen(path.c_str(), "wb");
   if (!fp) return false;
@@ -339,6 +357,7 @@ int main(int argc, char **argv) {
   initializeInputs(top);
 
   std::array<uint32_t, kWidth * kHeight> framebuffer{};
+  std::array<uint8_t, kSaveMemoryBytes> saveMemory{};
   bool sawPixel = false;
   uint64_t simTime = 0;
 
@@ -360,6 +379,7 @@ int main(int argc, char **argv) {
 
   for (uint64_t cycle = 0; cycle < cycleLimit && !context.gotFinish(); ++cycle) {
     driveRomPort(top, rom);
+    driveExternalMemory(top, saveMemory);
     tick(top, &simTime);
 
     if (top.io_pixel_out_we) {
