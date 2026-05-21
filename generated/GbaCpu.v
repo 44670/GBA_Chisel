@@ -1785,6 +1785,7 @@ module GbaCpu(
     _requestState_T | _requestState_T_1 | _io_busReq_byteEnable_T;
   wire         _GEN_59 = _GEN_10 | ~_GEN_13;
   wire         load_1 = io_busResp_readData[11] | io_busResp_readData[10];
+  wire [15:0]  regList_1 = {8'h0, io_busResp_readData[7:0]};
   wire         _GEN_60 =
     thumbSoftwareInterrupt | _GEN_9 | thumbLongBranchWithLink | thumbHighRegisterBx
     | thumbHighRegisterData | thumbPcRelativeLoad | thumbRegisterOffsetTransfer
@@ -1839,8 +1840,9 @@ module GbaCpu(
     _io_busReq_byteEnable_T & io_busResp_done & _GEN_37 & _GEN_38 & blockLoadReg;
   wire         _GEN_89 = _GEN_35 | ~(_io_busReq_byteEnable_T & io_busResp_done & _GEN_37);
   wire         _GEN_90 = _GEN_34 | _io_busReq_byteEnable_T | _GEN_40 | _GEN_41;
-  wire [15:0]  _blockWritebackReg_T_4 =
+  wire [15:0]  _blockWritebackReg_T_11 =
     io_busResp_readData[15:0] >> io_busResp_readData[19:16];
+  wire [15:0]  _blockWritebackReg_T_3 = regList_1 >> io_busResp_readData[10:8];
   always @(posedge clock) begin
     if (reset) begin
       negativeReg <= 1'h0;
@@ -2378,8 +2380,13 @@ module GbaCpu(
           end
           else if (thumbReg) begin
             if (~_GEN_60) begin
-              if (thumbStackTransfer) begin
+              if (thumbStackTransfer)
                 blockRegListReg <= regList[15:0];
+              else if (thumbMultipleTransfer)
+                blockRegListReg <= regList_1;
+            end
+            if (~_GEN_60) begin
+              if (thumbStackTransfer)
                 blockRegIndexReg <=
                   regList[0]
                     ? 4'h0
@@ -2442,9 +2449,7 @@ module GbaCpu(
                                                                                                                                     : regList[29]
                                                                                                                                         ? 4'hD
                                                                                                                                         : 4'hE;
-              end
-              else if (thumbMultipleTransfer) begin
-                blockRegListReg <= {8'h0, io_busResp_readData[7:0]};
+              else if (thumbMultipleTransfer)
                 blockRegIndexReg <=
                   io_busResp_readData[0]
                     ? 4'h0
@@ -2461,7 +2466,6 @@ module GbaCpu(
                                         : io_busResp_readData[6]
                                             ? 4'h6
                                             : {~(io_busResp_readData[7]), 3'h7};
-              end
             end
           end
           else if (_GEN_72) begin
@@ -2756,11 +2760,16 @@ module GbaCpu(
         & (_GEN_73
              ? blockWritebackReg
              : thumbReg
-                 ? ~_GEN_60 & _GEN_16 | blockWritebackReg
+                 ? (_GEN_60
+                      ? blockWritebackReg
+                      : thumbStackTransfer
+                        | (thumbMultipleTransfer
+                             ? ~(io_busResp_readData[11] & _blockWritebackReg_T_3[0])
+                             : blockWritebackReg))
                  : _GEN_72
                      ? blockWritebackReg
                      : io_busResp_readData[21]
-                       & ~(io_busResp_readData[20] & _blockWritebackReg_T_4[0]));
+                       & ~(io_busResp_readData[20] & _blockWritebackReg_T_11[0]));
       blockRestoreStatusReg <=
         ~_GEN_6
         & (_GEN_86

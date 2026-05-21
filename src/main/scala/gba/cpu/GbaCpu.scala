@@ -602,7 +602,7 @@ final class GbaCpu extends Module {
               blockRegListReg := regList
               blockRegIndexReg := PriorityEncoder(regList)
               blockLoadReg := fetchedThumbInstruction(11)
-              blockWritebackReg := true.B
+              blockWritebackReg := !(fetchedThumbInstruction(11) && regList(Cat(0.U(1.W), fetchedThumbInstruction(10, 8))))
               blockBaseIndexReg := fetchedThumbInstruction(10, 8)
               blockRestoreStatusReg := false.B
               blockRestoreStatusValueReg := 0.U

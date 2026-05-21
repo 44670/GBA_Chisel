@@ -67,6 +67,11 @@ void completeStore(VGbaCpu &top, const std::string &name, uint32_t address,
                    uint32_t value) {
   top.io_busResp_done = 0;
   top.eval();
+  for (int i = 0; i < 4 && !top.io_busReq_enable; ++i) {
+    tick(top);
+    top.io_busResp_done = 0;
+    top.eval();
+  }
   expectEq(name + " address", top.io_busReq_addr, address);
   expectEq(name + " direction", top.io_busReq_readNotWrite, 0);
   expectEq(name + " value", top.io_busReq_writeData, value);
@@ -84,6 +89,11 @@ void completeLoad(VGbaCpu &top, const std::string &name, uint32_t address,
                   uint32_t value) {
   top.io_busResp_done = 0;
   top.eval();
+  for (int i = 0; i < 4 && !top.io_busReq_enable; ++i) {
+    tick(top);
+    top.io_busResp_done = 0;
+    top.eval();
+  }
   expectEq(name + " address", top.io_busReq_addr, address);
   expectEq(name + " direction", top.io_busReq_readNotWrite, 1);
   top.io_busResp_readData = value;
@@ -133,6 +143,20 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 1;
   tick(top);
   completeStore(top, "thumb store loaded r4", 0x88, 0x77);
+
+  fetch(top, 0x00002180, 24); // MOV r1,#0x80
+  fetch(top, 0x00002090, 26); // MOV r0,#0x90
+  top.io_busResp_readData = 0x0000c906; // LDMIA r1!,{r1,r2}
+  top.io_busResp_done = 1;
+  tick(top);
+  completeLoad(top, "thumb ldm base-in-list r1", 0x80, 0xaa);
+  completeLoad(top, "thumb ldm base-in-list r2", 0x84, 0xbb);
+  expectEq("post thumb base-in-list ldm fetch", top.io_busReq_addr, 28);
+
+  top.io_busResp_readData = 0x00006001; // STR r1,[r0,#0]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, "thumb base-in-list ldm suppresses writeback", 0x90, 0xaa);
 
   top.io_coreReset = 1;
   tick(top);
