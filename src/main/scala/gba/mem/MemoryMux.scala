@@ -92,7 +92,7 @@ final class MemoryMux extends Module {
   val isGamePakRom =
     region === "h8".U || region === "h9".U ||
       region === "hA".U || region === "hB".U ||
-      region === "hC".U || region === "hD".U
+      region === "hC".U
   val isWorkRam = region === "h2".U || region === "h3".U
   val isBios = region === "h0".U && io.req.addr(27, 14) === 0.U
   val isIo = region === "h4".U
@@ -110,10 +110,11 @@ final class MemoryMux extends Module {
   val isPalette = region === "h5".U
   val isVram = region === "h6".U
   val isOam = region === "h7".U
+  val isEeprom = region === "hD".U
   val isSram = region === "hE".U || region === "hF".U
   val isRead = io.req.enable && io.req.readNotWrite
   val isUnmapped =
-    io.req.enable && !isBios && !isGamePakRom && !isIo && !isPalette && !isVram && !isOam && !isWorkRam && !isSram
+    io.req.enable && !isBios && !isGamePakRom && !isIo && !isPalette && !isVram && !isOam && !isWorkRam && !isEeprom && !isSram
   val romRead = isRead && isGamePakRom
   val saveWrite = io.req.enable && isSram && !io.req.readNotWrite
   val (
@@ -277,6 +278,9 @@ final class MemoryMux extends Module {
         isGamePakRom,
         readData,
         Mux(
+          isEeprom,
+          1.U,
+          Mux(
           isSram,
           saveReadData,
           Mux(
@@ -304,6 +308,7 @@ final class MemoryMux extends Module {
               Mux(isVram, vram.io.resp.readData, Mux(isOam, oam.io.resp.readData, workRam.io.resp.readData))
             )
           )
+          )
         )
       )
     )
@@ -315,6 +320,9 @@ final class MemoryMux extends Module {
       isGamePakRom,
       romRead && io.rom.done,
       Mux(
+        isEeprom,
+        io.req.enable,
+        Mux(
         isSram,
         Mux(flashAutoselectRead || flashImmediateWrite || flashEraseDone, true.B, saveMemAccess && io.saveMemory.done && !flashEraseActive),
         Mux(
@@ -345,6 +353,7 @@ final class MemoryMux extends Module {
               Mux(isVram, vram.io.resp.done, Mux(isOam, oam.io.resp.done, Mux(isWorkRam, workRam.io.resp.done, io.req.enable)))
             )
           )
+        )
         )
       )
     )

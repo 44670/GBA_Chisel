@@ -207,9 +207,13 @@ int main(int argc, char **argv) {
   expectEq("half lane 1 zero extended", top.io_resp_readData, 0x00004433);
   expectEq("half lane 1 rom addr", top.io_rom_addr, 0);
 
-  evalRead(top, 0x0D000004, 2);
+  evalRead(top, 0x0C000004, 2);
   expectEq("waitstate 2 rom enable", top.io_rom_enable, 1);
-  expectEq("waitstate 2 rom addr", top.io_rom_addr, 0x01000004);
+  expectEq("waitstate 2 rom addr", top.io_rom_addr, 0x00000004);
+  evalRead(top, 0x0D000000, 0);
+  expectEq("eeprom idle read data", top.io_resp_readData, 1);
+  expectEq("eeprom idle read done", top.io_resp_done, 1);
+  expectEq("eeprom disables rom", top.io_rom_enable, 0);
 
   loadBiosWord(top, 0, 0xaabbccdd);
   loadBiosWord(top, 1, 0x11223344);

@@ -3492,8 +3492,7 @@ module MemoryMux(
   wire        _bios_io_resp_done;
   wire        isGamePakRom =
     io_req_addr[27:24] == 4'h8 | io_req_addr[27:24] == 4'h9 | io_req_addr[27:24] == 4'hA
-    | io_req_addr[27:24] == 4'hB | io_req_addr[27:24] == 4'hC
-    | io_req_addr[27:24] == 4'hD;
+    | io_req_addr[27:24] == 4'hB | io_req_addr[27:24] == 4'hC;
   wire        isWorkRam = io_req_addr[27:24] == 4'h2 | io_req_addr[27:24] == 4'h3;
   wire        isBios = io_req_addr[27:24] == 4'h0 & io_req_addr[27:14] == 14'h0;
   wire        isIo = io_req_addr[27:24] == 4'h4;
@@ -3519,13 +3518,14 @@ module MemoryMux(
   wire        isPalette = io_req_addr[27:24] == 4'h5;
   wire        isVram = io_req_addr[27:24] == 4'h6;
   wire        isOam = io_req_addr[27:24] == 4'h7;
+  wire        isEeprom = io_req_addr[27:24] == 4'hD;
   wire        _firstFlashDetect_T_2 = io_req_addr[27:24] == 4'hE;
   wire        isSram = _firstFlashDetect_T_2 | (&(io_req_addr[27:24]));
   wire        isRead = io_req_enable & io_req_readNotWrite;
   wire        isUnmapped =
     io_req_enable & ~isBios & ~isGamePakRom & io_req_addr[27:24] != 4'h4
     & io_req_addr[27:24] != 4'h5 & io_req_addr[27:24] != 4'h6 & io_req_addr[27:24] != 4'h7
-    & ~isWorkRam & ~isSram;
+    & ~isWorkRam & io_req_addr[27:24] != 4'hD & ~isSram;
   wire        romRead = isRead & isGamePakRom;
   wire        _saveMemAccess_T = io_req_enable & isSram;
   wire        saveWrite = _saveMemAccess_T & ~io_req_readNotWrite;
@@ -3618,56 +3618,60 @@ module MemoryMux(
       ? _bios_io_resp_readData
       : isGamePakRom
           ? casez_tmp_0
-          : isSram
-              ? casez_tmp_1
-              : isIo
-                  ? (isDisplayIo
-                       ? _displayRegs_io_resp_readData
-                       : isSoundIo
-                           ? _soundRegs_io_resp_readData
-                           : isTimerIo
-                               ? _timerBlock_io_resp_readData
-                               : isKeypadIo
-                                   ? _keypadRegs_io_resp_readData
-                                   : isSerialIo
-                                       ? _serialBlock_io_resp_readData
-                                       : _systemRegs_io_resp_readData)
-                  : isPalette
-                      ? _paletteRam_io_resp_readData
-                      : isVram
-                          ? _vram_io_resp_readData
-                          : isOam ? _oam_io_resp_readData : _workRam_io_resp_readData;
+          : isEeprom
+              ? 32'h1
+              : isSram
+                  ? casez_tmp_1
+                  : isIo
+                      ? (isDisplayIo
+                           ? _displayRegs_io_resp_readData
+                           : isSoundIo
+                               ? _soundRegs_io_resp_readData
+                               : isTimerIo
+                                   ? _timerBlock_io_resp_readData
+                                   : isKeypadIo
+                                       ? _keypadRegs_io_resp_readData
+                                       : isSerialIo
+                                           ? _serialBlock_io_resp_readData
+                                           : _systemRegs_io_resp_readData)
+                      : isPalette
+                          ? _paletteRam_io_resp_readData
+                          : isVram
+                              ? _vram_io_resp_readData
+                              : isOam ? _oam_io_resp_readData : _workRam_io_resp_readData;
   wire        io_resp_unread_0 = isUnmapped | isReservedIo;
   wire        io_resp_done_0 =
     isBios
       ? _bios_io_resp_done
       : isGamePakRom
           ? romRead & io_rom_done
-          : isSram
-              ? flashAutoselectRead | flashImmediateWrite | _flashEraseDone_T
-                & _flashEraseDone_T_1 | saveMemAccess & io_saveMemory_done
-                & ~flashEraseActive
-              : isReservedIo
-                  ? io_req_enable
-                  : isIo
-                      ? (isDisplayIo
-                           ? _displayRegs_io_resp_done
-                           : isSoundIo
-                               ? _soundRegs_io_resp_done
-                               : isTimerIo
-                                   ? _timerBlock_io_resp_done
-                                   : isKeypadIo
-                                       ? _keypadRegs_io_resp_done
-                                       : isSerialIo
-                                           ? _serialBlock_io_resp_done
-                                           : _systemRegs_io_resp_done)
-                      : isPalette
-                          ? _paletteRam_io_resp_done
-                          : isVram
-                              ? _vram_io_resp_done
-                              : isOam
-                                  ? _oam_io_resp_done
-                                  : isWorkRam ? _workRam_io_resp_done : io_req_enable;
+          : isEeprom
+              ? io_req_enable
+              : isSram
+                  ? flashAutoselectRead | flashImmediateWrite | _flashEraseDone_T
+                    & _flashEraseDone_T_1 | saveMemAccess & io_saveMemory_done
+                    & ~flashEraseActive
+                  : isReservedIo
+                      ? io_req_enable
+                      : isIo
+                          ? (isDisplayIo
+                               ? _displayRegs_io_resp_done
+                               : isSoundIo
+                                   ? _soundRegs_io_resp_done
+                                   : isTimerIo
+                                       ? _timerBlock_io_resp_done
+                                       : isKeypadIo
+                                           ? _keypadRegs_io_resp_done
+                                           : isSerialIo
+                                               ? _serialBlock_io_resp_done
+                                               : _systemRegs_io_resp_done)
+                          : isPalette
+                              ? _paletteRam_io_resp_done
+                              : isVram
+                                  ? _vram_io_resp_done
+                                  : isOam
+                                      ? _oam_io_resp_done
+                                      : isWorkRam ? _workRam_io_resp_done : io_req_enable;
   wire        _GEN = flashState == 4'h0;
   wire        _GEN_0 = saveAddr5555 & saveWriteAa;
   wire        _GEN_1 = flashState == 4'h1;
