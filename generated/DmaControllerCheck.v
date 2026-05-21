@@ -254,15 +254,18 @@ module DmaController(
   end // always_comb
   wire        _GEN_0 = _nextRemaining_T == 17'h0;
   wire [30:0] _irqPulse_T_2 = 31'h1 << {2'h0, channelReg} - 4'h8;
+  wire [27:0] rawBusAddr = readPhaseReg ? srcAddrReg : dstAddrReg;
+  wire [27:0] alignedBusAddr =
+    accessReg == 2'h2
+      ? {rawBusAddr[27:2], 2'h0}
+      : accessReg == 2'h1 ? {rawBusAddr[27:1], 1'h0} : rawBusAddr;
   reg  [6:0]  casez_tmp_12;
-  wire [1:0]  _io_busReq_byteEnable_byteMask_T =
-    readPhaseReg ? srcAddrReg[1:0] : dstAddrReg[1:0];
   always_comb begin
     casez (accessReg)
       2'b00:
-        casez_tmp_12 = 7'h1 << _io_busReq_byteEnable_byteMask_T;
+        casez_tmp_12 = 7'h1 << alignedBusAddr[1:0];
       2'b01:
-        casez_tmp_12 = {3'h0, _io_busReq_byteEnable_byteMask_T[1] ? 4'hC : 4'h3};
+        casez_tmp_12 = {3'h0, alignedBusAddr[1] ? 4'hC : 4'h3};
       2'b10:
         casez_tmp_12 = 7'hF;
       default:
@@ -678,7 +681,7 @@ module DmaController(
   end // always @(posedge)
   assign io_cpuResp_readData = casez_tmp_14;
   assign io_cpuResp_done = dmaHit & (|(_dmaRegOffset_T_6[11:3]));
-  assign io_busReq_addr = readPhaseReg ? srcAddrReg : dstAddrReg;
+  assign io_busReq_addr = alignedBusAddr;
   assign io_busReq_writeData = readDataReg;
   assign io_busReq_readNotWrite = readPhaseReg;
   assign io_busReq_enable = activeReg & ~requestIssuedReg;

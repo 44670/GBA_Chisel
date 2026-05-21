@@ -159,6 +159,22 @@ int main(int argc, char **argv) {
   expectEq("count/control word read returns masked control", readReg(top, 0x040000b8, 2), 0x44000000);
   expectEq("count/control word read done", top.io_cpuResp_done, 1);
 
+  writeReg(top, 0x040000b0, 0x0a000002);
+  writeReg(top, 0x040000b4, 0x0b000006);
+  writeReg(top, 0x040000b8, 0x84000001);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0x01020304;
+  top.eval();
+  expectEq("word dma read aligns address", top.io_busReq_addr, 0x02000000);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("word dma write aligns address", top.io_busReq_addr, 0x03000004);
+  expectEq("word dma aligned write byte enable", top.io_busReq_byteEnable, 0xf);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+
   writeReg(top, 0x040000b0, 0x02001000);
   writeReg(top, 0x040000b4, 0x03001000);
   writeReg(top, 0x040000b8, 0x94000001);

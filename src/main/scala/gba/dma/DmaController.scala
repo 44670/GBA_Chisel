@@ -94,6 +94,15 @@ final class DmaController extends Module {
     Mux(channel === 3.U, addr, Cat(0.U(1.W), addr(26, 0)))
   }
 
+  def alignedTransferAddr(addr: UInt, access: UInt): UInt = {
+    MuxLookup(access, addr)(
+      Seq(
+        AccessSize.halfword -> Cat(addr(27, 1), 0.U(1.W)),
+        AccessSize.word -> Cat(addr(27, 2), 0.U(2.W))
+      )
+    )
+  }
+
   def fullCountFor(channel: UInt, rawCount: UInt): UInt = {
     Mux(rawCount === 0.U, Mux(channel === 3.U, "h10000".U(17.W), "h4000".U(17.W)), rawCount)
   }
@@ -231,12 +240,14 @@ final class DmaController extends Module {
     }
   }
 
-  io.busReq.addr := Mux(readPhaseReg, srcAddrReg, dstAddrReg)
+  val rawBusAddr = Mux(readPhaseReg, srcAddrReg, dstAddrReg)
+  val alignedBusAddr = alignedTransferAddr(rawBusAddr, accessReg)
+  io.busReq.addr := alignedBusAddr
   io.busReq.writeData := readDataReg
   io.busReq.readNotWrite := readPhaseReg
   io.busReq.enable := activeReg && !requestIssuedReg
   io.busReq.access := accessReg
-  io.busReq.byteEnable := AccessSize.byteEnable(Mux(readPhaseReg, srcAddrReg(1, 0), dstAddrReg(1, 0)), accessReg)
+  io.busReq.byteEnable := AccessSize.byteEnable(alignedBusAddr(1, 0), accessReg)
   io.busReq.reset := false.B
   val readableControlMask = Mux(dmaChannel === 3.U, "hffe0".U(16.W), "hf7e0".U(16.W))
   val cpuReadWord = Cat(controlRegs(dmaChannel) & readableControlMask, 0.U(16.W))
