@@ -69,6 +69,8 @@ THUMB_IMM_VERILOG := ../../generated/ThumbImmediateDecodeCheck.v
 THUMB_IMM_TEST := thumb_immediate_decode_test.cpp
 THUMB_BLOCK_OBJ_DIR := obj_dir_thumb_block
 THUMB_BLOCK_TEST := cpu_thumb_block_test.cpp
+THUMB_STACK_OBJ_DIR := obj_dir_thumb_stack
+THUMB_STACK_TEST := cpu_thumb_stack_test.cpp
 THUMB_BL_OBJ_DIR := obj_dir_thumb_bl
 THUMB_BL_TEST := cpu_thumb_bl_test.cpp
 
@@ -110,7 +112,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-masked-ram test-memorymux test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-workram
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-masked-ram test-memorymux test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-stack test-workram
 
 all: $(BIN)
 
@@ -228,6 +230,12 @@ test-thumb-block: $(CPU_VERILOG) $(THUMB_BLOCK_TEST)
 		--Mdir $(THUMB_BLOCK_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(THUMB_BLOCK_OBJ_DIR) -f V$(CPU_TOP).mk
 	$(THUMB_BLOCK_OBJ_DIR)/V$(CPU_TOP)
+
+test-thumb-stack: $(CPU_VERILOG) $(THUMB_STACK_TEST)
+	verilator --cc $(CPU_VERILOG) --exe $(THUMB_STACK_TEST) --top-module $(CPU_TOP) \
+		--Mdir $(THUMB_STACK_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(THUMB_STACK_OBJ_DIR) -f V$(CPU_TOP).mk
+	$(THUMB_STACK_OBJ_DIR)/V$(CPU_TOP)
 
 test-thumb-bl: $(CPU_VERILOG) $(THUMB_BL_TEST)
 	verilator --cc $(CPU_VERILOG) --exe $(THUMB_BL_TEST) --top-module $(CPU_TOP) \
