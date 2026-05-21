@@ -5882,10 +5882,10 @@ module MemoryMux(
   assign io_soundFifoCount = {_soundDmaB_io_fifoCount, _soundDmaA_io_fifoCount};
   assign io_audioLeft =
     (_soundRegs_io_masterEnable ? {casez_tmp_2[11:0], 4'h0} : 16'h0)
-    + _soundDmaA_io_soundOutLeft + _soundDmaB_io_soundOutLeft;
+    - _soundDmaA_io_soundOutLeft - _soundDmaB_io_soundOutLeft;
   assign io_audioRight =
     (_soundRegs_io_masterEnable ? {casez_tmp_3[11:0], 4'h0} : 16'h0)
-    + _soundDmaA_io_soundOutRight + _soundDmaB_io_soundOutRight;
+    - _soundDmaA_io_soundOutRight - _soundDmaB_io_soundOutRight;
   assign io_saveEeprom = eepromSaveAccess;
   assign io_saveSram = saveMemAccess & ~flashMode;
   assign io_saveFlash = flashProgramWrite | flashEraseActive;

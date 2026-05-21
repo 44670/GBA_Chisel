@@ -550,6 +550,20 @@ int main(int argc, char **argv) {
   expectEq("wave channel left audio through mixer", top.io_audioLeft, 0x0620);
   expectEq("wave channel right audio through mixer", top.io_audioRight, 0x0620);
 
+  initialize(top);
+  writeRam(top, 0x04000084, 0x00000080, 1);
+  writeRam(top, 0x04000080, 0x0b000000, 2);
+  writeRam(top, 0x040000a0, 0x00000001, 2);
+  writeRam(top, 0x04000100, 0x0000ffff, 1);
+  writeRam(top, 0x04000102, 0x00000080, 1);
+  for (int i = 0; i < 4; ++i) {
+    advanceTimer(top, 1);
+    tick(top);
+  }
+  expectEq("dma a left subtracts through mixer", top.io_audioLeft, 0xfffe);
+  expectEq("dma a right subtracts through mixer", top.io_audioRight, 0xfffe);
+
+  initialize(top);
   writeRam(top, 0x04000120, 0x11223344, 2);
   expectEq("serial data through memory mux", readRam(top, 0x04000120, 2), 0x11223344);
   writeRam(top, 0x04000128, 0x00004082, 1);
