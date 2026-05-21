@@ -119,18 +119,55 @@ int main(int argc, char **argv) {
 
   top.io_vramScanReadData = 0x00002001; // tile 1, palette bank 2.
   tick(top);
+  tick(top);
   expectEq("mode0 tile address", top.io_vramScanAddr, 8);
 
   top.io_vramScanReadData = 0x00000005; // first pixel color index 5.
+  tick(top);
   tick(top);
   expectEq("mode0 palette address", top.io_paletteScanAddr, 0x12);
 
   top.io_paletteScanReadData = 0x7c00001f;
   tick(top);
+  tick(top);
   expectEq("mode0 pixel we", top.io_pixel_we, 1);
   expectEq("mode0 pixel x", top.io_pixel_x, 0);
   expectEq("mode0 pixel y", top.io_pixel_y, 0);
   expectEq("mode0 pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  top.io_display_dispcnt = 0;
+  top.eval();
+  tick(top);
+
+  top.io_display_dispcnt = (1u << 8) | 1u;
+  top.io_display_bg0cnt = (1u << 7) | (24u << 8); // mode1 BG0, 8bpp, screen block 24.
+  top.io_display_bg0hofs = 0;
+  top.io_display_bg0vofs = 0;
+  top.io_display_vcount = 0;
+  top.io_display_dot = 0;
+  top.io_vramScanReadData = 0;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadData = 0;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  tick(top);
+  expectEq("mode1 bg0 map address", top.io_vramScanAddr, 0x1800);
+
+  top.io_vramScanReadData = 0x00000002; // tile 2.
+  tick(top);
+  tick(top);
+  expectEq("mode1 bg0 8bpp tile address", top.io_vramScanAddr, 0x20);
+
+  top.io_vramScanReadData = 0x00000007; // first pixel palette index 7.
+  tick(top);
+  tick(top);
+  expectEq("mode1 bg0 8bpp palette address", top.io_paletteScanAddr, 3);
+
+  top.io_paletteScanReadData = 0x03e07c00;
+  tick(top);
+  tick(top);
+  expectEq("mode1 bg0 8bpp pixel we", top.io_pixel_we, 1);
+  expectEq("mode1 bg0 8bpp pixel data", top.io_pixel_data, expandRgb15(0x03e0));
 
   if (failures != 0) {
     std::cerr << failures << " bitmap renderer checks failed\n";

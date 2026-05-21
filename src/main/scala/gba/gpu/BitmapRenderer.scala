@@ -97,7 +97,8 @@ final class BitmapRenderer extends Module {
   val palettedColor = Mux(paletteHalfSelectReg, paletteWordReg(30, 16), paletteWordReg(14, 0))
   val color15 = Mux(modeReg2 === 4.U, palettedColor, directColorReg(14, 0))
 
-  val tileIdle :: tileMapWait :: tileTileWait :: tilePaletteWait :: Nil = Enum(4)
+  val tileIdle :: tileMapReq :: tileMapWait :: tileTileReq :: tileTileWait :: tilePaletteReq :: tilePaletteWait :: Nil =
+    Enum(7)
   val tileState = RegInit(tileIdle)
   val tileX = RegInit(0.U(8.W))
   val tileY = RegInit(0.U(8.W))
@@ -105,7 +106,7 @@ final class BitmapRenderer extends Module {
   val tilePixelY = RegInit(0.U(8.W))
   val tileVramAddr = RegInit(0.U(15.W))
   val tilePaletteAddr = RegInit(0.U(8.W))
-  val tileColorIndex = RegInit(0.U(4.W))
+  val tileColorIndex = RegInit(0.U(8.W))
   val tilePaletteBank = RegInit(0.U(4.W))
   val tilePaletteHalf = RegInit(false.B)
   val tileByteLane = RegInit(0.U(2.W))
@@ -113,10 +114,11 @@ final class BitmapRenderer extends Module {
   val tilePixelValid = RegInit(false.B)
   val tilePixelColor = RegInit(0.U(15.W))
 
-  val tileMode0Active = mode === 0.U && io.display.dispcnt(8) && !forcedBlank
+  val regularBgMode = mode === 0.U || mode === 1.U
+  val tileMode0Active = regularBgMode && io.display.dispcnt(8) && !forcedBlank
   val bg0FourBpp = !io.display.bg0cnt(7)
   val bg0RegularSize0 = io.display.bg0cnt(15, 14) === 0.U
-  val tileCanRun = tileMode0Active && bg0FourBpp && bg0RegularSize0
+  val tileCanRun = tileMode0Active && bg0RegularSize0
   val screenX = tileX + io.display.bg0hofs
   val screenY = tileY + io.display.bg0vofs
   val screenTileIndex = screenY(7, 3) * 32.U(10.W) + screenX(7, 3)
@@ -129,7 +131,11 @@ final class BitmapRenderer extends Module {
   val vFlip = mapEntry(11)
   val tileLocalX = Mux(hFlip, 7.U - screenX(2, 0), screenX(2, 0))
   val tileLocalY = Mux(vFlip, 7.U - screenY(2, 0), screenY(2, 0))
-  val tileByteOffset = Cat(tileNumber, 0.U(5.W)) + Cat(0.U(2.W), tileLocalY, 0.U(2.W)) + Cat(0.U(4.W), tileLocalX(2, 1))
+  val tileByteOffset4bpp =
+    Cat(tileNumber, 0.U(5.W)) + Cat(0.U(2.W), tileLocalY, 0.U(2.W)) + Cat(0.U(4.W), tileLocalX(2, 1))
+  val tileByteOffset8bpp =
+    Cat(tileNumber, 0.U(6.W)) + Cat(0.U(1.W), tileLocalY, 0.U(3.W)) + Cat(0.U(4.W), tileLocalX)
+  val tileByteOffset = Mux(bg0FourBpp, tileByteOffset4bpp, tileByteOffset8bpp)
   val tileWordAddr = charBlockWordBase + tileByteOffset(14, 2)
   val tileByte = MuxLookup(tileByteLane, io.vramScanReadData(7, 0))(
     Seq(
@@ -154,6 +160,9 @@ final class BitmapRenderer extends Module {
         tilePixelX := tileX
         tilePixelY := tileY
         tileVramAddr := mapWordAddr
+        tileState := tileMapReq
+      }
+      is(tileMapReq) {
         tileState := tileMapWait
       }
       is(tileMapWait) {
@@ -162,22 +171,30 @@ final class BitmapRenderer extends Module {
           tileByteLane := tileByteOffset(1, 0)
           tileNibbleHigh := tileLocalX(0)
           tileVramAddr := tileWordAddr
-          tileState := tileTileWait
+          tileState := tileTileReq
         }
+      }
+      is(tileTileReq) {
+        tileState := tileTileWait
       }
       is(tileTileWait) {
         when(io.vramScanReadValid) {
-          val nextPaletteIndex = Mux(tileNibble === 0.U, 0.U(8.W), Cat(tilePaletteBank, tileNibble))
-          tileColorIndex := tileNibble
+          val nextColorIndex = Mux(bg0FourBpp, Cat(0.U(4.W), tileNibble), tileByte)
+          val nextPaletteIndex =
+            Mux(nextColorIndex === 0.U, 0.U(8.W), Mux(bg0FourBpp, Cat(tilePaletteBank, tileNibble), nextColorIndex))
+          tileColorIndex := nextColorIndex
           tilePaletteHalf := nextPaletteIndex(0)
           tilePaletteAddr := nextPaletteIndex(7, 1)
-          tileState := tilePaletteWait
+          tileState := tilePaletteReq
         }
+      }
+      is(tilePaletteReq) {
+        tileState := tilePaletteWait
       }
       is(tilePaletteWait) {
         when(io.paletteScanReadValid) {
           tilePixelColor := tilePaletteColor
-      tilePixelValid := true.B
+          tilePixelValid := true.B
           when(tileX === 239.U) {
             tileX := 0.U
             tileY := Mux(tileY === 159.U, 0.U, tileY + 1.U)
