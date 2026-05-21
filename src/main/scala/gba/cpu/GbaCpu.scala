@@ -329,7 +329,9 @@ final class GbaCpu extends Module {
   val multiplyProduct = (regs.io.readDataB * regs.io.readDataC)(31, 0)
   val multiplySum = multiplyProduct + regs.io.readDataA
   val multiplyResult = Mux(executeInstruction(21), multiplySum, multiplyProduct)(31, 0)
-  val longMultiplyProduct = regs.io.readDataB * regs.io.readDataC
+  val unsignedLongMultiplyProduct = regs.io.readDataB * regs.io.readDataC
+  val signedLongMultiplyProduct = (regs.io.readDataB.asSInt * regs.io.readDataC.asSInt).asUInt
+  val longMultiplyProduct = Mux(executeInstruction(22), signedLongMultiplyProduct, unsignedLongMultiplyProduct)
   val msrImmediate = ArmImmediate.expand(executeInstruction(11, 0)).value
   val msrSource = Mux(armMsrImmediate, msrImmediate, rmValue)
   val msrPrivileged = modeReg =/= CpuMode.user

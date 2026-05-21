@@ -1122,12 +1122,17 @@ module GbaCpu(
                               ? dataProcessingResult_aluOp1 ^ dataProcessingResult_aluOp2
                               : ({32{|casez_tmp_2}} | dataProcessingResult_aluOp1)
                                 & dataProcessingResult_aluOp2;
-  wire [63:0]  longMultiplyProduct =
+  wire [63:0]  unsignedLongMultiplyProduct =
     {32'h0, _regs_io_readDataB} * {32'h0, _regs_io_readDataC};
   wire [31:0]  multiplyResult =
     executeInstruction[21]
-      ? longMultiplyProduct[31:0] + _regs_io_readDataA
-      : longMultiplyProduct[31:0];
+      ? unsignedLongMultiplyProduct[31:0] + _regs_io_readDataA
+      : unsignedLongMultiplyProduct[31:0];
+  wire [63:0]  longMultiplyProduct =
+    executeInstruction[22]
+      ? {{32{_regs_io_readDataB[31]}}, _regs_io_readDataB}
+        * {{32{_regs_io_readDataC[31]}}, _regs_io_readDataC}
+      : unsignedLongMultiplyProduct;
   wire [31:0]  _GEN_5 = {24'h0, executeInstruction[7:0]};
   wire [94:0]  _msrImmediate_rotated_T_3 =
     {87'h0, executeInstruction[7:0]} << 6'h20 - {1'h0, executeInstruction[11:8], 1'h0};

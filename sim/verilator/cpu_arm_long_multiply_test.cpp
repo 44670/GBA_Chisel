@@ -105,6 +105,16 @@ int main(int argc, char **argv) {
   expectEq("post low store fetch", top.io_busReq_addr, 20);
   store(top, 0xe5843004, 0x84, 0);  // STR r3,[r4,#4]
 
+  fetch(top, 0xe3e00001, 28); // MVN r0,#1 -> -2
+  fetch(top, 0xe3a01007, 32); // MOV r1,#7
+  fetch(top, 0xe0c65190, 36); // SMULL r5,r6,r0,r1
+  tick(top);                  // High-word writeback cycle.
+  expectEq("post smull fetch", top.io_busReq_addr, 36);
+
+  store(top, 0xe5845008, 0x88, 0xfffffff2); // STR r5,[r4,#8]
+  expectEq("post signed low store fetch", top.io_busReq_addr, 40);
+  store(top, 0xe584600c, 0x8c, 0xffffffff); // STR r6,[r4,#12]
+
   if (failures != 0) {
     std::cerr << failures << " ARM long multiply checks failed\n";
     return 1;
