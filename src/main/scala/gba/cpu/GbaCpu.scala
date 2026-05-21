@@ -46,6 +46,9 @@ final class GbaCpuIo extends Bundle {
   val busIdle = Output(Bool())
   val pcInBios = Output(Bool())
   val lastRead = Output(UInt(32.W))
+  val debugPc = Output(UInt(32.W))
+  val debugR7 = Output(UInt(32.W))
+  val debugR12 = Output(UInt(32.W))
   val jump = Output(Bool())
 
   val newCycles = Output(UInt(8.W))
@@ -879,6 +882,9 @@ final class GbaCpu extends Module {
   io.busIdle := state === sIdle
   io.pcInBios := pc(27, 14) === 0.U
   io.lastRead := lastReadReg
+  io.debugPc := pc
+  io.debugR7 := regs.io.debugR7
+  io.debugR12 := regs.io.debugR12
   io.jump := false.B
 
   io.newCycles := 0.U

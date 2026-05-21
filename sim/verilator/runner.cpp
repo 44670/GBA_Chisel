@@ -29,6 +29,7 @@ struct Options {
   uint64_t traceStart = 0;
   uint64_t traceLimit = 0;
   uint64_t watchWriteAddr = UINT64_MAX;
+  uint64_t watchWriteSize = 4;
 };
 
 void usage(const char *argv0) {
@@ -37,7 +38,7 @@ void usage(const char *argv0) {
             << " --screenshot out/goodboy.png --state out/goodboy.json"
             << " [--bios gba_bios.bin] [--trace out/goodboy_trace.csv]"
             << " [--trace-start N] [--trace-limit N] [--cycles N]"
-            << " [--watch-write-addr N]\n";
+            << " [--watch-write-addr N] [--watch-write-size N]\n";
 }
 
 bool parseUint64(const std::string &text, uint64_t *out) {
@@ -88,6 +89,9 @@ bool parseArgs(int argc, char **argv, Options *opts) {
     } else if (arg == "--watch-write-addr") {
       std::string value;
       if (!needValue(&value) || !parseUint64(value, &opts->watchWriteAddr)) return false;
+    } else if (arg == "--watch-write-size") {
+      std::string value;
+      if (!needValue(&value) || !parseUint64(value, &opts->watchWriteSize)) return false;
     } else {
       std::cerr << "unknown argument: " << arg << "\n";
       return false;
@@ -332,9 +336,12 @@ int main(int argc, char **argv) {
       ++traceRows;
     }
     if (opts.watchWriteAddr != UINT64_MAX && top.io_debug_bus_write &&
-        top.io_debug_bus_addr == opts.watchWriteAddr) {
+        top.io_debug_bus_addr >= opts.watchWriteAddr &&
+        top.io_debug_bus_addr < opts.watchWriteAddr + opts.watchWriteSize) {
       std::cerr << "watch_write cycle=" << cycle << " addr=0x" << std::hex
                 << top.io_debug_bus_addr << " data=0x" << top.io_debug_bus_writeData
+                << " cpu_pc=0x" << top.io_debug_cpu_pc << " r7=0x" << top.io_debug_cpu_r7
+                << " r12=0x" << top.io_debug_cpu_r12
                 << " pc=0x" << top.io_trace_pc << " instr=0x" << top.io_trace_instr
                 << " mixed=0x" << top.io_trace_mixed << std::dec << "\n";
     }
@@ -369,6 +376,9 @@ int main(int argc, char **argv) {
         << "  \"debug_system\": " << top.io_debug_system << ",\n"
         << "  \"debug_dma\": " << top.io_debug_dma << ",\n"
         << "  \"debug_mem\": " << top.io_debug_mem << ",\n"
+        << "  \"debug_cpu_pc\": " << top.io_debug_cpu_pc << ",\n"
+        << "  \"debug_cpu_r7\": " << top.io_debug_cpu_r7 << ",\n"
+        << "  \"debug_cpu_r12\": " << top.io_debug_cpu_r12 << ",\n"
         << "  \"trace_pc\": " << top.io_trace_pc << ",\n"
         << "  \"trace_instr\": " << top.io_trace_instr << "\n"
         << "}\n";

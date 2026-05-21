@@ -94,6 +94,9 @@ final class GbaTopIo extends Bundle {
   val debug_bus_addr = Output(UInt(28.W))
   val debug_bus_write = Output(Bool())
   val debug_bus_writeData = Output(UInt(32.W))
+  val debug_cpu_pc = Output(UInt(32.W))
+  val debug_cpu_r7 = Output(UInt(32.W))
+  val debug_cpu_r12 = Output(UInt(32.W))
   val trace = new CpuTracePort
 }
 
@@ -186,5 +189,8 @@ final class GbaTop extends Module {
   io.debug_bus_addr := memoryMux.io.req.addr
   io.debug_bus_write := memoryMux.io.req.enable && !memoryMux.io.req.readNotWrite
   io.debug_bus_writeData := memoryMux.io.req.writeData
+  io.debug_cpu_pc := cpu.io.debugPc
+  io.debug_cpu_r7 := cpu.io.debugR7
+  io.debug_cpu_r12 := cpu.io.debugR12
   io.trace <> cpu.io.trace
 }

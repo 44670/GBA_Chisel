@@ -14,6 +14,8 @@ final class CpuRegisterFileIo extends Bundle {
   val readDataA = Output(UInt(32.W))
   val readDataB = Output(UInt(32.W))
   val readDataC = Output(UInt(32.W))
+  val debugR7 = Output(UInt(32.W))
+  val debugR12 = Output(UInt(32.W))
 
   val writeEnable = Input(Bool())
   val writeMode = Input(UInt(4.W))
@@ -138,6 +140,8 @@ final class CpuRegisterFile extends Module {
   io.readDataA := read(io.readIndexA)
   io.readDataB := read(io.readIndexB)
   io.readDataC := read(io.readIndexC)
+  io.debugR7 := sharedR0ToR7(7)
+  io.debugR12 := Mux(io.mode === CpuMode.fiq, fiqR8ToR14(4), userR8ToR14(4))
 
   when(io.writeEnable) {
     val userBank = io.writeUserBank || isUserOrSystem(io.writeMode)
