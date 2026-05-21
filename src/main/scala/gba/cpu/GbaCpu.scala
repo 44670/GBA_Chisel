@@ -81,7 +81,7 @@ final class GbaCpu extends Module {
   status.irqDisable := irqDisableReg
   status.fiqDisable := fiqDisableReg
 
-  val sIdle :: sFetch :: sMem :: sWriteback :: sBlock :: Nil = Enum(5)
+  val sIdle :: sFetch :: sMem :: sWriteback :: sBlock :: sLongMultiplyWriteback :: Nil = Enum(6)
   val state = RegInit(sIdle)
   val pc = RegInit(0.U(32.W))
   val memAddrReg = RegInit(0.U(28.W))
@@ -101,6 +101,8 @@ final class GbaCpu extends Module {
   val blockLoadReg = RegInit(false.B)
   val blockWritebackReg = RegInit(false.B)
   val blockBaseIndexReg = RegInit(0.U(4.W))
+  val longMultiplyHighIndexReg = RegInit(0.U(4.W))
+  val longMultiplyHighDataReg = RegInit(0.U(32.W))
   val thumbBlBaseReg = RegInit(0.U(32.W))
   val lastReadReg = RegInit(0.U(32.W))
   val traceValidReg = RegInit(false.B)
@@ -176,6 +178,8 @@ final class GbaCpu extends Module {
       executeInstruction(21, 20) === "b10".U &&
       executeInstruction(15, 12) === "b1111".U
   val armMsr = armMsrRegister || armMsrImmediate
+  val armLongMultiply =
+    !thumbReg && executeInstruction(27, 23) === "b00001".U && executeInstruction(7, 4) === "b1001".U
   val armMultiply =
     !thumbReg && executeInstruction(27, 22) === 0.U && executeInstruction(7, 4) === "b1001".U
   val armHalfwordTransfer =
@@ -247,7 +251,7 @@ final class GbaCpu extends Module {
     thumbRegisterOffsetTransfer || thumbRegisterOffsetSpecial,
     Cat(0.U(1.W), fetchedThumbInstruction(8, 6)),
     Mux(
-      armMultiply,
+      armMultiply || armLongMultiply,
       executeInstruction(11, 8),
       Mux(
         (armMrs || armMsr) && executeInstruction(22),
@@ -312,6 +316,7 @@ final class GbaCpu extends Module {
   val multiplyProduct = (regs.io.readDataB * regs.io.readDataC)(31, 0)
   val multiplySum = multiplyProduct + regs.io.readDataA
   val multiplyResult = Mux(executeInstruction(21), multiplySum, multiplyProduct)(31, 0)
+  val longMultiplyProduct = regs.io.readDataB * regs.io.readDataC
   val msrImmediate = ArmImmediate.expand(executeInstruction(11, 0)).value
   val msrSource = Mux(armMsrImmediate, msrImmediate, rmValue)
   val msrPrivileged = modeReg =/= CpuMode.user
@@ -358,6 +363,8 @@ final class GbaCpu extends Module {
     blockLoadReg := false.B
     blockWritebackReg := false.B
     blockBaseIndexReg := 0.U
+    longMultiplyHighIndexReg := 0.U
+    longMultiplyHighDataReg := 0.U
     thumbBlBaseReg := 0.U
     lastReadReg := 0.U
     negativeReg := false.B
@@ -623,6 +630,19 @@ final class GbaCpu extends Module {
                   irqDisableReg := msrCpsrNext(7)
                 }
               }
+            }.elsewhen(armLongMultiply) {
+              when(!executeInstruction(21)) {
+                regs.io.writeEnable := true.B
+                regs.io.writeIndex := executeInstruction(15, 12)
+                regs.io.writeData := longMultiplyProduct(31, 0)
+                longMultiplyHighIndexReg := executeInstruction(19, 16)
+                longMultiplyHighDataReg := longMultiplyProduct(63, 32)
+                state := sLongMultiplyWriteback
+                when(executeInstruction(20)) {
+                  zeroReg := longMultiplyProduct === 0.U
+                  negativeReg := longMultiplyProduct(63)
+                }
+              }
             }.elsewhen(armMultiply) {
               regs.io.writeEnable := true.B
               regs.io.writeIndex := executeInstruction(19, 16)
@@ -806,6 +826,12 @@ final class GbaCpu extends Module {
             blockAddrReg := blockAddrReg + 4.U
           }
         }
+      }
+      is(sLongMultiplyWriteback) {
+        regs.io.writeEnable := true.B
+        regs.io.writeIndex := longMultiplyHighIndexReg
+        regs.io.writeData := longMultiplyHighDataReg
+        state := sFetch
       }
     }
   }

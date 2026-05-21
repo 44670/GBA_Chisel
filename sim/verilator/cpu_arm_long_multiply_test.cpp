@@ -1,0 +1,115 @@
+#include "VGbaCpu.h"
+#include "verilated.h"
+
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void tick(VGbaCpu &top) {
+  top.clock = 0;
+  top.eval();
+  top.clock = 1;
+  top.eval();
+  top.clock = 0;
+  top.eval();
+}
+
+void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
+  if (actual != expected) {
+    std::cerr << name << ": expected 0x" << std::hex << expected
+              << ", got 0x" << actual << std::dec << "\n";
+    ++failures;
+  }
+}
+
+void initializeInputs(VGbaCpu &top) {
+  top.clock = 0;
+  top.reset = 0;
+  top.io_gbaOn = 1;
+  top.io_coreReset = 0;
+  top.io_busResp_readData = 0;
+  top.io_busResp_done = 0;
+  top.io_busResp_unread = 0;
+  top.io_waitCntValue = 0;
+  top.io_waitCntUpdate = 0;
+  top.io_settle = 0;
+  top.io_dmaOn = 0;
+  top.io_doStep = 0;
+  top.io_dmaCycles_newCycles = 0;
+  top.io_dmaCycles_firstCycles = 0;
+  top.io_dmaCycles_dwordCycles = 0;
+  top.io_dmaCycles_toRom = 0;
+  top.io_dmaCycles_initCycles = 0;
+  top.io_dmaCycles_addrUp = 0;
+  top.io_irqFlags = 0;
+  top.io_irqPending = 0;
+  top.io_newHalt = 0;
+  top.io_debugIn_dispstat = 0;
+  top.io_debugIn_fifoCount = 0;
+  top.io_debugIn_timer0 = 0;
+  top.io_debugIn_timer1 = 0;
+  top.io_debugIn_timer2 = 0;
+  top.io_debugIn_timer3 = 0;
+}
+
+void fetch(VGbaCpu &top, uint32_t instruction, uint32_t nextAddress) {
+  top.io_busResp_readData = instruction;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("next fetch address", top.io_busReq_addr, nextAddress);
+}
+
+void store(VGbaCpu &top, uint32_t instruction, uint32_t address, uint32_t value) {
+  top.io_busResp_readData = instruction;
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("store address", top.io_busReq_addr, address);
+  expectEq("store value", top.io_busReq_writeData, value);
+  top.io_busResp_done = 1;
+  tick(top);
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  VerilatedContext context;
+  context.commandArgs(argc, argv);
+  VGbaCpu top{&context};
+  initializeInputs(top);
+
+  top.reset = 1;
+  tick(top);
+  top.reset = 0;
+  top.eval();
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  expectEq("initial fetch address", top.io_busReq_addr, 0);
+
+  fetch(top, 0xe3a00003, 4);  // MOV r0,#3
+  fetch(top, 0xe3a01007, 8);  // MOV r1,#7
+  fetch(top, 0xe3a04080, 12); // MOV r4,#0x80
+  fetch(top, 0xe0832190, 16); // UMULL r2,r3,r0,r1
+  tick(top);                  // High-word writeback cycle.
+  expectEq("post umull fetch", top.io_busReq_addr, 16);
+
+  store(top, 0xe5842000, 0x80, 21); // STR r2,[r4]
+  expectEq("post low store fetch", top.io_busReq_addr, 20);
+  store(top, 0xe5843004, 0x84, 0);  // STR r3,[r4,#4]
+
+  if (failures != 0) {
+    std::cerr << failures << " ARM long multiply checks failed\n";
+    return 1;
+  }
+
+  std::cout << "ARM long multiply checks passed\n";
+  return 0;
+}
