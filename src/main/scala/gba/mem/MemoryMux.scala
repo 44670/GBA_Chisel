@@ -10,6 +10,7 @@ import chisel3.util.switch
 import gba.apu.SoundDma
 import gba.apu.SoundNoiseChannel
 import gba.apu.SoundSquareChannel
+import gba.apu.SoundWaveChannel
 import gba.cart.GpioPeripheralBus
 import gba.common._
 import gba.reg.DisplayRegs
@@ -229,6 +230,7 @@ final class MemoryMux extends Module {
   val soundDmaB = Module(new SoundDma)
   val soundCh1 = Module(new SoundSquareChannel(hasSweep = true))
   val soundCh2 = Module(new SoundSquareChannel(hasSweep = false))
+  val soundCh3 = Module(new SoundWaveChannel)
   val soundCh4 = Module(new SoundNoiseChannel)
   soundDmaA.io.fifoWriteData := soundRegs.io.fifoAWriteData
   soundDmaA.io.fifoWriteEnable := soundRegs.io.fifoAWriteEnable
@@ -298,6 +300,33 @@ final class MemoryMux extends Module {
   soundCh2.io.frequencyLowWritten := soundRegs.io.ch2FrequencyLowWritten
   soundCh2.io.frequencyHighWritten := soundRegs.io.ch2FrequencyHighWritten
   soundCh2.io.initialWritten := soundRegs.io.ch2InitialWritten
+  soundCh3.io.gbOn := soundRegs.io.masterEnable
+  soundCh3.io.coreReset := false.B
+  soundCh3.io.chOnSaveState := false.B
+  soundCh3.io.loadingSaveState := false.B
+  soundCh3.io.newCyclesValid := io.timerNewCyclesValid
+  soundCh3.io.waveRamDimension := soundRegs.io.ch3WaveRamDimension
+  soundCh3.io.waveRamBank := soundRegs.io.ch3WaveRamBank
+  soundCh3.io.channelEnable := soundRegs.io.ch3Enable
+  soundCh3.io.soundLength := soundRegs.io.ch3SoundLength
+  soundCh3.io.soundVolume := soundRegs.io.ch3SoundVolume
+  soundCh3.io.forceVolume := soundRegs.io.ch3ForceVolume
+  soundCh3.io.sampleRate := soundRegs.io.ch3SampleRate
+  soundCh3.io.lengthEnable := soundRegs.io.ch3LengthEnable
+  soundCh3.io.initial := soundRegs.io.ch3Initial
+  soundCh3.io.waveRamBankWritten := soundRegs.io.ch3WaveRamBankWritten
+  soundCh3.io.channelEnableWritten := soundRegs.io.ch3EnableWritten
+  soundCh3.io.soundLengthWritten := soundRegs.io.ch3SoundLengthWritten
+  soundCh3.io.soundVolumeWritten := soundRegs.io.ch3SoundVolumeWritten
+  soundCh3.io.sampleRateWritten := soundRegs.io.ch3SampleRateWritten
+  soundCh3.io.waveRam0 := soundRegs.io.waveRam0
+  soundCh3.io.waveRam1 := soundRegs.io.waveRam1
+  soundCh3.io.waveRam2 := soundRegs.io.waveRam2
+  soundCh3.io.waveRam3 := soundRegs.io.waveRam3
+  soundCh3.io.waveRam0Written := soundRegs.io.waveRam0Written
+  soundCh3.io.waveRam1Written := soundRegs.io.waveRam1Written
+  soundCh3.io.waveRam2Written := soundRegs.io.waveRam2Written
+  soundCh3.io.waveRam3Written := soundRegs.io.waveRam3Written
   soundCh4.io.gbOn := soundRegs.io.masterEnable
   soundCh4.io.coreReset := false.B
   soundCh4.io.chOnSaveState := false.B
@@ -697,10 +726,12 @@ final class MemoryMux extends Module {
   val ch1Right = Mux(soundCh1.io.soundOn && soundRegs.io.psgCh1EnableRight, soundCh1.io.soundOut, 0.S(16.W))
   val ch2Left = Mux(soundCh2.io.soundOn && soundRegs.io.psgCh2EnableLeft, soundCh2.io.soundOut, 0.S(16.W))
   val ch2Right = Mux(soundCh2.io.soundOn && soundRegs.io.psgCh2EnableRight, soundCh2.io.soundOut, 0.S(16.W))
+  val ch3Left = Mux(soundCh3.io.soundOn && soundRegs.io.psgCh3EnableLeft, soundCh3.io.soundOut, 0.S(16.W))
+  val ch3Right = Mux(soundCh3.io.soundOn && soundRegs.io.psgCh3EnableRight, soundCh3.io.soundOut, 0.S(16.W))
   val ch4Left = Mux(soundCh4.io.soundOn && soundRegs.io.psgCh4EnableLeft, soundCh4.io.soundOut, 0.S(16.W))
   val ch4Right = Mux(soundCh4.io.soundOn && soundRegs.io.psgCh4EnableRight, soundCh4.io.soundOut, 0.S(16.W))
-  val psgLeftRouted = ch1Left +& ch2Left +& ch4Left
-  val psgRightRouted = ch1Right +& ch2Right +& ch4Right
+  val psgLeftRouted = ch1Left +& ch2Left +& ch3Left +& ch4Left
+  val psgRightRouted = ch1Right +& ch2Right +& ch3Right +& ch4Right
   val psgVolumeLeft = Cat(0.U(1.W), soundRegs.io.psgVolumeLeft).asSInt
   val psgVolumeRight = Cat(0.U(1.W), soundRegs.io.psgVolumeRight).asSInt
   val psgLeftVolume = psgLeftRouted * psgVolumeLeft

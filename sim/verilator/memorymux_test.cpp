@@ -536,6 +536,15 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("noise channel left audio through mixer", top.io_audioLeft, 0xfac0);
   expectEq("noise channel right audio through mixer", top.io_audioRight, 0xfac0);
+  writeRam(top, 0x04000080, 0x00024477, 2);
+  writeRam(top, 0x04000090, 0x000000ff, 2);
+  writeRam(top, 0x04000070, 0x200000c0, 2);
+  writeRam(top, 0x04000074, 0x0000c7ff, 1);
+  for (int i = 0; i < 6; ++i) {
+    tick(top);
+  }
+  expectEq("wave channel left audio through mixer", top.io_audioLeft, 0x0620);
+  expectEq("wave channel right audio through mixer", top.io_audioRight, 0x0620);
 
   writeRam(top, 0x04000120, 0x11223344, 2);
   expectEq("serial data through memory mux", readRam(top, 0x04000120, 2), 0x11223344);
