@@ -128,6 +128,11 @@ int main(int argc, char **argv) {
   top.io_req_enable = 0;
   top.eval();
   expectEq("soundcnt read mask", read(top, 0x04000080, 2), 0x770fffff);
+  expectEq("psg right master volume", top.io_psgVolumeRight, 7);
+  expectEq("psg left master volume", top.io_psgVolumeLeft, 7);
+  expectEq("psg ch1 right enable", top.io_psgCh1EnableRight, 1);
+  expectEq("psg ch1 left enable", top.io_psgCh1EnableLeft, 1);
+  expectEq("psg mix volume", top.io_psgMixVolume, 3);
   expectEq("dma a volume high", top.io_dmaAVolumeHigh, 1);
   expectEq("dma b volume high", top.io_dmaBVolumeHigh, 1);
   expectEq("dma a right enable", top.io_dmaAEnableRight, 1);

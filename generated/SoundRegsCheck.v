@@ -30,6 +30,11 @@ module SoundRegs(
   output        io_ch1FrequencyLowWritten,
   output        io_ch1FrequencyHighWritten,
   output        io_ch1InitialWritten,
+  output [2:0]  io_psgVolumeRight,
+  output [2:0]  io_psgVolumeLeft,
+  output        io_psgCh1EnableRight,
+  output        io_psgCh1EnableLeft,
+  output [1:0]  io_psgMixVolume,
   output        io_dmaAEnableRight,
   output        io_dmaAEnableLeft,
   output        io_dmaATimerSelect,
@@ -169,16 +174,15 @@ module SoundRegs(
         casez_tmp_1 = regs_0;
     endcase
   end // always_comb
-  wire [7:0]  _mergedWrite_T_2 =
-    io_req_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_1[31:24];
-  wire [7:0]  _mergedWrite_T_5 =
-    io_req_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_1[23:16];
   wire [7:0]  _mergedWrite_T_8 =
     io_req_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_1[15:8];
   wire [7:0]  _mergedWrite_T_11 =
     io_req_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0];
   wire [31:0] mergedWrite =
-    {_mergedWrite_T_2, _mergedWrite_T_5, _mergedWrite_T_8, _mergedWrite_T_11};
+    {io_req_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_1[31:24],
+     io_req_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_1[23:16],
+     _mergedWrite_T_8,
+     _mergedWrite_T_11};
   wire        _readMask_T_18 = _slot_T_2 == 5'h9;
   wire        _readMask_T_22 = _slot_T_2 == 5'hB;
   wire        _io_fifoAWriteEnable_T = _slot_T_2 == 5'h10;
@@ -279,8 +283,7 @@ module SoundRegs(
     write & _io_ch1InitialWritten_T
       ? {_mergedWrite_T_8, _mergedWrite_T_11}
       : regs_1[15:0];
-  wire [13:0] liveSoundCnt =
-    write & _liveSoundCnt_T ? {_mergedWrite_T_2, _mergedWrite_T_5[7:2]} : regs_8[31:18];
+  wire [31:0] liveSoundCnt = write & _liveSoundCnt_T ? mergedWrite : regs_8;
   wire [31:0] writeMask =
     _io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T
       ? 32'hFFFFFFFF
@@ -371,16 +374,21 @@ module SoundRegs(
   assign io_ch1FrequencyHighWritten =
     write & _io_ch1InitialWritten_T & io_req_byteEnable[1];
   assign io_ch1InitialWritten = write & _io_ch1InitialWritten_T & io_req_byteEnable[1];
-  assign io_dmaAEnableRight = liveSoundCnt[6];
-  assign io_dmaAEnableLeft = liveSoundCnt[7];
-  assign io_dmaATimerSelect = liveSoundCnt[8];
-  assign io_dmaAResetFifo = liveSoundCnt[9];
-  assign io_dmaAVolumeHigh = liveSoundCnt[0];
-  assign io_dmaBEnableRight = liveSoundCnt[10];
-  assign io_dmaBEnableLeft = liveSoundCnt[11];
-  assign io_dmaBTimerSelect = liveSoundCnt[12];
-  assign io_dmaBResetFifo = liveSoundCnt[13];
-  assign io_dmaBVolumeHigh = liveSoundCnt[1];
+  assign io_psgVolumeRight = liveSoundCnt[2:0];
+  assign io_psgVolumeLeft = liveSoundCnt[6:4];
+  assign io_psgCh1EnableRight = liveSoundCnt[8];
+  assign io_psgCh1EnableLeft = liveSoundCnt[12];
+  assign io_psgMixVolume = liveSoundCnt[17:16];
+  assign io_dmaAEnableRight = liveSoundCnt[24];
+  assign io_dmaAEnableLeft = liveSoundCnt[25];
+  assign io_dmaATimerSelect = liveSoundCnt[26];
+  assign io_dmaAResetFifo = liveSoundCnt[27];
+  assign io_dmaAVolumeHigh = liveSoundCnt[18];
+  assign io_dmaBEnableRight = liveSoundCnt[28];
+  assign io_dmaBEnableLeft = liveSoundCnt[29];
+  assign io_dmaBTimerSelect = liveSoundCnt[30];
+  assign io_dmaBResetFifo = liveSoundCnt[31];
+  assign io_dmaBVolumeHigh = liveSoundCnt[19];
   assign io_fifoAWriteData = casez_tmp_0;
   assign io_fifoAWriteEnable = write & _io_fifoAWriteEnable_T;
   assign io_fifoAByteEnable = io_req_byteEnable;
@@ -421,6 +429,11 @@ module SoundRegsCheck(
   output        io_ch1FrequencyLowWritten,
   output        io_ch1FrequencyHighWritten,
   output        io_ch1InitialWritten,
+  output [2:0]  io_psgVolumeRight,
+  output [2:0]  io_psgVolumeLeft,
+  output        io_psgCh1EnableRight,
+  output        io_psgCh1EnableLeft,
+  output [1:0]  io_psgMixVolume,
   output        io_dmaAEnableRight,
   output        io_dmaAEnableLeft,
   output        io_dmaATimerSelect,
@@ -470,6 +483,11 @@ module SoundRegsCheck(
     .io_ch1FrequencyLowWritten  (io_ch1FrequencyLowWritten),
     .io_ch1FrequencyHighWritten (io_ch1FrequencyHighWritten),
     .io_ch1InitialWritten       (io_ch1InitialWritten),
+    .io_psgVolumeRight          (io_psgVolumeRight),
+    .io_psgVolumeLeft           (io_psgVolumeLeft),
+    .io_psgCh1EnableRight       (io_psgCh1EnableRight),
+    .io_psgCh1EnableLeft        (io_psgCh1EnableLeft),
+    .io_psgMixVolume            (io_psgMixVolume),
     .io_dmaAEnableRight         (io_dmaAEnableRight),
     .io_dmaAEnableLeft          (io_dmaAEnableLeft),
     .io_dmaATimerSelect         (io_dmaATimerSelect),
