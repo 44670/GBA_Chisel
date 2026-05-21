@@ -83,8 +83,38 @@ int main(int argc, char **argv) {
   write(top, 0x04000060, 0xffffffff, 2, 0xf);
   expectEq("sound1 read mask", read(top, 0x04000060, 2), 0xffc0007f);
 
+  write(top, 0x04000060, 0xcda1005b, 2, 0xf);
+  expectEq("sound1 sweep shift output", top.io_ch1SweepShift, 3);
+  expectEq("sound1 sweep decrease output", top.io_ch1SweepDecrease, 1);
+  expectEq("sound1 sweep time output", top.io_ch1SweepTime, 5);
+  expectEq("sound1 length output", top.io_ch1SoundLength, 0x21);
+  expectEq("sound1 duty output", top.io_ch1WaveDuty, 2);
+  expectEq("sound1 envelope step output", top.io_ch1EnvelopeStepTime, 5);
+  expectEq("sound1 envelope increase output", top.io_ch1EnvelopeIncrease, 1);
+  expectEq("sound1 initial volume output", top.io_ch1InitialVolume, 12);
+
   write(top, 0x04000064, 0x0000ffff, 1, 0x3);
   expectEq("sound1 frequency read mask", read(top, 0x04000064, 1), 0x4000);
+
+  top.io_req_addr = 0x04000064;
+  top.io_req_writeData = 0x0000c471;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 1;
+  top.io_req_byteEnable = 0x3;
+  top.eval();
+  expectEq("sound1 frequency low write pulse", top.io_ch1FrequencyLowWritten, 1);
+  expectEq("sound1 frequency high write pulse", top.io_ch1FrequencyHighWritten, 1);
+  expectEq("sound1 initial write pulse", top.io_ch1InitialWritten, 1);
+  expectEq("sound1 live frequency output", top.io_ch1Frequency, 0x471);
+  expectEq("sound1 live length enable", top.io_ch1LengthEnable, 1);
+  expectEq("sound1 live initial", top.io_ch1Initial, 1);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+  expectEq("sound1 stored frequency output", top.io_ch1Frequency, 0x471);
+  expectEq("sound1 stored length enable", top.io_ch1LengthEnable, 1);
+  expectEq("sound1 stored initial", top.io_ch1Initial, 1);
 
   top.io_req_addr = 0x04000080;
   top.io_req_writeData = 0xffffffff;
