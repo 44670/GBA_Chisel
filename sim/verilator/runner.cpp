@@ -353,6 +353,7 @@ int main(int argc, char **argv) {
         << "  \"rom_read_enable\": " << (top.io_rom_readEna ? "true" : "false") << ",\n"
         << "  \"rom_read_addr\": " << top.io_rom_readAddr << ",\n"
         << "  \"debug_irq\": " << top.io_debug_irq << ",\n"
+        << "  \"debug_dma\": " << top.io_debug_dma << ",\n"
         << "  \"debug_mem\": " << top.io_debug_mem << ",\n"
         << "  \"trace_pc\": " << top.io_trace_pc << ",\n"
         << "  \"trace_instr\": " << top.io_trace_instr << "\n"

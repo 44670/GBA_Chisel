@@ -124,6 +124,24 @@ int main(int argc, char **argv) {
   fetch(top, 0xe352009f, 36);   // CMP r2,#159 sets C=1,Z=0
   fetch(top, 0x9afffffc, 40);   // BLS not taken
 
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  expectEq("system loop initial fetch address", top.io_busReq_addr, 0);
+
+  fetch(top, 0xe3a0005f, 4);  // MOV r0,#0x5f
+  fetch(top, 0xe129f000, 8);  // MSR CPSR_fc,r0 -> system mode
+  fetch(top, 0xe3a03301, 12); // MOV r3,#0x04000000
+  fetch(top, 0xe3b00000, 16); // MOVS r0,#0
+  fetch(top, 0xe2501c02, 20); // SUBS r1,r0,#0x200
+  for (uint32_t i = 0; i < 128; ++i) {
+    const uint32_t offset = 0xfffffe00u + i * 4u;
+    storeInstruction(top, 0xe7830001, 0x04000000u + offset); // STR r0,[r3,r1]
+    fetch(top, 0xe2911004, 28); // ADDS r1,r1,#4
+    fetch(top, 0xbafffffc, i == 127 ? 32 : 20); // BLT until r1 reaches zero
+  }
+
   if (failures != 0) {
     std::cerr << failures << " ARM loop checks failed\n";
     return 1;

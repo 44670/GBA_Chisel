@@ -170,7 +170,7 @@ final class GbaTop extends Module {
   io.audio_right := 0.U
 
   io.debug_irq := Cat(0.U(15.W), memoryMux.io.irqPending, memoryMux.io.irqFlags)
-  io.debug_dma := 0.U
+  io.debug_dma := Cat(memoryMux.io.displayState.dispcnt, memoryMux.io.displayState.bg0cnt)
   io.debug_mem := cpu.io.lastRead
   io.trace <> cpu.io.trace
 }

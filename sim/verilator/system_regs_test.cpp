@@ -87,8 +87,17 @@ int main(int argc, char **argv) {
   expectEq("if latched", read(top, 0x04000202, 1), 0x00000001);
   expectEq("irq disabled by ime", top.io_irqPending, 0);
 
+  write(top, 0x04000202, 0x00000001, 1, 0xc); // IF halfword write-one-to-clear at +2.
+  top.io_irqLineFlags = 0;
+  tick(top);
+  expectEq("if cleared by high halfword write", read(top, 0x04000202, 1), 0);
+
   write(top, 0x04000208, 0x00000001, 1, 0x3); // IME = 1
   expectEq("ime read", read(top, 0x04000208, 1), 1);
+  expectEq("irq pending after cleared IF", top.io_irqPending, 0);
+
+  top.io_irqLineFlags = 0x0001;
+  tick(top);
   expectEq("irq pending", top.io_irqPending, 1);
 
   write(top, 0x04000202, 0x00010000, 2, 0xf); // IF write-one-to-clear bit 0.

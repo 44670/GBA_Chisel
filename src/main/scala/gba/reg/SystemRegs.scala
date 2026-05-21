@@ -7,6 +7,7 @@ import chisel3.util.is
 import chisel3.util.switch
 import gba.common._
 import gba.mem.WorkRamReadData
+import gba.mem.WorkRamWriteData
 
 final class SystemRegsIo extends Bundle {
   val req = Input(new ProcBusRequest)
@@ -34,11 +35,12 @@ final class SystemRegs extends Module {
   val write = hit && !io.req.readNotWrite
   val offset = io.req.addr(11, 0)
   val wordOffset = Cat(offset(11, 2), 0.U(2.W))
+  val alignedWriteData = WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
   val writeBytes = Wire(Vec(4, UInt(8.W)))
-  writeBytes(0) := io.req.writeData(7, 0)
-  writeBytes(1) := io.req.writeData(15, 8)
-  writeBytes(2) := io.req.writeData(23, 16)
-  writeBytes(3) := io.req.writeData(31, 24)
+  writeBytes(0) := alignedWriteData(7, 0)
+  writeBytes(1) := alignedWriteData(15, 8)
+  writeBytes(2) := alignedWriteData(23, 16)
+  writeBytes(3) := alignedWriteData(31, 24)
 
   def merged16(oldValue: UInt, lowByte: UInt, highByte: UInt, lowEnable: Bool, highEnable: Bool): UInt = {
     Cat(Mux(highEnable, highByte, oldValue(15, 8)), Mux(lowEnable, lowByte, oldValue(7, 0)))

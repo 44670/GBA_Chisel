@@ -5,6 +5,7 @@ import chisel3.util.Cat
 import chisel3.util.MuxLookup
 import gba.common._
 import gba.mem.WorkRamReadData
+import gba.mem.WorkRamWriteData
 
 final class DisplayState extends Bundle {
   val dispcnt = UInt(16.W)
@@ -57,11 +58,12 @@ final class DisplayRegs extends Module {
   val write = hit && !io.req.readNotWrite
   val offset = io.req.addr(7, 0)
   val wordOffset = Cat(offset(7, 2), 0.U(2.W))
+  val alignedWriteData = WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
   val writeBytes = Wire(Vec(4, UInt(8.W)))
-  writeBytes(0) := io.req.writeData(7, 0)
-  writeBytes(1) := io.req.writeData(15, 8)
-  writeBytes(2) := io.req.writeData(23, 16)
-  writeBytes(3) := io.req.writeData(31, 24)
+  writeBytes(0) := alignedWriteData(7, 0)
+  writeBytes(1) := alignedWriteData(15, 8)
+  writeBytes(2) := alignedWriteData(23, 16)
+  writeBytes(3) := alignedWriteData(31, 24)
 
   for (i <- 0 until 48) {
     val halfBase = i * 2

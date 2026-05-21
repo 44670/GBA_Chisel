@@ -25,6 +25,35 @@ module SystemRegs(
   reg         postFlagReg;
   reg         haltReg;
   wire        hit = io_req_enable & io_req_addr[27:24] == 4'h4;
+  reg  [31:0] casez_tmp;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp = {24'h0, io_req_writeData[7:0]};
+      2'b01:
+        casez_tmp = {16'h0, io_req_writeData[7:0], 8'h0};
+      2'b10:
+        casez_tmp = {8'h0, io_req_writeData[7:0], 16'h0};
+      default:
+        casez_tmp = {io_req_writeData[7:0], 24'h0};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_0;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_0 = casez_tmp;
+      2'b01:
+        casez_tmp_0 =
+          io_req_addr[1]
+            ? {io_req_writeData[15:0], 16'h0}
+            : {16'h0, io_req_writeData[15:0]};
+      2'b10:
+        casez_tmp_0 = io_req_writeData;
+      default:
+        casez_tmp_0 = io_req_writeData;
+    endcase
+  end // always_comb
   wire [31:0] readWord =
     io_req_addr[11:2] == 10'hC0
       ? {23'h0, haltReg, 7'h0, postFlagReg}
@@ -33,56 +62,56 @@ module SystemRegs(
           : io_req_addr[11:2] == 10'h81
               ? {16'h0, waitCntReg}
               : io_req_addr[11:2] == 10'h80 ? {ifReg, ieReg} : 32'h0;
-  reg  [7:0]  casez_tmp;
+  reg  [7:0]  casez_tmp_1;
   always_comb begin
     casez (io_req_addr[1:0])
       2'b00:
-        casez_tmp = readWord[7:0];
+        casez_tmp_1 = readWord[7:0];
       2'b01:
-        casez_tmp = readWord[15:8];
+        casez_tmp_1 = readWord[15:8];
       2'b10:
-        casez_tmp = readWord[23:16];
+        casez_tmp_1 = readWord[23:16];
       default:
-        casez_tmp = readWord[31:24];
-    endcase
-  end // always_comb
-  reg  [31:0] casez_tmp_0;
-  always_comb begin
-    casez (io_req_addr[1:0])
-      2'b00:
-        casez_tmp_0 = {16'h0, readWord[15:0]};
-      2'b01:
-        casez_tmp_0 = {readWord[7:0], 16'h0, readWord[15:8]};
-      2'b10:
-        casez_tmp_0 = {16'h0, readWord[31:16]};
-      default:
-        casez_tmp_0 = {readWord[23:16], 16'h0, readWord[31:24]};
-    endcase
-  end // always_comb
-  reg  [31:0] casez_tmp_1;
-  always_comb begin
-    casez (io_req_addr[1:0])
-      2'b00:
-        casez_tmp_1 = readWord;
-      2'b01:
-        casez_tmp_1 = {readWord[7:0], readWord[31:8]};
-      2'b10:
-        casez_tmp_1 = {readWord[15:0], readWord[31:16]};
-      default:
-        casez_tmp_1 = {readWord[23:0], readWord[31:24]};
+        casez_tmp_1 = readWord[31:24];
     endcase
   end // always_comb
   reg  [31:0] casez_tmp_2;
   always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_2 = {16'h0, readWord[15:0]};
+      2'b01:
+        casez_tmp_2 = {readWord[7:0], 16'h0, readWord[15:8]};
+      2'b10:
+        casez_tmp_2 = {16'h0, readWord[31:16]};
+      default:
+        casez_tmp_2 = {readWord[23:16], 16'h0, readWord[31:24]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_3;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_3 = readWord;
+      2'b01:
+        casez_tmp_3 = {readWord[7:0], readWord[31:8]};
+      2'b10:
+        casez_tmp_3 = {readWord[15:0], readWord[31:16]};
+      default:
+        casez_tmp_3 = {readWord[23:0], readWord[31:24]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_4;
+  always_comb begin
     casez (io_req_access)
       2'b00:
-        casez_tmp_2 = {24'h0, casez_tmp};
+        casez_tmp_4 = {24'h0, casez_tmp_1};
       2'b01:
-        casez_tmp_2 = casez_tmp_0;
+        casez_tmp_4 = casez_tmp_2;
       2'b10:
-        casez_tmp_2 = casez_tmp_1;
+        casez_tmp_4 = casez_tmp_3;
       default:
-        casez_tmp_2 = casez_tmp_1;
+        casez_tmp_4 = casez_tmp_3;
     endcase
   end // always_comb
   wire        write = hit & ~io_req_readNotWrite;
@@ -104,34 +133,34 @@ module SystemRegs(
     else begin
       if (_GEN_0)
         ieReg <=
-          {io_req_byteEnable[1] ? io_req_writeData[15:8] : ieReg[15:8],
-           io_req_byteEnable[0] ? io_req_writeData[7:0] : ieReg[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_0[15:8] : ieReg[15:8],
+           io_req_byteEnable[0] ? casez_tmp_0[7:0] : ieReg[7:0]};
       ifReg <=
         ({16{~_GEN_0}}
-         | ~{io_req_byteEnable[3] ? io_req_writeData[31:24] : 8'h0,
-             io_req_byteEnable[2] ? io_req_writeData[23:16] : 8'h0})
+         | ~{io_req_byteEnable[3] ? casez_tmp_0[31:24] : 8'h0,
+             io_req_byteEnable[2] ? casez_tmp_0[23:16] : 8'h0})
         & (ifReg | io_irqLineFlags);
       if (~write | _GEN | ~_GEN_1) begin
       end
       else
         waitCntReg <=
-          {io_req_byteEnable[1] ? io_req_writeData[15:8] : waitCntReg[15:8],
-           io_req_byteEnable[0] ? io_req_writeData[7:0] : waitCntReg[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_0[15:8] : waitCntReg[15:8],
+           io_req_byteEnable[0] ? casez_tmp_0[7:0] : waitCntReg[7:0]};
       if (~write | _GEN | _GEN_1 | ~(_GEN_2 & io_req_byteEnable[0])) begin
       end
       else
-        imeReg <= io_req_writeData[0];
+        imeReg <= casez_tmp_0[0];
       if (~write | _GEN_4 | ~(_GEN_3 & io_req_byteEnable[0])) begin
       end
       else
-        postFlagReg <= io_req_writeData[0];
+        postFlagReg <= casez_tmp_0[0];
       if (~write | _GEN_4 | ~(_GEN_3 & io_req_byteEnable[1])) begin
       end
       else
-        haltReg <= io_req_writeData[15];
+        haltReg <= casez_tmp_0[15];
     end
   end // always @(posedge)
-  assign io_resp_readData = casez_tmp_2;
+  assign io_resp_readData = casez_tmp_4;
   assign io_resp_done = hit;
   assign io_resp_unread = io_req_enable & ~hit;
   assign io_irqFlags = ifReg;
