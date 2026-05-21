@@ -81,8 +81,10 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
   val saveCtlReg = RegInit(false.B)
   val rtcTimestampReg = RegInit(0.U(32.W))
   val rtcTimestampNewReg = RegInit(false.B)
+  val rtcSaveLoadedReg = RegInit(false.B)
   val rtcInUseReg = RegInit(false.B)
   val rtcSecondCounterReg = RegInit(0.U(log2Ceil(rtcCyclesPerSecond).max(1).W))
+  val rtcDiffSecondsReg = RegInit(0.U(32.W))
   val tmYearReg = RegInit("h09".U(8.W))
   val tmMonReg = RegInit("h12".U(5.W))
   val tmMdayReg = RegInit("h31".U(6.W))
@@ -146,6 +148,9 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
   }
 
   val rtcSecondTick = rtcSecondCounterReg === (rtcCyclesPerSecond - 1).U
+  val rtcSaveLoadedRise = !rtcSaveLoadedReg && io.rtc.saveLoaded
+  val rtcCatchUpTick = !rtcSecondTick && rtcDiffSecondsReg =/= 0.U
+  val rtcAdvanceTime = rtcSecondTick || rtcCatchUpTick
   val monthIs30Days = tmMonReg === "h04".U || tmMonReg === "h06".U || tmMonReg === "h09".U || tmMonReg === "h11".U
   val monthMaxDay = Mux(tmMonReg === "h02".U, "h28".U(6.W), Mux(monthIs30Days, "h30".U(6.W), "h31".U(6.W)))
   val nextSec = WireDefault(tmSecReg)
@@ -214,6 +219,7 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
 
   doneReg := false.B
   rtcTimestampNewReg := io.rtc.timestampNew
+  rtcSaveLoadedReg := io.rtc.saveLoaded
   when(rtcSecondTick) {
     rtcSecondCounterReg := 0.U
   }.otherwise {
@@ -221,6 +227,10 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
   }
   when(rtcSecondTick) {
     rtcTimestampReg := rtcTimestampReg + 1.U
+  }.elsewhen(rtcCatchUpTick) {
+    rtcDiffSecondsReg := rtcDiffSecondsReg - 1.U
+  }
+  when(rtcAdvanceTime) {
     tmYearReg := nextYear
     tmMonReg := nextMon
     tmMdayReg := nextMday
@@ -232,8 +242,9 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
   when(io.rtc.timestampNew =/= rtcTimestampNewReg) {
     rtcTimestampReg := io.rtc.timestampIn
   }
-  when(io.rtc.saveLoaded) {
+  when(rtcSaveLoadedRise) {
     rtcInUseReg := true.B
+    rtcDiffSecondsReg := Mux(rtcTimestampReg > io.rtc.timestampSaved, rtcTimestampReg - io.rtc.timestampSaved, 0.U)
     tmYearReg := io.rtc.savedTimeIn(41, 34)
     tmMonReg := io.rtc.savedTimeIn(33, 29)
     tmMdayReg := io.rtc.savedTimeIn(28, 23)

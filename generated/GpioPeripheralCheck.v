@@ -12,6 +12,7 @@ module GpioPeripheral(
   input  [7:0]  io_analogX,
   input         io_rtc_timestampNew,
   input  [31:0] io_rtc_timestampIn,
+  input  [31:0] io_rtc_timestampSaved,
   input  [41:0] io_rtc_savedTimeIn,
   input         io_rtc_saveLoaded,
   output [31:0] io_rtc_timestampOut,
@@ -43,8 +44,10 @@ module GpioPeripheral(
   reg         saveCtlReg;
   reg  [31:0] rtcTimestampReg;
   reg         rtcTimestampNewReg;
+  reg         rtcSaveLoadedReg;
   reg         rtcInUseReg;
   reg  [8:0]  rtcSecondCounterReg;
+  reg  [31:0] rtcDiffSecondsReg;
   reg  [7:0]  tmYearReg;
   reg  [4:0]  tmMonReg;
   reg  [5:0]  tmMdayReg;
@@ -124,6 +127,8 @@ module GpioPeripheral(
   wire [7:0]  _commandNext_T_6 = io_gpio_dout[1] ? _commandNext_T_4[7:0] : 8'h0;
   wire [7:0]  commandNext = commandReg | _commandNext_T_6;
   wire [7:0]  shiftedDataByte = {io_gpio_dout[1], casez_tmp_0[7:1]};
+  wire        rtcSaveLoadedRise = ~rtcSaveLoadedReg & io_rtc_saveLoaded;
+  wire        rtcCatchUpTick = ~(&rtcSecondCounterReg) & (|rtcDiffSecondsReg);
   wire        _GEN = io_gpio_writeEna & ~(|io_gpio_addr);
   wire        _GEN_0 = stateReg == 2'h0 & retvalReg == 4'h1 & io_gpio_dout == 4'h5;
   wire        _GEN_1 = ~(retvalReg[0]) & io_gpio_dout[0];
@@ -145,6 +150,7 @@ module GpioPeripheral(
   wire [7:0]  _retvalReg_T_1 = casez_tmp_0 >> bitsReg[2:0];
   wire        _GEN_17 = _GEN_4 | _GEN_5 | _GEN_6 | _GEN_7;
   wire        _GEN_18 = _GEN_11 | ~_GEN_14;
+  wire        rtcAdvanceTime = (&rtcSecondCounterReg) | rtcCatchUpTick;
   always @(posedge clock) begin
     if (reset) begin
       enableReg <= 1'h0;
@@ -170,8 +176,10 @@ module GpioPeripheral(
       saveCtlReg <= 1'h0;
       rtcTimestampReg <= 32'h0;
       rtcTimestampNewReg <= 1'h0;
+      rtcSaveLoadedReg <= 1'h0;
       rtcInUseReg <= 1'h0;
       rtcSecondCounterReg <= 9'h0;
+      rtcDiffSecondsReg <= 32'h0;
       tmYearReg <= 8'h9;
       tmMonReg <= 5'h12;
       tmMdayReg <= 6'h31;
@@ -353,12 +361,22 @@ module GpioPeripheral(
       else
         rtcTimestampReg <= io_rtc_timestampIn;
       rtcTimestampNewReg <= io_rtc_timestampNew;
+      rtcSaveLoadedReg <= io_rtc_saveLoaded;
       rtcInUseReg <=
-        _GEN ? _GEN_0 | io_rtc_saveLoaded | rtcInUseReg : io_rtc_saveLoaded | rtcInUseReg;
+        _GEN ? _GEN_0 | rtcSaveLoadedRise | rtcInUseReg : rtcSaveLoadedRise | rtcInUseReg;
       rtcSecondCounterReg <= (&rtcSecondCounterReg) ? 9'h0 : rtcSecondCounterReg + 9'h1;
+      if (rtcSaveLoadedRise)
+        rtcDiffSecondsReg <=
+          rtcTimestampReg > io_rtc_timestampSaved
+            ? rtcTimestampReg - io_rtc_timestampSaved
+            : 32'h0;
+      else if ((&rtcSecondCounterReg) | ~rtcCatchUpTick) begin
+      end
+      else
+        rtcDiffSecondsReg <= rtcDiffSecondsReg - 32'h1;
       if (~_GEN | _GEN_0 | ~_GEN_1 | _GEN_15
           | ~((&stateReg) & selectedReg[1] & _GEN_12 & saveRtcReg)) begin
-        if (io_rtc_saveLoaded) begin
+        if (rtcSaveLoadedRise) begin
           tmYearReg <= io_rtc_savedTimeIn[41:34];
           tmMonReg <= io_rtc_savedTimeIn[33:29];
           tmMdayReg <= io_rtc_savedTimeIn[28:23];
@@ -368,17 +386,17 @@ module GpioPeripheral(
           tmSecReg <= io_rtc_savedTimeIn[6:0];
         end
         else begin
-          if ((&rtcSecondCounterReg) & carryMonth & tmMonReg == 5'h12)
+          if (rtcAdvanceTime & carryMonth & tmMonReg == 5'h12)
             tmYearReg <=
               tmYearReg == 8'h99
                 ? 8'h0
                 : tmYearReg[3:0] == 4'h9
                     ? {tmYearReg[7:4] + 4'h1, 4'h0}
                     : tmYearReg + 8'h1;
-          if ((&rtcSecondCounterReg) & carryMonth)
+          if (rtcAdvanceTime & carryMonth)
             tmMonReg <=
               tmMonReg == 5'h12 ? 5'h1 : tmMonReg[3:0] == 4'h9 ? 5'h10 : tmMonReg + 5'h1;
-          if ((&rtcSecondCounterReg) & carryDay) begin
+          if (rtcAdvanceTime & carryDay) begin
             tmMdayReg <=
               tmMdayReg == monthMaxDay
                 ? 6'h1
@@ -387,14 +405,14 @@ module GpioPeripheral(
                     : tmMdayReg + 6'h1;
             tmWdayReg <= tmWdayReg == 3'h6 ? 3'h0 : tmWdayReg + 3'h1;
           end
-          if ((&rtcSecondCounterReg) & carryHour)
+          if (rtcAdvanceTime & carryHour)
             tmHourReg <=
               tmHourReg == 6'h23
                 ? 6'h0
                 : tmHourReg[3:0] == 4'h9
                     ? {tmHourReg[5:4] + 2'h1, 4'h0}
                     : tmHourReg + 6'h1;
-          if (&rtcSecondCounterReg) begin
+          if (rtcAdvanceTime) begin
             if (carryHour)
               tmMinReg <= 7'h0;
             else if (carryMinute)
@@ -450,24 +468,25 @@ module GpioPeripheralCheck(
 );
 
   GpioPeripheral peripheral (
-    .clock               (clock),
-    .reset               (reset),
-    .io_gpio_readEna     (io_gpio_readEna),
-    .io_gpio_done        (io_gpio_done),
-    .io_gpio_din         (io_gpio_din),
-    .io_gpio_dout        (io_gpio_dout),
-    .io_gpio_writeEna    (io_gpio_writeEna),
-    .io_gpio_addr        (io_gpio_addr),
-    .io_solarIn          (io_solarIn),
-    .io_analogX          (io_analogX),
-    .io_rtc_timestampNew (io_rtc_timestampNew),
-    .io_rtc_timestampIn  (io_rtc_timestampIn),
-    .io_rtc_savedTimeIn  (io_rtc_savedTimeIn),
-    .io_rtc_saveLoaded   (io_rtc_saveLoaded),
-    .io_rtc_timestampOut (io_rtc_timestampOut),
-    .io_rtc_savedTimeOut (io_rtc_savedTimeOut),
-    .io_rtc_inUse        (io_rtc_inUse),
-    .io_rumble           (io_rumble)
+    .clock                 (clock),
+    .reset                 (reset),
+    .io_gpio_readEna       (io_gpio_readEna),
+    .io_gpio_done          (io_gpio_done),
+    .io_gpio_din           (io_gpio_din),
+    .io_gpio_dout          (io_gpio_dout),
+    .io_gpio_writeEna      (io_gpio_writeEna),
+    .io_gpio_addr          (io_gpio_addr),
+    .io_solarIn            (io_solarIn),
+    .io_analogX            (io_analogX),
+    .io_rtc_timestampNew   (io_rtc_timestampNew),
+    .io_rtc_timestampIn    (io_rtc_timestampIn),
+    .io_rtc_timestampSaved (io_rtc_timestampSaved),
+    .io_rtc_savedTimeIn    (io_rtc_savedTimeIn),
+    .io_rtc_saveLoaded     (io_rtc_saveLoaded),
+    .io_rtc_timestampOut   (io_rtc_timestampOut),
+    .io_rtc_savedTimeOut   (io_rtc_savedTimeOut),
+    .io_rtc_inUse          (io_rtc_inUse),
+    .io_rumble             (io_rumble)
   );
 endmodule
 
