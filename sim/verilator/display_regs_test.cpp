@@ -130,6 +130,8 @@ int main(int argc, char **argv) {
   bool sawVblankIrq = false;
   bool sawHblankIrq = false;
   bool sawVcounterIrq = false;
+  bool sawVideoDmaStart = false;
+  bool sawVideoDmaStop = false;
   for (int i = 0; i < 230000; ++i) {
     const uint32_t vcount = read(top, 0x04000006, 1) & 0xffff;
     if (vcount <= 159) {
@@ -144,9 +146,14 @@ int main(int argc, char **argv) {
     if (top.io_irqFlags & 0x4) {
       sawVcounterIrq = true;
     }
+    if (top.io_state_videoDmaStart) {
+      sawVideoDmaStart = true;
+    }
+    if (top.io_state_videoDmaStop) {
+      sawVideoDmaStop = true;
+    }
     if (vcount > 159) {
       sawVblank = true;
-      break;
     }
     tick(top);
   }
@@ -155,6 +162,8 @@ int main(int argc, char **argv) {
   expectEq("vblank irq observed", sawVblankIrq ? 1 : 0, 1);
   expectEq("hblank irq observed", sawHblankIrq ? 1 : 0, 1);
   expectEq("vcounter irq observed", sawVcounterIrq ? 1 : 0, 1);
+  expectEq("video dma start observed", sawVideoDmaStart ? 1 : 0, 1);
+  expectEq("video dma stop observed", sawVideoDmaStop ? 1 : 0, 1);
 
   if (failures != 0) {
     std::cerr << failures << " display register checks failed\n";

@@ -39,6 +39,8 @@ void initialize(VDmaControllerCheck &top) {
   top.io_soundDmaReq = 0;
   top.io_displayHblank = 0;
   top.io_displayVblank = 0;
+  top.io_videoDmaStart = 0;
+  top.io_videoDmaStop = 0;
   top.io_busResp_readData = 0;
   top.io_busResp_done = 0;
   top.io_busResp_unread = 0;
@@ -95,6 +97,22 @@ void triggerHblank(VDmaControllerCheck &top) {
   top.io_displayHblank = 1;
   tick(top);
   top.io_displayHblank = 0;
+}
+
+void triggerVideoDmaStart(VDmaControllerCheck &top) {
+  top.io_cpuReq_enable = 0;
+  top.io_busResp_done = 0;
+  top.io_videoDmaStart = 1;
+  tick(top);
+  top.io_videoDmaStart = 0;
+}
+
+void triggerVideoDmaStop(VDmaControllerCheck &top) {
+  top.io_cpuReq_enable = 0;
+  top.io_busResp_done = 0;
+  top.io_videoDmaStop = 1;
+  tick(top);
+  top.io_videoDmaStop = 0;
 }
 
 void serviceFourWordDma(VDmaControllerCheck &top, uint32_t src, uint32_t dst,
@@ -392,6 +410,37 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 0;
   top.eval();
   expectEq("rom fixed-source dma completes", top.io_active, 0);
+
+  initialize(top);
+  writeReg(top, 0x040000d4, 0x02008000);
+  writeReg(top, 0x040000d8, 0x03008000);
+  writeReg(top, 0x040000dc, 0xb4000001);
+  expectEq("video dma3 waits for video start", top.io_active, 0);
+  triggerSoundDma(top, 1);
+  expectEq("video dma3 ignores sound request", top.io_active, 0);
+  triggerVideoDmaStart(top);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0x12345678;
+  top.eval();
+  expectEq("video dma3 starts on video trigger", top.io_active, 1);
+  expectEq("video dma3 read address", top.io_busReq_addr, 0x02008000);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("video dma3 write address", top.io_busReq_addr, 0x03008000);
+  expectEq("video dma3 write data", top.io_busReq_writeData, 0x12345678);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("video dma3 clears enable without repeat", readReg(top, 0x040000de, 1), 0x3400);
+
+  writeReg(top, 0x040000d4, 0x02009000);
+  writeReg(top, 0x040000d8, 0x03009000);
+  writeReg(top, 0x040000dc, 0xb6000001);
+  triggerVideoDmaStop(top);
+  expectEq("video dma3 stop clears waiting enable", readReg(top, 0x040000de, 1), 0x3600);
+  triggerVideoDmaStart(top);
+  expectEq("video dma3 does not restart after stop", top.io_active, 0);
 
   if (failures != 0) {
     std::cerr << failures << " DMA controller checks failed\n";

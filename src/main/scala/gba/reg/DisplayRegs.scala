@@ -14,6 +14,8 @@ final class DisplayState extends Bundle {
   val dot = UInt(11.W)
   val hblank = Bool()
   val vblank = Bool()
+  val videoDmaStart = Bool()
+  val videoDmaStop = Bool()
   val bg0cnt = UInt(16.W)
   val bg0hofs = UInt(9.W)
   val bg0vofs = UInt(9.W)
@@ -86,6 +88,8 @@ final class DisplayRegs extends Module {
   val hblankEnter = !hblankReg && nextHblank
   val vblankEnter = !vblankReg && nextVblank
   val vcounterEnter = !vcounterReg && nextVcounter
+  val videoDmaStart = hblankEnter && lineCounter >= 2.U && lineCounter < 162.U
+  val videoDmaStop = hblankEnter && lineCounter === 162.U
   val forcedBlank = halfRegs(0)(7)
   hblankReg := nextHblank
   vblankReg := nextVblank
@@ -152,6 +156,8 @@ final class DisplayRegs extends Module {
   io.state.dot := dotCounter
   io.state.hblank := hblankReg
   io.state.vblank := vblankReg
+  io.state.videoDmaStart := videoDmaStart
+  io.state.videoDmaStop := videoDmaStop
   io.state.bg0cnt := halfRegs(4)
   io.state.bg0hofs := halfRegs(8)(8, 0)
   io.state.bg0vofs := halfRegs(9)(8, 0)

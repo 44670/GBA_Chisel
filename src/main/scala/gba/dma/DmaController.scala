@@ -15,6 +15,8 @@ final class DmaControllerIo extends Bundle {
   val soundDmaReq = Input(UInt(2.W))
   val displayHblank = Input(Bool())
   val displayVblank = Input(Bool())
+  val videoDmaStart = Input(Bool())
+  val videoDmaStop = Input(Bool())
   val busReq = Output(new ProcBusRequest)
   val busResp = Input(new ProcBusResponse)
   val active = Output(Bool())
@@ -185,6 +187,15 @@ final class DmaController extends Module {
       (controlRegs(i)(13, 12) === 2.U && hblankTrigger)
   }
 
+  when(io.videoDmaStop && controlRegs(3)(15) && controlRegs(3)(13, 12) === 3.U) {
+    controlRegs(3) := controlRegs(3) & "h7fff".U
+    when(activeReg && channelReg === 3.U) {
+      activeReg := false.B
+      requestIssuedReg := false.B
+      readPhaseReg := true.B
+    }
+  }
+
   when(!activeReg) {
     when(controlRegs(0)(15) && controlRegs(0)(13, 12) === 0.U) {
       startDma(0.U, controlRegs(0), countRegs(0))
@@ -223,6 +234,8 @@ final class DmaController extends Module {
       srcStepReg := sourceStepFor(controlRegs(2)(8, 7), true.B, maskedSourceAddr(2.U, srcRegs(2)(27, 0)))
       dstStepReg := 0.S
     }.elsewhen(controlRegs(3)(15) && blankTrigger(3)) {
+      startDma(3.U, controlRegs(3), countRegs(3))
+    }.elsewhen(controlRegs(3)(15) && controlRegs(3)(13, 12) === 3.U && io.videoDmaStart) {
       startDma(3.U, controlRegs(3), countRegs(3))
     }
   }

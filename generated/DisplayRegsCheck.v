@@ -19,6 +19,8 @@ module DisplayRegs(
   output [10:0] io_state_dot,
   output        io_state_hblank,
   output        io_state_vblank,
+  output        io_state_videoDmaStart,
+  output        io_state_videoDmaStop,
   output [15:0] io_state_bg0cnt,
   output [8:0]  io_state_bg0hofs,
   output [8:0]  io_state_bg0vofs,
@@ -114,6 +116,7 @@ module DisplayRegs(
   wire        nextHblank = nextDot > 11'h3EF;
   wire        nextVblank = nextLine > 8'h9F & nextLine < 8'hE3;
   wire        nextVcounter = nextLine == halfRegs_2[15:8];
+  wire        hblankEnter = ~hblankReg & nextHblank;
   wire        hit =
     io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:8] == 4'h0
     & io_req_addr[7:0] < 8'h60;
@@ -745,7 +748,7 @@ module DisplayRegs(
   assign io_irqFlags =
     {13'h0,
      ~vcounterReg & nextVcounter & halfRegs_2[5],
-     ~hblankReg & nextHblank & halfRegs_2[4],
+     hblankEnter & halfRegs_2[4],
      ~vblankReg & nextVblank & halfRegs_2[3] & ~(halfRegs_0[7])};
   assign io_debug = io_debug_0;
   assign io_state_dispcnt = halfRegs_0;
@@ -755,6 +758,9 @@ module DisplayRegs(
   assign io_state_dot = dotCounter;
   assign io_state_hblank = hblankReg;
   assign io_state_vblank = vblankReg;
+  assign io_state_videoDmaStart =
+    hblankEnter & (|(lineCounter[7:1])) & lineCounter < 8'hA2;
+  assign io_state_videoDmaStop = hblankEnter & lineCounter == 8'hA2;
   assign io_state_bg0cnt = halfRegs_4;
   assign io_state_bg0hofs = halfRegs_8[8:0];
   assign io_state_bg0vofs = halfRegs_9[8:0];
@@ -812,6 +818,8 @@ module DisplayRegsCheck(
   output [10:0] io_state_dot,
   output        io_state_hblank,
   output        io_state_vblank,
+  output        io_state_videoDmaStart,
+  output        io_state_videoDmaStop,
   output [15:0] io_state_bg0cnt,
   output [8:0]  io_state_bg0hofs,
   output [8:0]  io_state_bg0vofs,
@@ -849,59 +857,61 @@ module DisplayRegsCheck(
 );
 
   DisplayRegs regs (
-    .clock               (clock),
-    .reset               (reset),
-    .io_req_addr         (io_req_addr),
-    .io_req_writeData    (io_req_writeData),
-    .io_req_readNotWrite (io_req_readNotWrite),
-    .io_req_enable       (io_req_enable),
-    .io_req_access       (io_req_access),
-    .io_req_byteEnable   (io_req_byteEnable),
-    .io_resp_readData    (io_resp_readData),
-    .io_resp_done        (io_resp_done),
-    .io_resp_unread      (io_resp_unread),
-    .io_irqFlags         (io_irqFlags),
-    .io_debug            (io_debug),
-    .io_state_dispcnt    (io_state_dispcnt),
-    .io_state_dispstat   (io_state_dispstat),
-    .io_state_vcount     (io_state_vcount),
-    .io_state_dot        (io_state_dot),
-    .io_state_hblank     (io_state_hblank),
-    .io_state_vblank     (io_state_vblank),
-    .io_state_bg0cnt     (io_state_bg0cnt),
-    .io_state_bg0hofs    (io_state_bg0hofs),
-    .io_state_bg0vofs    (io_state_bg0vofs),
-    .io_state_bg1cnt     (io_state_bg1cnt),
-    .io_state_bg1hofs    (io_state_bg1hofs),
-    .io_state_bg1vofs    (io_state_bg1vofs),
-    .io_state_bg2cnt     (io_state_bg2cnt),
-    .io_state_bg2hofs    (io_state_bg2hofs),
-    .io_state_bg2vofs    (io_state_bg2vofs),
-    .io_state_bg2pa      (io_state_bg2pa),
-    .io_state_bg2pb      (io_state_bg2pb),
-    .io_state_bg2pc      (io_state_bg2pc),
-    .io_state_bg2pd      (io_state_bg2pd),
-    .io_state_bg2x       (io_state_bg2x),
-    .io_state_bg2y       (io_state_bg2y),
-    .io_state_bg3cnt     (io_state_bg3cnt),
-    .io_state_bg3hofs    (io_state_bg3hofs),
-    .io_state_bg3vofs    (io_state_bg3vofs),
-    .io_state_bg3pa      (io_state_bg3pa),
-    .io_state_bg3pb      (io_state_bg3pb),
-    .io_state_bg3pc      (io_state_bg3pc),
-    .io_state_bg3pd      (io_state_bg3pd),
-    .io_state_bg3x       (io_state_bg3x),
-    .io_state_bg3y       (io_state_bg3y),
-    .io_state_win0h      (io_state_win0h),
-    .io_state_win1h      (io_state_win1h),
-    .io_state_win0v      (io_state_win0v),
-    .io_state_win1v      (io_state_win1v),
-    .io_state_winin      (io_state_winin),
-    .io_state_winout     (io_state_winout),
-    .io_state_mosaic     (io_state_mosaic),
-    .io_state_bldcnt     (io_state_bldcnt),
-    .io_state_bldalpha   (io_state_bldalpha),
-    .io_state_bldy       (io_state_bldy)
+    .clock                  (clock),
+    .reset                  (reset),
+    .io_req_addr            (io_req_addr),
+    .io_req_writeData       (io_req_writeData),
+    .io_req_readNotWrite    (io_req_readNotWrite),
+    .io_req_enable          (io_req_enable),
+    .io_req_access          (io_req_access),
+    .io_req_byteEnable      (io_req_byteEnable),
+    .io_resp_readData       (io_resp_readData),
+    .io_resp_done           (io_resp_done),
+    .io_resp_unread         (io_resp_unread),
+    .io_irqFlags            (io_irqFlags),
+    .io_debug               (io_debug),
+    .io_state_dispcnt       (io_state_dispcnt),
+    .io_state_dispstat      (io_state_dispstat),
+    .io_state_vcount        (io_state_vcount),
+    .io_state_dot           (io_state_dot),
+    .io_state_hblank        (io_state_hblank),
+    .io_state_vblank        (io_state_vblank),
+    .io_state_videoDmaStart (io_state_videoDmaStart),
+    .io_state_videoDmaStop  (io_state_videoDmaStop),
+    .io_state_bg0cnt        (io_state_bg0cnt),
+    .io_state_bg0hofs       (io_state_bg0hofs),
+    .io_state_bg0vofs       (io_state_bg0vofs),
+    .io_state_bg1cnt        (io_state_bg1cnt),
+    .io_state_bg1hofs       (io_state_bg1hofs),
+    .io_state_bg1vofs       (io_state_bg1vofs),
+    .io_state_bg2cnt        (io_state_bg2cnt),
+    .io_state_bg2hofs       (io_state_bg2hofs),
+    .io_state_bg2vofs       (io_state_bg2vofs),
+    .io_state_bg2pa         (io_state_bg2pa),
+    .io_state_bg2pb         (io_state_bg2pb),
+    .io_state_bg2pc         (io_state_bg2pc),
+    .io_state_bg2pd         (io_state_bg2pd),
+    .io_state_bg2x          (io_state_bg2x),
+    .io_state_bg2y          (io_state_bg2y),
+    .io_state_bg3cnt        (io_state_bg3cnt),
+    .io_state_bg3hofs       (io_state_bg3hofs),
+    .io_state_bg3vofs       (io_state_bg3vofs),
+    .io_state_bg3pa         (io_state_bg3pa),
+    .io_state_bg3pb         (io_state_bg3pb),
+    .io_state_bg3pc         (io_state_bg3pc),
+    .io_state_bg3pd         (io_state_bg3pd),
+    .io_state_bg3x          (io_state_bg3x),
+    .io_state_bg3y          (io_state_bg3y),
+    .io_state_win0h         (io_state_win0h),
+    .io_state_win1h         (io_state_win1h),
+    .io_state_win0v         (io_state_win0v),
+    .io_state_win1v         (io_state_win1v),
+    .io_state_winin         (io_state_winin),
+    .io_state_winout        (io_state_winout),
+    .io_state_mosaic        (io_state_mosaic),
+    .io_state_bldcnt        (io_state_bldcnt),
+    .io_state_bldalpha      (io_state_bldalpha),
+    .io_state_bldy          (io_state_bldy)
   );
 endmodule
 

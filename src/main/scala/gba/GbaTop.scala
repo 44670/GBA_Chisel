@@ -153,6 +153,8 @@ final class GbaTop extends Module {
   dma.io.soundDmaReq := memoryMux.io.soundDmaReq
   dma.io.displayHblank := memoryMux.io.displayState.hblank
   dma.io.displayVblank := memoryMux.io.displayState.vblank
+  dma.io.videoDmaStart := memoryMux.io.displayState.videoDmaStart
+  dma.io.videoDmaStop := memoryMux.io.displayState.videoDmaStop
   busHold.io.in := Mux(dma.io.active, dma.io.busReq, cpu.io.busReq)
   busHold.io.respIn := memoryMux.io.resp
   busHold.io.clear := coreReset

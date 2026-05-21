@@ -542,6 +542,8 @@ module ObjRendererCheck(
   input  [10:0] io_display_dot,
   input         io_display_hblank,
   input         io_display_vblank,
+  input         io_display_videoDmaStart,
+  input         io_display_videoDmaStop,
   input  [15:0] io_display_bg0cnt,
   input  [8:0]  io_display_bg0hofs,
   input  [8:0]  io_display_bg0vofs,
