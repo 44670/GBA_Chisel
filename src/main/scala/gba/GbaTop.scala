@@ -4,11 +4,13 @@ import chisel3._
 import chisel3.util.Cat
 import gba.cart.GpioDummy
 import gba.common.CpuTracePort
+import gba.common.ProcBusHold
 import gba.cpu.GbaCpu
 import gba.dma.DmaController
 import gba.gpu.BitmapRenderer
 import gba.gpu.ObjRenderer
 import gba.gpu.PixelOut
+import gba.mem.Cache
 import gba.mem.MemoryMux
 
 final class RomReadPort extends Bundle {
@@ -115,7 +117,9 @@ final class GbaTop extends Module {
   val coreReset = !io.resetN || !io.gbaOn
   val cpu = Module(new GbaCpu)
   val dma = Module(new DmaController)
+  val busHold = Module(new ProcBusHold)
   val memoryMux = Module(new MemoryMux)
+  val romCache = Module(new Cache(entries = 16))
   val gpio = Module(new GpioDummy)
   val bitmapRenderer = Module(new BitmapRenderer)
   val objRenderer = Module(new ObjRenderer)
@@ -147,12 +151,15 @@ final class GbaTop extends Module {
   dma.io.soundDmaReq := memoryMux.io.soundDmaReq
   dma.io.displayHblank := memoryMux.io.displayState.hblank
   dma.io.displayVblank := memoryMux.io.displayState.vblank
-  memoryMux.io.req := Mux(dma.io.active, dma.io.busReq, cpu.io.busReq)
+  busHold.io.in := Mux(dma.io.active, dma.io.busReq, cpu.io.busReq)
+  busHold.io.respIn := memoryMux.io.resp
+  busHold.io.clear := coreReset
+  memoryMux.io.req := busHold.io.out
   memoryMux.io.pcInBios := cpu.io.pcInBios
   memoryMux.io.keypad := io.keypad
   memoryMux.io.timerNewCycles := cpu.io.newCycles
   memoryMux.io.timerNewCyclesValid := cpu.io.newCyclesValid
-  dma.io.busResp := memoryMux.io.resp
+  dma.io.busResp := busHold.io.respOut
   memoryMux.io.irqLineFlags := dma.io.irqFlags
   bitmapRenderer.io.display := memoryMux.io.displayState
   bitmapRenderer.io.vramScanReadData := memoryMux.io.vramScanReadData
@@ -171,16 +178,22 @@ final class GbaTop extends Module {
   memoryMux.io.paletteScanAddr := bitmapRenderer.io.paletteScanAddr
   memoryMux.io.paletteObjScanAddr := objRenderer.io.paletteScanAddr
   memoryMux.io.oamScanAddr := objRenderer.io.oamScanAddr
-  val cpuVisibleResp = Mux(dma.io.cpuResp.done, dma.io.cpuResp, memoryMux.io.resp)
+  val cpuVisibleResp = Mux(dma.io.cpuResp.done, dma.io.cpuResp, busHold.io.respOut)
   cpu.io.busResp.readData := cpuVisibleResp.readData
   cpu.io.busResp.done := cpuVisibleResp.done && !dma.io.active
   cpu.io.busResp.unread := cpuVisibleResp.unread && !dma.io.active
 
-  io.rom.readEna := memoryMux.io.rom.enable
-  io.rom.readAddr := memoryMux.io.rom.addr
-  memoryMux.io.rom.data := io.rom.readData
-  memoryMux.io.rom.secondDword := io.rom.secondDword
-  memoryMux.io.rom.done := io.rom.readDone
+  romCache.io.gbOn := !coreReset
+  romCache.io.readEnable := memoryMux.io.rom.enable
+  romCache.io.readAddr := Cat(0.U(2.W), memoryMux.io.rom.addr(24, 2))
+  romCache.io.memReadDone := io.rom.readDone
+  romCache.io.memReadData := io.rom.readData
+  romCache.io.memReadData2 := io.rom.secondDword
+  io.rom.readEna := romCache.io.memReadEna
+  io.rom.readAddr := Cat(romCache.io.memReadAddr(22, 0), 0.U(2.W))
+  memoryMux.io.rom.data := romCache.io.readData
+  memoryMux.io.rom.secondDword := romCache.io.readFull(63, 32)
+  memoryMux.io.rom.done := romCache.io.readDone
   memoryMux.io.cartFlash1m := io.cartFlash1m
   memoryMux.io.cartMaxAddr := io.cartMaxAddr
   memoryMux.io.dmaEepromCount := dma.io.eepromCount

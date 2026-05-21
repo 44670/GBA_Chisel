@@ -14,6 +14,11 @@ CACHE_OBJ_DIR := obj_dir_cache
 CACHE_VERILOG := ../../generated/CacheCheck.v
 CACHE_TEST := cache_test.cpp
 
+PROC_BUS_HOLD_TOP := ProcBusHoldCheck
+PROC_BUS_HOLD_OBJ_DIR := obj_dir_proc_bus_hold
+PROC_BUS_HOLD_VERILOG := ../../generated/ProcBusHoldCheck.v
+PROC_BUS_HOLD_TEST := proc_bus_hold_test.cpp
+
 MASKED_RAM_TOP := MaskedRamCheck
 MASKED_RAM_OBJ_DIR := obj_dir_masked_ram
 MASKED_RAM_VERILOG := ../../generated/MaskedRamCheck.v
@@ -244,7 +249,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cache test-color-effects test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-swap test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-dma-controller test-drawer-merge test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-serial-block test-sound-dma test-sound-noise test-sound-regs test-sound-square test-sound-wave test-sync-fifo test-sync-ram test-sync-ram-dual test-sync-ram-dual-byteenable test-sync-ram-dual-notpow2 test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-loadstore test-thumb-stack test-timer-block test-vram test-workram
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cache test-color-effects test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-swap test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-dma-controller test-drawer-merge test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-proc-bus-hold test-serial-block test-sound-dma test-sound-noise test-sound-regs test-sound-square test-sound-wave test-sync-fifo test-sync-ram test-sync-ram-dual test-sync-ram-dual-byteenable test-sync-ram-dual-notpow2 test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-loadstore test-thumb-stack test-timer-block test-vram test-workram
 
 all: $(BIN)
 
@@ -266,6 +271,12 @@ test-cache: $(CACHE_VERILOG) $(CACHE_TEST)
 		--Mdir $(CACHE_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(CACHE_OBJ_DIR) -f V$(CACHE_TOP).mk
 	$(CACHE_OBJ_DIR)/V$(CACHE_TOP)
+
+test-proc-bus-hold: $(PROC_BUS_HOLD_VERILOG) $(PROC_BUS_HOLD_TEST)
+	verilator --cc $(PROC_BUS_HOLD_VERILOG) --exe $(PROC_BUS_HOLD_TEST) --top-module $(PROC_BUS_HOLD_TOP) \
+		--Mdir $(PROC_BUS_HOLD_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(PROC_BUS_HOLD_OBJ_DIR) -f V$(PROC_BUS_HOLD_TOP).mk
+	$(PROC_BUS_HOLD_OBJ_DIR)/V$(PROC_BUS_HOLD_TOP)
 
 test-masked-ram: $(MASKED_RAM_VERILOG) $(MASKED_RAM_TEST)
 	verilator --cc $(MASKED_RAM_VERILOG) --exe $(MASKED_RAM_TEST) --top-module $(MASKED_RAM_TOP) \

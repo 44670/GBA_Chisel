@@ -8,6 +8,7 @@ import gba.apu.SoundDmaCheck
 import gba.apu.SoundNoiseChannelCheck
 import gba.apu.SoundSquareChannelCheck
 import gba.apu.SoundWaveChannelCheck
+import gba.common.ProcBusHoldCheck
 import gba.cpu.ArmAluCheck
 import gba.cpu.ArmBranchCheck
 import gba.cpu.ArmConditionCheck
@@ -59,6 +60,8 @@ object Elaborate extends App {
   val memoryVerilogPath = generatedDir.resolve("MemoryMux.v")
   val cacheFirrtlPath = intermediateDir.resolve("CacheCheck.fir")
   val cacheVerilogPath = generatedDir.resolve("CacheCheck.v")
+  val procBusHoldFirrtlPath = intermediateDir.resolve("ProcBusHoldCheck.fir")
+  val procBusHoldVerilogPath = generatedDir.resolve("ProcBusHoldCheck.v")
   val maskedRamFirrtlPath = intermediateDir.resolve("MaskedRamCheck.fir")
   val maskedRamVerilogPath = generatedDir.resolve("MaskedRamCheck.v")
   val workRamFirrtlPath = intermediateDir.resolve("WorkRamCheck.fir")
@@ -142,6 +145,7 @@ object Elaborate extends App {
   Files.writeString(firrtlPath, firrtl, StandardCharsets.UTF_8)
   Files.writeString(memoryFirrtlPath, ChiselStage.emitCHIRRTL(new MemoryMux), StandardCharsets.UTF_8)
   Files.writeString(cacheFirrtlPath, ChiselStage.emitCHIRRTL(new CacheCheck), StandardCharsets.UTF_8)
+  Files.writeString(procBusHoldFirrtlPath, ChiselStage.emitCHIRRTL(new ProcBusHoldCheck), StandardCharsets.UTF_8)
   Files.writeString(maskedRamFirrtlPath, ChiselStage.emitCHIRRTL(new MaskedRamCheck), StandardCharsets.UTF_8)
   Files.writeString(workRamFirrtlPath, ChiselStage.emitCHIRRTL(new WorkRamCheck), StandardCharsets.UTF_8)
   Files.writeString(paletteRamFirrtlPath, ChiselStage.emitCHIRRTL(new PaletteRamCheck), StandardCharsets.UTF_8)
@@ -228,6 +232,7 @@ object Elaborate extends App {
   runFirtool(firrtlPath, verilogPath)
   runFirtool(memoryFirrtlPath, memoryVerilogPath)
   runFirtool(cacheFirrtlPath, cacheVerilogPath)
+  runFirtool(procBusHoldFirrtlPath, procBusHoldVerilogPath)
   runFirtool(maskedRamFirrtlPath, maskedRamVerilogPath)
   runFirtool(workRamFirrtlPath, workRamVerilogPath)
   runFirtool(paletteRamFirrtlPath, paletteRamVerilogPath)

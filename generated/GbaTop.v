@@ -713,6 +713,7 @@ module GbaCpu(
   output        io_busReq_enable,
   output [1:0]  io_busReq_access,
   output [3:0]  io_busReq_byteEnable,
+  output        io_busReq_reset,
   input  [31:0] io_busResp_readData,
   input         io_busResp_done,
   input         io_dmaOn,
@@ -2927,6 +2928,7 @@ module GbaCpu(
                    ? (memAddrReg[1] ? 4'hC : 4'h3)
                    : (|memAccessReg) ? 4'hF : io_busReq_byteEnable_byteMask_1[3:0])
           : casez_tmp_9[3:0];
+  assign io_busReq_reset = io_coreReset;
   assign io_pcInBios = pc[27:14] == 14'h0;
   assign io_lastRead = lastReadReg;
   assign io_debugPc = pc;
@@ -3658,6 +3660,72 @@ module DmaController(
   assign io_eepromCount = (|countRegs_3) ? _GEN : 17'h10000;
   assign io_debug =
     {channelReg, activeReg, readPhaseReg, remainingReg[11:0], casez_tmp_11};
+endmodule
+
+module ProcBusHold(
+  input         clock,
+  input         reset,
+  input  [27:0] io_in_addr,
+  input  [31:0] io_in_writeData,
+  input         io_in_readNotWrite,
+  input         io_in_enable,
+  input  [1:0]  io_in_access,
+  input  [3:0]  io_in_byteEnable,
+  input         io_in_reset,
+  output [27:0] io_out_addr,
+  output [31:0] io_out_writeData,
+  output        io_out_readNotWrite,
+  output        io_out_enable,
+  output [1:0]  io_out_access,
+  output [3:0]  io_out_byteEnable,
+  input  [31:0] io_respIn_readData,
+  input         io_respIn_done,
+  input         io_respIn_unread,
+  output [31:0] io_respOut_readData,
+  output        io_respOut_done,
+  output        io_respOut_unread,
+  input         io_clear
+);
+
+  reg         busy;
+  reg  [27:0] heldReq_addr;
+  reg  [31:0] heldReq_writeData;
+  reg         heldReq_readNotWrite;
+  reg  [1:0]  heldReq_access;
+  reg  [3:0]  heldReq_byteEnable;
+  wire        _GEN = io_clear | io_in_reset;
+  wire        _GEN_0 = io_in_enable & ~io_respIn_done;
+  always @(posedge clock) begin
+    if (reset) begin
+      busy <= 1'h0;
+      heldReq_addr <= 28'h0;
+      heldReq_writeData <= 32'h0;
+      heldReq_readNotWrite <= 1'h0;
+      heldReq_access <= 2'h0;
+      heldReq_byteEnable <= 4'h0;
+    end
+    else begin
+      busy <= ~_GEN & (busy ? ~io_respIn_done : _GEN_0);
+      if (_GEN | busy | ~_GEN_0) begin
+      end
+      else begin
+        heldReq_addr <= io_in_addr;
+        heldReq_writeData <= io_in_writeData;
+        heldReq_readNotWrite <= io_in_readNotWrite;
+        heldReq_access <= io_in_access;
+        heldReq_byteEnable <= io_in_byteEnable;
+      end
+    end
+  end // always @(posedge)
+  assign io_out_addr = busy ? heldReq_addr : io_in_addr;
+  assign io_out_writeData = busy ? heldReq_writeData : io_in_writeData;
+  assign io_out_readNotWrite = busy ? heldReq_readNotWrite : io_in_readNotWrite;
+  assign io_out_enable = busy | io_in_enable;
+  assign io_out_access = busy ? heldReq_access : io_in_access;
+  assign io_out_byteEnable = busy ? heldReq_byteEnable : io_in_byteEnable;
+  assign io_respOut_readData = io_respIn_readData;
+  assign io_respOut_done = io_respIn_done;
+  assign io_respOut_unread = io_respIn_unread;
 endmodule
 
 // VCS coverage exclude_file
@@ -9169,6 +9237,477 @@ module MemoryMux(
   assign io_saveFlash = flashProgramWrite | flashEraseActive;
 endmodule
 
+module Cache(
+  input         clock,
+  input         reset,
+  input         io_gbOn,
+  input         io_readEnable,
+  input  [24:0] io_readAddr,
+  output [31:0] io_readData,
+  output        io_readDone,
+  output        io_memReadEna,
+  input         io_memReadDone,
+  output [24:0] io_memReadAddr,
+  input  [31:0] io_memReadData,
+  input  [31:0] io_memReadData2
+);
+
+  reg  [1:0]  state;
+  reg  [63:0] dataMem_0;
+  reg  [63:0] dataMem_1;
+  reg  [63:0] dataMem_2;
+  reg  [63:0] dataMem_3;
+  reg  [63:0] dataMem_4;
+  reg  [63:0] dataMem_5;
+  reg  [63:0] dataMem_6;
+  reg  [63:0] dataMem_7;
+  reg  [63:0] dataMem_8;
+  reg  [63:0] dataMem_9;
+  reg  [63:0] dataMem_10;
+  reg  [63:0] dataMem_11;
+  reg  [63:0] dataMem_12;
+  reg  [63:0] dataMem_13;
+  reg  [63:0] dataMem_14;
+  reg  [63:0] dataMem_15;
+  reg  [20:0] tagMem_0;
+  reg  [20:0] tagMem_1;
+  reg  [20:0] tagMem_2;
+  reg  [20:0] tagMem_3;
+  reg  [20:0] tagMem_4;
+  reg  [20:0] tagMem_5;
+  reg  [20:0] tagMem_6;
+  reg  [20:0] tagMem_7;
+  reg  [20:0] tagMem_8;
+  reg  [20:0] tagMem_9;
+  reg  [20:0] tagMem_10;
+  reg  [20:0] tagMem_11;
+  reg  [20:0] tagMem_12;
+  reg  [20:0] tagMem_13;
+  reg  [20:0] tagMem_14;
+  reg  [20:0] tagMem_15;
+  reg         validMem_0;
+  reg         validMem_1;
+  reg         validMem_2;
+  reg         validMem_3;
+  reg         validMem_4;
+  reg         validMem_5;
+  reg         validMem_6;
+  reg         validMem_7;
+  reg         validMem_8;
+  reg         validMem_9;
+  reg         validMem_10;
+  reg         validMem_11;
+  reg         validMem_12;
+  reg         validMem_13;
+  reg         validMem_14;
+  reg         validMem_15;
+  reg  [3:0]  indexReg;
+  reg  [20:0] tagReg;
+  reg         selectUpperReg;
+  reg  [24:0] readAddrReg;
+  reg  [31:0] firstWordReg;
+  reg  [31:0] secondWordReg;
+  wire [63:0] fillLineData =
+    selectUpperReg ? {firstWordReg, secondWordReg} : {secondWordReg, firstWordReg};
+  reg  [20:0] casez_tmp;
+  always_comb begin
+    casez (indexReg)
+      4'b0000:
+        casez_tmp = tagMem_0;
+      4'b0001:
+        casez_tmp = tagMem_1;
+      4'b0010:
+        casez_tmp = tagMem_2;
+      4'b0011:
+        casez_tmp = tagMem_3;
+      4'b0100:
+        casez_tmp = tagMem_4;
+      4'b0101:
+        casez_tmp = tagMem_5;
+      4'b0110:
+        casez_tmp = tagMem_6;
+      4'b0111:
+        casez_tmp = tagMem_7;
+      4'b1000:
+        casez_tmp = tagMem_8;
+      4'b1001:
+        casez_tmp = tagMem_9;
+      4'b1010:
+        casez_tmp = tagMem_10;
+      4'b1011:
+        casez_tmp = tagMem_11;
+      4'b1100:
+        casez_tmp = tagMem_12;
+      4'b1101:
+        casez_tmp = tagMem_13;
+      4'b1110:
+        casez_tmp = tagMem_14;
+      default:
+        casez_tmp = tagMem_15;
+    endcase
+  end // always_comb
+  reg         casez_tmp_0;
+  always_comb begin
+    casez (indexReg)
+      4'b0000:
+        casez_tmp_0 = validMem_0;
+      4'b0001:
+        casez_tmp_0 = validMem_1;
+      4'b0010:
+        casez_tmp_0 = validMem_2;
+      4'b0011:
+        casez_tmp_0 = validMem_3;
+      4'b0100:
+        casez_tmp_0 = validMem_4;
+      4'b0101:
+        casez_tmp_0 = validMem_5;
+      4'b0110:
+        casez_tmp_0 = validMem_6;
+      4'b0111:
+        casez_tmp_0 = validMem_7;
+      4'b1000:
+        casez_tmp_0 = validMem_8;
+      4'b1001:
+        casez_tmp_0 = validMem_9;
+      4'b1010:
+        casez_tmp_0 = validMem_10;
+      4'b1011:
+        casez_tmp_0 = validMem_11;
+      4'b1100:
+        casez_tmp_0 = validMem_12;
+      4'b1101:
+        casez_tmp_0 = validMem_13;
+      4'b1110:
+        casez_tmp_0 = validMem_14;
+      default:
+        casez_tmp_0 = validMem_15;
+    endcase
+  end // always_comb
+  wire        hit = casez_tmp_0 & casez_tmp == tagReg;
+  reg  [1:0]  casez_tmp_1;
+  always_comb begin
+    casez (state)
+      2'b00:
+        casez_tmp_1 = io_readEnable ? 2'h1 : state;
+      2'b01:
+        casez_tmp_1 = hit ? 2'h0 : {1'h1, io_memReadDone};
+      2'b10:
+        casez_tmp_1 = io_memReadDone ? 2'h3 : state;
+      default:
+        casez_tmp_1 = 2'h0;
+    endcase
+  end // always_comb
+  reg  [63:0] casez_tmp_2;
+  always_comb begin
+    casez (indexReg)
+      4'b0000:
+        casez_tmp_2 = dataMem_0;
+      4'b0001:
+        casez_tmp_2 = dataMem_1;
+      4'b0010:
+        casez_tmp_2 = dataMem_2;
+      4'b0011:
+        casez_tmp_2 = dataMem_3;
+      4'b0100:
+        casez_tmp_2 = dataMem_4;
+      4'b0101:
+        casez_tmp_2 = dataMem_5;
+      4'b0110:
+        casez_tmp_2 = dataMem_6;
+      4'b0111:
+        casez_tmp_2 = dataMem_7;
+      4'b1000:
+        casez_tmp_2 = dataMem_8;
+      4'b1001:
+        casez_tmp_2 = dataMem_9;
+      4'b1010:
+        casez_tmp_2 = dataMem_10;
+      4'b1011:
+        casez_tmp_2 = dataMem_11;
+      4'b1100:
+        casez_tmp_2 = dataMem_12;
+      4'b1101:
+        casez_tmp_2 = dataMem_13;
+      4'b1110:
+        casez_tmp_2 = dataMem_14;
+      default:
+        casez_tmp_2 = dataMem_15;
+    endcase
+  end // always_comb
+  wire [63:0] readLine = (&state) ? fillLineData : casez_tmp_2;
+  wire        _io_memReadEna_T = state == 2'h1;
+  wire        _GEN = state == 2'h0;
+  wire        _GEN_0 = state == 2'h1;
+  wire        _GEN_1 = state == 2'h2;
+  wire        _GEN_2 = (&state) & indexReg == 4'h0;
+  wire        _GEN_3 = _GEN | _GEN_0 | _GEN_1;
+  wire        _GEN_4 = ~io_gbOn | _GEN_3;
+  wire        _GEN_5 = _GEN_4 | ~_GEN_2;
+  wire        _GEN_6 = (&state) & indexReg == 4'h1;
+  wire        _GEN_7 = _GEN_4 | ~_GEN_6;
+  wire        _GEN_8 = (&state) & indexReg == 4'h2;
+  wire        _GEN_9 = _GEN_4 | ~_GEN_8;
+  wire        _GEN_10 = (&state) & indexReg == 4'h3;
+  wire        _GEN_11 = _GEN_4 | ~_GEN_10;
+  wire        _GEN_12 = (&state) & indexReg == 4'h4;
+  wire        _GEN_13 = _GEN_4 | ~_GEN_12;
+  wire        _GEN_14 = (&state) & indexReg == 4'h5;
+  wire        _GEN_15 = _GEN_4 | ~_GEN_14;
+  wire        _GEN_16 = (&state) & indexReg == 4'h6;
+  wire        _GEN_17 = _GEN_4 | ~_GEN_16;
+  wire        _GEN_18 = (&state) & indexReg == 4'h7;
+  wire        _GEN_19 = _GEN_4 | ~_GEN_18;
+  wire        _GEN_20 = (&state) & indexReg == 4'h8;
+  wire        _GEN_21 = _GEN_4 | ~_GEN_20;
+  wire        _GEN_22 = (&state) & indexReg == 4'h9;
+  wire        _GEN_23 = _GEN_4 | ~_GEN_22;
+  wire        _GEN_24 = (&state) & indexReg == 4'hA;
+  wire        _GEN_25 = _GEN_4 | ~_GEN_24;
+  wire        _GEN_26 = (&state) & indexReg == 4'hB;
+  wire        _GEN_27 = _GEN_4 | ~_GEN_26;
+  wire        _GEN_28 = (&state) & indexReg == 4'hC;
+  wire        _GEN_29 = _GEN_4 | ~_GEN_28;
+  wire        _GEN_30 = (&state) & indexReg == 4'hD;
+  wire        _GEN_31 = _GEN_4 | ~_GEN_30;
+  wire        _GEN_32 = (&state) & indexReg == 4'hE;
+  wire        _GEN_33 = _GEN_4 | ~_GEN_32;
+  wire        _GEN_34 = (&state) & (&indexReg);
+  wire        _GEN_35 = _GEN_4 | ~_GEN_34;
+  always @(posedge clock) begin
+    if (reset) begin
+      state <= 2'h0;
+      dataMem_0 <= 64'h0;
+      dataMem_1 <= 64'h0;
+      dataMem_2 <= 64'h0;
+      dataMem_3 <= 64'h0;
+      dataMem_4 <= 64'h0;
+      dataMem_5 <= 64'h0;
+      dataMem_6 <= 64'h0;
+      dataMem_7 <= 64'h0;
+      dataMem_8 <= 64'h0;
+      dataMem_9 <= 64'h0;
+      dataMem_10 <= 64'h0;
+      dataMem_11 <= 64'h0;
+      dataMem_12 <= 64'h0;
+      dataMem_13 <= 64'h0;
+      dataMem_14 <= 64'h0;
+      dataMem_15 <= 64'h0;
+      tagMem_0 <= 21'h0;
+      tagMem_1 <= 21'h0;
+      tagMem_2 <= 21'h0;
+      tagMem_3 <= 21'h0;
+      tagMem_4 <= 21'h0;
+      tagMem_5 <= 21'h0;
+      tagMem_6 <= 21'h0;
+      tagMem_7 <= 21'h0;
+      tagMem_8 <= 21'h0;
+      tagMem_9 <= 21'h0;
+      tagMem_10 <= 21'h0;
+      tagMem_11 <= 21'h0;
+      tagMem_12 <= 21'h0;
+      tagMem_13 <= 21'h0;
+      tagMem_14 <= 21'h0;
+      tagMem_15 <= 21'h0;
+      validMem_0 <= 1'h0;
+      validMem_1 <= 1'h0;
+      validMem_2 <= 1'h0;
+      validMem_3 <= 1'h0;
+      validMem_4 <= 1'h0;
+      validMem_5 <= 1'h0;
+      validMem_6 <= 1'h0;
+      validMem_7 <= 1'h0;
+      validMem_8 <= 1'h0;
+      validMem_9 <= 1'h0;
+      validMem_10 <= 1'h0;
+      validMem_11 <= 1'h0;
+      validMem_12 <= 1'h0;
+      validMem_13 <= 1'h0;
+      validMem_14 <= 1'h0;
+      validMem_15 <= 1'h0;
+      indexReg <= 4'h0;
+      tagReg <= 21'h0;
+      selectUpperReg <= 1'h0;
+      readAddrReg <= 25'h0;
+      firstWordReg <= 32'h0;
+      secondWordReg <= 32'h0;
+    end
+    else begin
+      if (io_gbOn)
+        state <= casez_tmp_1;
+      else
+        state <= 2'h0;
+      if (_GEN_5) begin
+      end
+      else
+        dataMem_0 <= fillLineData;
+      if (_GEN_7) begin
+      end
+      else
+        dataMem_1 <= fillLineData;
+      if (_GEN_9) begin
+      end
+      else
+        dataMem_2 <= fillLineData;
+      if (_GEN_11) begin
+      end
+      else
+        dataMem_3 <= fillLineData;
+      if (_GEN_13) begin
+      end
+      else
+        dataMem_4 <= fillLineData;
+      if (_GEN_15) begin
+      end
+      else
+        dataMem_5 <= fillLineData;
+      if (_GEN_17) begin
+      end
+      else
+        dataMem_6 <= fillLineData;
+      if (_GEN_19) begin
+      end
+      else
+        dataMem_7 <= fillLineData;
+      if (_GEN_21) begin
+      end
+      else
+        dataMem_8 <= fillLineData;
+      if (_GEN_23) begin
+      end
+      else
+        dataMem_9 <= fillLineData;
+      if (_GEN_25) begin
+      end
+      else
+        dataMem_10 <= fillLineData;
+      if (_GEN_27) begin
+      end
+      else
+        dataMem_11 <= fillLineData;
+      if (_GEN_29) begin
+      end
+      else
+        dataMem_12 <= fillLineData;
+      if (_GEN_31) begin
+      end
+      else
+        dataMem_13 <= fillLineData;
+      if (_GEN_33) begin
+      end
+      else
+        dataMem_14 <= fillLineData;
+      if (_GEN_35) begin
+      end
+      else
+        dataMem_15 <= fillLineData;
+      if (_GEN_5) begin
+      end
+      else
+        tagMem_0 <= tagReg;
+      if (_GEN_7) begin
+      end
+      else
+        tagMem_1 <= tagReg;
+      if (_GEN_9) begin
+      end
+      else
+        tagMem_2 <= tagReg;
+      if (_GEN_11) begin
+      end
+      else
+        tagMem_3 <= tagReg;
+      if (_GEN_13) begin
+      end
+      else
+        tagMem_4 <= tagReg;
+      if (_GEN_15) begin
+      end
+      else
+        tagMem_5 <= tagReg;
+      if (_GEN_17) begin
+      end
+      else
+        tagMem_6 <= tagReg;
+      if (_GEN_19) begin
+      end
+      else
+        tagMem_7 <= tagReg;
+      if (_GEN_21) begin
+      end
+      else
+        tagMem_8 <= tagReg;
+      if (_GEN_23) begin
+      end
+      else
+        tagMem_9 <= tagReg;
+      if (_GEN_25) begin
+      end
+      else
+        tagMem_10 <= tagReg;
+      if (_GEN_27) begin
+      end
+      else
+        tagMem_11 <= tagReg;
+      if (_GEN_29) begin
+      end
+      else
+        tagMem_12 <= tagReg;
+      if (_GEN_31) begin
+      end
+      else
+        tagMem_13 <= tagReg;
+      if (_GEN_33) begin
+      end
+      else
+        tagMem_14 <= tagReg;
+      if (_GEN_35) begin
+      end
+      else
+        tagMem_15 <= tagReg;
+      validMem_0 <= io_gbOn & (~_GEN_3 & _GEN_2 | validMem_0);
+      validMem_1 <= io_gbOn & (~_GEN_3 & _GEN_6 | validMem_1);
+      validMem_2 <= io_gbOn & (~_GEN_3 & _GEN_8 | validMem_2);
+      validMem_3 <= io_gbOn & (~_GEN_3 & _GEN_10 | validMem_3);
+      validMem_4 <= io_gbOn & (~_GEN_3 & _GEN_12 | validMem_4);
+      validMem_5 <= io_gbOn & (~_GEN_3 & _GEN_14 | validMem_5);
+      validMem_6 <= io_gbOn & (~_GEN_3 & _GEN_16 | validMem_6);
+      validMem_7 <= io_gbOn & (~_GEN_3 & _GEN_18 | validMem_7);
+      validMem_8 <= io_gbOn & (~_GEN_3 & _GEN_20 | validMem_8);
+      validMem_9 <= io_gbOn & (~_GEN_3 & _GEN_22 | validMem_9);
+      validMem_10 <= io_gbOn & (~_GEN_3 & _GEN_24 | validMem_10);
+      validMem_11 <= io_gbOn & (~_GEN_3 & _GEN_26 | validMem_11);
+      validMem_12 <= io_gbOn & (~_GEN_3 & _GEN_28 | validMem_12);
+      validMem_13 <= io_gbOn & (~_GEN_3 & _GEN_30 | validMem_13);
+      validMem_14 <= io_gbOn & (~_GEN_3 & _GEN_32 | validMem_14);
+      validMem_15 <= io_gbOn & (~_GEN_3 & _GEN_34 | validMem_15);
+      if (io_gbOn & _GEN & io_readEnable) begin
+        indexReg <= io_readAddr[4:1];
+        tagReg <= io_readAddr[24:4];
+        selectUpperReg <= io_readAddr[0];
+        readAddrReg <= io_readAddr;
+      end
+      if (~(~io_gbOn | _GEN)) begin
+        if (_GEN_0) begin
+          if (hit | ~io_memReadDone) begin
+          end
+          else begin
+            firstWordReg <= io_memReadData;
+            secondWordReg <= io_memReadData2;
+          end
+        end
+        else if (_GEN_1 & io_memReadDone) begin
+          firstWordReg <= io_memReadData;
+          secondWordReg <= io_memReadData2;
+        end
+      end
+    end
+  end // always @(posedge)
+  assign io_readData = selectUpperReg ? readLine[63:32] : readLine[31:0];
+  assign io_readDone = _io_memReadEna_T & hit | (&state);
+  assign io_memReadEna = _io_memReadEna_T & ~hit;
+  assign io_memReadAddr = readAddrReg;
+endmodule
+
 module GpioDummy(
   input        clock,
   input        reset,
@@ -10296,9 +10835,14 @@ module GbaTop(
   wire        _bitmapRenderer_io_pixel_we;
   wire        _gpio_io_gpio_done;
   wire [3:0]  _gpio_io_gpio_din;
+  wire [31:0] _romCache_io_readData;
+  wire        _romCache_io_readDone;
+  wire [24:0] _romCache_io_memReadAddr;
   wire [31:0] _memoryMux_io_resp_readData;
   wire        _memoryMux_io_resp_done;
   wire        _memoryMux_io_resp_unread;
+  wire        _memoryMux_io_rom_enable;
+  wire [24:0] _memoryMux_io_rom_addr;
   wire        _memoryMux_io_gpio_readEna;
   wire [3:0]  _memoryMux_io_gpio_dout;
   wire        _memoryMux_io_gpio_writeEna;
@@ -10350,6 +10894,15 @@ module GbaTop(
   wire        _memoryMux_io_paletteObjScanReadValid;
   wire [31:0] _memoryMux_io_oamScanReadData;
   wire        _memoryMux_io_oamScanReadValid;
+  wire [27:0] _busHold_io_out_addr;
+  wire [31:0] _busHold_io_out_writeData;
+  wire        _busHold_io_out_readNotWrite;
+  wire        _busHold_io_out_enable;
+  wire [1:0]  _busHold_io_out_access;
+  wire [3:0]  _busHold_io_out_byteEnable;
+  wire [31:0] _busHold_io_respOut_readData;
+  wire        _busHold_io_respOut_done;
+  wire        _busHold_io_respOut_unread;
   wire [31:0] _dma_io_cpuResp_readData;
   wire        _dma_io_cpuResp_done;
   wire [27:0] _dma_io_busReq_addr;
@@ -10367,19 +10920,9 @@ module GbaTop(
   wire        _cpu_io_busReq_enable;
   wire [1:0]  _cpu_io_busReq_access;
   wire [3:0]  _cpu_io_busReq_byteEnable;
+  wire        _cpu_io_busReq_reset;
   wire        _cpu_io_pcInBios;
-  wire [27:0] memoryMux_io_req_addr =
-    _dma_io_active ? _dma_io_busReq_addr : _cpu_io_busReq_addr;
-  wire [31:0] memoryMux_io_req_writeData =
-    _dma_io_active ? _dma_io_busReq_writeData : _cpu_io_busReq_writeData;
-  wire        memoryMux_io_req_readNotWrite =
-    _dma_io_active ? _dma_io_busReq_readNotWrite : _cpu_io_busReq_readNotWrite;
-  wire        memoryMux_io_req_enable =
-    _dma_io_active ? _dma_io_busReq_enable : _cpu_io_busReq_enable;
-  wire [1:0]  memoryMux_io_req_access =
-    _dma_io_active ? _dma_io_busReq_access : _cpu_io_busReq_access;
-  wire [3:0]  memoryMux_io_req_byteEnable =
-    _dma_io_active ? _dma_io_busReq_byteEnable : _cpu_io_busReq_byteEnable;
+  wire        coreReset = ~io_resetN | ~io_gbaOn;
   reg  [15:0] overlayClearAddr;
   reg         overlayClearing;
   reg         displayVblankPrev;
@@ -10433,17 +10976,18 @@ module GbaTop(
     .clock                  (clock),
     .reset                  (reset),
     .io_gbaOn               (io_gbaOn),
-    .io_coreReset           (~io_resetN | ~io_gbaOn),
+    .io_coreReset           (coreReset),
     .io_busReq_addr         (_cpu_io_busReq_addr),
     .io_busReq_writeData    (_cpu_io_busReq_writeData),
     .io_busReq_readNotWrite (_cpu_io_busReq_readNotWrite),
     .io_busReq_enable       (_cpu_io_busReq_enable),
     .io_busReq_access       (_cpu_io_busReq_access),
     .io_busReq_byteEnable   (_cpu_io_busReq_byteEnable),
+    .io_busReq_reset        (_cpu_io_busReq_reset),
     .io_busResp_readData
-      (_dma_io_cpuResp_done ? _dma_io_cpuResp_readData : _memoryMux_io_resp_readData),
+      (_dma_io_cpuResp_done ? _dma_io_cpuResp_readData : _busHold_io_respOut_readData),
     .io_busResp_done
-      ((_dma_io_cpuResp_done ? _dma_io_cpuResp_done : _memoryMux_io_resp_done)
+      ((_dma_io_cpuResp_done ? _dma_io_cpuResp_done : _busHold_io_respOut_done)
        & ~_dma_io_active),
     .io_dmaOn               (_dma_io_active),
     .io_pcInBios            (_cpu_io_pcInBios),
@@ -10478,31 +11022,58 @@ module GbaTop(
     .io_busReq_enable       (_dma_io_busReq_enable),
     .io_busReq_access       (_dma_io_busReq_access),
     .io_busReq_byteEnable   (_dma_io_busReq_byteEnable),
-    .io_busResp_readData    (_memoryMux_io_resp_readData),
-    .io_busResp_done        (_memoryMux_io_resp_done),
-    .io_busResp_unread      (_memoryMux_io_resp_unread),
+    .io_busResp_readData    (_busHold_io_respOut_readData),
+    .io_busResp_done        (_busHold_io_respOut_done),
+    .io_busResp_unread      (_busHold_io_respOut_unread),
     .io_active              (_dma_io_active),
     .io_irqFlags            (_dma_io_irqFlags),
     .io_eepromCount         (_dma_io_eepromCount),
     .io_debug               (io_debug_dma)
   );
+  ProcBusHold busHold (
+    .clock               (clock),
+    .reset               (reset),
+    .io_in_addr          (_dma_io_active ? _dma_io_busReq_addr : _cpu_io_busReq_addr),
+    .io_in_writeData
+      (_dma_io_active ? _dma_io_busReq_writeData : _cpu_io_busReq_writeData),
+    .io_in_readNotWrite
+      (_dma_io_active ? _dma_io_busReq_readNotWrite : _cpu_io_busReq_readNotWrite),
+    .io_in_enable        (_dma_io_active ? _dma_io_busReq_enable : _cpu_io_busReq_enable),
+    .io_in_access        (_dma_io_active ? _dma_io_busReq_access : _cpu_io_busReq_access),
+    .io_in_byteEnable
+      (_dma_io_active ? _dma_io_busReq_byteEnable : _cpu_io_busReq_byteEnable),
+    .io_in_reset         (~_dma_io_active & _cpu_io_busReq_reset),
+    .io_out_addr         (_busHold_io_out_addr),
+    .io_out_writeData    (_busHold_io_out_writeData),
+    .io_out_readNotWrite (_busHold_io_out_readNotWrite),
+    .io_out_enable       (_busHold_io_out_enable),
+    .io_out_access       (_busHold_io_out_access),
+    .io_out_byteEnable   (_busHold_io_out_byteEnable),
+    .io_respIn_readData  (_memoryMux_io_resp_readData),
+    .io_respIn_done      (_memoryMux_io_resp_done),
+    .io_respIn_unread    (_memoryMux_io_resp_unread),
+    .io_respOut_readData (_busHold_io_respOut_readData),
+    .io_respOut_done     (_busHold_io_respOut_done),
+    .io_respOut_unread   (_busHold_io_respOut_unread),
+    .io_clear            (coreReset)
+  );
   MemoryMux memoryMux (
     .clock                      (clock),
     .reset                      (reset),
-    .io_req_addr                (memoryMux_io_req_addr),
-    .io_req_writeData           (memoryMux_io_req_writeData),
-    .io_req_readNotWrite        (memoryMux_io_req_readNotWrite),
-    .io_req_enable              (memoryMux_io_req_enable),
-    .io_req_access              (memoryMux_io_req_access),
-    .io_req_byteEnable          (memoryMux_io_req_byteEnable),
+    .io_req_addr                (_busHold_io_out_addr),
+    .io_req_writeData           (_busHold_io_out_writeData),
+    .io_req_readNotWrite        (_busHold_io_out_readNotWrite),
+    .io_req_enable              (_busHold_io_out_enable),
+    .io_req_access              (_busHold_io_out_access),
+    .io_req_byteEnable          (_busHold_io_out_byteEnable),
     .io_pcInBios                (_cpu_io_pcInBios),
     .io_resp_readData           (_memoryMux_io_resp_readData),
     .io_resp_done               (_memoryMux_io_resp_done),
     .io_resp_unread             (_memoryMux_io_resp_unread),
-    .io_rom_enable              (io_rom_readEna),
-    .io_rom_addr                (io_rom_readAddr),
-    .io_rom_data                (io_rom_readData),
-    .io_rom_done                (io_rom_readDone),
+    .io_rom_enable              (_memoryMux_io_rom_enable),
+    .io_rom_addr                (_memoryMux_io_rom_addr),
+    .io_rom_data                (_romCache_io_readData),
+    .io_rom_done                (_romCache_io_readDone),
     .io_saveMemory_readData     (io_externalMem_readData),
     .io_saveMemory_writeData    (io_externalMem_writeData),
     .io_saveMemory_addr         (io_externalMem_addr),
@@ -10582,6 +11153,20 @@ module GbaTop(
     .io_saveEeprom              (io_saveEeprom),
     .io_saveSram                (io_saveSram),
     .io_saveFlash               (io_saveFlash)
+  );
+  Cache romCache (
+    .clock           (clock),
+    .reset           (reset),
+    .io_gbOn         (~coreReset),
+    .io_readEnable   (_memoryMux_io_rom_enable),
+    .io_readAddr     ({2'h0, _memoryMux_io_rom_addr[24:2]}),
+    .io_readData     (_romCache_io_readData),
+    .io_readDone     (_romCache_io_readDone),
+    .io_memReadEna   (io_rom_readEna),
+    .io_memReadDone  (io_rom_readDone),
+    .io_memReadAddr  (_romCache_io_memReadAddr),
+    .io_memReadData  (io_rom_readData),
+    .io_memReadData2 (io_rom_secondDword)
   );
   GpioDummy gpio (
     .clock            (clock),
@@ -10677,6 +11262,7 @@ module GbaTop(
     .W1_clk  (clock),
     .W1_data (19'h0)
   );
+  assign io_rom_readAddr = {_romCache_io_memReadAddr[22:0], 2'h0};
   assign io_rumble = 1'h0;
   assign io_rtc_timestampOut = 32'h0;
   assign io_rtc_savedTimeOut = 42'h0;
@@ -10694,12 +11280,12 @@ module GbaTop(
      _memoryMux_io_irqPending,
      _memoryMux_io_irqFlags};
   assign io_debug_system = {_memoryMux_io_irqEnable, _memoryMux_io_irqFlags};
-  assign io_debug_bus_addr = memoryMux_io_req_addr;
-  assign io_debug_bus_write = memoryMux_io_req_enable & ~memoryMux_io_req_readNotWrite;
-  assign io_debug_bus_writeData = memoryMux_io_req_writeData;
+  assign io_debug_bus_addr = _busHold_io_out_addr;
+  assign io_debug_bus_write = _busHold_io_out_enable & ~_busHold_io_out_readNotWrite;
+  assign io_debug_bus_writeData = _busHold_io_out_writeData;
   assign io_debug_bus_readData = _memoryMux_io_resp_readData;
   assign io_debug_bus_done = _memoryMux_io_resp_done;
-  assign io_debug_bus_access = memoryMux_io_req_access;
-  assign io_debug_bus_byteEnable = memoryMux_io_req_byteEnable;
+  assign io_debug_bus_access = _busHold_io_out_access;
+  assign io_debug_bus_byteEnable = _busHold_io_out_byteEnable;
 endmodule
 
