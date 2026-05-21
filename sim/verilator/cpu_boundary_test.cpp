@@ -74,6 +74,8 @@ int main(int argc, char **argv) {
   expectEq("initial byte enable", top.io_busReq_byteEnable, 0xf);
   expectEq("initial bus idle", top.io_busIdle, 1);
   expectEq("initial trace valid", top.io_trace_valid, 0);
+  expectEq("initial cycle valid", top.io_newCyclesValid, 0);
+  expectEq("initial cycle count", top.io_newCycles, 0);
   expectEq("initial debug mixed", top.io_trace_mixed, 0x00000cc0);
 
   top.io_coreReset = 1;
@@ -92,6 +94,8 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 1;
   tick(top);
   expectEq("fetch done follows response", top.io_done, 1);
+  expectEq("fetch emits cycle valid", top.io_newCyclesValid, 1);
+  expectEq("fetch emits one cycle", top.io_newCycles, 1);
   expectEq("fetch trace valid", top.io_trace_valid, 1);
   expectEq("fetch trace pc", top.io_trace_pc, 0);
   expectEq("fetch trace instr", top.io_trace_instr, 0xe3a00020);
@@ -109,6 +113,8 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_busResp_done = 0;
   top.eval();
+  expectEq("cycle valid clears without response", top.io_newCyclesValid, 0);
+  expectEq("cycle count clears without response", top.io_newCycles, 0);
   expectEq("store data request address", top.io_busReq_addr, 0x84);
   expectEq("store data request direction", top.io_busReq_readNotWrite, 0);
   expectEq("store data request value", top.io_busReq_writeData, 0x20);

@@ -722,6 +722,8 @@ module GbaCpu(
   output [31:0] io_debugPc,
   output [31:0] io_debugR7,
   output [31:0] io_debugR12,
+  output [7:0]  io_newCycles,
+  output        io_newCyclesValid,
   input         io_irqPending,
   input         io_newHalt,
   output        io_trace_valid,
@@ -1649,6 +1651,7 @@ module GbaCpu(
         casez_tmp_9 = 7'hF;
     endcase
   end // always_comb
+  wire         completedCpuBeat = io_busResp_done & io_gbaOn & ~io_coreReset;
   wire [23:0]  thumbBranchResult_imm24 =
     thumbBranchControl_isConditionalGroup
       ? {{16{io_busResp_readData[7]}}, io_busResp_readData[7:0]}
@@ -2932,6 +2935,8 @@ module GbaCpu(
   assign io_pcInBios = pc[27:14] == 14'h0;
   assign io_lastRead = lastReadReg;
   assign io_debugPc = pc;
+  assign io_newCycles = {7'h0, completedCpuBeat};
+  assign io_newCyclesValid = completedCpuBeat;
   assign io_trace_valid = traceValidReg;
   assign io_trace_pc = tracePcReg;
   assign io_trace_instr = traceInstrReg;
@@ -5759,10 +5764,12 @@ module SoundRegs(
   output [1:0]  io_psgMixVolume,
   output        io_dmaAEnableRight,
   output        io_dmaAEnableLeft,
+  output        io_dmaATimerSelect,
   output        io_dmaAResetFifo,
   output        io_dmaAVolumeHigh,
   output        io_dmaBEnableRight,
   output        io_dmaBEnableLeft,
+  output        io_dmaBTimerSelect,
   output        io_dmaBResetFifo,
   output        io_dmaBVolumeHigh,
   output [31:0] io_fifoAWriteData,
@@ -6181,10 +6188,12 @@ module SoundRegs(
   assign io_psgMixVolume = liveSoundCnt[17:16];
   assign io_dmaAEnableRight = liveSoundCnt[24];
   assign io_dmaAEnableLeft = liveSoundCnt[25];
+  assign io_dmaATimerSelect = liveSoundCnt[26];
   assign io_dmaAResetFifo = liveSoundCnt[27];
   assign io_dmaAVolumeHigh = liveSoundCnt[18];
   assign io_dmaBEnableRight = liveSoundCnt[28];
   assign io_dmaBEnableLeft = liveSoundCnt[29];
+  assign io_dmaBTimerSelect = liveSoundCnt[30];
   assign io_dmaBResetFifo = liveSoundCnt[31];
   assign io_dmaBVolumeHigh = liveSoundCnt[19];
   assign io_fifoAWriteData = casez_tmp_0;
@@ -6213,7 +6222,12 @@ module TimerBlock(
   input  [1:0]  io_req_access,
   input  [3:0]  io_req_byteEnable,
   output [31:0] io_resp_readData,
-  output        io_resp_done
+  output        io_resp_done,
+  input  [7:0]  io_newCycles,
+  input         io_newCyclesValid,
+  output [15:0] io_irqFlags,
+  output        io_timer0Tick,
+  output        io_timer1Tick
 );
 
   reg  [15:0] reloadRegs_0;
@@ -6228,6 +6242,10 @@ module TimerBlock(
   reg  [15:0] counterRegs_1;
   reg  [15:0] counterRegs_2;
   reg  [15:0] counterRegs_3;
+  reg  [9:0]  prescaleRegs_0;
+  reg  [9:0]  prescaleRegs_1;
+  reg  [9:0]  prescaleRegs_2;
+  reg  [9:0]  prescaleRegs_3;
   wire        hit =
     io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:4] == 8'h10;
   reg  [31:0] casez_tmp;
@@ -6285,71 +6303,170 @@ module TimerBlock(
         casez_tmp_2 = controlRegs_3;
     endcase
   end // always_comb
-  reg  [23:0] casez_tmp_3;
+  wire        normalCycle = io_newCyclesValid & controlRegs_0[7];
+  reg  [10:0] casez_tmp_3;
+  always_comb begin
+    casez (controlRegs_0[1:0])
+      2'b00:
+        casez_tmp_3 = 11'h1;
+      2'b01:
+        casez_tmp_3 = 11'h40;
+      2'b10:
+        casez_tmp_3 = 11'h100;
+      default:
+        casez_tmp_3 = 11'h400;
+    endcase
+  end // always_comb
+  wire [10:0] _GEN = {3'h0, io_newCycles};
+  wire [10:0] prescaleTotal = {1'h0, prescaleRegs_0} + _GEN;
+  wire [10:0] _prescaleIncrements_T_2 = prescaleTotal / casez_tmp_3;
+  wire [16:0] counterTotal =
+    {1'h0, counterRegs_0}
+    + {9'h0, (|(controlRegs_0[1:0])) ? _prescaleIncrements_T_2[7:0] : io_newCycles};
+  wire        tickWires_0 = normalCycle & counterTotal[16];
+  reg  [10:0] casez_tmp_4;
+  always_comb begin
+    casez (controlRegs_1[1:0])
+      2'b00:
+        casez_tmp_4 = 11'h1;
+      2'b01:
+        casez_tmp_4 = 11'h40;
+      2'b10:
+        casez_tmp_4 = 11'h100;
+      default:
+        casez_tmp_4 = 11'h400;
+    endcase
+  end // always_comb
+  wire [10:0] prescaleTotal_1 = {1'h0, prescaleRegs_1} + _GEN;
+  wire [10:0] _prescaleIncrements_T_6 = prescaleTotal_1 / casez_tmp_4;
+  wire [16:0] counterTotal_1 =
+    {1'h0, counterRegs_1}
+    + {9'h0,
+       controlRegs_1[2]
+         ? 8'h1
+         : (|(controlRegs_1[1:0])) ? _prescaleIncrements_T_6[7:0] : io_newCycles};
+  wire        _tickWires_1_T =
+    io_newCyclesValid & controlRegs_1[7] & ~(controlRegs_1[2]) | controlRegs_1[7]
+    & controlRegs_1[2] & tickWires_0;
+  wire        tickWires_1 = _tickWires_1_T & counterTotal_1[16];
+  reg  [10:0] casez_tmp_5;
+  always_comb begin
+    casez (controlRegs_2[1:0])
+      2'b00:
+        casez_tmp_5 = 11'h1;
+      2'b01:
+        casez_tmp_5 = 11'h40;
+      2'b10:
+        casez_tmp_5 = 11'h100;
+      default:
+        casez_tmp_5 = 11'h400;
+    endcase
+  end // always_comb
+  wire [10:0] prescaleTotal_2 = {1'h0, prescaleRegs_2} + _GEN;
+  wire [10:0] _prescaleIncrements_T_10 = prescaleTotal_2 / casez_tmp_5;
+  wire [16:0] counterTotal_2 =
+    {1'h0, counterRegs_2}
+    + {9'h0,
+       controlRegs_2[2]
+         ? 8'h1
+         : (|(controlRegs_2[1:0])) ? _prescaleIncrements_T_10[7:0] : io_newCycles};
+  wire        _tickWires_2_T =
+    io_newCyclesValid & controlRegs_2[7] & ~(controlRegs_2[2]) | controlRegs_2[7]
+    & controlRegs_2[2] & tickWires_1;
+  wire        tickWires_2 = _tickWires_2_T & counterTotal_2[16];
+  reg  [10:0] casez_tmp_6;
+  always_comb begin
+    casez (controlRegs_3[1:0])
+      2'b00:
+        casez_tmp_6 = 11'h1;
+      2'b01:
+        casez_tmp_6 = 11'h40;
+      2'b10:
+        casez_tmp_6 = 11'h100;
+      default:
+        casez_tmp_6 = 11'h400;
+    endcase
+  end // always_comb
+  wire [10:0] prescaleTotal_3 = {1'h0, prescaleRegs_3} + _GEN;
+  wire [10:0] _prescaleIncrements_T_14 = prescaleTotal_3 / casez_tmp_6;
+  wire [16:0] counterTotal_3 =
+    {1'h0, counterRegs_3}
+    + {9'h0,
+       controlRegs_3[2]
+         ? 8'h1
+         : (|(controlRegs_3[1:0])) ? _prescaleIncrements_T_14[7:0] : io_newCycles};
+  wire        _tickWires_3_T =
+    io_newCyclesValid & controlRegs_3[7] & ~(controlRegs_3[2]) | controlRegs_3[7]
+    & controlRegs_3[2] & tickWires_2;
+  reg  [23:0] casez_tmp_7;
   always_comb begin
     casez (io_req_addr[3:2])
       2'b00:
-        casez_tmp_3 = {controlRegs_0[7:0], counterRegs_0};
+        casez_tmp_7 = {controlRegs_0[7:0], counterRegs_0};
       2'b01:
-        casez_tmp_3 = {controlRegs_1[7:0], counterRegs_1};
+        casez_tmp_7 = {controlRegs_1[7:0], counterRegs_1};
       2'b10:
-        casez_tmp_3 = {controlRegs_2[7:0], counterRegs_2};
+        casez_tmp_7 = {controlRegs_2[7:0], counterRegs_2};
       default:
-        casez_tmp_3 = {controlRegs_3[7:0], counterRegs_3};
+        casez_tmp_7 = {controlRegs_3[7:0], counterRegs_3};
     endcase
   end // always_comb
-  reg  [7:0]  casez_tmp_4;
+  reg  [7:0]  casez_tmp_8;
   always_comb begin
     casez (io_req_addr[1:0])
       2'b00:
-        casez_tmp_4 = casez_tmp_3[7:0];
+        casez_tmp_8 = casez_tmp_7[7:0];
       2'b01:
-        casez_tmp_4 = casez_tmp_3[15:8];
+        casez_tmp_8 = casez_tmp_7[15:8];
       2'b10:
-        casez_tmp_4 = casez_tmp_3[23:16];
+        casez_tmp_8 = casez_tmp_7[23:16];
       default:
-        casez_tmp_4 = 8'h0;
+        casez_tmp_8 = 8'h0;
     endcase
   end // always_comb
-  reg  [31:0] casez_tmp_5;
+  reg  [31:0] casez_tmp_9;
   always_comb begin
     casez (io_req_addr[1:0])
       2'b00:
-        casez_tmp_5 = {16'h0, casez_tmp_3[15:0]};
+        casez_tmp_9 = {16'h0, casez_tmp_7[15:0]};
       2'b01:
-        casez_tmp_5 = {casez_tmp_3[7:0], 16'h0, casez_tmp_3[15:8]};
+        casez_tmp_9 = {casez_tmp_7[7:0], 16'h0, casez_tmp_7[15:8]};
       2'b10:
-        casez_tmp_5 = {24'h0, casez_tmp_3[23:16]};
+        casez_tmp_9 = {24'h0, casez_tmp_7[23:16]};
       default:
-        casez_tmp_5 = {casez_tmp_3[23:16], 24'h0};
+        casez_tmp_9 = {casez_tmp_7[23:16], 24'h0};
     endcase
   end // always_comb
-  reg  [31:0] casez_tmp_6;
+  reg  [31:0] casez_tmp_10;
   always_comb begin
     casez (io_req_addr[1:0])
       2'b00:
-        casez_tmp_6 = {8'h0, casez_tmp_3};
+        casez_tmp_10 = {8'h0, casez_tmp_7};
       2'b01:
-        casez_tmp_6 = {casez_tmp_3[7:0], 8'h0, casez_tmp_3[23:8]};
+        casez_tmp_10 = {casez_tmp_7[7:0], 8'h0, casez_tmp_7[23:8]};
       2'b10:
-        casez_tmp_6 = {casez_tmp_3[15:0], 8'h0, casez_tmp_3[23:16]};
+        casez_tmp_10 = {casez_tmp_7[15:0], 8'h0, casez_tmp_7[23:16]};
       default:
-        casez_tmp_6 = {casez_tmp_3, 8'h0};
+        casez_tmp_10 = {casez_tmp_7, 8'h0};
     endcase
   end // always_comb
-  reg  [31:0] casez_tmp_7;
+  reg  [31:0] casez_tmp_11;
   always_comb begin
     casez (io_req_access)
       2'b00:
-        casez_tmp_7 = {24'h0, casez_tmp_4};
+        casez_tmp_11 = {24'h0, casez_tmp_8};
       2'b01:
-        casez_tmp_7 = casez_tmp_5;
+        casez_tmp_11 = casez_tmp_9;
       2'b10:
-        casez_tmp_7 = casez_tmp_6;
+        casez_tmp_11 = casez_tmp_10;
       default:
-        casez_tmp_7 = casez_tmp_6;
+        casez_tmp_11 = casez_tmp_10;
     endcase
   end // always_comb
+  wire [10:0] _prescaleNext_T_2 = prescaleTotal % casez_tmp_3;
+  wire [10:0] _prescaleNext_T_6 = prescaleTotal_1 % casez_tmp_4;
+  wire [10:0] _prescaleNext_T_10 = prescaleTotal_2 % casez_tmp_5;
+  wire [10:0] _prescaleNext_T_14 = prescaleTotal_3 % casez_tmp_6;
   wire        write = hit & ~io_req_readNotWrite;
   wire        writeReload = write & (io_req_byteEnable[0] | io_req_byteEnable[1]);
   wire        writeControl = write & (io_req_byteEnable[2] | io_req_byteEnable[3]);
@@ -6358,11 +6475,11 @@ module TimerBlock(
      io_req_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0]};
   wire [7:0]  _nextControlRaw_T_5 =
     io_req_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_2[7:0];
-  wire [15:0] _GEN = {8'h0, _nextControlRaw_T_5 & 8'hC7};
-  wire        _GEN_0 = io_req_addr[3:2] == 2'h0;
-  wire        _GEN_1 = io_req_addr[3:2] == 2'h1;
-  wire        _GEN_2 = io_req_addr[3:2] == 2'h2;
-  wire        _GEN_3 = _nextControlRaw_T_5[7] & ~(casez_tmp_2[7]);
+  wire [15:0] _GEN_0 = {8'h0, _nextControlRaw_T_5 & 8'hC7};
+  wire        _GEN_1 = io_req_addr[3:2] == 2'h0;
+  wire        _GEN_2 = io_req_addr[3:2] == 2'h1;
+  wire        _GEN_3 = io_req_addr[3:2] == 2'h2;
+  wire        _GEN_4 = _nextControlRaw_T_5[7] & ~(casez_tmp_2[7]);
   wire [15:0] _counterRegs_T = writeReload ? nextReload : casez_tmp_1;
   always @(posedge clock) begin
     if (reset) begin
@@ -6378,36 +6495,86 @@ module TimerBlock(
       counterRegs_1 <= 16'h0;
       counterRegs_2 <= 16'h0;
       counterRegs_3 <= 16'h0;
+      prescaleRegs_0 <= 10'h0;
+      prescaleRegs_1 <= 10'h0;
+      prescaleRegs_2 <= 10'h0;
+      prescaleRegs_3 <= 10'h0;
     end
     else begin
-      if (writeReload & _GEN_0)
-        reloadRegs_0 <= nextReload;
       if (writeReload & _GEN_1)
-        reloadRegs_1 <= nextReload;
+        reloadRegs_0 <= nextReload;
       if (writeReload & _GEN_2)
+        reloadRegs_1 <= nextReload;
+      if (writeReload & _GEN_3)
         reloadRegs_2 <= nextReload;
       if (writeReload & (&(io_req_addr[3:2])))
         reloadRegs_3 <= nextReload;
-      if (writeControl & _GEN_0)
-        controlRegs_0 <= _GEN;
       if (writeControl & _GEN_1)
-        controlRegs_1 <= _GEN;
+        controlRegs_0 <= _GEN_0;
       if (writeControl & _GEN_2)
-        controlRegs_2 <= _GEN;
+        controlRegs_1 <= _GEN_0;
+      if (writeControl & _GEN_3)
+        controlRegs_2 <= _GEN_0;
       if (writeControl & (&(io_req_addr[3:2])))
-        controlRegs_3 <= _GEN;
-      if (writeControl & _GEN_3 & _GEN_0)
+        controlRegs_3 <= _GEN_0;
+      if (normalCycle) begin
+        counterRegs_0 <=
+          counterTotal[16] ? reloadRegs_0 + counterTotal[15:0] : counterTotal[15:0];
+        prescaleRegs_0 <= (|(controlRegs_0[1:0])) ? _prescaleNext_T_2[9:0] : 10'h0;
+      end
+      else if (writeControl & _GEN_4 & _GEN_1) begin
         counterRegs_0 <= _counterRegs_T;
-      if (writeControl & _GEN_3 & _GEN_1)
+        prescaleRegs_0 <= 10'h0;
+      end
+      if (_tickWires_1_T) begin
+        counterRegs_1 <=
+          counterTotal_1[16] ? reloadRegs_1 + counterTotal_1[15:0] : counterTotal_1[15:0];
+        if (controlRegs_1[2]) begin
+        end
+        else
+          prescaleRegs_1 <= (|(controlRegs_1[1:0])) ? _prescaleNext_T_6[9:0] : 10'h0;
+      end
+      else if (writeControl & _GEN_4 & _GEN_2) begin
         counterRegs_1 <= _counterRegs_T;
-      if (writeControl & _GEN_3 & _GEN_2)
+        prescaleRegs_1 <= 10'h0;
+      end
+      if (_tickWires_2_T) begin
+        counterRegs_2 <=
+          counterTotal_2[16] ? reloadRegs_2 + counterTotal_2[15:0] : counterTotal_2[15:0];
+        if (controlRegs_2[2]) begin
+        end
+        else
+          prescaleRegs_2 <= (|(controlRegs_2[1:0])) ? _prescaleNext_T_10[9:0] : 10'h0;
+      end
+      else if (writeControl & _GEN_4 & _GEN_3) begin
         counterRegs_2 <= _counterRegs_T;
-      if (writeControl & _GEN_3 & (&(io_req_addr[3:2])))
+        prescaleRegs_2 <= 10'h0;
+      end
+      if (_tickWires_3_T) begin
+        counterRegs_3 <=
+          counterTotal_3[16] ? reloadRegs_3 + counterTotal_3[15:0] : counterTotal_3[15:0];
+        if (controlRegs_3[2]) begin
+        end
+        else
+          prescaleRegs_3 <= (|(controlRegs_3[1:0])) ? _prescaleNext_T_14[9:0] : 10'h0;
+      end
+      else if (writeControl & _GEN_4 & (&(io_req_addr[3:2]))) begin
         counterRegs_3 <= _counterRegs_T;
+        prescaleRegs_3 <= 10'h0;
+      end
     end
   end // always @(posedge)
-  assign io_resp_readData = casez_tmp_7;
+  assign io_resp_readData = casez_tmp_11;
   assign io_resp_done = hit;
+  assign io_irqFlags =
+    {9'h0,
+     _tickWires_3_T & counterTotal_3[16] & controlRegs_3[6],
+     tickWires_2 & controlRegs_2[6],
+     tickWires_1 & controlRegs_1[6],
+     tickWires_0 & controlRegs_0[6],
+     3'h0};
+  assign io_timer0Tick = tickWires_0;
+  assign io_timer1Tick = tickWires_1;
 endmodule
 
 module SoundDma(
@@ -6420,8 +6587,11 @@ module SoundDma(
   input         io_masterEnable,
   input         io_enableRight,
   input         io_enableLeft,
+  input         io_timerSelect,
   input         io_resetFifo,
   input         io_volumeHigh,
+  input         io_timer0Tick,
+  input         io_timer1Tick,
   output        io_dmaReq,
   output [15:0] io_soundOutLeft,
   output [15:0] io_soundOutRight
@@ -6482,43 +6652,44 @@ module SoundDma(
      io_volumeHigh ? {casez_tmp, 2'h0} : {casez_tmp[7], casez_tmp, 1'h0}};
   wire        _GEN_0 = afterFifoCountReg != 2'h3;
   wire        _GEN_1 = io_fifoWriteEnable | ~sampleRequestReg | _GEN_0 | ~(|fifoCountReg);
+  wire        _GEN_2 = io_fifoWriteEnable | ~sampleRequestReg;
   wire [31:0] nextFifoDin =
     {io_fifoByteEnable[3] ? io_fifoWriteData[31:24] : fifoDinReg[31:24],
      io_fifoByteEnable[2] ? io_fifoWriteData[23:16] : fifoDinReg[23:16],
      io_fifoByteEnable[1] ? io_fifoWriteData[15:8] : fifoDinReg[15:8],
      io_fifoByteEnable[0] ? io_fifoWriteData[7:0] : fifoDinReg[7:0]};
-  wire        _GEN_2 = io_settingsNew & io_resetFifo;
-  wire        _GEN_3 = fifoCountReg < 4'h7;
+  wire        _GEN_3 = io_settingsNew & io_resetFifo;
+  wire        _GEN_4 = fifoCountReg < 4'h7;
   always @(posedge clock) begin
-    if (_GEN_2 | ~(io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h0)) begin
+    if (_GEN_3 | ~(io_fifoWriteEnable & _GEN_4 & writePtrReg == 3'h0)) begin
     end
     else
       fifo_0 <= nextFifoDin;
-    if (_GEN_2 | ~(io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h1)) begin
+    if (_GEN_3 | ~(io_fifoWriteEnable & _GEN_4 & writePtrReg == 3'h1)) begin
     end
     else
       fifo_1 <= nextFifoDin;
-    if (_GEN_2 | ~(io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h2)) begin
+    if (_GEN_3 | ~(io_fifoWriteEnable & _GEN_4 & writePtrReg == 3'h2)) begin
     end
     else
       fifo_2 <= nextFifoDin;
-    if (_GEN_2 | ~(io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h3)) begin
+    if (_GEN_3 | ~(io_fifoWriteEnable & _GEN_4 & writePtrReg == 3'h3)) begin
     end
     else
       fifo_3 <= nextFifoDin;
-    if (_GEN_2 | ~(io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h4)) begin
+    if (_GEN_3 | ~(io_fifoWriteEnable & _GEN_4 & writePtrReg == 3'h4)) begin
     end
     else
       fifo_4 <= nextFifoDin;
-    if (_GEN_2 | ~(io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h5)) begin
+    if (_GEN_3 | ~(io_fifoWriteEnable & _GEN_4 & writePtrReg == 3'h5)) begin
     end
     else
       fifo_5 <= nextFifoDin;
-    if (_GEN_2 | ~(io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h6)) begin
+    if (_GEN_3 | ~(io_fifoWriteEnable & _GEN_4 & writePtrReg == 3'h6)) begin
     end
     else
       fifo_6 <= nextFifoDin;
-    if (_GEN_2 | ~(io_fifoWriteEnable & _GEN_3 & (&writePtrReg))) begin
+    if (_GEN_3 | ~(io_fifoWriteEnable & _GEN_4 & (&writePtrReg))) begin
     end
     else
       fifo_7 <= nextFifoDin;
@@ -6533,7 +6704,7 @@ module SoundDma(
       dmaReqReg <= 1'h0;
     end
     else begin
-      if (_GEN_2) begin
+      if (_GEN_3) begin
         writePtrReg <= 3'h0;
         readPtrReg <= 3'h0;
         fifoCountReg <= 4'h0;
@@ -6541,21 +6712,21 @@ module SoundDma(
         afterFifoDataReg <= 32'h0;
       end
       else begin
-        if (io_fifoWriteEnable & _GEN_3)
+        if (io_fifoWriteEnable & _GEN_4)
           writePtrReg <= writePtrReg + 3'h1;
         if (_GEN_1) begin
         end
         else
           readPtrReg <= readPtrReg + 3'h1;
         if (io_fifoWriteEnable) begin
-          if (_GEN_3)
+          if (_GEN_4)
             fifoCountReg <= fifoCountReg + 4'h1;
         end
         else if (~sampleRequestReg | _GEN_0 | ~(|fifoCountReg)) begin
         end
         else
           fifoCountReg <= fifoCountReg - 4'h1;
-        if (io_fifoWriteEnable | ~sampleRequestReg) begin
+        if (_GEN_2) begin
         end
         else if (_GEN_0)
           afterFifoCountReg <= afterFifoCountReg + 2'h1;
@@ -6566,13 +6737,16 @@ module SoundDma(
         else
           afterFifoDataReg <= casez_tmp_0;
       end
-      if (_GEN_2 | ~io_fifoWriteEnable) begin
+      if (_GEN_3 | ~io_fifoWriteEnable) begin
       end
       else
         fifoDinReg <= nextFifoDin;
-      sampleRequestReg <= ~_GEN_2 & io_fifoWriteEnable & sampleRequestReg;
+      sampleRequestReg <=
+        ~_GEN_3 & _GEN_2
+        & (io_masterEnable & (io_enableLeft | io_enableRight)
+           & (io_timerSelect ? io_timer1Tick : io_timer0Tick) | sampleRequestReg);
       dmaReqReg <=
-        ~(_GEN_2 | io_fifoWriteEnable) & sampleRequestReg & fifoCountReg < 4'h4;
+        ~(_GEN_3 | io_fifoWriteEnable) & sampleRequestReg & fifoCountReg < 4'h4;
     end
   end // always @(posedge)
   assign io_dmaReq = dmaReqReg;
@@ -6584,6 +6758,7 @@ module SoundSquareChannel(
   input         clock,
   input         reset,
   input         io_gbOn,
+  input         io_newCyclesValid,
   input  [2:0]  io_sweepShift,
   input         io_sweepDecrease,
   input  [2:0]  io_sweepTime,
@@ -6632,16 +6807,17 @@ module SoundSquareChannel(
   wire        _GEN_2 = io_initialWritten & io_initial;
   wire        _GEN_3 = _GEN_2 | channelOn;
   wire        _GEN_4 = (|io_sweepTime) & sweepCount >= {5'h0, io_sweepTime};
-  wire        _GEN_5 =
+  wire        _GEN_5 = ~channelOn | io_newCyclesValid;
+  wire        _GEN_6 =
     _GEN_4 & (io_sweepDecrease ? sweepDelta > freqDivider : _sweepOverflow_T_1[11]);
-  wire        _GEN_6 = (|(soundCyclesLength[16:14])) & (|lengthLeft) & lengthOn;
-  wire [4:0]  _GEN_7 = {1'h0, volume};
+  wire        _GEN_7 = (|(soundCyclesLength[16:14])) & (|lengthLeft) & lengthOn;
+  wire [4:0]  _GEN_8 = {1'h0, volume};
   wire [7:0]  _waveOn_T_2 =
     ((&io_waveDuty) ? 8'h7E : io_waveDuty == 2'h2 ? 8'h87 : {io_waveDuty == 2'h1, 7'h1})
     >> 3'h7 - wavetablePtr;
-  wire [4:0]  _soundOutReg_T_3 = _waveOn_T_2[0] ? _GEN_7 : 5'h0 - _GEN_7;
-  wire        _GEN_8 = _GEN_2 | io_waveDutyWritten;
-  wire        _GEN_9 = _GEN_2 | io_initialVolumeWritten;
+  wire [4:0]  _soundOutReg_T_3 = _waveOn_T_2[0] ? _GEN_8 : 5'h0 - _GEN_8;
+  wire        _GEN_9 = _GEN_2 | io_waveDutyWritten;
+  wire        _GEN_10 = _GEN_2 | io_initialVolumeWritten;
   always @(posedge clock) begin
     if (reset) begin
       wavetablePtr <= 3'h0;
@@ -6662,63 +6838,85 @@ module SoundSquareChannel(
     end
     else begin
       if (io_gbOn) begin
-        if (channelOn & (|(soundCyclesFreq[7:2])) & _GEN_0)
+        if (~channelOn | io_newCyclesValid | ~((|(soundCyclesFreq[7:2])) & _GEN_0)) begin
+          if (_GEN_2)
+            wavetablePtr <= 3'h0;
+        end
+        else
           wavetablePtr <= wavetablePtr + 3'h1;
-        else if (_GEN_2)
-          wavetablePtr <= 3'h0;
-        if (channelOn) begin
-          if (_GEN_4)
-            sweepCount <= 8'h0;
-          else if ((|(soundCyclesSweep[16:15])) & (|io_sweepTime))
-            sweepCount <= sweepCount + 8'h1;
-          else if (_GEN_8)
-            sweepCount <= 8'h0;
-          if (_GEN_1)
-            envelopeCount <= 6'h0;
-          else if ((|(soundCyclesEnvelope[17:16])) & (|io_envelopeStepTime))
-            envelopeCount <= envelopeCount + 6'h1;
-          else if (_GEN_9)
-            envelopeCount <= 6'h0;
-        end
-        else begin
-          if (_GEN_8)
-            sweepCount <= 8'h0;
+        if (_GEN_5) begin
           if (_GEN_9)
+            sweepCount <= 8'h0;
+        end
+        else if (_GEN_4)
+          sweepCount <= 8'h0;
+        else if ((|(soundCyclesSweep[16:15])) & (|io_sweepTime))
+          sweepCount <= sweepCount + 8'h1;
+        else if (_GEN_9)
+          sweepCount <= 8'h0;
+        if (~channelOn | io_newCyclesValid | ~_GEN_7) begin
+          if (io_soundLengthWritten)
+            lengthLeft <= 7'h40 - {1'h0, io_soundLength};
+        end
+        else
+          lengthLeft <= lengthLeft - 7'h1;
+        if (_GEN_5) begin
+          if (_GEN_10)
             envelopeCount <= 6'h0;
         end
-        if (channelOn & _GEN_6)
-          lengthLeft <= lengthLeft - 7'h1;
-        else if (io_soundLengthWritten)
-          lengthLeft <= 7'h40 - {1'h0, io_soundLength};
-        if (channelOn & _GEN_1 & envelopeAdd < 5'hF)
+        else if (_GEN_1)
+          envelopeCount <= 6'h0;
+        else if ((|(soundCyclesEnvelope[17:16])) & (|io_envelopeStepTime))
+          envelopeCount <= envelopeCount + 6'h1;
+        else if (_GEN_10)
+          envelopeCount <= 6'h0;
+        if (~channelOn | io_newCyclesValid | ~(_GEN_1 & envelopeAdd < 5'hF)) begin
+          if (_GEN_10)
+            envelopeAdd <= 5'h0;
+        end
+        else
           envelopeAdd <= envelopeAdd + 5'h1;
-        else if (_GEN_9)
-          envelopeAdd <= 5'h0;
-        if (channelOn & (|io_envelopeStepTime))
+        if (~channelOn | io_newCyclesValid | ~(|io_envelopeStepTime)) begin
+          if (io_initialVolumeWritten)
+            volume <= io_initialVolume;
+        end
+        else
           volume <=
             io_envelopeIncrease
               ? (_volume_T[4] ? 4'hF : nextVolume)
               : _GEN >= envelopeAdd ? nextVolume : 4'h0;
-        else if (io_initialVolumeWritten)
-          volume <= io_initialVolume;
-        if (channelOn & _GEN_4)
-          freqDivider <= io_sweepDecrease ? freqDivider - sweepDelta : _sweepOverflow_T_1;
-        else if (io_frequencyHighWritten)
-          freqDivider <= {1'h0, io_frequency[10:8], freqDivider[7:0]};
-        else if (io_frequencyLowWritten)
-          freqDivider <= {freqDivider[11:8], io_frequency[7:0]};
-        if (channelOn & (|(soundCyclesFreq[7:2]))) begin
-          freqCount <= _GEN_0 ? freqDivider : freqCount + 12'h1;
-          soundCyclesFreq <= soundCyclesFreq - 8'h4;
+        if (~channelOn | io_newCyclesValid | ~_GEN_4) begin
+          if (io_frequencyHighWritten)
+            freqDivider <= {1'h0, io_frequency[10:8], freqDivider[7:0]};
+          else if (io_frequencyLowWritten)
+            freqDivider <= {freqDivider[11:8], io_frequency[7:0]};
         end
-        else if (_GEN_2)
-          freqCount <= freqDivider;
-        if (channelOn & (|(soundCyclesSweep[16:15])))
-          soundCyclesSweep <= soundCyclesSweep - 17'h8000;
-        if (channelOn & (|(soundCyclesEnvelope[17:16])))
-          soundCyclesEnvelope <= soundCyclesEnvelope - 18'h10000;
-        if (channelOn & (|(soundCyclesLength[16:14])))
-          soundCyclesLength <= soundCyclesLength - 17'h4000;
+        else
+          freqDivider <= io_sweepDecrease ? freqDivider - sweepDelta : _sweepOverflow_T_1;
+        if (~channelOn | io_newCyclesValid | ~(|(soundCyclesFreq[7:2]))) begin
+          if (_GEN_2)
+            freqCount <= freqDivider;
+        end
+        else
+          freqCount <= _GEN_0 ? freqDivider : freqCount + 12'h1;
+        if (channelOn) begin
+          if (io_newCyclesValid) begin
+            soundCyclesFreq <= soundCyclesFreq + 8'h1;
+            soundCyclesSweep <= soundCyclesSweep + 17'h1;
+            soundCyclesEnvelope <= soundCyclesEnvelope + 18'h1;
+            soundCyclesLength <= soundCyclesLength + 17'h1;
+          end
+          else begin
+            if (|(soundCyclesFreq[7:2]))
+              soundCyclesFreq <= soundCyclesFreq - 8'h4;
+            if (|(soundCyclesSweep[16:15]))
+              soundCyclesSweep <= soundCyclesSweep - 17'h8000;
+            if (|(soundCyclesEnvelope[17:16]))
+              soundCyclesEnvelope <= soundCyclesEnvelope - 18'h10000;
+            if (|(soundCyclesLength[16:14]))
+              soundCyclesLength <= soundCyclesLength - 17'h4000;
+          end
+        end
       end
       else begin
         wavetablePtr <= 3'h0;
@@ -6737,9 +6935,9 @@ module SoundSquareChannel(
       lengthOn <= io_gbOn & io_lengthEnable;
       channelOn <=
         io_gbOn
-        & (channelOn
-             ? (_GEN_6 ? ~(lengthLeft == 7'h1 | _GEN_5) & _GEN_3 : ~_GEN_5 & _GEN_3)
-             : _GEN_3);
+        & (_GEN_5
+             ? _GEN_3
+             : _GEN_7 ? ~(lengthLeft == 7'h1 | _GEN_6) & _GEN_3 : ~_GEN_6 & _GEN_3);
       soundOutReg <=
         io_gbOn & channelOn ? {{11{_soundOutReg_T_3[4]}}, _soundOutReg_T_3} : 16'h0;
     end
@@ -6752,6 +6950,7 @@ module SoundSquareChannel_1(
   input         clock,
   input         reset,
   input         io_gbOn,
+  input         io_newCyclesValid,
   input  [5:0]  io_soundLength,
   input  [1:0]  io_waveDuty,
   input  [2:0]  io_envelopeStepTime,
@@ -6815,49 +7014,69 @@ module SoundSquareChannel_1(
     end
     else begin
       if (io_gbOn) begin
-        if (channelOn & (|(soundCyclesFreq[7:2])) & _GEN_0)
+        if (~channelOn | io_newCyclesValid | ~((|(soundCyclesFreq[7:2])) & _GEN_0)) begin
+          if (_GEN_2)
+            wavetablePtr <= 3'h0;
+        end
+        else
           wavetablePtr <= wavetablePtr + 3'h1;
-        else if (_GEN_2)
-          wavetablePtr <= 3'h0;
-        if (channelOn & (|(soundCyclesLength[16:14])) & _GEN_3)
+        if (~channelOn | io_newCyclesValid
+            | ~((|(soundCyclesLength[16:14])) & _GEN_3)) begin
+          if (io_soundLengthWritten)
+            lengthLeft <= 7'h40 - {1'h0, io_soundLength};
+        end
+        else
           lengthLeft <= lengthLeft - 7'h1;
-        else if (io_soundLengthWritten)
-          lengthLeft <= 7'h40 - {1'h0, io_soundLength};
-        if (channelOn) begin
-          if (_GEN_1)
-            envelopeCount <= 6'h0;
-          else if ((|(soundCyclesEnvelope[17:16])) & (|io_envelopeStepTime))
-            envelopeCount <= envelopeCount + 6'h1;
-          else if (_GEN_5)
+        if (~channelOn | io_newCyclesValid) begin
+          if (_GEN_5)
             envelopeCount <= 6'h0;
         end
+        else if (_GEN_1)
+          envelopeCount <= 6'h0;
+        else if ((|(soundCyclesEnvelope[17:16])) & (|io_envelopeStepTime))
+          envelopeCount <= envelopeCount + 6'h1;
         else if (_GEN_5)
           envelopeCount <= 6'h0;
-        if (channelOn & _GEN_1 & envelopeAdd < 5'hF)
+        if (~channelOn | io_newCyclesValid | ~(_GEN_1 & envelopeAdd < 5'hF)) begin
+          if (_GEN_5)
+            envelopeAdd <= 5'h0;
+        end
+        else
           envelopeAdd <= envelopeAdd + 5'h1;
-        else if (_GEN_5)
-          envelopeAdd <= 5'h0;
-        if (channelOn & (|io_envelopeStepTime))
+        if (~channelOn | io_newCyclesValid | ~(|io_envelopeStepTime)) begin
+          if (io_initialVolumeWritten)
+            volume <= io_initialVolume;
+        end
+        else
           volume <=
             io_envelopeIncrease
               ? (_volume_T[4] ? 4'hF : nextVolume)
               : _GEN >= envelopeAdd ? nextVolume : 4'h0;
-        else if (io_initialVolumeWritten)
-          volume <= io_initialVolume;
         if (io_frequencyHighWritten)
           freqDivider <= {1'h0, io_frequency[10:8], freqDivider[7:0]};
         else if (io_frequencyLowWritten)
           freqDivider <= {freqDivider[11:8], io_frequency[7:0]};
-        if (channelOn & (|(soundCyclesFreq[7:2]))) begin
-          freqCount <= _GEN_0 ? freqDivider : freqCount + 12'h1;
-          soundCyclesFreq <= soundCyclesFreq - 8'h4;
+        if (~channelOn | io_newCyclesValid | ~(|(soundCyclesFreq[7:2]))) begin
+          if (_GEN_2)
+            freqCount <= freqDivider;
         end
-        else if (_GEN_2)
-          freqCount <= freqDivider;
-        if (channelOn & (|(soundCyclesEnvelope[17:16])))
-          soundCyclesEnvelope <= soundCyclesEnvelope - 18'h10000;
-        if (channelOn & (|(soundCyclesLength[16:14])))
-          soundCyclesLength <= soundCyclesLength - 17'h4000;
+        else
+          freqCount <= _GEN_0 ? freqDivider : freqCount + 12'h1;
+        if (channelOn) begin
+          if (io_newCyclesValid) begin
+            soundCyclesFreq <= soundCyclesFreq + 8'h1;
+            soundCyclesEnvelope <= soundCyclesEnvelope + 18'h1;
+            soundCyclesLength <= soundCyclesLength + 17'h1;
+          end
+          else begin
+            if (|(soundCyclesFreq[7:2]))
+              soundCyclesFreq <= soundCyclesFreq - 8'h4;
+            if (|(soundCyclesEnvelope[17:16]))
+              soundCyclesEnvelope <= soundCyclesEnvelope - 18'h10000;
+            if (|(soundCyclesLength[16:14]))
+              soundCyclesLength <= soundCyclesLength - 17'h4000;
+          end
+        end
       end
       else begin
         wavetablePtr <= 3'h0;
@@ -6873,8 +7092,10 @@ module SoundSquareChannel_1(
       end
       lengthOn <= io_gbOn & io_lengthEnable;
       channelOn <=
-        ~(~io_gbOn | channelOn & (|(soundCyclesLength[16:14])) & _GEN_3
-          & lengthLeft == 7'h1) & (_GEN_2 | channelOn);
+        io_gbOn
+        & (~channelOn | io_newCyclesValid
+           | ~((|(soundCyclesLength[16:14])) & _GEN_3 & lengthLeft == 7'h1))
+        & (_GEN_2 | channelOn);
       soundOutReg <=
         io_gbOn & channelOn ? {{11{_soundOutReg_T_3[4]}}, _soundOutReg_T_3} : 16'h0;
     end
@@ -6887,6 +7108,7 @@ module SoundWaveChannel(
   input         clock,
   input         reset,
   input         io_gbOn,
+  input         io_newCyclesValid,
   input         io_waveRamDimension,
   input         io_waveRamBank,
   input         io_channelEnable,
@@ -7081,10 +7303,11 @@ module SoundWaveChannel(
   wire [8:0]  _waveVolShifted_T = {{3{waveVol[5]}}, waveVol} * 9'h3;
   wire [9:0]  _waveVolShifted_T_1 =
     $unsigned($signed($signed({_waveVolShifted_T[8], _waveVolShifted_T}) / 10'sh4));
-  wire        _GEN_0 = io_sampleRateWritten & io_initial;
-  wire        _GEN_1 = freqCount >= freqCheck;
-  wire        _GEN_2 = (|lengthLeft) & lengthOn;
+  wire        _GEN_0 = ~channelOn | io_newCyclesValid;
   wire [5:0]  _soundOutReg_T = channelOutputOn ? waveVolShifted : 6'h0;
+  wire        _GEN_1 = io_sampleRateWritten & io_initial;
+  wire        _GEN_2 = freqCount >= freqCheck;
+  wire        _GEN_3 = (|lengthLeft) & lengthOn;
   always @(posedge clock) begin
     if (reset) begin
       waveRam_0_0 <= 4'h0;
@@ -7251,44 +7474,63 @@ module SoundWaveChannel(
       end
       bankPlay <=
         io_gbOn
-        & (channelOn & _GEN_1 & (&wavetablePtr) & io_waveRamDimension
-           & ~io_waveRamBankWritten
-             ? ~bankPlay
-             : io_waveRamBankWritten ? io_waveRamBank : bankPlay);
+        & (~channelOn | io_newCyclesValid
+           | ~(_GEN_2 & (&wavetablePtr) & io_waveRamDimension & ~io_waveRamBankWritten)
+             ? (io_waveRamBankWritten ? io_waveRamBank : bankPlay)
+             : ~bankPlay);
       channelOutputOn <=
         io_gbOn & (io_channelEnableWritten ? io_channelEnable : channelOutputOn);
       if (io_gbOn) begin
-        if (channelOn & _GEN_1)
-          wavetablePtr <= wavetablePtr + 5'h1;
-        else if (_GEN_0)
-          wavetablePtr <= 5'h0;
-        if (channelOn) begin
-          waveVol <= {{1'h0, casez_tmp} - 5'h8, 1'h0};
-          waveVolShifted <= io_forceVolume ? _waveVolShifted_T_1[5:0] : casez_tmp_0;
-          freqCheck <= 12'h800 - freqDivider;
+        if (~channelOn | io_newCyclesValid | ~_GEN_2) begin
+          if (_GEN_1)
+            wavetablePtr <= 5'h0;
         end
-        if (channelOn & (|(soundCyclesLength[16:14])) & _GEN_2)
+        else
+          wavetablePtr <= wavetablePtr + 5'h1;
+        if (_GEN_0) begin
+        end
+        else
+          waveVol <= {{1'h0, casez_tmp} - 5'h8, 1'h0};
+        if (~channelOn | io_newCyclesValid
+            | ~((|(soundCyclesLength[16:14])) & _GEN_3)) begin
+          if (io_soundLengthWritten)
+            lengthLeft <= 9'h100 - {1'h0, io_soundLength};
+        end
+        else
           lengthLeft <= lengthLeft - 9'h1;
-        else if (io_soundLengthWritten)
-          lengthLeft <= 9'h100 - {1'h0, io_soundLength};
         if (io_soundVolumeWritten)
           volumeShift <= io_soundVolume;
+        if (_GEN_0) begin
+        end
+        else
+          waveVolShifted <= io_forceVolume ? _waveVolShifted_T_1[5:0] : casez_tmp_0;
         if (io_sampleRateWritten)
           freqDivider <= {1'h0, io_sampleRate};
-        if (channelOn) begin
+        if (_GEN_0) begin
           if (_GEN_1)
+            freqCount <= 12'h0;
+        end
+        else begin
+          freqCheck <= 12'h800 - freqDivider;
+          if (_GEN_2)
             freqCount <= freqCount - freqCheck;
           else if (|(soundCyclesFreq[7:1]))
             freqCount <= freqCount + 12'h1;
-          else if (_GEN_0)
+          else if (_GEN_1)
             freqCount <= 12'h0;
         end
-        else if (_GEN_0)
-          freqCount <= 12'h0;
-        if (channelOn & (|(soundCyclesFreq[7:1])))
-          soundCyclesFreq <= soundCyclesFreq - 8'h2;
-        if (channelOn & (|(soundCyclesLength[16:14])))
-          soundCyclesLength <= soundCyclesLength - 17'h4000;
+        if (channelOn) begin
+          if (io_newCyclesValid) begin
+            soundCyclesFreq <= soundCyclesFreq + 8'h1;
+            soundCyclesLength <= soundCyclesLength + 17'h1;
+          end
+          else begin
+            if (|(soundCyclesFreq[7:1]))
+              soundCyclesFreq <= soundCyclesFreq - 8'h2;
+            if (|(soundCyclesLength[16:14]))
+              soundCyclesLength <= soundCyclesLength - 17'h4000;
+          end
+        end
       end
       else begin
         wavetablePtr <= 5'h0;
@@ -7304,11 +7546,20 @@ module SoundWaveChannel(
       end
       lengthOn <= io_gbOn & (io_sampleRateWritten ? io_lengthEnable : lengthOn);
       channelOn <=
-        ~(~io_gbOn | channelOn & (|(soundCyclesLength[16:14])) & _GEN_2
-          & lengthLeft == 9'h1) & (_GEN_0 | channelOn);
-      soundOutReg <=
-        io_gbOn & channelOn ? {{10{_soundOutReg_T[5]}}, _soundOutReg_T} : 16'h0;
-      soundOnReg <= io_gbOn & channelOn & channelOutputOn;
+        io_gbOn
+        & (~channelOn | io_newCyclesValid
+           | ~((|(soundCyclesLength[16:14])) & _GEN_3 & lengthLeft == 9'h1))
+        & (_GEN_1 | channelOn);
+      if (io_gbOn & channelOn) begin
+        if (io_newCyclesValid) begin
+        end
+        else
+          soundOutReg <= {{10{_soundOutReg_T[5]}}, _soundOutReg_T};
+      end
+      else
+        soundOutReg <= 16'h0;
+      soundOnReg <=
+        io_gbOn & channelOn & (io_newCyclesValid ? soundOnReg : channelOutputOn);
     end
   end // always @(posedge)
   assign io_soundOut = soundOutReg;
@@ -7319,6 +7570,7 @@ module SoundNoiseChannel(
   input         clock,
   input         reset,
   input         io_gbOn,
+  input         io_newCyclesValid,
   input  [5:0]  io_soundLength,
   input  [2:0]  io_envelopeStepTime,
   input         io_envelopeIncrease,
@@ -7376,13 +7628,15 @@ module SoundNoiseChannel(
   wire [3:0]  nextVolume =
     io_envelopeIncrease ? _volume_T[3:0] : io_initialVolume - envelopeAdd[3:0];
   wire [38:0] _freqDivider_T = {15'h0, casez_tmp} << io_shiftClockFrequency;
-  wire        _GEN_0 =
+  wire        _GEN_0 = soundCyclesFreq >= freqDivider;
+  wire        _GEN_1 =
     (|io_envelopeStepTime) & envelopeCount >= {3'h0, io_envelopeStepTime};
-  wire        _GEN_1 = io_initialWritten & io_initial;
-  wire        _GEN_2 = (|lengthLeft) & lengthOn;
-  wire [4:0]  _GEN_3 = {1'h0, volume};
-  wire [4:0]  _soundOutReg_T_3 = waveOn ? _GEN_3 : 5'h0 - _GEN_3;
-  wire        _GEN_4 = _GEN_1 | io_initialVolumeWritten;
+  wire        _GEN_2 = io_initialWritten & io_initial;
+  wire        _GEN_3 = ~channelOn | io_newCyclesValid;
+  wire        _GEN_4 = (|lengthLeft) & lengthOn;
+  wire [4:0]  _GEN_5 = {1'h0, volume};
+  wire [4:0]  _soundOutReg_T_3 = waveOn ? _GEN_5 : 5'h0 - _GEN_5;
+  wire        _GEN_6 = _GEN_2 | io_initialVolumeWritten;
   wire        feedback = lfsr[1] ^ lfsr[0];
   always @(posedge clock) begin
     if (reset) begin
@@ -7403,43 +7657,61 @@ module SoundNoiseChannel(
     end
     else begin
       if (io_gbOn) begin
-        if (channelOn & (|(soundCyclesLength[16:14])) & _GEN_2)
+        if (~channelOn | io_newCyclesValid
+            | ~((|(soundCyclesLength[16:14])) & _GEN_4)) begin
+          if (io_soundLengthWritten)
+            lengthLeft <= 7'h40 - {1'h0, io_soundLength};
+        end
+        else
           lengthLeft <= lengthLeft - 7'h1;
-        else if (io_soundLengthWritten)
-          lengthLeft <= 7'h40 - {1'h0, io_soundLength};
-        if (channelOn) begin
-          if (_GEN_0)
-            envelopeCount <= 6'h0;
-          else if ((|(soundCyclesEnvelope[17:16])) & (|io_envelopeStepTime))
-            envelopeCount <= envelopeCount + 6'h1;
-          else if (_GEN_4)
+        if (_GEN_3) begin
+          if (_GEN_6)
             envelopeCount <= 6'h0;
         end
-        else if (_GEN_4)
+        else if (_GEN_1)
           envelopeCount <= 6'h0;
-        if (channelOn & _GEN_0 & envelopeAdd < 6'hF)
+        else if ((|(soundCyclesEnvelope[17:16])) & (|io_envelopeStepTime))
+          envelopeCount <= envelopeCount + 6'h1;
+        else if (_GEN_6)
+          envelopeCount <= 6'h0;
+        if (~channelOn | io_newCyclesValid | ~(_GEN_1 & envelopeAdd < 6'hF)) begin
+          if (_GEN_6)
+            envelopeAdd <= 6'h0;
+        end
+        else
           envelopeAdd <= envelopeAdd + 6'h1;
-        else if (_GEN_4)
-          envelopeAdd <= 6'h0;
-        if (channelOn & (|io_envelopeStepTime))
+        if (~channelOn | io_newCyclesValid | ~(|io_envelopeStepTime)) begin
+          if (io_initialVolumeWritten)
+            volume <= io_initialVolume;
+        end
+        else
           volume <=
             io_envelopeIncrease
               ? (_volume_T < 6'h10 ? nextVolume : 4'hF)
               : _GEN >= envelopeAdd ? nextVolume : 4'h0;
-        else if (io_initialVolumeWritten)
-          volume <= io_initialVolume;
         if (io_dividingRatioWritten)
           freqDivider <= _freqDivider_T[23:0];
-        if (channelOn & soundCyclesFreq >= freqDivider) begin
-          lfsr <= lfsr7Bit ? {8'h0, feedback, lfsr[6:1]} : {feedback, lfsr[14:1]};
-          soundCyclesFreq <= soundCyclesFreq - freqDivider;
+        if (~channelOn | io_newCyclesValid | ~_GEN_0) begin
+          if (_GEN_2)
+            lfsr <= io_counterStepWidth ? 15'h7F : 15'h7FFF;
         end
-        else if (_GEN_1)
-          lfsr <= io_counterStepWidth ? 15'h7F : 15'h7FFF;
-        if (channelOn & (|(soundCyclesEnvelope[17:16])))
-          soundCyclesEnvelope <= soundCyclesEnvelope - 18'h10000;
-        if (channelOn & (|(soundCyclesLength[16:14])))
-          soundCyclesLength <= soundCyclesLength - 17'h4000;
+        else
+          lfsr <= lfsr7Bit ? {8'h0, feedback, lfsr[6:1]} : {feedback, lfsr[14:1]};
+        if (channelOn) begin
+          if (io_newCyclesValid) begin
+            soundCyclesFreq <= soundCyclesFreq + 24'h1;
+            soundCyclesEnvelope <= soundCyclesEnvelope + 18'h1;
+            soundCyclesLength <= soundCyclesLength + 17'h1;
+          end
+          else begin
+            if (_GEN_0)
+              soundCyclesFreq <= soundCyclesFreq - freqDivider;
+            if (|(soundCyclesEnvelope[17:16]))
+              soundCyclesEnvelope <= soundCyclesEnvelope - 18'h10000;
+            if (|(soundCyclesLength[16:14]))
+              soundCyclesLength <= soundCyclesLength - 17'h4000;
+          end
+        end
       end
       else begin
         lengthLeft <= 7'h0;
@@ -7452,11 +7724,13 @@ module SoundNoiseChannel(
         soundCyclesEnvelope <= 18'h0;
         soundCyclesLength <= 17'h0;
       end
-      waveOn <= io_gbOn & (channelOn ? ~(lfsr[0]) : _GEN_1 | waveOn);
+      waveOn <= io_gbOn & (_GEN_3 ? _GEN_2 | waveOn : ~(lfsr[0]));
       lengthOn <= io_gbOn & (io_initialWritten ? io_lengthEnable : lengthOn);
       channelOn <=
-        ~(~io_gbOn | channelOn & (|(soundCyclesLength[16:14])) & _GEN_2
-          & lengthLeft == 7'h1) & (_GEN_1 | channelOn);
+        io_gbOn
+        & (~channelOn | io_newCyclesValid
+           | ~((|(soundCyclesLength[16:14])) & _GEN_4 & lengthLeft == 7'h1))
+        & (_GEN_2 | channelOn);
       lfsr7Bit <= io_gbOn & (io_dividingRatioWritten ? io_counterStepWidth : lfsr7Bit);
       soundOutReg <=
         io_gbOn & channelOn ? {{11{_soundOutReg_T_3[4]}}, _soundOutReg_T_3} : 16'h0;
@@ -7602,6 +7876,8 @@ module SerialBlock(
   input  [3:0]  io_req_byteEnable,
   output [31:0] io_resp_readData,
   output        io_resp_done,
+  input  [7:0]  io_newCycles,
+  input         io_newCyclesValid,
   output [15:0] io_irqFlags
 );
 
@@ -7775,10 +8051,13 @@ module SerialBlock(
   wire        _GEN = slot == 3'h2;
   wire        _GEN_0 =
     write & _GEN & (io_req_byteEnable[0] | io_req_byteEnable[1]) & _mergedWrite_T_11[7];
+  wire [12:0] _GEN_1 = {1'h0, cyclesReg};
+  wire [12:0] accumulatedCycles =
+    io_newCyclesValid ? _GEN_1 + {5'h0, io_newCycles} : _GEN_1;
   wire [12:0] bitCycles = regs_2[1] ? 13'h8 : 13'h40;
-  wire        _GEN_1 = {1'h0, cyclesReg} >= bitCycles;
+  wire        _GEN_2 = accumulatedCycles >= bitCycles;
   wire        lastBit = regs_2[12] ? (&bitCountReg) : bitCountReg == 5'h7;
-  wire        _GEN_2 = startReg & _GEN_1 & lastBit;
+  wire        _GEN_3 = startReg & _GEN_2 & lastBit;
   always @(posedge clock) begin
     if (reset) begin
       regs_0 <= 32'h0;
@@ -7811,20 +8090,19 @@ module SerialBlock(
         regs_6 <= mergedWrite;
       if (write & (&slot))
         regs_7 <= mergedWrite;
-      startReg <= ~_GEN_2 & (_GEN_0 | startReg);
-      if (startReg) begin
-        if (_GEN_1)
-          cyclesReg <= cyclesReg - bitCycles[11:0];
-      end
+      startReg <= ~_GEN_3 & (_GEN_0 | startReg);
+      if (startReg)
+        cyclesReg <=
+          _GEN_2 ? accumulatedCycles[11:0] - bitCycles[11:0] : accumulatedCycles[11:0];
       else if (_GEN_0)
         cyclesReg <= 12'h0;
-      if (~(startReg & _GEN_1) | lastBit) begin
+      if (~(startReg & _GEN_2) | lastBit) begin
         if (_GEN_0)
           bitCountReg <= 5'h0;
       end
       else
         bitCountReg <= bitCountReg + 5'h1;
-      irqPulseReg <= _GEN_2 & regs_2[14];
+      irqPulseReg <= _GEN_3 & regs_2[14];
     end
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_6;
@@ -8043,6 +8321,8 @@ module MemoryMux(
   output        io_irqMasterEnable,
   output        io_halt,
   input  [9:0]  io_keypad,
+  input  [7:0]  io_timerNewCycles,
+  input         io_timerNewCyclesValid,
   output [31:0] io_displayDebug,
   output [1:0]  io_soundDmaReq,
   output [15:0] io_audioLeft,
@@ -8122,6 +8402,9 @@ module MemoryMux(
   wire [15:0] _soundDmaA_io_soundOutRight;
   wire [31:0] _timerBlock_io_resp_readData;
   wire        _timerBlock_io_resp_done;
+  wire [15:0] _timerBlock_io_irqFlags;
+  wire        _timerBlock_io_timer0Tick;
+  wire        _timerBlock_io_timer1Tick;
   wire [31:0] _soundRegs_io_resp_readData;
   wire        _soundRegs_io_resp_done;
   wire        _soundRegs_io_soundCntHWritten;
@@ -8196,10 +8479,12 @@ module MemoryMux(
   wire [1:0]  _soundRegs_io_psgMixVolume;
   wire        _soundRegs_io_dmaAEnableRight;
   wire        _soundRegs_io_dmaAEnableLeft;
+  wire        _soundRegs_io_dmaATimerSelect;
   wire        _soundRegs_io_dmaAResetFifo;
   wire        _soundRegs_io_dmaAVolumeHigh;
   wire        _soundRegs_io_dmaBEnableRight;
   wire        _soundRegs_io_dmaBEnableLeft;
+  wire        _soundRegs_io_dmaBTimerSelect;
   wire        _soundRegs_io_dmaBResetFifo;
   wire        _soundRegs_io_dmaBVolumeHigh;
   wire [31:0] _soundRegs_io_fifoAWriteData;
@@ -8998,10 +9283,12 @@ module MemoryMux(
     .io_psgMixVolume            (_soundRegs_io_psgMixVolume),
     .io_dmaAEnableRight         (_soundRegs_io_dmaAEnableRight),
     .io_dmaAEnableLeft          (_soundRegs_io_dmaAEnableLeft),
+    .io_dmaATimerSelect         (_soundRegs_io_dmaATimerSelect),
     .io_dmaAResetFifo           (_soundRegs_io_dmaAResetFifo),
     .io_dmaAVolumeHigh          (_soundRegs_io_dmaAVolumeHigh),
     .io_dmaBEnableRight         (_soundRegs_io_dmaBEnableRight),
     .io_dmaBEnableLeft          (_soundRegs_io_dmaBEnableLeft),
+    .io_dmaBTimerSelect         (_soundRegs_io_dmaBTimerSelect),
     .io_dmaBResetFifo           (_soundRegs_io_dmaBResetFifo),
     .io_dmaBVolumeHigh          (_soundRegs_io_dmaBVolumeHigh),
     .io_fifoAWriteData          (_soundRegs_io_fifoAWriteData),
@@ -9029,7 +9316,12 @@ module MemoryMux(
     .io_req_access       (io_req_access),
     .io_req_byteEnable   (io_req_byteEnable),
     .io_resp_readData    (_timerBlock_io_resp_readData),
-    .io_resp_done        (_timerBlock_io_resp_done)
+    .io_resp_done        (_timerBlock_io_resp_done),
+    .io_newCycles        (io_timerNewCycles),
+    .io_newCyclesValid   (io_timerNewCyclesValid),
+    .io_irqFlags         (_timerBlock_io_irqFlags),
+    .io_timer0Tick       (_timerBlock_io_timer0Tick),
+    .io_timer1Tick       (_timerBlock_io_timer1Tick)
   );
   SoundDma soundDmaA (
     .clock              (clock),
@@ -9041,8 +9333,11 @@ module MemoryMux(
     .io_masterEnable    (_soundRegs_io_masterEnable),
     .io_enableRight     (_soundRegs_io_dmaAEnableRight),
     .io_enableLeft      (_soundRegs_io_dmaAEnableLeft),
+    .io_timerSelect     (_soundRegs_io_dmaATimerSelect),
     .io_resetFifo       (_soundRegs_io_dmaAResetFifo),
     .io_volumeHigh      (_soundRegs_io_dmaAVolumeHigh),
+    .io_timer0Tick      (_timerBlock_io_timer0Tick),
+    .io_timer1Tick      (_timerBlock_io_timer1Tick),
     .io_dmaReq          (_soundDmaA_io_dmaReq),
     .io_soundOutLeft    (_soundDmaA_io_soundOutLeft),
     .io_soundOutRight   (_soundDmaA_io_soundOutRight)
@@ -9057,8 +9352,11 @@ module MemoryMux(
     .io_masterEnable    (_soundRegs_io_masterEnable),
     .io_enableRight     (_soundRegs_io_dmaBEnableRight),
     .io_enableLeft      (_soundRegs_io_dmaBEnableLeft),
+    .io_timerSelect     (_soundRegs_io_dmaBTimerSelect),
     .io_resetFifo       (_soundRegs_io_dmaBResetFifo),
     .io_volumeHigh      (_soundRegs_io_dmaBVolumeHigh),
+    .io_timer0Tick      (_timerBlock_io_timer0Tick),
+    .io_timer1Tick      (_timerBlock_io_timer1Tick),
     .io_dmaReq          (_soundDmaB_io_dmaReq),
     .io_soundOutLeft    (_soundDmaB_io_soundOutLeft),
     .io_soundOutRight   (_soundDmaB_io_soundOutRight)
@@ -9067,6 +9365,7 @@ module MemoryMux(
     .clock                   (clock),
     .reset                   (reset),
     .io_gbOn                 (_soundRegs_io_masterEnable),
+    .io_newCyclesValid       (io_timerNewCyclesValid),
     .io_sweepShift           (_soundRegs_io_ch1SweepShift),
     .io_sweepDecrease        (_soundRegs_io_ch1SweepDecrease),
     .io_sweepTime            (_soundRegs_io_ch1SweepTime),
@@ -9091,6 +9390,7 @@ module MemoryMux(
     .clock                   (clock),
     .reset                   (reset),
     .io_gbOn                 (_soundRegs_io_masterEnable),
+    .io_newCyclesValid       (io_timerNewCyclesValid),
     .io_soundLength          (_soundRegs_io_ch2SoundLength),
     .io_waveDuty             (_soundRegs_io_ch2WaveDuty),
     .io_envelopeStepTime     (_soundRegs_io_ch2EnvelopeStepTime),
@@ -9111,6 +9411,7 @@ module MemoryMux(
     .clock                   (clock),
     .reset                   (reset),
     .io_gbOn                 (_soundRegs_io_masterEnable),
+    .io_newCyclesValid       (io_timerNewCyclesValid),
     .io_waveRamDimension     (_soundRegs_io_ch3WaveRamDimension),
     .io_waveRamBank          (_soundRegs_io_ch3WaveRamBank),
     .io_channelEnable        (_soundRegs_io_ch3Enable),
@@ -9140,6 +9441,7 @@ module MemoryMux(
     .clock                   (clock),
     .reset                   (reset),
     .io_gbOn                 (_soundRegs_io_masterEnable),
+    .io_newCyclesValid       (io_timerNewCyclesValid),
     .io_soundLength          (_soundRegs_io_ch4SoundLength),
     .io_envelopeStepTime     (_soundRegs_io_ch4EnvelopeStepTime),
     .io_envelopeIncrease     (_soundRegs_io_ch4EnvelopeIncrease),
@@ -9181,6 +9483,8 @@ module MemoryMux(
     .io_req_byteEnable   (io_req_byteEnable),
     .io_resp_readData    (_serialBlock_io_resp_readData),
     .io_resp_done        (_serialBlock_io_resp_done),
+    .io_newCycles        (io_timerNewCycles),
+    .io_newCyclesValid   (io_timerNewCyclesValid),
     .io_irqFlags         (_serialBlock_io_irqFlags)
   );
   SystemRegs systemRegs (
@@ -9196,7 +9500,7 @@ module MemoryMux(
     .io_resp_done        (_systemRegs_io_resp_done),
     .io_irqLineFlags
       (io_irqLineFlags | _displayRegs_io_irqFlags | _keypadRegs_io_irqFlags
-       | _serialBlock_io_irqFlags),
+       | _timerBlock_io_irqFlags | _serialBlock_io_irqFlags),
     .io_irqFlags         (io_irqFlags),
     .io_irqPending       (io_irqPending),
     .io_irqEnable        (io_irqEnable),
@@ -10922,6 +11226,8 @@ module GbaTop(
   wire [3:0]  _cpu_io_busReq_byteEnable;
   wire        _cpu_io_busReq_reset;
   wire        _cpu_io_pcInBios;
+  wire [7:0]  _cpu_io_newCycles;
+  wire        _cpu_io_newCyclesValid;
   wire        coreReset = ~io_resetN | ~io_gbaOn;
   reg  [15:0] overlayClearAddr;
   reg         overlayClearing;
@@ -10995,6 +11301,8 @@ module GbaTop(
     .io_debugPc             (io_debug_cpu_pc),
     .io_debugR7             (io_debug_cpu_r7),
     .io_debugR12            (io_debug_cpu_r12),
+    .io_newCycles           (_cpu_io_newCycles),
+    .io_newCyclesValid      (_cpu_io_newCyclesValid),
     .io_irqPending          (_memoryMux_io_irqPending),
     .io_newHalt             (_memoryMux_io_halt),
     .io_trace_valid         (io_trace_valid),
@@ -11100,6 +11408,8 @@ module GbaTop(
     .io_irqMasterEnable         (_memoryMux_io_irqMasterEnable),
     .io_halt                    (_memoryMux_io_halt),
     .io_keypad                  (io_keypad),
+    .io_timerNewCycles          (_cpu_io_newCycles),
+    .io_timerNewCyclesValid     (_cpu_io_newCyclesValid),
     .io_displayDebug            (io_debug_display),
     .io_soundDmaReq             (_memoryMux_io_soundDmaReq),
     .io_audioLeft               (io_audio_left),

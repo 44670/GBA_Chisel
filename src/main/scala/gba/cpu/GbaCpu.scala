@@ -1003,8 +1003,9 @@ final class GbaCpu extends Module {
   io.debugR12 := regs.io.debugR12
   io.jump := false.B
 
-  io.newCycles := 0.U
-  io.newCyclesValid := false.B
+  val completedCpuBeat = io.busResp.done && io.gbaOn && !io.coreReset
+  io.newCycles := Mux(completedCpuBeat, 1.U, 0.U)
+  io.newCyclesValid := completedCpuBeat
 
   io.trace.valid := traceValidReg
   io.trace.pc := tracePcReg

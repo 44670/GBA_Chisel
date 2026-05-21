@@ -1673,6 +1673,7 @@ module GbaCpu(
         casez_tmp_9 = 7'hF;
     endcase
   end // always_comb
+  wire         completedCpuBeat = io_busResp_done & io_gbaOn & ~io_coreReset;
   wire [23:0]  thumbBranchResult_imm24 =
     thumbBranchControl_isConditionalGroup
       ? {{16{io_busResp_readData[7]}}, io_busResp_readData[7:0]}
@@ -2962,8 +2963,8 @@ module GbaCpu(
   assign io_lastRead = lastReadReg;
   assign io_debugPc = pc;
   assign io_jump = 1'h0;
-  assign io_newCycles = 8'h0;
-  assign io_newCyclesValid = 1'h0;
+  assign io_newCycles = {7'h0, completedCpuBeat};
+  assign io_newCyclesValid = completedCpuBeat;
   assign io_trace_valid = traceValidReg;
   assign io_trace_pc = tracePcReg;
   assign io_trace_instr = traceInstrReg;
