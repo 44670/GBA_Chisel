@@ -241,6 +241,30 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("halfword dma completes", top.io_active, 0);
 
+  initialize(top);
+  writeReg(top, 0x040000bc, 0x02006000);
+  writeReg(top, 0x040000c0, 0x03006000);
+  writeReg(top, 0x040000c4, 0x84000001);
+  expectEq("dma1 active before pending dma0", top.io_active, 1);
+  writeReg(top, 0x040000b0, 0x02007000);
+  writeReg(top, 0x040000b4, 0x03007000);
+  writeReg(top, 0x040000b8, 0x84000001);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0x11112222;
+  top.eval();
+  expectEq("pending priority first services dma1", top.io_busReq_addr, 0x02006000);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("pending priority writes dma1", top.io_busReq_addr, 0x03006000);
+  tick(top);
+  top.io_busResp_done = 0;
+  tick(top);
+  top.eval();
+  expectEq("pending priority then starts dma0", top.io_active, 1);
+  expectEq("pending priority dma0 read address", top.io_busReq_addr, 0x02007000);
+
+  initialize(top);
   writeReg(top, 0x040000b0, 0x02001000);
   writeReg(top, 0x040000b4, 0x03001000);
   writeReg(top, 0x040000b8, 0x94000001);

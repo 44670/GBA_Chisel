@@ -176,7 +176,15 @@ final class DmaController extends Module {
   }
 
   when(!activeReg) {
-    when(controlRegs(0)(15) && blankTrigger(0)) {
+    when(controlRegs(0)(15) && controlRegs(0)(13, 12) === 0.U) {
+      startDma(0.U, controlRegs(0), countRegs(0))
+    }.elsewhen(controlRegs(1)(15) && controlRegs(1)(13, 12) === 0.U) {
+      startDma(1.U, controlRegs(1), countRegs(1))
+    }.elsewhen(controlRegs(2)(15) && controlRegs(2)(13, 12) === 0.U) {
+      startDma(2.U, controlRegs(2), countRegs(2))
+    }.elsewhen(controlRegs(3)(15) && controlRegs(3)(13, 12) === 0.U) {
+      startDma(3.U, controlRegs(3), countRegs(3))
+    }.elsewhen(controlRegs(0)(15) && blankTrigger(0)) {
       startDma(0.U, controlRegs(0), countRegs(0))
     }.elsewhen(controlRegs(1)(15) && blankTrigger(1)) {
       startDma(1.U, controlRegs(1), countRegs(1))
