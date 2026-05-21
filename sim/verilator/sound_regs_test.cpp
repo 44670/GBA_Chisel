@@ -86,8 +86,28 @@ int main(int argc, char **argv) {
   write(top, 0x04000064, 0x0000ffff, 1, 0x3);
   expectEq("sound1 frequency read mask", read(top, 0x04000064, 1), 0x4000);
 
-  write(top, 0x04000080, 0xffffffff, 2, 0xf);
+  top.io_req_addr = 0x04000080;
+  top.io_req_writeData = 0xffffffff;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 2;
+  top.io_req_byteEnable = 0xf;
+  top.eval();
+  expectEq("soundcnt_h write pulse", top.io_soundCntHWritten, 1);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
   expectEq("soundcnt read mask", read(top, 0x04000080, 2), 0x770fffff);
+  expectEq("dma a volume high", top.io_dmaAVolumeHigh, 1);
+  expectEq("dma b volume high", top.io_dmaBVolumeHigh, 1);
+  expectEq("dma a right enable", top.io_dmaAEnableRight, 1);
+  expectEq("dma a left enable", top.io_dmaAEnableLeft, 1);
+  expectEq("dma a timer select", top.io_dmaATimerSelect, 1);
+  expectEq("dma a reset fifo", top.io_dmaAResetFifo, 1);
+  expectEq("dma b right enable", top.io_dmaBEnableRight, 1);
+  expectEq("dma b left enable", top.io_dmaBEnableLeft, 1);
+  expectEq("dma b timer select", top.io_dmaBTimerSelect, 1);
+  expectEq("dma b reset fifo", top.io_dmaBResetFifo, 1);
 
   write(top, 0x04000084, 0x000000ff, 1, 0x3);
   expectEq("soundcnt_x master enable", read(top, 0x04000084, 1), 0x0080);
@@ -98,8 +118,36 @@ int main(int argc, char **argv) {
   write(top, 0x04000090, 0x11223344, 2, 0xf);
   expectEq("wave ram readback", read(top, 0x04000090, 2), 0x11223344);
 
-  write(top, 0x040000a0, 0x55667788, 2, 0xf);
+  top.io_req_addr = 0x040000a0;
+  top.io_req_writeData = 0x55667788;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 2;
+  top.io_req_byteEnable = 0xf;
+  top.eval();
+  expectEq("fifo a write pulse", top.io_fifoAWriteEnable, 1);
+  expectEq("fifo a write data", top.io_fifoAWriteData, 0x55667788);
+  expectEq("fifo a byte enable", top.io_fifoAByteEnable, 0xf);
+  expectEq("fifo b idle during fifo a write", top.io_fifoBWriteEnable, 0);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
   expectEq("fifo a write-only read", read(top, 0x040000a0, 2), 0);
+
+  top.io_req_addr = 0x040000a4;
+  top.io_req_writeData = 0x0000aa55;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 1;
+  top.io_req_byteEnable = 0x3;
+  top.eval();
+  expectEq("fifo b write pulse", top.io_fifoBWriteEnable, 1);
+  expectEq("fifo b write data", top.io_fifoBWriteData, 0x0000aa55);
+  expectEq("fifo b byte enable", top.io_fifoBByteEnable, 0x3);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+  expectEq("fifo b write-only read", read(top, 0x040000a4, 2), 0);
 
   if (failures != 0) {
     std::cerr << failures << " sound register checks failed\n";

@@ -10,7 +10,24 @@ module SoundRegs(
   input  [3:0]  io_req_byteEnable,
   output [31:0] io_resp_readData,
   output        io_resp_done,
-  output        io_resp_unread
+  output        io_resp_unread,
+  output        io_soundCntHWritten,
+  output        io_dmaAEnableRight,
+  output        io_dmaAEnableLeft,
+  output        io_dmaATimerSelect,
+  output        io_dmaAResetFifo,
+  output        io_dmaAVolumeHigh,
+  output        io_dmaBEnableRight,
+  output        io_dmaBEnableLeft,
+  output        io_dmaBTimerSelect,
+  output        io_dmaBResetFifo,
+  output        io_dmaBVolumeHigh,
+  output [31:0] io_fifoAWriteData,
+  output        io_fifoAWriteEnable,
+  output [3:0]  io_fifoAByteEnable,
+  output [31:0] io_fifoBWriteData,
+  output        io_fifoBWriteEnable,
+  output [3:0]  io_fifoBByteEnable
 );
 
   reg  [31:0] regs_0;
@@ -34,6 +51,7 @@ module SoundRegs(
   wire        hit =
     io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:0] > 12'h5F
     & io_req_addr[11:0] < 12'hA8;
+  wire        write = hit & ~io_req_readNotWrite;
   wire [4:0]  _slot_T_2 = io_req_addr[6:2] + 5'h8;
   reg  [31:0] casez_tmp;
   always_comb begin
@@ -135,16 +153,17 @@ module SoundRegs(
   end // always_comb
   wire        _readMask_T_18 = _slot_T_2 == 5'h9;
   wire        _readMask_T_22 = _slot_T_2 == 5'hB;
-  wire        _readMask_T_24 = _slot_T_2 == 5'h10;
-  wire        _readMask_T_26 = _slot_T_2 == 5'h11;
+  wire        _io_fifoAWriteEnable_T = _slot_T_2 == 5'h10;
+  wire        _io_fifoBWriteEnable_T = _slot_T_2 == 5'h11;
+  wire        _io_soundCntHWritten_T = _slot_T_2 == 5'h8;
   wire [31:0] readMask =
-    _readMask_T_26 | _readMask_T_24 | _readMask_T_22
+    _io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T | _readMask_T_22
       ? 32'h0
       : _slot_T_2 == 5'hA
           ? 32'hC3FF
           : _readMask_T_18
               ? 32'h80
-              : _slot_T_2 == 5'h8
+              : _io_soundCntHWritten_T
                   ? 32'h770FFFFF
                   : _slot_T_2 == 5'h7
                       ? 32'h40FF
@@ -226,9 +245,8 @@ module SoundRegs(
         casez_tmp_5 = casez_tmp_4;
     endcase
   end // always_comb
-  wire        write = hit & ~io_req_readNotWrite;
   wire [31:0] writeMask =
-    _readMask_T_26 | _readMask_T_24
+    _io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T
       ? 32'hFFFFFFFF
       : _readMask_T_22 ? 32'h0 : _readMask_T_18 ? 32'h80 : 32'hFFFFFFFF;
   wire [31:0] _regs_T_3 =
@@ -300,6 +318,24 @@ module SoundRegs(
   assign io_resp_readData = casez_tmp_5;
   assign io_resp_done = hit;
   assign io_resp_unread = io_req_enable & ~hit;
+  assign io_soundCntHWritten =
+    write & _io_soundCntHWritten_T & (io_req_byteEnable[2] | io_req_byteEnable[3]);
+  assign io_dmaAEnableRight = regs_8[24];
+  assign io_dmaAEnableLeft = regs_8[25];
+  assign io_dmaATimerSelect = regs_8[26];
+  assign io_dmaAResetFifo = regs_8[27];
+  assign io_dmaAVolumeHigh = regs_8[18];
+  assign io_dmaBEnableRight = regs_8[28];
+  assign io_dmaBEnableLeft = regs_8[29];
+  assign io_dmaBTimerSelect = regs_8[30];
+  assign io_dmaBResetFifo = regs_8[31];
+  assign io_dmaBVolumeHigh = regs_8[19];
+  assign io_fifoAWriteData = casez_tmp_0;
+  assign io_fifoAWriteEnable = write & _io_fifoAWriteEnable_T;
+  assign io_fifoAByteEnable = io_req_byteEnable;
+  assign io_fifoBWriteData = casez_tmp_0;
+  assign io_fifoBWriteEnable = write & _io_fifoBWriteEnable_T;
+  assign io_fifoBByteEnable = io_req_byteEnable;
 endmodule
 
 module SoundRegsCheck(
@@ -314,7 +350,24 @@ module SoundRegsCheck(
   input         io_req_reset,
   output [31:0] io_resp_readData,
   output        io_resp_done,
-  output        io_resp_unread
+  output        io_resp_unread,
+  output        io_soundCntHWritten,
+  output        io_dmaAEnableRight,
+  output        io_dmaAEnableLeft,
+  output        io_dmaATimerSelect,
+  output        io_dmaAResetFifo,
+  output        io_dmaAVolumeHigh,
+  output        io_dmaBEnableRight,
+  output        io_dmaBEnableLeft,
+  output        io_dmaBTimerSelect,
+  output        io_dmaBResetFifo,
+  output        io_dmaBVolumeHigh,
+  output [31:0] io_fifoAWriteData,
+  output        io_fifoAWriteEnable,
+  output [3:0]  io_fifoAByteEnable,
+  output [31:0] io_fifoBWriteData,
+  output        io_fifoBWriteEnable,
+  output [3:0]  io_fifoBByteEnable
 );
 
   SoundRegs regs (
@@ -328,7 +381,24 @@ module SoundRegsCheck(
     .io_req_byteEnable   (io_req_byteEnable),
     .io_resp_readData    (io_resp_readData),
     .io_resp_done        (io_resp_done),
-    .io_resp_unread      (io_resp_unread)
+    .io_resp_unread      (io_resp_unread),
+    .io_soundCntHWritten (io_soundCntHWritten),
+    .io_dmaAEnableRight  (io_dmaAEnableRight),
+    .io_dmaAEnableLeft   (io_dmaAEnableLeft),
+    .io_dmaATimerSelect  (io_dmaATimerSelect),
+    .io_dmaAResetFifo    (io_dmaAResetFifo),
+    .io_dmaAVolumeHigh   (io_dmaAVolumeHigh),
+    .io_dmaBEnableRight  (io_dmaBEnableRight),
+    .io_dmaBEnableLeft   (io_dmaBEnableLeft),
+    .io_dmaBTimerSelect  (io_dmaBTimerSelect),
+    .io_dmaBResetFifo    (io_dmaBResetFifo),
+    .io_dmaBVolumeHigh   (io_dmaBVolumeHigh),
+    .io_fifoAWriteData   (io_fifoAWriteData),
+    .io_fifoAWriteEnable (io_fifoAWriteEnable),
+    .io_fifoAByteEnable  (io_fifoAByteEnable),
+    .io_fifoBWriteData   (io_fifoBWriteData),
+    .io_fifoBWriteEnable (io_fifoBWriteEnable),
+    .io_fifoBByteEnable  (io_fifoBByteEnable)
   );
 endmodule
 

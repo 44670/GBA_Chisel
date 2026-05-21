@@ -2046,10 +2046,10 @@ module SoundRegs(
   end // always_comb
   wire        _readMask_T_18 = _slot_T_2 == 5'h9;
   wire        _readMask_T_22 = _slot_T_2 == 5'hB;
-  wire        _readMask_T_24 = _slot_T_2 == 5'h10;
-  wire        _readMask_T_26 = _slot_T_2 == 5'h11;
+  wire        _io_fifoAWriteEnable_T = _slot_T_2 == 5'h10;
+  wire        _io_fifoBWriteEnable_T = _slot_T_2 == 5'h11;
   wire [31:0] readMask =
-    _readMask_T_26 | _readMask_T_24 | _readMask_T_22
+    _io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T | _readMask_T_22
       ? 32'h0
       : _slot_T_2 == 5'hA
           ? 32'hC3FF
@@ -2139,7 +2139,7 @@ module SoundRegs(
   end // always_comb
   wire        write = hit & ~io_req_readNotWrite;
   wire [31:0] writeMask =
-    _readMask_T_26 | _readMask_T_24
+    _io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T
       ? 32'hFFFFFFFF
       : _readMask_T_22 ? 32'h0 : _readMask_T_18 ? 32'h80 : 32'hFFFFFFFF;
   wire [31:0] _regs_T_3 =

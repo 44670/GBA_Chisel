@@ -10,6 +10,23 @@ import gba.mem.WorkRamWriteData
 final class SoundRegsIo extends Bundle {
   val req = Input(new ProcBusRequest)
   val resp = Output(new ProcBusResponse)
+  val soundCntHWritten = Output(Bool())
+  val dmaAEnableRight = Output(Bool())
+  val dmaAEnableLeft = Output(Bool())
+  val dmaATimerSelect = Output(Bool())
+  val dmaAResetFifo = Output(Bool())
+  val dmaAVolumeHigh = Output(Bool())
+  val dmaBEnableRight = Output(Bool())
+  val dmaBEnableLeft = Output(Bool())
+  val dmaBTimerSelect = Output(Bool())
+  val dmaBResetFifo = Output(Bool())
+  val dmaBVolumeHigh = Output(Bool())
+  val fifoAWriteData = Output(UInt(32.W))
+  val fifoAWriteEnable = Output(Bool())
+  val fifoAByteEnable = Output(UInt(4.W))
+  val fifoBWriteData = Output(UInt(32.W))
+  val fifoBWriteEnable = Output(Bool())
+  val fifoBByteEnable = Output(UInt(4.W))
 }
 
 final class SoundRegs extends Module {
@@ -93,6 +110,23 @@ final class SoundRegs extends Module {
   io.resp.readData := WorkRamReadData.rotate(readWord, io.req.addr(1, 0), io.req.access)
   io.resp.done := hit
   io.resp.unread := io.req.enable && !hit
+  io.soundCntHWritten := write && slot === 8.U && (io.req.byteEnable(2) || io.req.byteEnable(3))
+  io.dmaAVolumeHigh := regs(8)(18)
+  io.dmaBVolumeHigh := regs(8)(19)
+  io.dmaAEnableRight := regs(8)(24)
+  io.dmaAEnableLeft := regs(8)(25)
+  io.dmaATimerSelect := regs(8)(26)
+  io.dmaAResetFifo := regs(8)(27)
+  io.dmaBEnableRight := regs(8)(28)
+  io.dmaBEnableLeft := regs(8)(29)
+  io.dmaBTimerSelect := regs(8)(30)
+  io.dmaBResetFifo := regs(8)(31)
+  io.fifoAWriteData := alignedWriteData
+  io.fifoAWriteEnable := write && slot === 16.U
+  io.fifoAByteEnable := io.req.byteEnable
+  io.fifoBWriteData := alignedWriteData
+  io.fifoBWriteEnable := write && slot === 17.U
+  io.fifoBByteEnable := io.req.byteEnable
 }
 
 final class SoundRegsCheck extends Module {
