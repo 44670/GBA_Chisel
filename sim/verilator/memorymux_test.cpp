@@ -517,6 +517,13 @@ int main(int argc, char **argv) {
   expectEq("fifo b count through sound dma", (top.io_soundFifoCount >> 4) & 0xf, 1);
   writeRam(top, 0x04000080, 0x08000000, 2);
   expectEq("fifo a reset through sound control", top.io_soundFifoCount & 0xf, 0);
+  writeRam(top, 0x04000084, 0x00000080, 1);
+  writeRam(top, 0x04000080, 0x00021177, 2);
+  writeRam(top, 0x04000060, 0xc0000000, 2);
+  writeRam(top, 0x04000064, 0x0000c7ff, 1);
+  tick(top);
+  expectEq("square channel left audio through mixer", top.io_audioLeft, 0xfac0);
+  expectEq("square channel right audio through mixer", top.io_audioRight, 0xfac0);
 
   writeRam(top, 0x04000120, 0x11223344, 2);
   expectEq("serial data through memory mux", readRam(top, 0x04000120, 2), 0x11223344);

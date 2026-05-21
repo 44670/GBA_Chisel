@@ -1975,6 +1975,28 @@ module SoundRegs(
   output        io_resp_done,
   output        io_soundCntHWritten,
   output        io_masterEnable,
+  output [2:0]  io_ch1SweepShift,
+  output        io_ch1SweepDecrease,
+  output [2:0]  io_ch1SweepTime,
+  output [5:0]  io_ch1SoundLength,
+  output [1:0]  io_ch1WaveDuty,
+  output [2:0]  io_ch1EnvelopeStepTime,
+  output        io_ch1EnvelopeIncrease,
+  output [3:0]  io_ch1InitialVolume,
+  output [10:0] io_ch1Frequency,
+  output        io_ch1LengthEnable,
+  output        io_ch1Initial,
+  output        io_ch1SoundLengthWritten,
+  output        io_ch1WaveDutyWritten,
+  output        io_ch1InitialVolumeWritten,
+  output        io_ch1FrequencyLowWritten,
+  output        io_ch1FrequencyHighWritten,
+  output        io_ch1InitialWritten,
+  output [2:0]  io_psgVolumeRight,
+  output [2:0]  io_psgVolumeLeft,
+  output        io_psgCh1EnableRight,
+  output        io_psgCh1EnableLeft,
+  output [1:0]  io_psgMixVolume,
   output        io_dmaAEnableRight,
   output        io_dmaAEnableLeft,
   output        io_dmaATimerSelect,
@@ -2114,14 +2136,20 @@ module SoundRegs(
         casez_tmp_1 = regs_0;
     endcase
   end // always_comb
-  wire [7:0]  _mergedWrite_T_2 =
-    io_req_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_1[31:24];
-  wire [7:0]  _mergedWrite_T_5 =
-    io_req_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_1[23:16];
+  wire [7:0]  _mergedWrite_T_8 =
+    io_req_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_1[15:8];
+  wire [7:0]  _mergedWrite_T_11 =
+    io_req_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0];
+  wire [31:0] mergedWrite =
+    {io_req_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_1[31:24],
+     io_req_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_1[23:16],
+     _mergedWrite_T_8,
+     _mergedWrite_T_11};
   wire        _readMask_T_18 = _slot_T_2 == 5'h9;
   wire        _readMask_T_22 = _slot_T_2 == 5'hB;
   wire        _io_fifoAWriteEnable_T = _slot_T_2 == 5'h10;
   wire        _io_fifoBWriteEnable_T = _slot_T_2 == 5'h11;
+  wire        _io_ch1InitialWritten_T = _slot_T_2 == 5'h1;
   wire        _liveSoundCnt_T = _slot_T_2 == 5'h8;
   wire [31:0] readMask =
     _io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T | _readMask_T_22
@@ -2144,7 +2172,7 @@ module SoundRegs(
                                       ? 32'h4000
                                       : _slot_T_2 == 5'h2
                                           ? 32'hFFC0
-                                          : _slot_T_2 == 5'h1
+                                          : _io_ch1InitialWritten_T
                                               ? 32'h4000
                                               : (|_slot_T_2)
                                                   ? 32'hFFFFFFFF
@@ -2212,18 +2240,17 @@ module SoundRegs(
         casez_tmp_5 = casez_tmp_4;
     endcase
   end // always_comb
-  wire [13:0] liveSoundCnt =
-    write & _liveSoundCnt_T ? {_mergedWrite_T_2, _mergedWrite_T_5[7:2]} : regs_8[31:18];
+  wire [31:0] liveSound1Cnt = write & ~(|_slot_T_2) ? mergedWrite : regs_0;
+  wire [15:0] liveSound1CntX =
+    write & _io_ch1InitialWritten_T
+      ? {_mergedWrite_T_8, _mergedWrite_T_11}
+      : regs_1[15:0];
+  wire [31:0] liveSoundCnt = write & _liveSoundCnt_T ? mergedWrite : regs_8;
   wire [31:0] writeMask =
     _io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T
       ? 32'hFFFFFFFF
       : _readMask_T_22 ? 32'h0 : _readMask_T_18 ? 32'h80 : 32'hFFFFFFFF;
-  wire [31:0] _regs_T_3 =
-    {_mergedWrite_T_2,
-     _mergedWrite_T_5,
-     io_req_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_1[15:8],
-     io_req_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0]} & writeMask | casez_tmp_1
-    & ~writeMask;
+  wire [31:0] _regs_T_3 = mergedWrite & writeMask | casez_tmp_1 & ~writeMask;
   always @(posedge clock) begin
     if (reset) begin
       regs_0 <= 32'h0;
@@ -2289,16 +2316,40 @@ module SoundRegs(
   assign io_soundCntHWritten =
     write & _liveSoundCnt_T & (io_req_byteEnable[2] | io_req_byteEnable[3]);
   assign io_masterEnable = regs_9[7];
-  assign io_dmaAEnableRight = liveSoundCnt[6];
-  assign io_dmaAEnableLeft = liveSoundCnt[7];
-  assign io_dmaATimerSelect = liveSoundCnt[8];
-  assign io_dmaAResetFifo = liveSoundCnt[9];
-  assign io_dmaAVolumeHigh = liveSoundCnt[0];
-  assign io_dmaBEnableRight = liveSoundCnt[10];
-  assign io_dmaBEnableLeft = liveSoundCnt[11];
-  assign io_dmaBTimerSelect = liveSoundCnt[12];
-  assign io_dmaBResetFifo = liveSoundCnt[13];
-  assign io_dmaBVolumeHigh = liveSoundCnt[1];
+  assign io_ch1SweepShift = liveSound1Cnt[2:0];
+  assign io_ch1SweepDecrease = liveSound1Cnt[3];
+  assign io_ch1SweepTime = liveSound1Cnt[6:4];
+  assign io_ch1SoundLength = liveSound1Cnt[21:16];
+  assign io_ch1WaveDuty = liveSound1Cnt[23:22];
+  assign io_ch1EnvelopeStepTime = liveSound1Cnt[26:24];
+  assign io_ch1EnvelopeIncrease = liveSound1Cnt[27];
+  assign io_ch1InitialVolume = liveSound1Cnt[31:28];
+  assign io_ch1Frequency = liveSound1CntX[10:0];
+  assign io_ch1LengthEnable = liveSound1CntX[14];
+  assign io_ch1Initial = liveSound1CntX[15];
+  assign io_ch1SoundLengthWritten = write & ~(|_slot_T_2) & io_req_byteEnable[2];
+  assign io_ch1WaveDutyWritten = write & ~(|_slot_T_2) & io_req_byteEnable[2];
+  assign io_ch1InitialVolumeWritten = write & ~(|_slot_T_2) & io_req_byteEnable[3];
+  assign io_ch1FrequencyLowWritten =
+    write & _io_ch1InitialWritten_T & io_req_byteEnable[0];
+  assign io_ch1FrequencyHighWritten =
+    write & _io_ch1InitialWritten_T & io_req_byteEnable[1];
+  assign io_ch1InitialWritten = write & _io_ch1InitialWritten_T & io_req_byteEnable[1];
+  assign io_psgVolumeRight = liveSoundCnt[2:0];
+  assign io_psgVolumeLeft = liveSoundCnt[6:4];
+  assign io_psgCh1EnableRight = liveSoundCnt[8];
+  assign io_psgCh1EnableLeft = liveSoundCnt[12];
+  assign io_psgMixVolume = liveSoundCnt[17:16];
+  assign io_dmaAEnableRight = liveSoundCnt[24];
+  assign io_dmaAEnableLeft = liveSoundCnt[25];
+  assign io_dmaATimerSelect = liveSoundCnt[26];
+  assign io_dmaAResetFifo = liveSoundCnt[27];
+  assign io_dmaAVolumeHigh = liveSoundCnt[18];
+  assign io_dmaBEnableRight = liveSoundCnt[28];
+  assign io_dmaBEnableLeft = liveSoundCnt[29];
+  assign io_dmaBTimerSelect = liveSoundCnt[30];
+  assign io_dmaBResetFifo = liveSoundCnt[31];
+  assign io_dmaBVolumeHigh = liveSoundCnt[19];
   assign io_fifoAWriteData = casez_tmp_0;
   assign io_fifoAWriteEnable = write & _io_fifoAWriteEnable_T;
   assign io_fifoAByteEnable = io_req_byteEnable;
@@ -2857,6 +2908,198 @@ module SoundDma(
   assign io_soundOutLeft = io_masterEnable & io_enableLeft ? _GEN : 16'h0;
   assign io_soundOutRight = io_masterEnable & io_enableRight ? _GEN : 16'h0;
   assign io_fifoCount = fifoCountReg;
+endmodule
+
+module SoundSquareChannel(
+  input         clock,
+  input         reset,
+  input         io_gbOn,
+  input         io_newCyclesValid,
+  input  [2:0]  io_sweepShift,
+  input         io_sweepDecrease,
+  input  [2:0]  io_sweepTime,
+  input  [5:0]  io_soundLength,
+  input  [1:0]  io_waveDuty,
+  input  [2:0]  io_envelopeStepTime,
+  input         io_envelopeIncrease,
+  input  [3:0]  io_initialVolume,
+  input  [10:0] io_frequency,
+  input         io_lengthEnable,
+  input         io_initial,
+  input         io_soundLengthWritten,
+  input         io_waveDutyWritten,
+  input         io_initialVolumeWritten,
+  input         io_frequencyLowWritten,
+  input         io_frequencyHighWritten,
+  input         io_initialWritten,
+  output [15:0] io_soundOut,
+  output        io_soundOn
+);
+
+  reg  [2:0]  wavetablePtr;
+  reg  [7:0]  sweepCount;
+  reg  [6:0]  lengthLeft;
+  reg  [5:0]  envelopeCount;
+  reg  [4:0]  envelopeAdd;
+  reg  [3:0]  volume;
+  reg  [11:0] freqDivider;
+  reg  [11:0] freqCount;
+  reg         lengthOn;
+  reg         channelOn;
+  reg  [7:0]  soundCyclesFreq;
+  reg  [16:0] soundCyclesSweep;
+  reg  [17:0] soundCyclesEnvelope;
+  reg  [16:0] soundCyclesLength;
+  reg  [15:0] soundOutReg;
+  wire [4:0]  _GEN = {1'h0, io_initialVolume};
+  wire [4:0]  _volume_T = _GEN + envelopeAdd;
+  wire [3:0]  nextVolume =
+    io_envelopeIncrease ? _volume_T[3:0] : io_initialVolume - envelopeAdd[3:0];
+  wire        _GEN_0 = freqCount == 12'h7FF;
+  wire        _GEN_1 =
+    (|io_envelopeStepTime) & envelopeCount >= {3'h0, io_envelopeStepTime};
+  wire [11:0] sweepDelta = freqDivider >> io_sweepShift;
+  wire [11:0] _sweepOverflow_T_1 = freqDivider + sweepDelta;
+  wire        _GEN_2 = io_initialWritten & io_initial;
+  wire        _GEN_3 = _GEN_2 | channelOn;
+  wire        _GEN_4 = (|io_sweepTime) & sweepCount >= {5'h0, io_sweepTime};
+  wire        _GEN_5 = ~channelOn | io_newCyclesValid;
+  wire        _GEN_6 =
+    _GEN_4 & (io_sweepDecrease ? sweepDelta > freqDivider : _sweepOverflow_T_1[11]);
+  wire        _GEN_7 = (|(soundCyclesLength[16:14])) & (|lengthLeft) & lengthOn;
+  wire [4:0]  _GEN_8 = {1'h0, volume};
+  wire [7:0]  _waveOn_T_2 =
+    ((&io_waveDuty) ? 8'h7E : io_waveDuty == 2'h2 ? 8'h87 : {io_waveDuty == 2'h1, 7'h1})
+    >> 3'h7 - wavetablePtr;
+  wire [4:0]  _soundOutReg_T_3 = _waveOn_T_2[0] ? _GEN_8 : 5'h0 - _GEN_8;
+  wire        _GEN_9 = _GEN_2 | io_waveDutyWritten;
+  wire        _GEN_10 = _GEN_2 | io_initialVolumeWritten;
+  always @(posedge clock) begin
+    if (reset) begin
+      wavetablePtr <= 3'h0;
+      sweepCount <= 8'h0;
+      lengthLeft <= 7'h0;
+      envelopeCount <= 6'h0;
+      envelopeAdd <= 5'h0;
+      volume <= 4'h0;
+      freqDivider <= 12'h0;
+      freqCount <= 12'h0;
+      lengthOn <= 1'h0;
+      channelOn <= 1'h0;
+      soundCyclesFreq <= 8'h0;
+      soundCyclesSweep <= 17'h0;
+      soundCyclesEnvelope <= 18'h0;
+      soundCyclesLength <= 17'h0;
+      soundOutReg <= 16'h0;
+    end
+    else begin
+      if (io_gbOn) begin
+        if (~channelOn | io_newCyclesValid | ~((|(soundCyclesFreq[7:2])) & _GEN_0)) begin
+          if (_GEN_2)
+            wavetablePtr <= 3'h0;
+        end
+        else
+          wavetablePtr <= wavetablePtr + 3'h1;
+        if (_GEN_5) begin
+          if (_GEN_9)
+            sweepCount <= 8'h0;
+        end
+        else if (_GEN_4)
+          sweepCount <= 8'h0;
+        else if ((|(soundCyclesSweep[16:15])) & (|io_sweepTime))
+          sweepCount <= sweepCount + 8'h1;
+        else if (_GEN_9)
+          sweepCount <= 8'h0;
+        if (~channelOn | io_newCyclesValid | ~_GEN_7) begin
+          if (io_soundLengthWritten)
+            lengthLeft <= 7'h40 - {1'h0, io_soundLength};
+        end
+        else
+          lengthLeft <= lengthLeft - 7'h1;
+        if (_GEN_5) begin
+          if (_GEN_10)
+            envelopeCount <= 6'h0;
+        end
+        else if (_GEN_1)
+          envelopeCount <= 6'h0;
+        else if ((|(soundCyclesEnvelope[17:16])) & (|io_envelopeStepTime))
+          envelopeCount <= envelopeCount + 6'h1;
+        else if (_GEN_10)
+          envelopeCount <= 6'h0;
+        if (~channelOn | io_newCyclesValid | ~(_GEN_1 & envelopeAdd < 5'hF)) begin
+          if (_GEN_10)
+            envelopeAdd <= 5'h0;
+        end
+        else
+          envelopeAdd <= envelopeAdd + 5'h1;
+        if (~channelOn | io_newCyclesValid | ~(|io_envelopeStepTime)) begin
+          if (io_initialVolumeWritten)
+            volume <= io_initialVolume;
+        end
+        else
+          volume <=
+            io_envelopeIncrease
+              ? (_volume_T[4] ? 4'hF : nextVolume)
+              : _GEN >= envelopeAdd ? nextVolume : 4'h0;
+        if (~channelOn | io_newCyclesValid | ~_GEN_4) begin
+          if (io_frequencyHighWritten)
+            freqDivider <= {1'h0, io_frequency[10:8], freqDivider[7:0]};
+          else if (io_frequencyLowWritten)
+            freqDivider <= {freqDivider[11:8], io_frequency[7:0]};
+        end
+        else
+          freqDivider <= io_sweepDecrease ? freqDivider - sweepDelta : _sweepOverflow_T_1;
+        if (~channelOn | io_newCyclesValid | ~(|(soundCyclesFreq[7:2]))) begin
+          if (_GEN_2)
+            freqCount <= freqDivider;
+        end
+        else
+          freqCount <= _GEN_0 ? freqDivider : freqCount + 12'h1;
+        if (channelOn) begin
+          if (io_newCyclesValid) begin
+            soundCyclesFreq <= soundCyclesFreq + 8'h1;
+            soundCyclesSweep <= soundCyclesSweep + 17'h1;
+            soundCyclesEnvelope <= soundCyclesEnvelope + 18'h1;
+            soundCyclesLength <= soundCyclesLength + 17'h1;
+          end
+          else begin
+            if (|(soundCyclesFreq[7:2]))
+              soundCyclesFreq <= soundCyclesFreq - 8'h4;
+            if (|(soundCyclesSweep[16:15]))
+              soundCyclesSweep <= soundCyclesSweep - 17'h8000;
+            if (|(soundCyclesEnvelope[17:16]))
+              soundCyclesEnvelope <= soundCyclesEnvelope - 18'h10000;
+            if (|(soundCyclesLength[16:14]))
+              soundCyclesLength <= soundCyclesLength - 17'h4000;
+          end
+        end
+      end
+      else begin
+        wavetablePtr <= 3'h0;
+        sweepCount <= 8'h0;
+        lengthLeft <= 7'h0;
+        envelopeCount <= 6'h0;
+        envelopeAdd <= 5'h0;
+        volume <= 4'h0;
+        freqDivider <= 12'h0;
+        freqCount <= 12'h0;
+        soundCyclesFreq <= 8'h0;
+        soundCyclesSweep <= 17'h0;
+        soundCyclesEnvelope <= 18'h0;
+        soundCyclesLength <= 17'h0;
+      end
+      lengthOn <= io_gbOn & io_lengthEnable;
+      channelOn <=
+        io_gbOn
+        & (_GEN_5
+             ? _GEN_3
+             : _GEN_7 ? ~(lengthLeft == 7'h1 | _GEN_6) & _GEN_3 : ~_GEN_6 & _GEN_3);
+      soundOutReg <=
+        io_gbOn & channelOn ? {{11{_soundOutReg_T_3[4]}}, _soundOutReg_T_3} : 16'h0;
+    end
+  end // always @(posedge)
+  assign io_soundOut = soundOutReg;
+  assign io_soundOn = channelOn;
 endmodule
 
 module KeypadRegs(
@@ -3526,6 +3769,8 @@ module MemoryMux(
   wire [31:0] _keypadRegs_io_resp_readData;
   wire        _keypadRegs_io_resp_done;
   wire [15:0] _keypadRegs_io_irqFlags;
+  wire [15:0] _soundCh1_io_soundOut;
+  wire        _soundCh1_io_soundOn;
   wire        _soundDmaB_io_dmaReq;
   wire [15:0] _soundDmaB_io_soundOutLeft;
   wire [15:0] _soundDmaB_io_soundOutRight;
@@ -3543,6 +3788,28 @@ module MemoryMux(
   wire        _soundRegs_io_resp_done;
   wire        _soundRegs_io_soundCntHWritten;
   wire        _soundRegs_io_masterEnable;
+  wire [2:0]  _soundRegs_io_ch1SweepShift;
+  wire        _soundRegs_io_ch1SweepDecrease;
+  wire [2:0]  _soundRegs_io_ch1SweepTime;
+  wire [5:0]  _soundRegs_io_ch1SoundLength;
+  wire [1:0]  _soundRegs_io_ch1WaveDuty;
+  wire [2:0]  _soundRegs_io_ch1EnvelopeStepTime;
+  wire        _soundRegs_io_ch1EnvelopeIncrease;
+  wire [3:0]  _soundRegs_io_ch1InitialVolume;
+  wire [10:0] _soundRegs_io_ch1Frequency;
+  wire        _soundRegs_io_ch1LengthEnable;
+  wire        _soundRegs_io_ch1Initial;
+  wire        _soundRegs_io_ch1SoundLengthWritten;
+  wire        _soundRegs_io_ch1WaveDutyWritten;
+  wire        _soundRegs_io_ch1InitialVolumeWritten;
+  wire        _soundRegs_io_ch1FrequencyLowWritten;
+  wire        _soundRegs_io_ch1FrequencyHighWritten;
+  wire        _soundRegs_io_ch1InitialWritten;
+  wire [2:0]  _soundRegs_io_psgVolumeRight;
+  wire [2:0]  _soundRegs_io_psgVolumeLeft;
+  wire        _soundRegs_io_psgCh1EnableRight;
+  wire        _soundRegs_io_psgCh1EnableLeft;
+  wire [1:0]  _soundRegs_io_psgMixVolume;
   wire        _soundRegs_io_dmaAEnableRight;
   wire        _soundRegs_io_dmaAEnableLeft;
   wire        _soundRegs_io_dmaATimerSelect;
@@ -3792,6 +4059,42 @@ module MemoryMux(
                                           : isWorkRam
                                               ? _workRam_io_resp_done
                                               : io_req_enable;
+  reg  [19:0] casez_tmp_2;
+  wire [15:0] ch1Left =
+    _soundCh1_io_soundOn & _soundRegs_io_psgCh1EnableLeft ? _soundCh1_io_soundOut : 16'h0;
+  wire [19:0] ch1LeftVolume =
+    {{4{ch1Left[15]}}, ch1Left} * {17'h0, _soundRegs_io_psgVolumeLeft};
+  always_comb begin
+    casez (_soundRegs_io_psgMixVolume)
+      2'b00:
+        casez_tmp_2 = {{2{ch1LeftVolume[19]}}, ch1LeftVolume[19:2]};
+      2'b01:
+        casez_tmp_2 = {ch1LeftVolume[19], ch1LeftVolume[19:1]};
+      2'b10:
+        casez_tmp_2 = ch1LeftVolume;
+      default:
+        casez_tmp_2 = 20'h0;
+    endcase
+  end // always_comb
+  reg  [19:0] casez_tmp_3;
+  wire [15:0] ch1Right =
+    _soundCh1_io_soundOn & _soundRegs_io_psgCh1EnableRight
+      ? _soundCh1_io_soundOut
+      : 16'h0;
+  wire [19:0] ch1RightVolume =
+    {{4{ch1Right[15]}}, ch1Right} * {17'h0, _soundRegs_io_psgVolumeRight};
+  always_comb begin
+    casez (_soundRegs_io_psgMixVolume)
+      2'b00:
+        casez_tmp_3 = {{2{ch1RightVolume[19]}}, ch1RightVolume[19:2]};
+      2'b01:
+        casez_tmp_3 = {ch1RightVolume[19], ch1RightVolume[19:1]};
+      2'b10:
+        casez_tmp_3 = ch1RightVolume;
+      default:
+        casez_tmp_3 = 20'h0;
+    endcase
+  end // always_comb
   wire        _GEN = eepromBits == 7'h3;
   wire        eepromLongAddress =
     io_dmaEepromCount == 17'h11 | io_dmaEepromCount == 17'h51;
@@ -4200,34 +4503,56 @@ module MemoryMux(
     .io_state_bldy       (io_displayState_bldy)
   );
   SoundRegs soundRegs (
-    .clock               (clock),
-    .reset               (reset),
-    .io_req_addr         (io_req_addr),
-    .io_req_writeData    (io_req_writeData),
-    .io_req_readNotWrite (io_req_readNotWrite),
-    .io_req_enable       (io_req_enable),
-    .io_req_access       (io_req_access),
-    .io_req_byteEnable   (io_req_byteEnable),
-    .io_resp_readData    (_soundRegs_io_resp_readData),
-    .io_resp_done        (_soundRegs_io_resp_done),
-    .io_soundCntHWritten (_soundRegs_io_soundCntHWritten),
-    .io_masterEnable     (_soundRegs_io_masterEnable),
-    .io_dmaAEnableRight  (_soundRegs_io_dmaAEnableRight),
-    .io_dmaAEnableLeft   (_soundRegs_io_dmaAEnableLeft),
-    .io_dmaATimerSelect  (_soundRegs_io_dmaATimerSelect),
-    .io_dmaAResetFifo    (_soundRegs_io_dmaAResetFifo),
-    .io_dmaAVolumeHigh   (_soundRegs_io_dmaAVolumeHigh),
-    .io_dmaBEnableRight  (_soundRegs_io_dmaBEnableRight),
-    .io_dmaBEnableLeft   (_soundRegs_io_dmaBEnableLeft),
-    .io_dmaBTimerSelect  (_soundRegs_io_dmaBTimerSelect),
-    .io_dmaBResetFifo    (_soundRegs_io_dmaBResetFifo),
-    .io_dmaBVolumeHigh   (_soundRegs_io_dmaBVolumeHigh),
-    .io_fifoAWriteData   (_soundRegs_io_fifoAWriteData),
-    .io_fifoAWriteEnable (_soundRegs_io_fifoAWriteEnable),
-    .io_fifoAByteEnable  (_soundRegs_io_fifoAByteEnable),
-    .io_fifoBWriteData   (_soundRegs_io_fifoBWriteData),
-    .io_fifoBWriteEnable (_soundRegs_io_fifoBWriteEnable),
-    .io_fifoBByteEnable  (_soundRegs_io_fifoBByteEnable)
+    .clock                      (clock),
+    .reset                      (reset),
+    .io_req_addr                (io_req_addr),
+    .io_req_writeData           (io_req_writeData),
+    .io_req_readNotWrite        (io_req_readNotWrite),
+    .io_req_enable              (io_req_enable),
+    .io_req_access              (io_req_access),
+    .io_req_byteEnable          (io_req_byteEnable),
+    .io_resp_readData           (_soundRegs_io_resp_readData),
+    .io_resp_done               (_soundRegs_io_resp_done),
+    .io_soundCntHWritten        (_soundRegs_io_soundCntHWritten),
+    .io_masterEnable            (_soundRegs_io_masterEnable),
+    .io_ch1SweepShift           (_soundRegs_io_ch1SweepShift),
+    .io_ch1SweepDecrease        (_soundRegs_io_ch1SweepDecrease),
+    .io_ch1SweepTime            (_soundRegs_io_ch1SweepTime),
+    .io_ch1SoundLength          (_soundRegs_io_ch1SoundLength),
+    .io_ch1WaveDuty             (_soundRegs_io_ch1WaveDuty),
+    .io_ch1EnvelopeStepTime     (_soundRegs_io_ch1EnvelopeStepTime),
+    .io_ch1EnvelopeIncrease     (_soundRegs_io_ch1EnvelopeIncrease),
+    .io_ch1InitialVolume        (_soundRegs_io_ch1InitialVolume),
+    .io_ch1Frequency            (_soundRegs_io_ch1Frequency),
+    .io_ch1LengthEnable         (_soundRegs_io_ch1LengthEnable),
+    .io_ch1Initial              (_soundRegs_io_ch1Initial),
+    .io_ch1SoundLengthWritten   (_soundRegs_io_ch1SoundLengthWritten),
+    .io_ch1WaveDutyWritten      (_soundRegs_io_ch1WaveDutyWritten),
+    .io_ch1InitialVolumeWritten (_soundRegs_io_ch1InitialVolumeWritten),
+    .io_ch1FrequencyLowWritten  (_soundRegs_io_ch1FrequencyLowWritten),
+    .io_ch1FrequencyHighWritten (_soundRegs_io_ch1FrequencyHighWritten),
+    .io_ch1InitialWritten       (_soundRegs_io_ch1InitialWritten),
+    .io_psgVolumeRight          (_soundRegs_io_psgVolumeRight),
+    .io_psgVolumeLeft           (_soundRegs_io_psgVolumeLeft),
+    .io_psgCh1EnableRight       (_soundRegs_io_psgCh1EnableRight),
+    .io_psgCh1EnableLeft        (_soundRegs_io_psgCh1EnableLeft),
+    .io_psgMixVolume            (_soundRegs_io_psgMixVolume),
+    .io_dmaAEnableRight         (_soundRegs_io_dmaAEnableRight),
+    .io_dmaAEnableLeft          (_soundRegs_io_dmaAEnableLeft),
+    .io_dmaATimerSelect         (_soundRegs_io_dmaATimerSelect),
+    .io_dmaAResetFifo           (_soundRegs_io_dmaAResetFifo),
+    .io_dmaAVolumeHigh          (_soundRegs_io_dmaAVolumeHigh),
+    .io_dmaBEnableRight         (_soundRegs_io_dmaBEnableRight),
+    .io_dmaBEnableLeft          (_soundRegs_io_dmaBEnableLeft),
+    .io_dmaBTimerSelect         (_soundRegs_io_dmaBTimerSelect),
+    .io_dmaBResetFifo           (_soundRegs_io_dmaBResetFifo),
+    .io_dmaBVolumeHigh          (_soundRegs_io_dmaBVolumeHigh),
+    .io_fifoAWriteData          (_soundRegs_io_fifoAWriteData),
+    .io_fifoAWriteEnable        (_soundRegs_io_fifoAWriteEnable),
+    .io_fifoAByteEnable         (_soundRegs_io_fifoAByteEnable),
+    .io_fifoBWriteData          (_soundRegs_io_fifoBWriteData),
+    .io_fifoBWriteEnable        (_soundRegs_io_fifoBWriteEnable),
+    .io_fifoBByteEnable         (_soundRegs_io_fifoBByteEnable)
   );
   TimerBlock timerBlock (
     .clock               (clock),
@@ -4289,6 +4614,31 @@ module MemoryMux(
     .io_soundOutLeft    (_soundDmaB_io_soundOutLeft),
     .io_soundOutRight   (_soundDmaB_io_soundOutRight),
     .io_fifoCount       (_soundDmaB_io_fifoCount)
+  );
+  SoundSquareChannel soundCh1 (
+    .clock                   (clock),
+    .reset                   (reset),
+    .io_gbOn                 (_soundRegs_io_masterEnable),
+    .io_newCyclesValid       (io_timerNewCyclesValid),
+    .io_sweepShift           (_soundRegs_io_ch1SweepShift),
+    .io_sweepDecrease        (_soundRegs_io_ch1SweepDecrease),
+    .io_sweepTime            (_soundRegs_io_ch1SweepTime),
+    .io_soundLength          (_soundRegs_io_ch1SoundLength),
+    .io_waveDuty             (_soundRegs_io_ch1WaveDuty),
+    .io_envelopeStepTime     (_soundRegs_io_ch1EnvelopeStepTime),
+    .io_envelopeIncrease     (_soundRegs_io_ch1EnvelopeIncrease),
+    .io_initialVolume        (_soundRegs_io_ch1InitialVolume),
+    .io_frequency            (_soundRegs_io_ch1Frequency),
+    .io_lengthEnable         (_soundRegs_io_ch1LengthEnable),
+    .io_initial              (_soundRegs_io_ch1Initial),
+    .io_soundLengthWritten   (_soundRegs_io_ch1SoundLengthWritten),
+    .io_waveDutyWritten      (_soundRegs_io_ch1WaveDutyWritten),
+    .io_initialVolumeWritten (_soundRegs_io_ch1InitialVolumeWritten),
+    .io_frequencyLowWritten  (_soundRegs_io_ch1FrequencyLowWritten),
+    .io_frequencyHighWritten (_soundRegs_io_ch1FrequencyHighWritten),
+    .io_initialWritten       (_soundRegs_io_ch1InitialWritten),
+    .io_soundOut             (_soundCh1_io_soundOut),
+    .io_soundOn              (_soundCh1_io_soundOn)
   );
   KeypadRegs keypadRegs (
     .clock               (clock),
@@ -4366,8 +4716,12 @@ module MemoryMux(
   assign io_timer1Tick = _timerBlock_io_timer1Tick;
   assign io_soundDmaReq = {_soundDmaB_io_dmaReq, _soundDmaA_io_dmaReq};
   assign io_soundFifoCount = {_soundDmaB_io_fifoCount, _soundDmaA_io_fifoCount};
-  assign io_audioLeft = _soundDmaA_io_soundOutLeft + _soundDmaB_io_soundOutLeft;
-  assign io_audioRight = _soundDmaA_io_soundOutRight + _soundDmaB_io_soundOutRight;
+  assign io_audioLeft =
+    (_soundRegs_io_masterEnable ? {casez_tmp_2[11:0], 4'h0} : 16'h0)
+    + _soundDmaA_io_soundOutLeft + _soundDmaB_io_soundOutLeft;
+  assign io_audioRight =
+    (_soundRegs_io_masterEnable ? {casez_tmp_3[11:0], 4'h0} : 16'h0)
+    + _soundDmaA_io_soundOutRight + _soundDmaB_io_soundOutRight;
   assign io_saveEeprom = eepromSaveAccess;
   assign io_saveSram = saveMemAccess & ~flashMode;
   assign io_saveFlash = flashProgramWrite | flashEraseActive;

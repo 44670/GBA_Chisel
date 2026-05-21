@@ -8,6 +8,7 @@ import chisel3.util.MuxLookup
 import chisel3.util.is
 import chisel3.util.switch
 import gba.apu.SoundDma
+import gba.apu.SoundSquareChannel
 import gba.cart.GpioPeripheralBus
 import gba.common._
 import gba.reg.DisplayRegs
@@ -225,6 +226,7 @@ final class MemoryMux extends Module {
   timerBlock.io.newCyclesValid := io.timerNewCyclesValid
   val soundDmaA = Module(new SoundDma)
   val soundDmaB = Module(new SoundDma)
+  val soundCh1 = Module(new SoundSquareChannel(hasSweep = true))
   soundDmaA.io.fifoWriteData := soundRegs.io.fifoAWriteData
   soundDmaA.io.fifoWriteEnable := soundRegs.io.fifoAWriteEnable
   soundDmaA.io.fifoByteEnable := soundRegs.io.fifoAByteEnable
@@ -249,6 +251,28 @@ final class MemoryMux extends Module {
   soundDmaB.io.volumeHigh := soundRegs.io.dmaBVolumeHigh
   soundDmaB.io.timer0Tick := timerBlock.io.timer0Tick
   soundDmaB.io.timer1Tick := timerBlock.io.timer1Tick
+  soundCh1.io.gbOn := soundRegs.io.masterEnable
+  soundCh1.io.coreReset := false.B
+  soundCh1.io.chOnSaveState := false.B
+  soundCh1.io.loadingSaveState := false.B
+  soundCh1.io.newCyclesValid := io.timerNewCyclesValid
+  soundCh1.io.sweepShift := soundRegs.io.ch1SweepShift
+  soundCh1.io.sweepDecrease := soundRegs.io.ch1SweepDecrease
+  soundCh1.io.sweepTime := soundRegs.io.ch1SweepTime
+  soundCh1.io.soundLength := soundRegs.io.ch1SoundLength
+  soundCh1.io.waveDuty := soundRegs.io.ch1WaveDuty
+  soundCh1.io.envelopeStepTime := soundRegs.io.ch1EnvelopeStepTime
+  soundCh1.io.envelopeIncrease := soundRegs.io.ch1EnvelopeIncrease
+  soundCh1.io.initialVolume := soundRegs.io.ch1InitialVolume
+  soundCh1.io.frequency := soundRegs.io.ch1Frequency
+  soundCh1.io.lengthEnable := soundRegs.io.ch1LengthEnable
+  soundCh1.io.initial := soundRegs.io.ch1Initial
+  soundCh1.io.soundLengthWritten := soundRegs.io.ch1SoundLengthWritten
+  soundCh1.io.waveDutyWritten := soundRegs.io.ch1WaveDutyWritten
+  soundCh1.io.initialVolumeWritten := soundRegs.io.ch1InitialVolumeWritten
+  soundCh1.io.frequencyLowWritten := soundRegs.io.ch1FrequencyLowWritten
+  soundCh1.io.frequencyHighWritten := soundRegs.io.ch1FrequencyHighWritten
+  soundCh1.io.initialWritten := soundRegs.io.ch1InitialWritten
   val keypadRegs = Module(new KeypadRegs)
   keypadRegs.io.req := io.req
   keypadRegs.io.keypad := io.keypad
@@ -626,8 +650,30 @@ final class MemoryMux extends Module {
   io.timer1Tick := timerBlock.io.timer1Tick
   io.soundDmaReq := Cat(soundDmaB.io.dmaReq, soundDmaA.io.dmaReq)
   io.soundFifoCount := Cat(soundDmaB.io.fifoCount, soundDmaA.io.fifoCount)
-  val audioLeftMixed = soundDmaA.io.soundOutLeft.asSInt +& soundDmaB.io.soundOutLeft.asSInt
-  val audioRightMixed = soundDmaA.io.soundOutRight.asSInt +& soundDmaB.io.soundOutRight.asSInt
+  val ch1Left = Mux(soundCh1.io.soundOn && soundRegs.io.psgCh1EnableLeft, soundCh1.io.soundOut, 0.S(16.W))
+  val ch1Right = Mux(soundCh1.io.soundOn && soundRegs.io.psgCh1EnableRight, soundCh1.io.soundOut, 0.S(16.W))
+  val psgVolumeLeft = Cat(0.U(1.W), soundRegs.io.psgVolumeLeft).asSInt
+  val psgVolumeRight = Cat(0.U(1.W), soundRegs.io.psgVolumeRight).asSInt
+  val ch1LeftVolume = ch1Left * psgVolumeLeft
+  val ch1RightVolume = ch1Right * psgVolumeRight
+  val psgLeftMixed = MuxLookup(soundRegs.io.psgMixVolume, 0.S(20.W))(
+    Seq(
+      0.U -> (ch1LeftVolume >> 2).asSInt,
+      1.U -> (ch1LeftVolume >> 1).asSInt,
+      2.U -> ch1LeftVolume.asSInt
+    )
+  )
+  val psgRightMixed = MuxLookup(soundRegs.io.psgMixVolume, 0.S(20.W))(
+    Seq(
+      0.U -> (ch1RightVolume >> 2).asSInt,
+      1.U -> (ch1RightVolume >> 1).asSInt,
+      2.U -> ch1RightVolume.asSInt
+    )
+  )
+  val psgLeftOut = Mux(soundRegs.io.masterEnable, psgLeftMixed << 4, 0.S(24.W))
+  val psgRightOut = Mux(soundRegs.io.masterEnable, psgRightMixed << 4, 0.S(24.W))
+  val audioLeftMixed = psgLeftOut +& soundDmaA.io.soundOutLeft.asSInt +& soundDmaB.io.soundOutLeft.asSInt
+  val audioRightMixed = psgRightOut +& soundDmaA.io.soundOutRight.asSInt +& soundDmaB.io.soundOutRight.asSInt
   io.audioLeft := audioLeftMixed.asUInt(15, 0)
   io.audioRight := audioRightMixed.asUInt(15, 0)
   io.displayState := displayRegs.io.state
