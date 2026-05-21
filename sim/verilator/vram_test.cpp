@@ -37,6 +37,7 @@ void initialize(VVramCheck &top) {
   top.io_req_byteEnable = 0xf;
   top.io_req_reset = 0;
   top.io_scanAddr = 0;
+  top.io_scanAddr2 = 0;
   tick(top);
   top.reset = 0;
   tick(top);

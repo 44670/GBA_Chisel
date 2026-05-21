@@ -471,6 +471,10 @@ module mem_256x32(
   input         R1_en,
   input         R1_clk,
   output [31:0] R1_data,
+  input  [7:0]  R2_addr,
+  input         R2_en,
+  input         R2_clk,
+  output [31:0] R2_data,
   input  [7:0]  W0_addr,
   input         W0_en,
   input         W0_clk,
@@ -491,6 +495,12 @@ module mem_256x32(
     _R1_en_d0 <= R1_en;
     _R1_addr_d0 <= R1_addr;
   end // always @(posedge)
+  reg        _R2_en_d0;
+  reg [7:0]  _R2_addr_d0;
+  always @(posedge R2_clk) begin
+    _R2_en_d0 <= R2_en;
+    _R2_addr_d0 <= R2_addr;
+  end // always @(posedge)
   always @(posedge W0_clk) begin
     if (W0_en & W0_mask[0])
       Memory[W0_addr][32'h0 +: 8] <= W0_data[7:0];
@@ -503,6 +513,7 @@ module mem_256x32(
   end // always @(posedge)
   assign R0_data = _R0_en_d0 ? Memory[_R0_addr_d0] : 32'bx;
   assign R1_data = _R1_en_d0 ? Memory[_R1_addr_d0] : 32'bx;
+  assign R2_data = _R2_en_d0 ? Memory[_R2_addr_d0] : 32'bx;
 endmodule
 
 module ScannableMaskedRam(
@@ -517,42 +528,56 @@ module ScannableMaskedRam(
   output        io_cpu_done,
   input  [7:0]  io_scanAddr,
   output [31:0] io_scanReadData,
-  output        io_scanReadValid
+  output        io_scanReadValid,
+  input  [7:0]  io_scanAddr2,
+  output [31:0] io_scanReadData2,
+  output        io_scanReadValid2
 );
 
   wire [31:0] _mem_ext_R0_data;
   wire [31:0] _mem_ext_R1_data;
+  wire [31:0] _mem_ext_R2_data;
   reg  [31:0] cpuReadReg;
   reg         REG;
   reg  [31:0] scanReadReg;
+  reg  [31:0] scanReadReg2;
   reg         io_cpu_done_REG;
   reg         io_scanReadValid_REG;
+  reg         io_scanReadValid2_REG;
   always @(posedge clock) begin
     if (reset) begin
       cpuReadReg <= 32'h0;
       REG <= 1'h0;
       scanReadReg <= 32'h0;
+      scanReadReg2 <= 32'h0;
       io_cpu_done_REG <= 1'h0;
       io_scanReadValid_REG <= 1'h0;
+      io_scanReadValid2_REG <= 1'h0;
     end
     else begin
       if (REG)
-        cpuReadReg <= _mem_ext_R1_data;
+        cpuReadReg <= _mem_ext_R2_data;
       REG <= io_cpu_enable & ~io_cpu_write;
-      scanReadReg <= _mem_ext_R0_data;
+      scanReadReg <= _mem_ext_R1_data;
+      scanReadReg2 <= _mem_ext_R0_data;
       io_cpu_done_REG <= io_cpu_enable;
       io_scanReadValid_REG <= 1'h1;
+      io_scanReadValid2_REG <= 1'h1;
     end
   end // always @(posedge)
   mem_256x32 mem_ext (
-    .R0_addr (io_scanAddr),
+    .R0_addr (io_scanAddr2),
     .R0_en   (1'h1),
     .R0_clk  (clock),
     .R0_data (_mem_ext_R0_data),
-    .R1_addr (io_cpu_addr),
-    .R1_en   (io_cpu_enable & ~io_cpu_write),
+    .R1_addr (io_scanAddr),
+    .R1_en   (1'h1),
     .R1_clk  (clock),
     .R1_data (_mem_ext_R1_data),
+    .R2_addr (io_cpu_addr),
+    .R2_en   (io_cpu_enable & ~io_cpu_write),
+    .R2_clk  (clock),
+    .R2_data (_mem_ext_R2_data),
     .W0_addr (io_cpu_addr),
     .W0_en   (io_cpu_enable & io_cpu_write),
     .W0_clk  (clock),
@@ -563,6 +588,8 @@ module ScannableMaskedRam(
   assign io_cpu_done = io_cpu_done_REG;
   assign io_scanReadData = scanReadReg;
   assign io_scanReadValid = io_scanReadValid_REG;
+  assign io_scanReadData2 = scanReadReg2;
+  assign io_scanReadValid2 = io_scanReadValid2_REG;
 endmodule
 
 module PaletteRam(
@@ -577,7 +604,10 @@ module PaletteRam(
   output        io_resp_done,
   input  [7:0]  io_scanAddr,
   output [31:0] io_scanReadData,
-  output        io_scanReadValid
+  output        io_scanReadValid,
+  input  [7:0]  io_scanAddr2,
+  output [31:0] io_scanReadData2,
+  output        io_scanReadValid2
 );
 
   wire [31:0] _ram_io_cpu_readData;
@@ -709,7 +739,10 @@ module PaletteRam(
     .io_cpu_done       (_ram_io_cpu_done),
     .io_scanAddr       (io_scanAddr),
     .io_scanReadData   (io_scanReadData),
-    .io_scanReadValid  (io_scanReadValid)
+    .io_scanReadValid  (io_scanReadValid),
+    .io_scanAddr2      (io_scanAddr2),
+    .io_scanReadData2  (io_scanReadData2),
+    .io_scanReadValid2 (io_scanReadValid2)
   );
   assign io_resp_readData = casez_tmp_5;
   assign io_resp_done = doneReg;
@@ -725,6 +758,10 @@ module mem_24576x32(
   input         R1_en,
   input         R1_clk,
   output [31:0] R1_data,
+  input  [14:0] R2_addr,
+  input         R2_en,
+  input         R2_clk,
+  output [31:0] R2_data,
   input  [14:0] W0_addr,
   input         W0_en,
   input         W0_clk,
@@ -745,6 +782,12 @@ module mem_24576x32(
     _R1_en_d0 <= R1_en;
     _R1_addr_d0 <= R1_addr;
   end // always @(posedge)
+  reg        _R2_en_d0;
+  reg [14:0] _R2_addr_d0;
+  always @(posedge R2_clk) begin
+    _R2_en_d0 <= R2_en;
+    _R2_addr_d0 <= R2_addr;
+  end // always @(posedge)
   always @(posedge W0_clk) begin
     if (W0_en & W0_mask[0])
       Memory[W0_addr][32'h0 +: 8] <= W0_data[7:0];
@@ -757,6 +800,7 @@ module mem_24576x32(
   end // always @(posedge)
   assign R0_data = _R0_en_d0 ? Memory[_R0_addr_d0] : 32'bx;
   assign R1_data = _R1_en_d0 ? Memory[_R1_addr_d0] : 32'bx;
+  assign R2_data = _R2_en_d0 ? Memory[_R2_addr_d0] : 32'bx;
 endmodule
 
 module ScannableMaskedRam_1(
@@ -771,42 +815,56 @@ module ScannableMaskedRam_1(
   output        io_cpu_done,
   input  [14:0] io_scanAddr,
   output [31:0] io_scanReadData,
-  output        io_scanReadValid
+  output        io_scanReadValid,
+  input  [14:0] io_scanAddr2,
+  output [31:0] io_scanReadData2,
+  output        io_scanReadValid2
 );
 
   wire [31:0] _mem_ext_R0_data;
   wire [31:0] _mem_ext_R1_data;
+  wire [31:0] _mem_ext_R2_data;
   reg  [31:0] cpuReadReg;
   reg         REG;
   reg  [31:0] scanReadReg;
+  reg  [31:0] scanReadReg2;
   reg         io_cpu_done_REG;
   reg         io_scanReadValid_REG;
+  reg         io_scanReadValid2_REG;
   always @(posedge clock) begin
     if (reset) begin
       cpuReadReg <= 32'h0;
       REG <= 1'h0;
       scanReadReg <= 32'h0;
+      scanReadReg2 <= 32'h0;
       io_cpu_done_REG <= 1'h0;
       io_scanReadValid_REG <= 1'h0;
+      io_scanReadValid2_REG <= 1'h0;
     end
     else begin
       if (REG)
-        cpuReadReg <= _mem_ext_R1_data;
+        cpuReadReg <= _mem_ext_R2_data;
       REG <= io_cpu_enable & ~io_cpu_write;
-      scanReadReg <= _mem_ext_R0_data;
+      scanReadReg <= _mem_ext_R1_data;
+      scanReadReg2 <= _mem_ext_R0_data;
       io_cpu_done_REG <= io_cpu_enable;
       io_scanReadValid_REG <= 1'h1;
+      io_scanReadValid2_REG <= 1'h1;
     end
   end // always @(posedge)
   mem_24576x32 mem_ext (
-    .R0_addr (io_scanAddr),
+    .R0_addr (io_scanAddr2),
     .R0_en   (1'h1),
     .R0_clk  (clock),
     .R0_data (_mem_ext_R0_data),
-    .R1_addr (io_cpu_addr),
-    .R1_en   (io_cpu_enable & ~io_cpu_write),
+    .R1_addr (io_scanAddr),
+    .R1_en   (1'h1),
     .R1_clk  (clock),
     .R1_data (_mem_ext_R1_data),
+    .R2_addr (io_cpu_addr),
+    .R2_en   (io_cpu_enable & ~io_cpu_write),
+    .R2_clk  (clock),
+    .R2_data (_mem_ext_R2_data),
     .W0_addr (io_cpu_addr),
     .W0_en   (io_cpu_enable & io_cpu_write),
     .W0_clk  (clock),
@@ -817,6 +875,8 @@ module ScannableMaskedRam_1(
   assign io_cpu_done = io_cpu_done_REG;
   assign io_scanReadData = scanReadReg;
   assign io_scanReadValid = io_scanReadValid_REG;
+  assign io_scanReadData2 = scanReadReg2;
+  assign io_scanReadValid2 = io_scanReadValid2_REG;
 endmodule
 
 module Vram(
@@ -831,7 +891,10 @@ module Vram(
   output        io_resp_done,
   input  [14:0] io_scanAddr,
   output [31:0] io_scanReadData,
-  output        io_scanReadValid
+  output        io_scanReadValid,
+  input  [14:0] io_scanAddr2,
+  output [31:0] io_scanReadData2,
+  output        io_scanReadValid2
 );
 
   wire [31:0] _ram_io_cpu_readData;
@@ -965,7 +1028,10 @@ module Vram(
     .io_cpu_done       (_ram_io_cpu_done),
     .io_scanAddr       (io_scanAddr),
     .io_scanReadData   (io_scanReadData),
-    .io_scanReadValid  (io_scanReadValid)
+    .io_scanReadValid  (io_scanReadValid),
+    .io_scanAddr2      (io_scanAddr2),
+    .io_scanReadData2  (io_scanReadData2),
+    .io_scanReadValid2 (io_scanReadValid2)
   );
   assign io_resp_readData = casez_tmp_5;
   assign io_resp_done = doneReg;
@@ -1115,7 +1181,10 @@ module OamRam(
     .io_cpu_done       (_ram_io_cpu_done),
     .io_scanAddr       (io_scanAddr),
     .io_scanReadData   (io_scanReadData),
-    .io_scanReadValid  (io_scanReadValid)
+    .io_scanReadValid  (io_scanReadValid),
+    .io_scanAddr2      (8'h0),
+    .io_scanReadData2  (/* unused */),
+    .io_scanReadValid2 (/* unused */)
   );
   assign io_resp_readData = casez_tmp_5;
   assign io_resp_done = doneReg;
@@ -2055,9 +2124,15 @@ module MemoryMux(
   input  [14:0] io_vramScanAddr,
   output [31:0] io_vramScanReadData,
   output        io_vramScanReadValid,
+  input  [14:0] io_vramObjScanAddr,
+  output [31:0] io_vramObjScanReadData,
+  output        io_vramObjScanReadValid,
   input  [7:0]  io_paletteScanAddr,
   output [31:0] io_paletteScanReadData,
   output        io_paletteScanReadValid,
+  input  [7:0]  io_paletteObjScanAddr,
+  output [31:0] io_paletteObjScanReadData,
+  output        io_paletteObjScanReadValid,
   input  [7:0]  io_oamScanAddr,
   output [31:0] io_oamScanReadData,
   output        io_oamScanReadValid
@@ -2200,7 +2275,10 @@ module MemoryMux(
     .io_resp_done        (_paletteRam_io_resp_done),
     .io_scanAddr         (io_paletteScanAddr),
     .io_scanReadData     (io_paletteScanReadData),
-    .io_scanReadValid    (io_paletteScanReadValid)
+    .io_scanReadValid    (io_paletteScanReadValid),
+    .io_scanAddr2        (io_paletteObjScanAddr),
+    .io_scanReadData2    (io_paletteObjScanReadData),
+    .io_scanReadValid2   (io_paletteObjScanReadValid)
   );
   Vram vram (
     .clock               (clock),
@@ -2214,7 +2292,10 @@ module MemoryMux(
     .io_resp_done        (_vram_io_resp_done),
     .io_scanAddr         (io_vramScanAddr),
     .io_scanReadData     (io_vramScanReadData),
-    .io_scanReadValid    (io_vramScanReadValid)
+    .io_scanReadValid    (io_vramScanReadValid),
+    .io_scanAddr2        (io_vramObjScanAddr),
+    .io_scanReadData2    (io_vramObjScanReadData),
+    .io_scanReadValid2   (io_vramObjScanReadValid)
   );
   OamRam oam (
     .clock               (clock),

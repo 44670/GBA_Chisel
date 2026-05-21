@@ -20,6 +20,7 @@ final class ObjRendererIo extends Bundle {
   val paletteScanReadData = Input(UInt(32.W))
   val paletteScanReadValid = Input(Bool())
   val pixel = Output(new PixelOut)
+  val debug = Output(UInt(32.W))
 }
 
 final class ObjRenderer extends Module {
@@ -86,6 +87,9 @@ final class ObjRenderer extends Module {
   val objPixelY = RegInit(0.U(8.W))
   val objVramAddr = RegInit(0.U(15.W))
   val objOamAddr = RegInit(0.U(8.W))
+  val supportedCount = RegInit(0.U(8.W))
+  val visibleCount = RegInit(0.U(8.W))
+  val nonzeroCount = RegInit(0.U(8.W))
 
   val enabled = io.display.dispcnt(12) && !io.display.dispcnt(7)
   val oneDimMapping = io.display.dispcnt(6)
@@ -182,6 +186,9 @@ final class ObjRenderer extends Module {
           objHeight := heightFor(attr0(15, 14), attr1(15, 14))
           pixelX := 0.U
           pixelY := 0.U
+          when(supportedObj) {
+            supportedCount := supportedCount + 1.U
+          }
           state := Mux(supportedObj, pixelSetup, idle)
           when(!supportedObj) {
             objIndex := objIndex + 1.U
@@ -190,6 +197,7 @@ final class ObjRenderer extends Module {
       }
       is(pixelSetup) {
         when(pixelVisible) {
+          visibleCount := visibleCount + 1.U
           objPixelX := screenXFull(7, 0)
           objPixelY := screenYFull(7, 0)
           objVramAddr := tileWordAddr
@@ -206,6 +214,9 @@ final class ObjRenderer extends Module {
           objColorIndex := nextColorIndex
           objPaletteHalf := nextPaletteIndex(0)
           objPaletteAddr := "h80".U(8.W) + nextPaletteIndex(7, 1)
+          when(nextColorIndex =/= 0.U) {
+            nonzeroCount := nonzeroCount + 1.U
+          }
           state := Mux(nextColorIndex === 0.U, nextPixel, paletteReq)
         }
       }
@@ -234,6 +245,7 @@ final class ObjRenderer extends Module {
   io.pixel.addr := objPixelAddr
   io.pixel.data := rgb15ToRgb18(objPixelColor)
   io.pixel.we := objPixelValid
+  io.debug := Cat(supportedCount, visibleCount, nonzeroCount, objIndex)
 }
 
 final class ObjRendererCheck extends Module {

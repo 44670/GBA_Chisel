@@ -8,6 +8,9 @@ final class ScannableMaskedRamIo(addressWidth: Int) extends Bundle {
   val scanAddr = Input(UInt(addressWidth.W))
   val scanReadData = Output(UInt(32.W))
   val scanReadValid = Output(Bool())
+  val scanAddr2 = Input(UInt(addressWidth.W))
+  val scanReadData2 = Output(UInt(32.W))
+  val scanReadValid2 = Output(Bool())
 }
 
 final class ScannableMaskedRam(words: Int, addressWidth: Int) extends Module {
@@ -21,6 +24,7 @@ final class ScannableMaskedRam(words: Int, addressWidth: Int) extends Module {
 
   val cpuReadBytes = mem.read(io.cpu.addr, io.cpu.enable && !io.cpu.write)
   val scanReadBytes = mem.read(io.scanAddr, true.B)
+  val scanReadBytes2 = mem.read(io.scanAddr2, true.B)
   when(io.cpu.enable && io.cpu.write) {
     mem.write(
       io.cpu.addr,
@@ -36,9 +40,13 @@ final class ScannableMaskedRam(words: Int, addressWidth: Int) extends Module {
 
   val scanReadReg = RegInit(0.U(32.W))
   scanReadReg := Cat(scanReadBytes(3), scanReadBytes(2), scanReadBytes(1), scanReadBytes(0))
+  val scanReadReg2 = RegInit(0.U(32.W))
+  scanReadReg2 := Cat(scanReadBytes2(3), scanReadBytes2(2), scanReadBytes2(1), scanReadBytes2(0))
 
   io.cpu.readData := cpuReadReg
   io.cpu.done := RegNext(io.cpu.enable, false.B)
   io.scanReadData := scanReadReg
   io.scanReadValid := RegNext(true.B, false.B)
+  io.scanReadData2 := scanReadReg2
+  io.scanReadValid2 := RegNext(true.B, false.B)
 }

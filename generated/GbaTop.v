@@ -3405,6 +3405,10 @@ module mem_256x32(
   input         R1_en,
   input         R1_clk,
   output [31:0] R1_data,
+  input  [7:0]  R2_addr,
+  input         R2_en,
+  input         R2_clk,
+  output [31:0] R2_data,
   input  [7:0]  W0_addr,
   input         W0_en,
   input         W0_clk,
@@ -3425,6 +3429,12 @@ module mem_256x32(
     _R1_en_d0 <= R1_en;
     _R1_addr_d0 <= R1_addr;
   end // always @(posedge)
+  reg        _R2_en_d0;
+  reg [7:0]  _R2_addr_d0;
+  always @(posedge R2_clk) begin
+    _R2_en_d0 <= R2_en;
+    _R2_addr_d0 <= R2_addr;
+  end // always @(posedge)
   always @(posedge W0_clk) begin
     if (W0_en & W0_mask[0])
       Memory[W0_addr][32'h0 +: 8] <= W0_data[7:0];
@@ -3437,6 +3447,7 @@ module mem_256x32(
   end // always @(posedge)
   assign R0_data = _R0_en_d0 ? Memory[_R0_addr_d0] : 32'bx;
   assign R1_data = _R1_en_d0 ? Memory[_R1_addr_d0] : 32'bx;
+  assign R2_data = _R2_en_d0 ? Memory[_R2_addr_d0] : 32'bx;
 endmodule
 
 module ScannableMaskedRam(
@@ -3451,42 +3462,56 @@ module ScannableMaskedRam(
   output        io_cpu_done,
   input  [7:0]  io_scanAddr,
   output [31:0] io_scanReadData,
-  output        io_scanReadValid
+  output        io_scanReadValid,
+  input  [7:0]  io_scanAddr2,
+  output [31:0] io_scanReadData2,
+  output        io_scanReadValid2
 );
 
   wire [31:0] _mem_ext_R0_data;
   wire [31:0] _mem_ext_R1_data;
+  wire [31:0] _mem_ext_R2_data;
   reg  [31:0] cpuReadReg;
   reg         REG;
   reg  [31:0] scanReadReg;
+  reg  [31:0] scanReadReg2;
   reg         io_cpu_done_REG;
   reg         io_scanReadValid_REG;
+  reg         io_scanReadValid2_REG;
   always @(posedge clock) begin
     if (reset) begin
       cpuReadReg <= 32'h0;
       REG <= 1'h0;
       scanReadReg <= 32'h0;
+      scanReadReg2 <= 32'h0;
       io_cpu_done_REG <= 1'h0;
       io_scanReadValid_REG <= 1'h0;
+      io_scanReadValid2_REG <= 1'h0;
     end
     else begin
       if (REG)
-        cpuReadReg <= _mem_ext_R1_data;
+        cpuReadReg <= _mem_ext_R2_data;
       REG <= io_cpu_enable & ~io_cpu_write;
-      scanReadReg <= _mem_ext_R0_data;
+      scanReadReg <= _mem_ext_R1_data;
+      scanReadReg2 <= _mem_ext_R0_data;
       io_cpu_done_REG <= io_cpu_enable;
       io_scanReadValid_REG <= 1'h1;
+      io_scanReadValid2_REG <= 1'h1;
     end
   end // always @(posedge)
   mem_256x32 mem_ext (
-    .R0_addr (io_scanAddr),
+    .R0_addr (io_scanAddr2),
     .R0_en   (1'h1),
     .R0_clk  (clock),
     .R0_data (_mem_ext_R0_data),
-    .R1_addr (io_cpu_addr),
-    .R1_en   (io_cpu_enable & ~io_cpu_write),
+    .R1_addr (io_scanAddr),
+    .R1_en   (1'h1),
     .R1_clk  (clock),
     .R1_data (_mem_ext_R1_data),
+    .R2_addr (io_cpu_addr),
+    .R2_en   (io_cpu_enable & ~io_cpu_write),
+    .R2_clk  (clock),
+    .R2_data (_mem_ext_R2_data),
     .W0_addr (io_cpu_addr),
     .W0_en   (io_cpu_enable & io_cpu_write),
     .W0_clk  (clock),
@@ -3497,6 +3522,8 @@ module ScannableMaskedRam(
   assign io_cpu_done = io_cpu_done_REG;
   assign io_scanReadData = scanReadReg;
   assign io_scanReadValid = io_scanReadValid_REG;
+  assign io_scanReadData2 = scanReadReg2;
+  assign io_scanReadValid2 = io_scanReadValid2_REG;
 endmodule
 
 module PaletteRam(
@@ -3511,7 +3538,10 @@ module PaletteRam(
   output        io_resp_done,
   input  [7:0]  io_scanAddr,
   output [31:0] io_scanReadData,
-  output        io_scanReadValid
+  output        io_scanReadValid,
+  input  [7:0]  io_scanAddr2,
+  output [31:0] io_scanReadData2,
+  output        io_scanReadValid2
 );
 
   wire [31:0] _ram_io_cpu_readData;
@@ -3643,7 +3673,10 @@ module PaletteRam(
     .io_cpu_done       (_ram_io_cpu_done),
     .io_scanAddr       (io_scanAddr),
     .io_scanReadData   (io_scanReadData),
-    .io_scanReadValid  (io_scanReadValid)
+    .io_scanReadValid  (io_scanReadValid),
+    .io_scanAddr2      (io_scanAddr2),
+    .io_scanReadData2  (io_scanReadData2),
+    .io_scanReadValid2 (io_scanReadValid2)
   );
   assign io_resp_readData = casez_tmp_5;
   assign io_resp_done = doneReg;
@@ -3659,6 +3692,10 @@ module mem_24576x32(
   input         R1_en,
   input         R1_clk,
   output [31:0] R1_data,
+  input  [14:0] R2_addr,
+  input         R2_en,
+  input         R2_clk,
+  output [31:0] R2_data,
   input  [14:0] W0_addr,
   input         W0_en,
   input         W0_clk,
@@ -3679,6 +3716,12 @@ module mem_24576x32(
     _R1_en_d0 <= R1_en;
     _R1_addr_d0 <= R1_addr;
   end // always @(posedge)
+  reg        _R2_en_d0;
+  reg [14:0] _R2_addr_d0;
+  always @(posedge R2_clk) begin
+    _R2_en_d0 <= R2_en;
+    _R2_addr_d0 <= R2_addr;
+  end // always @(posedge)
   always @(posedge W0_clk) begin
     if (W0_en & W0_mask[0])
       Memory[W0_addr][32'h0 +: 8] <= W0_data[7:0];
@@ -3691,6 +3734,7 @@ module mem_24576x32(
   end // always @(posedge)
   assign R0_data = _R0_en_d0 ? Memory[_R0_addr_d0] : 32'bx;
   assign R1_data = _R1_en_d0 ? Memory[_R1_addr_d0] : 32'bx;
+  assign R2_data = _R2_en_d0 ? Memory[_R2_addr_d0] : 32'bx;
 endmodule
 
 module ScannableMaskedRam_1(
@@ -3705,42 +3749,56 @@ module ScannableMaskedRam_1(
   output        io_cpu_done,
   input  [14:0] io_scanAddr,
   output [31:0] io_scanReadData,
-  output        io_scanReadValid
+  output        io_scanReadValid,
+  input  [14:0] io_scanAddr2,
+  output [31:0] io_scanReadData2,
+  output        io_scanReadValid2
 );
 
   wire [31:0] _mem_ext_R0_data;
   wire [31:0] _mem_ext_R1_data;
+  wire [31:0] _mem_ext_R2_data;
   reg  [31:0] cpuReadReg;
   reg         REG;
   reg  [31:0] scanReadReg;
+  reg  [31:0] scanReadReg2;
   reg         io_cpu_done_REG;
   reg         io_scanReadValid_REG;
+  reg         io_scanReadValid2_REG;
   always @(posedge clock) begin
     if (reset) begin
       cpuReadReg <= 32'h0;
       REG <= 1'h0;
       scanReadReg <= 32'h0;
+      scanReadReg2 <= 32'h0;
       io_cpu_done_REG <= 1'h0;
       io_scanReadValid_REG <= 1'h0;
+      io_scanReadValid2_REG <= 1'h0;
     end
     else begin
       if (REG)
-        cpuReadReg <= _mem_ext_R1_data;
+        cpuReadReg <= _mem_ext_R2_data;
       REG <= io_cpu_enable & ~io_cpu_write;
-      scanReadReg <= _mem_ext_R0_data;
+      scanReadReg <= _mem_ext_R1_data;
+      scanReadReg2 <= _mem_ext_R0_data;
       io_cpu_done_REG <= io_cpu_enable;
       io_scanReadValid_REG <= 1'h1;
+      io_scanReadValid2_REG <= 1'h1;
     end
   end // always @(posedge)
   mem_24576x32 mem_ext (
-    .R0_addr (io_scanAddr),
+    .R0_addr (io_scanAddr2),
     .R0_en   (1'h1),
     .R0_clk  (clock),
     .R0_data (_mem_ext_R0_data),
-    .R1_addr (io_cpu_addr),
-    .R1_en   (io_cpu_enable & ~io_cpu_write),
+    .R1_addr (io_scanAddr),
+    .R1_en   (1'h1),
     .R1_clk  (clock),
     .R1_data (_mem_ext_R1_data),
+    .R2_addr (io_cpu_addr),
+    .R2_en   (io_cpu_enable & ~io_cpu_write),
+    .R2_clk  (clock),
+    .R2_data (_mem_ext_R2_data),
     .W0_addr (io_cpu_addr),
     .W0_en   (io_cpu_enable & io_cpu_write),
     .W0_clk  (clock),
@@ -3751,6 +3809,8 @@ module ScannableMaskedRam_1(
   assign io_cpu_done = io_cpu_done_REG;
   assign io_scanReadData = scanReadReg;
   assign io_scanReadValid = io_scanReadValid_REG;
+  assign io_scanReadData2 = scanReadReg2;
+  assign io_scanReadValid2 = io_scanReadValid2_REG;
 endmodule
 
 module Vram(
@@ -3765,7 +3825,10 @@ module Vram(
   output        io_resp_done,
   input  [14:0] io_scanAddr,
   output [31:0] io_scanReadData,
-  output        io_scanReadValid
+  output        io_scanReadValid,
+  input  [14:0] io_scanAddr2,
+  output [31:0] io_scanReadData2,
+  output        io_scanReadValid2
 );
 
   wire [31:0] _ram_io_cpu_readData;
@@ -3899,7 +3962,10 @@ module Vram(
     .io_cpu_done       (_ram_io_cpu_done),
     .io_scanAddr       (io_scanAddr),
     .io_scanReadData   (io_scanReadData),
-    .io_scanReadValid  (io_scanReadValid)
+    .io_scanReadValid  (io_scanReadValid),
+    .io_scanAddr2      (io_scanAddr2),
+    .io_scanReadData2  (io_scanReadData2),
+    .io_scanReadValid2 (io_scanReadValid2)
   );
   assign io_resp_readData = casez_tmp_5;
   assign io_resp_done = doneReg;
@@ -3914,7 +3980,10 @@ module OamRam(
   input         io_req_enable,
   input  [1:0]  io_req_access,
   output [31:0] io_resp_readData,
-  output        io_resp_done
+  output        io_resp_done,
+  input  [7:0]  io_scanAddr,
+  output [31:0] io_scanReadData,
+  output        io_scanReadValid
 );
 
   wire [31:0] _ram_io_cpu_readData;
@@ -4044,9 +4113,12 @@ module OamRam(
     .io_cpu_byteEnable (casez_tmp_1[3:0]),
     .io_cpu_readData   (_ram_io_cpu_readData),
     .io_cpu_done       (_ram_io_cpu_done),
-    .io_scanAddr       (8'h0),
-    .io_scanReadData   (/* unused */),
-    .io_scanReadValid  (/* unused */)
+    .io_scanAddr       (io_scanAddr),
+    .io_scanReadData   (io_scanReadData),
+    .io_scanReadValid  (io_scanReadValid),
+    .io_scanAddr2      (8'h0),
+    .io_scanReadData2  (/* unused */),
+    .io_scanReadValid2 (/* unused */)
   );
   assign io_resp_readData = casez_tmp_5;
   assign io_resp_done = doneReg;
@@ -4966,9 +5038,18 @@ module MemoryMux(
   input  [14:0] io_vramScanAddr,
   output [31:0] io_vramScanReadData,
   output        io_vramScanReadValid,
+  input  [14:0] io_vramObjScanAddr,
+  output [31:0] io_vramObjScanReadData,
+  output        io_vramObjScanReadValid,
   input  [7:0]  io_paletteScanAddr,
   output [31:0] io_paletteScanReadData,
-  output        io_paletteScanReadValid
+  output        io_paletteScanReadValid,
+  input  [7:0]  io_paletteObjScanAddr,
+  output [31:0] io_paletteObjScanReadData,
+  output        io_paletteObjScanReadValid,
+  input  [7:0]  io_oamScanAddr,
+  output [31:0] io_oamScanReadData,
+  output        io_oamScanReadValid
 );
 
   wire [31:0] _systemRegs_io_resp_readData;
@@ -5108,7 +5189,10 @@ module MemoryMux(
     .io_resp_done        (_paletteRam_io_resp_done),
     .io_scanAddr         (io_paletteScanAddr),
     .io_scanReadData     (io_paletteScanReadData),
-    .io_scanReadValid    (io_paletteScanReadValid)
+    .io_scanReadValid    (io_paletteScanReadValid),
+    .io_scanAddr2        (io_paletteObjScanAddr),
+    .io_scanReadData2    (io_paletteObjScanReadData),
+    .io_scanReadValid2   (io_paletteObjScanReadValid)
   );
   Vram vram (
     .clock               (clock),
@@ -5122,7 +5206,10 @@ module MemoryMux(
     .io_resp_done        (_vram_io_resp_done),
     .io_scanAddr         (io_vramScanAddr),
     .io_scanReadData     (io_vramScanReadData),
-    .io_scanReadValid    (io_vramScanReadValid)
+    .io_scanReadValid    (io_vramScanReadValid),
+    .io_scanAddr2        (io_vramObjScanAddr),
+    .io_scanReadData2    (io_vramObjScanReadData),
+    .io_scanReadValid2   (io_vramObjScanReadValid)
   );
   OamRam oam (
     .clock               (clock),
@@ -5133,7 +5220,10 @@ module MemoryMux(
     .io_req_enable       (io_req_enable),
     .io_req_access       (io_req_access),
     .io_resp_readData    (_oam_io_resp_readData),
-    .io_resp_done        (_oam_io_resp_done)
+    .io_resp_done        (_oam_io_resp_done),
+    .io_scanAddr         (io_oamScanAddr),
+    .io_scanReadData     (io_oamScanReadData),
+    .io_scanReadValid    (io_oamScanReadValid)
   );
   DisplayRegs displayRegs (
     .clock               (clock),
@@ -5469,6 +5559,363 @@ module BitmapRenderer(
       : activeReg2 & vramValidReg2 & (~_bitmapPixel_we_T_1 | paletteValidReg);
 endmodule
 
+module ObjRenderer(
+  input         clock,
+  input         reset,
+  input  [15:0] io_display_dispcnt,
+  output [7:0]  io_oamScanAddr,
+  input  [31:0] io_oamScanReadData,
+  input         io_oamScanReadValid,
+  output [14:0] io_vramScanAddr,
+  input  [31:0] io_vramScanReadData,
+  input         io_vramScanReadValid,
+  output [7:0]  io_paletteScanAddr,
+  input  [31:0] io_paletteScanReadData,
+  input         io_paletteScanReadValid,
+  output [7:0]  io_pixel_x,
+  output [7:0]  io_pixel_y,
+  output [15:0] io_pixel_addr,
+  output [17:0] io_pixel_data,
+  output        io_pixel_we,
+  output [31:0] io_debug
+);
+
+  reg  [3:0]  state;
+  reg  [6:0]  objIndex;
+  reg  [6:0]  pixelX;
+  reg  [6:0]  pixelY;
+  reg  [15:0] attr0;
+  reg  [15:0] attr1;
+  reg  [15:0] attr2;
+  reg  [6:0]  objWidth;
+  reg  [6:0]  objHeight;
+  reg         objPaletteHalf;
+  reg  [7:0]  objPaletteAddr;
+  reg         objPixelValid;
+  reg  [14:0] objPixelColor;
+  reg  [7:0]  objPixelX;
+  reg  [7:0]  objPixelY;
+  reg  [14:0] objVramAddr;
+  reg  [7:0]  objOamAddr;
+  reg  [7:0]  supportedCount;
+  reg  [7:0]  visibleCount;
+  reg  [7:0]  nonzeroCount;
+  wire        enabled = io_display_dispcnt[12] & ~(io_display_dispcnt[7]);
+  wire        supportedObj =
+    enabled & ~(attr0[8]) & ~(~(attr0[8]) & attr0[9]) & attr0[11:10] == 2'h0
+    & attr0[15:14] != 2'h3;
+  wire [8:0]  _screenXFull_T = attr1[8:0] + {2'h0, pixelX};
+  wire [7:0]  _screenYFull_T = attr0[7:0] + {1'h0, pixelY};
+  wire        pixelVisible =
+    attr1[8:0] < 9'hF0 & attr0[7:0] < 8'hA0 & _screenXFull_T < 9'hF0
+    & _screenYFull_T < 8'hA0;
+  wire [6:0]  _localX_T = objWidth - 7'h1;
+  wire [6:0]  localX = ~(attr0[8]) & attr1[12] ? _localX_T - pixelX : pixelX;
+  wire [6:0]  _localY_T = objHeight - 7'h1;
+  wire [6:0]  localY = ~(attr0[8]) & attr1[13] ? _localY_T - pixelY : pixelY;
+  wire [9:0]  tileStep = attr0[13] ? 10'h2 : 10'h1;
+  wire [14:0] _GEN =
+    {attr2[9:0]
+       + (io_display_dispcnt[6]
+            ? {2'h0, {4'h0, localY[6:3]} * {4'h0, objWidth[6:3]} + {4'h0, localX[6:3]}}
+              * tileStep
+            : {1'h0, localY[6:3], 5'h0} + {6'h0, localX[6:3]} * tileStep),
+     5'h0};
+  wire [14:0] tileByteOffset =
+    attr0[13]
+      ? _GEN + {9'h0, localY[2:0], 3'h0} + {12'h0, localX[2:0]}
+      : _GEN + {10'h0, localY[2:0], 2'h0} + {13'h0, localX[2:1]};
+  reg  [7:0]  casez_tmp;
+  always_comb begin
+    casez (tileByteOffset[1:0])
+      2'b00:
+        casez_tmp = io_vramScanReadData[7:0];
+      2'b01:
+        casez_tmp = io_vramScanReadData[15:8];
+      2'b10:
+        casez_tmp = io_vramScanReadData[23:16];
+      default:
+        casez_tmp = io_vramScanReadData[31:24];
+    endcase
+  end // always_comb
+  wire [3:0]  tileNibble = localX[0] ? casez_tmp[7:4] : casez_tmp[3:0];
+  wire [7:0]  nextColorIndex = attr0[13] ? casez_tmp : {4'h0, tileNibble};
+  reg  [6:0]  casez_tmp_0;
+  always_comb begin
+    casez ({attr0[15:14], attr1[15:14]})
+      4'b0000:
+        casez_tmp_0 = 7'h8;
+      4'b0001:
+        casez_tmp_0 = 7'h10;
+      4'b0010:
+        casez_tmp_0 = 7'h20;
+      4'b0011:
+        casez_tmp_0 = 7'h40;
+      4'b0100:
+        casez_tmp_0 = 7'h10;
+      4'b0101:
+        casez_tmp_0 = 7'h20;
+      4'b0110:
+        casez_tmp_0 = 7'h20;
+      4'b0111:
+        casez_tmp_0 = 7'h40;
+      4'b1000:
+        casez_tmp_0 = 7'h8;
+      4'b1001:
+        casez_tmp_0 = 7'h8;
+      4'b1010:
+        casez_tmp_0 = 7'h10;
+      4'b1011:
+        casez_tmp_0 = 7'h20;
+      4'b1100:
+        casez_tmp_0 = 7'h8;
+      4'b1101:
+        casez_tmp_0 = 7'h8;
+      4'b1110:
+        casez_tmp_0 = 7'h8;
+      default:
+        casez_tmp_0 = 7'h8;
+    endcase
+  end // always_comb
+  reg  [6:0]  casez_tmp_1;
+  always_comb begin
+    casez ({attr0[15:14], attr1[15:14]})
+      4'b0000:
+        casez_tmp_1 = 7'h8;
+      4'b0001:
+        casez_tmp_1 = 7'h10;
+      4'b0010:
+        casez_tmp_1 = 7'h20;
+      4'b0011:
+        casez_tmp_1 = 7'h40;
+      4'b0100:
+        casez_tmp_1 = 7'h8;
+      4'b0101:
+        casez_tmp_1 = 7'h8;
+      4'b0110:
+        casez_tmp_1 = 7'h10;
+      4'b0111:
+        casez_tmp_1 = 7'h20;
+      4'b1000:
+        casez_tmp_1 = 7'h10;
+      4'b1001:
+        casez_tmp_1 = 7'h20;
+      4'b1010:
+        casez_tmp_1 = 7'h20;
+      4'b1011:
+        casez_tmp_1 = 7'h40;
+      4'b1100:
+        casez_tmp_1 = 7'h8;
+      4'b1101:
+        casez_tmp_1 = 7'h8;
+      4'b1110:
+        casez_tmp_1 = 7'h8;
+      default:
+        casez_tmp_1 = 7'h8;
+    endcase
+  end // always_comb
+  wire        _GEN_0 = pixelX == _localX_T;
+  wire        _GEN_1 = pixelY == _localY_T;
+  wire        _GEN_2 = _GEN_0 & _GEN_1;
+  reg  [3:0]  casez_tmp_2;
+  wire [3:0]  _GEN_3 = _GEN_2 ? 4'h0 : 4'h5;
+  always_comb begin
+    casez (state)
+      4'b0000:
+        casez_tmp_2 = 4'h1;
+      4'b0001:
+        casez_tmp_2 = 4'h2;
+      4'b0010:
+        casez_tmp_2 = io_oamScanReadValid ? 4'h3 : state;
+      4'b0011:
+        casez_tmp_2 = 4'h4;
+      4'b0100:
+        casez_tmp_2 = io_oamScanReadValid ? (supportedObj ? 4'h5 : 4'h0) : state;
+      4'b0101:
+        casez_tmp_2 = pixelVisible ? 4'h6 : _GEN_3;
+      4'b0110:
+        casez_tmp_2 = 4'h7;
+      4'b0111:
+        casez_tmp_2 = io_vramScanReadValid ? {2'h2, ~(|nextColorIndex), 1'h0} : state;
+      4'b1000:
+        casez_tmp_2 = 4'h9;
+      4'b1001:
+        casez_tmp_2 = io_paletteScanReadValid ? 4'hA : state;
+      4'b1010:
+        casez_tmp_2 = _GEN_3;
+      4'b1011:
+        casez_tmp_2 = state;
+      4'b1100:
+        casez_tmp_2 = state;
+      4'b1101:
+        casez_tmp_2 = state;
+      4'b1110:
+        casez_tmp_2 = state;
+      default:
+        casez_tmp_2 = state;
+    endcase
+  end // always_comb
+  wire        _GEN_4 = state == 4'hA;
+  wire [7:0]  nextPaletteIndex = attr0[13] ? casez_tmp : {attr2[15:12], tileNibble};
+  wire        _GEN_5 = state == 4'h0;
+  wire        _GEN_6 = state == 4'h1;
+  wire        _GEN_7 = state == 4'h2;
+  wire        _GEN_8 = _GEN_7 & io_oamScanReadValid;
+  wire        _GEN_9 = state == 4'h3;
+  wire        _GEN_10 = state == 4'h4;
+  wire        _GEN_11 = _GEN_5 | _GEN_6 | _GEN_7 | _GEN_9;
+  wire        _GEN_12 = ~enabled | _GEN_11;
+  wire        _GEN_13 = state == 4'h5;
+  wire        _GEN_14 =
+    ~enabled | _GEN_5 | _GEN_6 | _GEN_7 | _GEN_9 | _GEN_10 | ~(_GEN_13 & pixelVisible);
+  wire        _GEN_15 = state == 4'h6;
+  wire        _GEN_16 = state == 4'h7;
+  wire        _GEN_17 =
+    ~enabled | _GEN_5 | _GEN_6 | _GEN_7 | _GEN_9 | _GEN_10 | _GEN_13 | _GEN_15;
+  wire        _GEN_18 = state == 4'h8;
+  wire        _GEN_19 = state == 4'h9;
+  wire        _GEN_20 =
+    ~enabled | _GEN_5 | _GEN_6 | _GEN_7 | _GEN_9 | _GEN_10 | _GEN_13 | _GEN_15 | _GEN_16
+    | _GEN_18;
+  wire        _GEN_21 = _GEN_15 | _GEN_16 | _GEN_18 | _GEN_19;
+  always @(posedge clock) begin
+    if (reset) begin
+      state <= 4'h0;
+      objIndex <= 7'h0;
+      pixelX <= 7'h0;
+      pixelY <= 7'h0;
+      attr0 <= 16'h0;
+      attr1 <= 16'h0;
+      attr2 <= 16'h0;
+      objWidth <= 7'h8;
+      objHeight <= 7'h8;
+      objPaletteHalf <= 1'h0;
+      objPaletteAddr <= 8'h0;
+      objPixelValid <= 1'h0;
+      objPixelColor <= 15'h0;
+      objPixelX <= 8'h0;
+      objPixelY <= 8'h0;
+      objVramAddr <= 15'h0;
+      objOamAddr <= 8'h0;
+      supportedCount <= 8'h0;
+      visibleCount <= 8'h0;
+      nonzeroCount <= 8'h0;
+    end
+    else begin
+      if (enabled) begin
+        state <= casez_tmp_2;
+        if (~_GEN_11) begin
+          if (_GEN_10) begin
+            if (io_oamScanReadValid & ~supportedObj)
+              objIndex <= objIndex + 7'h1;
+            if (io_oamScanReadValid) begin
+              pixelX <= 7'h0;
+              pixelY <= 7'h0;
+            end
+          end
+          else if (_GEN_13) begin
+            if (pixelVisible | ~_GEN_2) begin
+            end
+            else
+              objIndex <= objIndex + 7'h1;
+            if (~pixelVisible)
+              pixelX <= _GEN_0 ? 7'h0 : pixelX + 7'h1;
+            if (pixelVisible | ~_GEN_0) begin
+            end
+            else
+              pixelY <= _GEN_1 ? 7'h0 : pixelY + 7'h1;
+          end
+          else begin
+            if (_GEN_21 | ~(_GEN_4 & _GEN_2)) begin
+            end
+            else
+              objIndex <= objIndex + 7'h1;
+            if (_GEN_21 | ~_GEN_4) begin
+            end
+            else
+              pixelX <= _GEN_0 ? 7'h0 : pixelX + 7'h1;
+            if (_GEN_21 | ~(_GEN_4 & _GEN_0)) begin
+            end
+            else
+              pixelY <= _GEN_1 ? 7'h0 : pixelY + 7'h1;
+          end
+        end
+        if (_GEN_5)
+          objOamAddr <= {objIndex, 1'h0};
+        else if (_GEN_6 | ~_GEN_8) begin
+        end
+        else
+          objOamAddr <= {objIndex, 1'h0} + 8'h1;
+      end
+      else begin
+        state <= 4'h0;
+        objIndex <= 7'h0;
+        pixelX <= 7'h0;
+        pixelY <= 7'h0;
+      end
+      if (~enabled | _GEN_5 | _GEN_6 | ~_GEN_8) begin
+      end
+      else begin
+        attr0 <= io_oamScanReadData[15:0];
+        attr1 <= io_oamScanReadData[31:16];
+      end
+      if (_GEN_12 | ~(_GEN_10 & io_oamScanReadValid)) begin
+      end
+      else begin
+        attr2 <= io_oamScanReadData[15:0];
+        objWidth <= casez_tmp_0;
+        objHeight <= casez_tmp_1;
+      end
+      if (_GEN_17 | ~(_GEN_16 & io_vramScanReadValid)) begin
+      end
+      else begin
+        objPaletteHalf <= nextPaletteIndex[0];
+        objPaletteAddr <= {1'h0, nextPaletteIndex[7:1]} - 8'h80;
+      end
+      objPixelValid <= ~_GEN_20 & _GEN_19 & io_paletteScanReadValid;
+      if (_GEN_20 | ~(_GEN_19 & io_paletteScanReadValid)) begin
+      end
+      else
+        objPixelColor <=
+          objPaletteHalf ? io_paletteScanReadData[30:16] : io_paletteScanReadData[14:0];
+      if (_GEN_14) begin
+      end
+      else begin
+        objPixelX <= _screenXFull_T[7:0];
+        objPixelY <= _screenYFull_T;
+        objVramAddr <= {2'h0, tileByteOffset[14:2]} - 15'h4000;
+      end
+      if (_GEN_12 | ~(_GEN_10 & io_oamScanReadValid & supportedObj)) begin
+      end
+      else
+        supportedCount <= supportedCount + 8'h1;
+      if (_GEN_14) begin
+      end
+      else
+        visibleCount <= visibleCount + 8'h1;
+      if (_GEN_17 | ~(_GEN_16 & io_vramScanReadValid & (|nextColorIndex))) begin
+      end
+      else
+        nonzeroCount <= nonzeroCount + 8'h1;
+    end
+  end // always @(posedge)
+  assign io_oamScanAddr = objOamAddr;
+  assign io_vramScanAddr = objVramAddr;
+  assign io_paletteScanAddr = objPaletteAddr;
+  assign io_pixel_x = objPixelX;
+  assign io_pixel_y = objPixelY;
+  assign io_pixel_addr = {8'h0, objPixelY} * 16'hF0 + {8'h0, objPixelX};
+  assign io_pixel_data =
+    {objPixelColor[14:10],
+     objPixelColor[14],
+     objPixelColor[9:5],
+     objPixelColor[9],
+     objPixelColor[4:0],
+     objPixelColor[4]};
+  assign io_pixel_we = objPixelValid;
+  assign io_debug = {1'h0, supportedCount, visibleCount, nonzeroCount, objIndex};
+endmodule
+
 module GbaTop(
   input         clock,
   input         reset,
@@ -5525,6 +5972,7 @@ module GbaTop(
   output [31:0] io_debug_system,
   output [31:0] io_debug_dma,
   output [31:0] io_debug_display,
+  output [31:0] io_debug_obj,
   output [31:0] io_debug_mem,
   output [27:0] io_debug_bus_addr,
   output        io_debug_bus_write,
@@ -5538,8 +5986,21 @@ module GbaTop(
   output [31:0] io_trace_mixed
 );
 
+  wire [7:0]  _objRenderer_io_oamScanAddr;
+  wire [14:0] _objRenderer_io_vramScanAddr;
+  wire [7:0]  _objRenderer_io_paletteScanAddr;
+  wire [7:0]  _objRenderer_io_pixel_x;
+  wire [7:0]  _objRenderer_io_pixel_y;
+  wire [15:0] _objRenderer_io_pixel_addr;
+  wire [17:0] _objRenderer_io_pixel_data;
+  wire        _objRenderer_io_pixel_we;
   wire [14:0] _bitmapRenderer_io_vramScanAddr;
   wire [7:0]  _bitmapRenderer_io_paletteScanAddr;
+  wire [7:0]  _bitmapRenderer_io_pixel_x;
+  wire [7:0]  _bitmapRenderer_io_pixel_y;
+  wire [15:0] _bitmapRenderer_io_pixel_addr;
+  wire [17:0] _bitmapRenderer_io_pixel_data;
+  wire        _bitmapRenderer_io_pixel_we;
   wire [31:0] _memoryMux_io_resp_readData;
   wire        _memoryMux_io_resp_done;
   wire [15:0] _memoryMux_io_irqFlags;
@@ -5554,8 +6015,14 @@ module GbaTop(
   wire [8:0]  _memoryMux_io_displayState_bg0vofs;
   wire [31:0] _memoryMux_io_vramScanReadData;
   wire        _memoryMux_io_vramScanReadValid;
+  wire [31:0] _memoryMux_io_vramObjScanReadData;
+  wire        _memoryMux_io_vramObjScanReadValid;
   wire [31:0] _memoryMux_io_paletteScanReadData;
   wire        _memoryMux_io_paletteScanReadValid;
+  wire [31:0] _memoryMux_io_paletteObjScanReadData;
+  wire        _memoryMux_io_paletteObjScanReadValid;
+  wire [31:0] _memoryMux_io_oamScanReadData;
+  wire        _memoryMux_io_oamScanReadValid;
   wire [27:0] _dma_io_busReq_addr;
   wire [31:0] _dma_io_busReq_writeData;
   wire        _dma_io_busReq_readNotWrite;
@@ -5622,42 +6089,51 @@ module GbaTop(
     .io_debug               (io_debug_dma)
   );
   MemoryMux memoryMux (
-    .clock                   (clock),
-    .reset                   (reset),
-    .io_req_addr             (memoryMux_io_req_addr),
-    .io_req_writeData        (memoryMux_io_req_writeData),
-    .io_req_readNotWrite     (memoryMux_io_req_readNotWrite),
-    .io_req_enable           (memoryMux_io_req_enable),
+    .clock                      (clock),
+    .reset                      (reset),
+    .io_req_addr                (memoryMux_io_req_addr),
+    .io_req_writeData           (memoryMux_io_req_writeData),
+    .io_req_readNotWrite        (memoryMux_io_req_readNotWrite),
+    .io_req_enable              (memoryMux_io_req_enable),
     .io_req_access
       (_dma_io_active ? _dma_io_busReq_access : _cpu_io_busReq_access),
     .io_req_byteEnable
       (_dma_io_active ? _dma_io_busReq_byteEnable : _cpu_io_busReq_byteEnable),
-    .io_resp_readData        (_memoryMux_io_resp_readData),
-    .io_resp_done            (_memoryMux_io_resp_done),
-    .io_rom_enable           (io_rom_readEna),
-    .io_rom_addr             (io_rom_readAddr),
-    .io_rom_data             (io_rom_readData),
-    .io_rom_done             (io_rom_readDone),
-    .io_biosLoad_addr        (io_biosWrite_addr),
-    .io_biosLoad_data        (io_biosWrite_data),
-    .io_biosLoad_write       (io_biosWrite_write),
-    .io_irqFlags             (_memoryMux_io_irqFlags),
-    .io_irqPending           (_memoryMux_io_irqPending),
-    .io_irqEnable            (_memoryMux_io_irqEnable),
-    .io_irqMasterEnable      (_memoryMux_io_irqMasterEnable),
-    .io_displayDebug         (io_debug_display),
-    .io_displayState_dispcnt (_memoryMux_io_displayState_dispcnt),
-    .io_displayState_vcount  (_memoryMux_io_displayState_vcount),
-    .io_displayState_dot     (_memoryMux_io_displayState_dot),
-    .io_displayState_bg0cnt  (_memoryMux_io_displayState_bg0cnt),
-    .io_displayState_bg0hofs (_memoryMux_io_displayState_bg0hofs),
-    .io_displayState_bg0vofs (_memoryMux_io_displayState_bg0vofs),
-    .io_vramScanAddr         (_bitmapRenderer_io_vramScanAddr),
-    .io_vramScanReadData     (_memoryMux_io_vramScanReadData),
-    .io_vramScanReadValid    (_memoryMux_io_vramScanReadValid),
-    .io_paletteScanAddr      (_bitmapRenderer_io_paletteScanAddr),
-    .io_paletteScanReadData  (_memoryMux_io_paletteScanReadData),
-    .io_paletteScanReadValid (_memoryMux_io_paletteScanReadValid)
+    .io_resp_readData           (_memoryMux_io_resp_readData),
+    .io_resp_done               (_memoryMux_io_resp_done),
+    .io_rom_enable              (io_rom_readEna),
+    .io_rom_addr                (io_rom_readAddr),
+    .io_rom_data                (io_rom_readData),
+    .io_rom_done                (io_rom_readDone),
+    .io_biosLoad_addr           (io_biosWrite_addr),
+    .io_biosLoad_data           (io_biosWrite_data),
+    .io_biosLoad_write          (io_biosWrite_write),
+    .io_irqFlags                (_memoryMux_io_irqFlags),
+    .io_irqPending              (_memoryMux_io_irqPending),
+    .io_irqEnable               (_memoryMux_io_irqEnable),
+    .io_irqMasterEnable         (_memoryMux_io_irqMasterEnable),
+    .io_displayDebug            (io_debug_display),
+    .io_displayState_dispcnt    (_memoryMux_io_displayState_dispcnt),
+    .io_displayState_vcount     (_memoryMux_io_displayState_vcount),
+    .io_displayState_dot        (_memoryMux_io_displayState_dot),
+    .io_displayState_bg0cnt     (_memoryMux_io_displayState_bg0cnt),
+    .io_displayState_bg0hofs    (_memoryMux_io_displayState_bg0hofs),
+    .io_displayState_bg0vofs    (_memoryMux_io_displayState_bg0vofs),
+    .io_vramScanAddr            (_bitmapRenderer_io_vramScanAddr),
+    .io_vramScanReadData        (_memoryMux_io_vramScanReadData),
+    .io_vramScanReadValid       (_memoryMux_io_vramScanReadValid),
+    .io_vramObjScanAddr         (_objRenderer_io_vramScanAddr),
+    .io_vramObjScanReadData     (_memoryMux_io_vramObjScanReadData),
+    .io_vramObjScanReadValid    (_memoryMux_io_vramObjScanReadValid),
+    .io_paletteScanAddr         (_bitmapRenderer_io_paletteScanAddr),
+    .io_paletteScanReadData     (_memoryMux_io_paletteScanReadData),
+    .io_paletteScanReadValid    (_memoryMux_io_paletteScanReadValid),
+    .io_paletteObjScanAddr      (_objRenderer_io_paletteScanAddr),
+    .io_paletteObjScanReadData  (_memoryMux_io_paletteObjScanReadData),
+    .io_paletteObjScanReadValid (_memoryMux_io_paletteObjScanReadValid),
+    .io_oamScanAddr             (_objRenderer_io_oamScanAddr),
+    .io_oamScanReadData         (_memoryMux_io_oamScanReadData),
+    .io_oamScanReadValid        (_memoryMux_io_oamScanReadValid)
   );
   BitmapRenderer bitmapRenderer (
     .clock                   (clock),
@@ -5674,11 +6150,31 @@ module GbaTop(
     .io_paletteScanAddr      (_bitmapRenderer_io_paletteScanAddr),
     .io_paletteScanReadData  (_memoryMux_io_paletteScanReadData),
     .io_paletteScanReadValid (_memoryMux_io_paletteScanReadValid),
-    .io_pixel_x              (io_pixel_out_x),
-    .io_pixel_y              (io_pixel_out_y),
-    .io_pixel_addr           (io_pixel_out_addr),
-    .io_pixel_data           (io_pixel_out_data),
-    .io_pixel_we             (io_pixel_out_we)
+    .io_pixel_x              (_bitmapRenderer_io_pixel_x),
+    .io_pixel_y              (_bitmapRenderer_io_pixel_y),
+    .io_pixel_addr           (_bitmapRenderer_io_pixel_addr),
+    .io_pixel_data           (_bitmapRenderer_io_pixel_data),
+    .io_pixel_we             (_bitmapRenderer_io_pixel_we)
+  );
+  ObjRenderer objRenderer (
+    .clock                   (clock),
+    .reset                   (reset),
+    .io_display_dispcnt      (_memoryMux_io_displayState_dispcnt),
+    .io_oamScanAddr          (_objRenderer_io_oamScanAddr),
+    .io_oamScanReadData      (_memoryMux_io_oamScanReadData),
+    .io_oamScanReadValid     (_memoryMux_io_oamScanReadValid),
+    .io_vramScanAddr         (_objRenderer_io_vramScanAddr),
+    .io_vramScanReadData     (_memoryMux_io_vramObjScanReadData),
+    .io_vramScanReadValid    (_memoryMux_io_vramObjScanReadValid),
+    .io_paletteScanAddr      (_objRenderer_io_paletteScanAddr),
+    .io_paletteScanReadData  (_memoryMux_io_paletteObjScanReadData),
+    .io_paletteScanReadValid (_memoryMux_io_paletteObjScanReadValid),
+    .io_pixel_x              (_objRenderer_io_pixel_x),
+    .io_pixel_y              (_objRenderer_io_pixel_y),
+    .io_pixel_addr           (_objRenderer_io_pixel_addr),
+    .io_pixel_data           (_objRenderer_io_pixel_data),
+    .io_pixel_we             (_objRenderer_io_pixel_we),
+    .io_debug                (io_debug_obj)
   );
   assign io_externalMem_readData = 32'h0;
   assign io_externalMem_addr = 26'h0;
@@ -5692,6 +6188,16 @@ module GbaTop(
   assign io_rtc_savedTimeOut = 42'h0;
   assign io_rtc_inUse = 1'h0;
   assign io_debugBus_readData = 32'h0;
+  assign io_pixel_out_x =
+    _objRenderer_io_pixel_we ? _objRenderer_io_pixel_x : _bitmapRenderer_io_pixel_x;
+  assign io_pixel_out_y =
+    _objRenderer_io_pixel_we ? _objRenderer_io_pixel_y : _bitmapRenderer_io_pixel_y;
+  assign io_pixel_out_addr =
+    _objRenderer_io_pixel_we ? _objRenderer_io_pixel_addr : _bitmapRenderer_io_pixel_addr;
+  assign io_pixel_out_data =
+    _objRenderer_io_pixel_we ? _objRenderer_io_pixel_data : _bitmapRenderer_io_pixel_data;
+  assign io_pixel_out_we =
+    _objRenderer_io_pixel_we ? _objRenderer_io_pixel_we : _bitmapRenderer_io_pixel_we;
   assign io_audio_left = 16'h0;
   assign io_audio_right = 16'h0;
   assign io_debug_irq =

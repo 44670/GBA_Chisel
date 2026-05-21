@@ -9,6 +9,9 @@ final class VramIo extends Bundle {
   val scanAddr = Input(UInt(15.W))
   val scanReadData = Output(UInt(32.W))
   val scanReadValid = Output(Bool())
+  val scanAddr2 = Input(UInt(15.W))
+  val scanReadData2 = Output(UInt(32.W))
+  val scanReadValid2 = Output(Bool())
 }
 
 final class Vram extends Module {
@@ -24,6 +27,7 @@ final class Vram extends Module {
   ram.io.cpu.writeData := WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
   ram.io.cpu.byteEnable := AccessSize.byteEnable(io.req.addr(1, 0), io.req.access)
   ram.io.scanAddr := io.scanAddr
+  ram.io.scanAddr2 := io.scanAddr2
 
   val accessReg = RegNext(io.req.access, AccessSize.word)
   val addrLowReg = RegNext(io.req.addr(1, 0), 0.U)
@@ -36,6 +40,8 @@ final class Vram extends Module {
   io.resp.unread := io.req.enable && !hit
   io.scanReadData := ram.io.scanReadData
   io.scanReadValid := ram.io.scanReadValid
+  io.scanReadData2 := ram.io.scanReadData2
+  io.scanReadValid2 := ram.io.scanReadValid2
 }
 
 final class OamRamIo extends Bundle {
@@ -44,6 +50,9 @@ final class OamRamIo extends Bundle {
   val scanAddr = Input(UInt(8.W))
   val scanReadData = Output(UInt(32.W))
   val scanReadValid = Output(Bool())
+  val scanAddr2 = Input(UInt(8.W))
+  val scanReadData2 = Output(UInt(32.W))
+  val scanReadValid2 = Output(Bool())
 }
 
 final class OamRam extends Module {
@@ -57,6 +66,7 @@ final class OamRam extends Module {
   ram.io.cpu.writeData := WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
   ram.io.cpu.byteEnable := AccessSize.byteEnable(io.req.addr(1, 0), io.req.access)
   ram.io.scanAddr := io.scanAddr
+  ram.io.scanAddr2 := io.scanAddr2
 
   val accessReg = RegNext(io.req.access, AccessSize.word)
   val addrLowReg = RegNext(io.req.addr(1, 0), 0.U)
@@ -69,6 +79,8 @@ final class OamRam extends Module {
   io.resp.unread := io.req.enable && !hit
   io.scanReadData := ram.io.scanReadData
   io.scanReadValid := ram.io.scanReadValid
+  io.scanReadData2 := ram.io.scanReadData2
+  io.scanReadValid2 := ram.io.scanReadValid2
 }
 
 final class VramCheck extends Module {

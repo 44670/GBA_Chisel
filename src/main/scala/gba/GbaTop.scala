@@ -6,6 +6,7 @@ import gba.common.CpuTracePort
 import gba.cpu.GbaCpu
 import gba.dma.DmaController
 import gba.gpu.BitmapRenderer
+import gba.gpu.ObjRenderer
 import gba.mem.MemoryMux
 
 final class RomReadPort extends Bundle {
@@ -91,6 +92,7 @@ final class GbaTopIo extends Bundle {
   val debug_system = Output(UInt(32.W))
   val debug_dma = Output(UInt(32.W))
   val debug_display = Output(UInt(32.W))
+  val debug_obj = Output(UInt(32.W))
   val debug_mem = Output(UInt(32.W))
   val debug_bus_addr = Output(UInt(28.W))
   val debug_bus_write = Output(Bool())
@@ -109,6 +111,7 @@ final class GbaTop extends Module {
   val dma = Module(new DmaController)
   val memoryMux = Module(new MemoryMux)
   val bitmapRenderer = Module(new BitmapRenderer)
+  val objRenderer = Module(new ObjRenderer)
 
   cpu.io.gbaOn := io.gbaOn
   cpu.io.coreReset := coreReset
@@ -142,9 +145,18 @@ final class GbaTop extends Module {
   bitmapRenderer.io.vramScanReadValid := memoryMux.io.vramScanReadValid
   bitmapRenderer.io.paletteScanReadData := memoryMux.io.paletteScanReadData
   bitmapRenderer.io.paletteScanReadValid := memoryMux.io.paletteScanReadValid
+  objRenderer.io.display := memoryMux.io.displayState
+  objRenderer.io.oamScanReadData := memoryMux.io.oamScanReadData
+  objRenderer.io.oamScanReadValid := memoryMux.io.oamScanReadValid
+  objRenderer.io.vramScanReadData := memoryMux.io.vramObjScanReadData
+  objRenderer.io.vramScanReadValid := memoryMux.io.vramObjScanReadValid
+  objRenderer.io.paletteScanReadData := memoryMux.io.paletteObjScanReadData
+  objRenderer.io.paletteScanReadValid := memoryMux.io.paletteObjScanReadValid
   memoryMux.io.vramScanAddr := bitmapRenderer.io.vramScanAddr
+  memoryMux.io.vramObjScanAddr := objRenderer.io.vramScanAddr
   memoryMux.io.paletteScanAddr := bitmapRenderer.io.paletteScanAddr
-  memoryMux.io.oamScanAddr := 0.U
+  memoryMux.io.paletteObjScanAddr := objRenderer.io.paletteScanAddr
+  memoryMux.io.oamScanAddr := objRenderer.io.oamScanAddr
   cpu.io.busResp.readData := memoryMux.io.resp.readData
   cpu.io.busResp.done := memoryMux.io.resp.done && !dma.io.active
   cpu.io.busResp.unread := memoryMux.io.resp.unread && !dma.io.active
@@ -175,11 +187,12 @@ final class GbaTop extends Module {
 
   io.debugBus.readData := 0.U
 
-  io.pixel_out_x := bitmapRenderer.io.pixel.x
-  io.pixel_out_y := bitmapRenderer.io.pixel.y
-  io.pixel_out_addr := bitmapRenderer.io.pixel.addr
-  io.pixel_out_data := bitmapRenderer.io.pixel.data
-  io.pixel_out_we := bitmapRenderer.io.pixel.we
+  val selectedPixel = Mux(objRenderer.io.pixel.we, objRenderer.io.pixel, bitmapRenderer.io.pixel)
+  io.pixel_out_x := selectedPixel.x
+  io.pixel_out_y := selectedPixel.y
+  io.pixel_out_addr := selectedPixel.addr
+  io.pixel_out_data := selectedPixel.data
+  io.pixel_out_we := selectedPixel.we
 
   io.audio_left := 0.U
   io.audio_right := 0.U
@@ -188,6 +201,7 @@ final class GbaTop extends Module {
   io.debug_system := Cat(memoryMux.io.irqEnable, memoryMux.io.irqFlags)
   io.debug_dma := dma.io.debug
   io.debug_display := memoryMux.io.displayDebug
+  io.debug_obj := objRenderer.io.debug
   io.debug_mem := cpu.io.lastRead
   io.debug_bus_addr := memoryMux.io.req.addr
   io.debug_bus_write := memoryMux.io.req.enable && !memoryMux.io.req.readNotWrite
