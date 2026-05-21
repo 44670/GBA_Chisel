@@ -4516,103 +4516,64 @@ module Vram(
   wire [31:0] _ram_io_cpu_readData;
   wire        _ram_io_cpu_done;
   wire [16:0] _mirroredOffset_T_1 = io_req_addr[16:0] - 17'h8000;
-  reg  [31:0] casez_tmp;
-  always_comb begin
-    casez (io_req_addr[1:0])
-      2'b00:
-        casez_tmp = {24'h0, io_req_writeData[7:0]};
-      2'b01:
-        casez_tmp = {16'h0, io_req_writeData[7:0], 8'h0};
-      2'b10:
-        casez_tmp = {8'h0, io_req_writeData[7:0], 16'h0};
-      default:
-        casez_tmp = {io_req_writeData[7:0], 24'h0};
-    endcase
-  end // always_comb
-  reg  [31:0] casez_tmp_0;
-  always_comb begin
-    casez (io_req_access)
-      2'b00:
-        casez_tmp_0 = casez_tmp;
-      2'b01:
-        casez_tmp_0 =
-          io_req_addr[1]
-            ? {io_req_writeData[15:0], 16'h0}
-            : {16'h0, io_req_writeData[15:0]};
-      2'b10:
-        casez_tmp_0 = io_req_writeData;
-      default:
-        casez_tmp_0 = io_req_writeData;
-    endcase
-  end // always_comb
-  reg  [6:0]  casez_tmp_1;
-  always_comb begin
-    casez (io_req_access)
-      2'b00:
-        casez_tmp_1 = 7'h1 << io_req_addr[1:0];
-      2'b01:
-        casez_tmp_1 = {3'h0, io_req_addr[1] ? 4'hC : 4'h3};
-      2'b10:
-        casez_tmp_1 = 7'hF;
-      default:
-        casez_tmp_1 = 7'hF;
-    endcase
-  end // always_comb
+  wire        _byteEnable_T_4 = io_req_access == 2'h0;
+  wire        _GEN = io_req_access == 2'h2 | io_req_access != 2'h1;
+  wire [15:0] _GEN_0 = {2{io_req_writeData[7:0]}};
   reg  [1:0]  accessReg;
   reg  [1:0]  addrLowReg;
   reg  [1:0]  accessReg2;
   reg  [1:0]  addrLowReg2;
   reg         doneReg;
-  reg  [7:0]  casez_tmp_2;
+  reg  [7:0]  casez_tmp;
   always_comb begin
     casez (addrLowReg2)
       2'b00:
-        casez_tmp_2 = _ram_io_cpu_readData[7:0];
+        casez_tmp = _ram_io_cpu_readData[7:0];
       2'b01:
-        casez_tmp_2 = _ram_io_cpu_readData[15:8];
+        casez_tmp = _ram_io_cpu_readData[15:8];
       2'b10:
-        casez_tmp_2 = _ram_io_cpu_readData[23:16];
+        casez_tmp = _ram_io_cpu_readData[23:16];
       default:
-        casez_tmp_2 = _ram_io_cpu_readData[31:24];
+        casez_tmp = _ram_io_cpu_readData[31:24];
     endcase
   end // always_comb
-  reg  [31:0] casez_tmp_3;
+  reg  [31:0] casez_tmp_0;
   always_comb begin
     casez (addrLowReg2)
       2'b00:
-        casez_tmp_3 = {16'h0, _ram_io_cpu_readData[15:0]};
+        casez_tmp_0 = {16'h0, _ram_io_cpu_readData[15:0]};
       2'b01:
-        casez_tmp_3 = {_ram_io_cpu_readData[7:0], 16'h0, _ram_io_cpu_readData[15:8]};
+        casez_tmp_0 = {_ram_io_cpu_readData[7:0], 16'h0, _ram_io_cpu_readData[15:8]};
       2'b10:
-        casez_tmp_3 = {16'h0, _ram_io_cpu_readData[31:16]};
+        casez_tmp_0 = {16'h0, _ram_io_cpu_readData[31:16]};
       default:
-        casez_tmp_3 = {_ram_io_cpu_readData[23:16], 16'h0, _ram_io_cpu_readData[31:24]};
+        casez_tmp_0 = {_ram_io_cpu_readData[23:16], 16'h0, _ram_io_cpu_readData[31:24]};
     endcase
   end // always_comb
-  reg  [31:0] casez_tmp_4;
+  reg  [31:0] casez_tmp_1;
   always_comb begin
     casez (addrLowReg2)
       2'b00:
-        casez_tmp_4 = _ram_io_cpu_readData;
+        casez_tmp_1 = _ram_io_cpu_readData;
       2'b01:
-        casez_tmp_4 = {_ram_io_cpu_readData[7:0], _ram_io_cpu_readData[31:8]};
+        casez_tmp_1 = {_ram_io_cpu_readData[7:0], _ram_io_cpu_readData[31:8]};
       2'b10:
-        casez_tmp_4 = {_ram_io_cpu_readData[15:0], _ram_io_cpu_readData[31:16]};
+        casez_tmp_1 = {_ram_io_cpu_readData[15:0], _ram_io_cpu_readData[31:16]};
       default:
-        casez_tmp_4 = {_ram_io_cpu_readData[23:0], _ram_io_cpu_readData[31:24]};
+        casez_tmp_1 = {_ram_io_cpu_readData[23:0], _ram_io_cpu_readData[31:24]};
     endcase
   end // always_comb
-  reg  [31:0] casez_tmp_5;
+  reg  [31:0] casez_tmp_2;
   always_comb begin
     casez (accessReg2)
       2'b00:
-        casez_tmp_5 = {24'h0, casez_tmp_2};
+        casez_tmp_2 = {24'h0, casez_tmp};
       2'b01:
-        casez_tmp_5 = casez_tmp_3;
+        casez_tmp_2 = casez_tmp_0;
       2'b10:
-        casez_tmp_5 = casez_tmp_4;
+        casez_tmp_2 = casez_tmp_1;
       default:
-        casez_tmp_5 = casez_tmp_4;
+        casez_tmp_2 = casez_tmp_1;
     endcase
   end // always_comb
   always @(posedge clock) begin
@@ -4638,8 +4599,18 @@ module Vram(
     .io_cpu_write      (~io_req_readNotWrite),
     .io_cpu_addr
       (io_req_addr[16:0] > 17'h17FFF ? _mirroredOffset_T_1[16:2] : io_req_addr[16:2]),
-    .io_cpu_writeData  (casez_tmp_0),
-    .io_cpu_byteEnable (casez_tmp_1[3:0]),
+    .io_cpu_writeData
+      (_byteEnable_T_4
+         ? (io_req_addr[1] ? {_GEN_0, 16'h0} : {16'h0, _GEN_0})
+         : _GEN
+             ? io_req_writeData
+             : io_req_addr[1]
+                 ? {io_req_writeData[15:0], 16'h0}
+                 : {16'h0, io_req_writeData[15:0]}),
+    .io_cpu_byteEnable
+      (_byteEnable_T_4
+         ? (io_req_addr[1] ? 4'hC : 4'h3)
+         : _GEN ? 4'hF : io_req_addr[1] ? 4'hC : 4'h3),
     .io_cpu_readData   (_ram_io_cpu_readData),
     .io_cpu_done       (_ram_io_cpu_done),
     .io_scanAddr       (io_scanAddr),
@@ -4649,7 +4620,7 @@ module Vram(
     .io_scanReadData2  (io_scanReadData2),
     .io_scanReadValid2 (io_scanReadValid2)
   );
-  assign io_resp_readData = casez_tmp_5;
+  assign io_resp_readData = casez_tmp_2;
   assign io_resp_done = doneReg;
 endmodule
 

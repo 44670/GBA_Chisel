@@ -57,7 +57,8 @@ void write(VVramCheck &top, uint32_t addr, uint32_t data, uint8_t access) {
   top.io_req_readNotWrite = 0;
   top.io_req_enable = 1;
   top.io_req_access = access;
-  top.io_req_byteEnable = access == 1 ? (addr & 2 ? 0xc : 0x3) : 0xf;
+  top.io_req_byteEnable =
+      access == 0 ? (1u << (addr & 3)) : (access == 1 ? (addr & 2 ? 0xc : 0x3) : 0xf);
   waitDone(top);
   top.io_req_enable = 0;
   tick(top);
@@ -88,13 +89,17 @@ int main(int argc, char **argv) {
   write(top, 0x06000000, 0x11223344, 2);
   expectEq("word read", read(top, 0x06000000, 2), 0x11223344);
   expectEq("half high", read(top, 0x06000002, 1), 0x1122);
+  write(top, 0x06000001, 0x000000aa, 0);
+  expectEq("byte write duplicates low half", read(top, 0x06000000, 2), 0x1122aaaa);
+  write(top, 0x06000003, 0x00000055, 0);
+  expectEq("byte write duplicates high half", read(top, 0x06000000, 2), 0x5555aaaa);
 
   write(top, 0x06010000, 0xaabbccdd, 2);
   expectEq("mirror high block", read(top, 0x06018000, 2), 0xaabbccdd);
 
   top.io_scanAddr = 0;
   tick(top);
-  expectEq("scan read first word", top.io_scanReadData, 0x11223344);
+  expectEq("scan read first word", top.io_scanReadData, 0x5555aaaa);
   expectEq("scan read valid", top.io_scanReadValid, 1);
 
   if (failures != 0) {

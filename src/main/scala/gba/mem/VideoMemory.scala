@@ -1,6 +1,7 @@
 package gba.mem
 
 import chisel3._
+import chisel3.util.Cat
 import gba.common._
 
 final class VramIo extends Bundle {
@@ -20,12 +21,18 @@ final class Vram extends Module {
   val hit = io.req.enable && io.req.addr(27, 24) === "h6".U
   val offset = io.req.addr(16, 0)
   val mirroredOffset = Mux(offset >= "h18000".U, offset - "h8000".U, offset)
+  val alignedWriteData = WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
+  val duplicatedByte = Cat(io.req.writeData(7, 0), io.req.writeData(7, 0))
+  val byteWriteData = Mux(io.req.addr(1), Cat(duplicatedByte, 0.U(16.W)), Cat(0.U(16.W), duplicatedByte))
+  val writeData = Mux(io.req.access === AccessSize.byte, byteWriteData, alignedWriteData)
+  val byteEnable =
+    Mux(io.req.access === AccessSize.byte, Mux(io.req.addr(1), "b1100".U, "b0011".U), AccessSize.byteEnable(io.req.addr(1, 0), io.req.access))
   val ram = Module(new ScannableMaskedRam(words = 24576, addressWidth = 15))
   ram.io.cpu.enable := hit
   ram.io.cpu.write := !io.req.readNotWrite
   ram.io.cpu.addr := mirroredOffset(16, 2)
-  ram.io.cpu.writeData := WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
-  ram.io.cpu.byteEnable := AccessSize.byteEnable(io.req.addr(1, 0), io.req.access)
+  ram.io.cpu.writeData := writeData
+  ram.io.cpu.byteEnable := byteEnable
   ram.io.scanAddr := io.scanAddr
   ram.io.scanAddr2 := io.scanAddr2
 
