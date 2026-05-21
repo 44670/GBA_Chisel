@@ -1202,7 +1202,10 @@ module DisplayRegs(
   output [8:0]  io_state_bg2vofs,
   output [15:0] io_state_bg3cnt,
   output [8:0]  io_state_bg3hofs,
-  output [8:0]  io_state_bg3vofs
+  output [8:0]  io_state_bg3vofs,
+  output [15:0] io_state_bldcnt,
+  output [15:0] io_state_bldalpha,
+  output [4:0]  io_state_bldy
 );
 
   reg  [15:0] halfRegs_0;
@@ -1844,16 +1847,17 @@ module DisplayRegs(
       end
       if (write & io_req_addr[7:2] == 6'h14) begin
         halfRegs_40 <=
-          {io_req_byteEnable[1] ? casez_tmp_0[15:8] : halfRegs_40[15:8],
+          {2'h0,
+           io_req_byteEnable[1] ? casez_tmp_0[13:8] : halfRegs_40[13:8],
            io_req_byteEnable[0] ? casez_tmp_0[7:0] : halfRegs_40[7:0]};
         halfRegs_41 <=
-          {io_req_byteEnable[3] ? casez_tmp_0[31:24] : halfRegs_41[15:8],
-           io_req_byteEnable[2] ? casez_tmp_0[23:16] : halfRegs_41[7:0]};
+          {3'h0,
+           {io_req_byteEnable[3] ? casez_tmp_0[28:24] : halfRegs_41[12:8],
+            io_req_byteEnable[2] ? casez_tmp_0[23:16] : halfRegs_41[7:0]} & 13'h1F1F};
       end
       if (write & io_req_addr[7:2] == 6'h15) begin
         halfRegs_42 <=
-          {io_req_byteEnable[1] ? casez_tmp_0[15:8] : halfRegs_42[15:8],
-           io_req_byteEnable[0] ? casez_tmp_0[7:0] : halfRegs_42[7:0]};
+          {11'h0, io_req_byteEnable[0] ? casez_tmp_0[4:0] : halfRegs_42[4:0]};
         halfRegs_43 <=
           {io_req_byteEnable[3] ? casez_tmp_0[31:24] : halfRegs_43[15:8],
            io_req_byteEnable[2] ? casez_tmp_0[23:16] : halfRegs_43[7:0]};
@@ -1909,6 +1913,9 @@ module DisplayRegs(
   assign io_state_bg3cnt = halfRegs_7;
   assign io_state_bg3hofs = halfRegs_14[8:0];
   assign io_state_bg3vofs = halfRegs_15[8:0];
+  assign io_state_bldcnt = halfRegs_40;
+  assign io_state_bldalpha = halfRegs_41;
+  assign io_state_bldy = halfRegs_42[4:0];
 endmodule
 
 module SoundRegs(
@@ -3425,6 +3432,9 @@ module MemoryMux(
   output [15:0] io_displayState_bg3cnt,
   output [8:0]  io_displayState_bg3hofs,
   output [8:0]  io_displayState_bg3vofs,
+  output [15:0] io_displayState_bldcnt,
+  output [15:0] io_displayState_bldalpha,
+  output [4:0]  io_displayState_bldy,
   input  [14:0] io_vramScanAddr,
   output [31:0] io_vramScanReadData,
   output        io_vramScanReadValid,
@@ -4102,7 +4112,10 @@ module MemoryMux(
     .io_state_bg2vofs    (io_displayState_bg2vofs),
     .io_state_bg3cnt     (io_displayState_bg3cnt),
     .io_state_bg3hofs    (io_displayState_bg3hofs),
-    .io_state_bg3vofs    (io_displayState_bg3vofs)
+    .io_state_bg3vofs    (io_displayState_bg3vofs),
+    .io_state_bldcnt     (io_displayState_bldcnt),
+    .io_state_bldalpha   (io_displayState_bldalpha),
+    .io_state_bldy       (io_displayState_bldy)
   );
   SoundRegs soundRegs (
     .clock               (clock),

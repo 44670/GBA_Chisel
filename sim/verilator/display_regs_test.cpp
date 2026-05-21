@@ -83,6 +83,16 @@ int main(int argc, char **argv) {
   write(top, 0x04000004, 0x00003f08, 1, 0x3);
   expectEq("dispstat writable bits", read(top, 0x04000004, 1) & 0xfff8, 0x3f08);
 
+  write(top, 0x04000050, 0x0000ffff, 1, 0x3);
+  expectEq("bldcnt read mask", read(top, 0x04000050, 1), 0x3fff);
+  expectEq("bldcnt state", top.io_state_bldcnt, 0x3fff);
+  write(top, 0x04000052, 0x0000ffff, 1, 0xc);
+  expectEq("bldalpha read mask", read(top, 0x04000052, 1), 0x1f1f);
+  expectEq("bldalpha state", top.io_state_bldalpha, 0x1f1f);
+  write(top, 0x04000054, 0x0000ffff, 1, 0x3);
+  expectEq("bldy read mask", read(top, 0x04000054, 1), 0x001f);
+  expectEq("bldy state", top.io_state_bldy, 0x001f);
+
   bool sawVisible = false;
   bool sawVblank = false;
   bool sawVblankIrq = false;

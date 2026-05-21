@@ -26,6 +26,9 @@ final class DisplayState extends Bundle {
   val bg3cnt = UInt(16.W)
   val bg3hofs = UInt(9.W)
   val bg3vofs = UInt(9.W)
+  val bldcnt = UInt(16.W)
+  val bldalpha = UInt(16.W)
+  val bldy = UInt(5.W)
 }
 
 final class DisplayRegsIo extends Bundle {
@@ -87,6 +90,12 @@ final class DisplayRegs extends Module {
       val merged = Cat(highByte, lowByte)
       if (i == 2) {
         halfRegs(i) := Cat(merged(15, 8), 0.U(2.W), merged(5, 3), vcounterReg, hblankReg, vblankReg)
+      } else if (i == 40) {
+        halfRegs(i) := merged & "h3fff".U
+      } else if (i == 41) {
+        halfRegs(i) := merged & "h1f1f".U
+      } else if (i == 42) {
+        halfRegs(i) := merged & "h001f".U
       } else {
         halfRegs(i) := merged
       }
@@ -127,6 +136,9 @@ final class DisplayRegs extends Module {
   io.state.bg3cnt := halfRegs(7)
   io.state.bg3hofs := halfRegs(14)(8, 0)
   io.state.bg3vofs := halfRegs(15)(8, 0)
+  io.state.bldcnt := halfRegs(40)
+  io.state.bldalpha := halfRegs(41)
+  io.state.bldy := halfRegs(42)(4, 0)
 }
 
 final class DisplayRegsCheck extends Module {
