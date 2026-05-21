@@ -8179,6 +8179,8 @@ module GbaTop(
     _dma_io_active ? _dma_io_busReq_byteEnable : _cpu_io_busReq_byteEnable;
   reg  [15:0] overlayClearAddr;
   reg         overlayClearing;
+  reg         displayVblankPrev;
+  wire        displayVblankEnter = _memoryMux_io_displayState_vblank & ~displayVblankPrev;
   reg  [7:0]  bitmapPixelReg_x;
   reg  [7:0]  bitmapPixelReg_y;
   reg  [15:0] bitmapPixelReg_addr;
@@ -8189,6 +8191,7 @@ module GbaTop(
     if (reset) begin
       overlayClearAddr <= 16'h0;
       overlayClearing <= 1'h1;
+      displayVblankPrev <= 1'h0;
       bitmapPixelReg_x <= 8'h0;
       bitmapPixelReg_y <= 8'h0;
       bitmapPixelReg_addr <= 16'h0;
@@ -8196,11 +8199,14 @@ module GbaTop(
       bitmapPixelReg_we <= 1'h0;
     end
     else begin
-      if (~overlayClearing | _GEN) begin
+      if (displayVblankEnter)
+        overlayClearAddr <= 16'h0;
+      else if (~overlayClearing | _GEN) begin
       end
       else
         overlayClearAddr <= overlayClearAddr + 16'h1;
-      overlayClearing <= ~(overlayClearing & _GEN) & overlayClearing;
+      overlayClearing <= displayVblankEnter | ~(overlayClearing & _GEN) & overlayClearing;
+      displayVblankPrev <= _memoryMux_io_displayState_vblank;
       bitmapPixelReg_x <= _bitmapRenderer_io_pixel_x;
       bitmapPixelReg_y <= _bitmapRenderer_io_pixel_y;
       bitmapPixelReg_addr <= _bitmapRenderer_io_pixel_addr;
@@ -8382,11 +8388,11 @@ module GbaTop(
     .R0_clk  (clock),
     .R0_data (_objOverlay_ext_R0_data),
     .W0_addr (_objRenderer_io_pixel_addr),
-    .W0_en   (~overlayClearing & _objRenderer_io_pixel_we),
+    .W0_en   (~(displayVblankEnter | overlayClearing) & _objRenderer_io_pixel_we),
     .W0_clk  (clock),
     .W0_data ({1'h1, _objRenderer_io_pixel_data}),
     .W1_addr (overlayClearAddr),
-    .W1_en   (overlayClearing),
+    .W1_en   (~displayVblankEnter & overlayClearing),
     .W1_clk  (clock),
     .W1_data (19'h0)
   );

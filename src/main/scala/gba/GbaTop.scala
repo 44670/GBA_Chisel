@@ -204,10 +204,15 @@ final class GbaTop extends Module {
   val objOverlay = SyncReadMem(overlayWords, UInt(19.W))
   val overlayClearAddr = RegInit(0.U(16.W))
   val overlayClearing = RegInit(true.B)
+  val displayVblankPrev = RegNext(memoryMux.io.displayState.vblank, false.B)
+  val displayVblankEnter = memoryMux.io.displayState.vblank && !displayVblankPrev
   val overlayReadData = objOverlay.read(bitmapRenderer.io.pixel.addr, bitmapRenderer.io.pixel.we && !overlayClearing)
   val bitmapPixelReg = RegNext(bitmapRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
 
-  when(overlayClearing) {
+  when(displayVblankEnter) {
+    overlayClearing := true.B
+    overlayClearAddr := 0.U
+  }.elsewhen(overlayClearing) {
     objOverlay.write(overlayClearAddr, 0.U)
     when(overlayClearAddr === (overlayWords - 1).U) {
       overlayClearing := false.B
