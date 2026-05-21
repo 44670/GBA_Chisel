@@ -57,7 +57,8 @@ void write(VOamRamCheck &top, uint32_t addr, uint32_t data, uint8_t access) {
   top.io_req_readNotWrite = 0;
   top.io_req_enable = 1;
   top.io_req_access = access;
-  top.io_req_byteEnable = access == 1 ? (addr & 2 ? 0xc : 0x3) : 0xf;
+  top.io_req_byteEnable =
+      access == 0 ? (1u << (addr & 3)) : (access == 1 ? (addr & 2 ? 0xc : 0x3) : 0xf);
   waitDone(top);
   top.io_req_enable = 0;
   tick(top);
@@ -87,6 +88,8 @@ int main(int argc, char **argv) {
 
   write(top, 0x07000000, 0x55667788, 2);
   expectEq("word read", read(top, 0x07000000, 2), 0x55667788);
+  write(top, 0x07000001, 0x000000aa, 0);
+  expectEq("byte write ignored", read(top, 0x07000000, 2), 0x55667788);
   write(top, 0x07000002, 0x00001234, 1);
   expectEq("half write", read(top, 0x07000000, 2), 0x12347788);
 

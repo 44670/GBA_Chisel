@@ -61,7 +61,7 @@ final class OamRam extends Module {
   val hit = io.req.enable && io.req.addr(27, 24) === "h7".U
   val ram = Module(new ScannableMaskedRam(words = 256, addressWidth = 8))
   ram.io.cpu.enable := hit
-  ram.io.cpu.write := !io.req.readNotWrite
+  ram.io.cpu.write := !io.req.readNotWrite && io.req.access =/= AccessSize.byte
   ram.io.cpu.addr := io.req.addr(9, 2)
   ram.io.cpu.writeData := WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
   ram.io.cpu.byteEnable := AccessSize.byteEnable(io.req.addr(1, 0), io.req.access)
