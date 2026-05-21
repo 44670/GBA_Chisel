@@ -8,6 +8,7 @@ import chisel3.util.MuxLookup
 import chisel3.util.is
 import chisel3.util.switch
 import gba.apu.SoundDma
+import gba.apu.SoundNoiseChannel
 import gba.apu.SoundSquareChannel
 import gba.cart.GpioPeripheralBus
 import gba.common._
@@ -228,6 +229,7 @@ final class MemoryMux extends Module {
   val soundDmaB = Module(new SoundDma)
   val soundCh1 = Module(new SoundSquareChannel(hasSweep = true))
   val soundCh2 = Module(new SoundSquareChannel(hasSweep = false))
+  val soundCh4 = Module(new SoundNoiseChannel)
   soundDmaA.io.fifoWriteData := soundRegs.io.fifoAWriteData
   soundDmaA.io.fifoWriteEnable := soundRegs.io.fifoAWriteEnable
   soundDmaA.io.fifoByteEnable := soundRegs.io.fifoAByteEnable
@@ -296,6 +298,24 @@ final class MemoryMux extends Module {
   soundCh2.io.frequencyLowWritten := soundRegs.io.ch2FrequencyLowWritten
   soundCh2.io.frequencyHighWritten := soundRegs.io.ch2FrequencyHighWritten
   soundCh2.io.initialWritten := soundRegs.io.ch2InitialWritten
+  soundCh4.io.gbOn := soundRegs.io.masterEnable
+  soundCh4.io.coreReset := false.B
+  soundCh4.io.chOnSaveState := false.B
+  soundCh4.io.loadingSaveState := false.B
+  soundCh4.io.newCyclesValid := io.timerNewCyclesValid
+  soundCh4.io.soundLength := soundRegs.io.ch4SoundLength
+  soundCh4.io.envelopeStepTime := soundRegs.io.ch4EnvelopeStepTime
+  soundCh4.io.envelopeIncrease := soundRegs.io.ch4EnvelopeIncrease
+  soundCh4.io.initialVolume := soundRegs.io.ch4InitialVolume
+  soundCh4.io.dividingRatio := soundRegs.io.ch4DividingRatio
+  soundCh4.io.counterStepWidth := soundRegs.io.ch4CounterStepWidth
+  soundCh4.io.shiftClockFrequency := soundRegs.io.ch4ShiftClockFrequency
+  soundCh4.io.lengthEnable := soundRegs.io.ch4LengthEnable
+  soundCh4.io.initial := soundRegs.io.ch4Initial
+  soundCh4.io.soundLengthWritten := soundRegs.io.ch4SoundLengthWritten
+  soundCh4.io.initialVolumeWritten := soundRegs.io.ch4InitialVolumeWritten
+  soundCh4.io.dividingRatioWritten := soundRegs.io.ch4DividingRatioWritten
+  soundCh4.io.initialWritten := soundRegs.io.ch4InitialWritten
   val keypadRegs = Module(new KeypadRegs)
   keypadRegs.io.req := io.req
   keypadRegs.io.keypad := io.keypad
@@ -677,8 +697,10 @@ final class MemoryMux extends Module {
   val ch1Right = Mux(soundCh1.io.soundOn && soundRegs.io.psgCh1EnableRight, soundCh1.io.soundOut, 0.S(16.W))
   val ch2Left = Mux(soundCh2.io.soundOn && soundRegs.io.psgCh2EnableLeft, soundCh2.io.soundOut, 0.S(16.W))
   val ch2Right = Mux(soundCh2.io.soundOn && soundRegs.io.psgCh2EnableRight, soundCh2.io.soundOut, 0.S(16.W))
-  val psgLeftRouted = ch1Left +& ch2Left
-  val psgRightRouted = ch1Right +& ch2Right
+  val ch4Left = Mux(soundCh4.io.soundOn && soundRegs.io.psgCh4EnableLeft, soundCh4.io.soundOut, 0.S(16.W))
+  val ch4Right = Mux(soundCh4.io.soundOn && soundRegs.io.psgCh4EnableRight, soundCh4.io.soundOut, 0.S(16.W))
+  val psgLeftRouted = ch1Left +& ch2Left +& ch4Left
+  val psgRightRouted = ch1Right +& ch2Right +& ch4Right
   val psgVolumeLeft = Cat(0.U(1.W), soundRegs.io.psgVolumeLeft).asSInt
   val psgVolumeRight = Cat(0.U(1.W), soundRegs.io.psgVolumeRight).asSInt
   val psgLeftVolume = psgLeftRouted * psgVolumeLeft
