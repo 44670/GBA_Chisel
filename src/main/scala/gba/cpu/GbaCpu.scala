@@ -867,7 +867,11 @@ final class GbaCpu extends Module {
               Cat(Fill(24, io.busResp.readData(7)), io.busResp.readData(7, 0)),
               Mux(
                 memLoadSignedReg && memAccessReg === AccessSize.halfword,
-                Cat(Fill(16, io.busResp.readData(15)), io.busResp.readData(15, 0)),
+                Mux(
+                  memAddrReg(0),
+                  Cat(Fill(24, io.busResp.readData(7)), io.busResp.readData(7, 0)),
+                  Cat(Fill(16, io.busResp.readData(15)), io.busResp.readData(15, 0))
+                ),
                 io.busResp.readData
               )
             )

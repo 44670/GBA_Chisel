@@ -1343,7 +1343,9 @@ module GbaCpu(
     memLoadSignedReg & ~(|memAccessReg)
       ? {{24{io_busResp_readData[7]}}, io_busResp_readData[7:0]}
       : memLoadSignedReg & memAccessReg == 2'h1
-          ? {{16{io_busResp_readData[15]}}, io_busResp_readData[15:0]}
+          ? (memAddrReg[0]
+               ? {{24{io_busResp_readData[7]}}, io_busResp_readData[7:0]}
+               : {{16{io_busResp_readData[15]}}, io_busResp_readData[15:0]})
           : io_busResp_readData;
   wire         _GEN_35 = memWritebackIndexReg != 4'hF;
   wire         _GEN_36 = memWritebackReg & _GEN_35;

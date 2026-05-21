@@ -209,6 +209,25 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("ldrh base-dest retained loaded store address", top.io_busReq_addr, 4);
   expectEq("ldrh base-dest retained loaded store value", top.io_busReq_writeData, 0xabcd);
+  finishRequest(top, 64);
+
+  top.io_busResp_readData = 0xe1d270f1; // LDRSH r7,[r2,#1]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("ldrsh odd address", top.io_busReq_addr, 5);
+  expectEq("ldrsh odd access", top.io_busReq_access, 1);
+  top.io_busResp_readData = 0x00000080;
+  finishRequest(top, 68);
+
+  top.io_busResp_readData = 0xe5827004; // STR r7,[r2,#4]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("ldrsh odd signed-byte store address", top.io_busReq_addr, 8);
+  expectEq("ldrsh odd signed-byte store value", top.io_busReq_writeData, 0xffffff80);
 
   if (failures != 0) {
     std::cerr << failures << " ARM halfword checks failed\n";
