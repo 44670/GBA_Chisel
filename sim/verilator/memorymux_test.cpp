@@ -197,6 +197,21 @@ int main(int argc, char **argv) {
   expectEq("io unread", top.io_resp_unread, 0);
   expectEq("io ime reset", top.io_resp_readData, 0);
 
+  writeRam(top, 0x04000120, 0x11223344, 2);
+  expectEq("serial data through memory mux", readRam(top, 0x04000120, 2), 0x11223344);
+  writeRam(top, 0x04000128, 0x00004082, 1);
+  expectEq("serial start through memory mux", readRam(top, 0x04000128, 1), 0x4082);
+  writeRam(top, 0x04000200, 0x00000080, 1);
+  writeRam(top, 0x04000208, 0x00000001, 1);
+  for (int i = 0; i < 8; ++i) {
+    advanceTimer(top, 8);
+  }
+  expectEq("serial irq flag latched", readRam(top, 0x04000202, 1), 0x0080);
+  expectEq("serial irq pending", top.io_irqPending, 1);
+  expectEq("serial start cleared through memory mux", readRam(top, 0x04000128, 1), 0x4002);
+  writeRam(top, 0x04000202, 0x00000080, 1);
+  expectEq("serial irq cleared", readRam(top, 0x04000202, 1), 0);
+
   writeRam(top, 0x04000100, 0x0000fffe, 1);
   writeRam(top, 0x04000102, 0x000000c0, 1);
   writeRam(top, 0x04000200, 0x00000008, 1);
