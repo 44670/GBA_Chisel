@@ -306,7 +306,7 @@ final class GbaCpu extends Module {
 
   val rnValue = Mux(executeInstruction(19, 16) === 15.U, pc + Mux(thumbReg, 4.U, 8.U), regs.io.readDataA)
   val rmValue = Mux(executeInstruction(3, 0) === 15.U, pc + Mux(thumbReg, 4.U, 8.U), regs.io.readDataB)
-  val rdValue = Mux(executeInstruction(15, 12) === 15.U, pc + Mux(thumbReg, 4.U, 8.U), regs.io.readDataB)
+  val rdStoreValue = Mux(executeInstruction(15, 12) === 15.U, pc + 12.U, regs.io.readDataB)
   val branchExchangeResult = ArmBranch.execute(
     executeInstruction,
     pc + 8.U,
@@ -840,7 +840,7 @@ final class GbaCpu extends Module {
               val transferAddress = Mux(preIndexed, offsetAddress, rnValue)
               val writeback = !preIndexed || fetchedInstruction(21)
               memAddrReg := transferAddress(27, 0)
-              memWriteDataReg := rdValue
+              memWriteDataReg := rdStoreValue
               memWriteReg := !fetchedInstruction(20)
               memLoadReg := fetchedInstruction(20)
               memLoadSignedReg := false.B

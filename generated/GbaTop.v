@@ -2271,7 +2271,7 @@ module GbaCpu(
             end
             else
               memWriteDataReg <=
-                (&(executeInstruction[15:12])) ? pc + _GEN : _regs_io_readDataB;
+                (&(executeInstruction[15:12])) ? pc + 32'hC : _regs_io_readDataB;
           end
           if (~armMultiply) begin
             if (armHalfwordTransfer)

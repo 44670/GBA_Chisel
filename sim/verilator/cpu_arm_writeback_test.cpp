@@ -247,6 +247,19 @@ int main(int argc, char **argv) {
   expectEq("arm loaded byte zero-extended store access", top.io_busReq_access, 2);
   expectEq("arm loaded byte zero-extended store value", top.io_busReq_writeData, 0xf1);
 
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("after loaded byte zero-extended store fetch", top.io_busReq_addr, 68);
+
+  top.io_busResp_readData = 0xe58df00c; // STR pc,[sp,#12]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("arm pc store request address", top.io_busReq_addr, 0x88);
+  expectEq("arm pc store request direction", top.io_busReq_readNotWrite, 0);
+  expectEq("arm pc store request value", top.io_busReq_writeData, 0x50);
+
   if (failures != 0) {
     std::cerr << failures << " ARM writeback checks failed\n";
     return 1;
