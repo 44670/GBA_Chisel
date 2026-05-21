@@ -129,18 +129,21 @@ module BitmapRenderer(
   reg         tilePixelValid;
   reg  [14:0] tilePixelColor;
   wire        _bg3RegularEnabled_T = io_display_dispcnt[2:0] == 3'h0;
-  wire        affineBgMode = io_display_dispcnt[2:0] == 3'h2;
+  wire        _bg2AffineEnabled_T_3 = io_display_dispcnt[2:0] == 3'h1;
   wire        bg2RegularEnabled = _bg3RegularEnabled_T & io_display_dispcnt[10];
   wire        bg3RegularEnabled = _bg3RegularEnabled_T & io_display_dispcnt[11];
-  wire        bg2AffineEnabled = affineBgMode & io_display_dispcnt[10];
-  wire        bg3AffineEnabled =
-    affineBgMode & ~(io_display_dispcnt[10]) & io_display_dispcnt[11];
   wire        useBg1 = ~(io_display_dispcnt[8]) & io_display_dispcnt[9];
   wire        useBg2 =
     ~(io_display_dispcnt[8]) & ~(io_display_dispcnt[9]) & bg2RegularEnabled;
   wire        useBg3 =
     ~(io_display_dispcnt[8]) & ~(io_display_dispcnt[9]) & ~bg2RegularEnabled
     & bg3RegularEnabled;
+  wire        _bg3AffineEnabled_T = io_display_dispcnt[2:0] == 3'h2;
+  wire        bg2AffineEnabled =
+    _bg3AffineEnabled_T & io_display_dispcnt[10] | _bg2AffineEnabled_T_3
+    & ~(io_display_dispcnt[8]) & ~(io_display_dispcnt[9]) & io_display_dispcnt[10];
+  wire        bg3AffineEnabled =
+    _bg3AffineEnabled_T & ~(io_display_dispcnt[10]) & io_display_dispcnt[11];
   wire [15:0] selectedBgCnt =
     bg2AffineEnabled
       ? io_display_bg2cnt
@@ -154,7 +157,7 @@ module BitmapRenderer(
   wire        tileAffineActive =
     (bg2AffineEnabled | bg3AffineEnabled) & ~(io_display_dispcnt[7]);
   wire        tileCanRun =
-    (_bg3RegularEnabled_T | io_display_dispcnt[2:0] == 3'h1)
+    (_bg3RegularEnabled_T | _bg2AffineEnabled_T_3)
     & (io_display_dispcnt[8] | io_display_dispcnt[9] | bg2RegularEnabled
        | bg3RegularEnabled) & ~(io_display_dispcnt[7]) | tileAffineActive;
   wire [7:0]  _affineSourceX_T_3 = tileX % _mosaicHPeriod_T_2;

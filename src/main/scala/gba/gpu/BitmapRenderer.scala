@@ -139,16 +139,17 @@ final class BitmapRenderer extends Module {
   val tilePixelColor = RegInit(0.U(15.W))
 
   val regularBgMode = mode === 0.U || mode === 1.U
-  val affineBgMode = mode === 2.U
   val bg0Enabled = io.display.dispcnt(8)
   val bg1Enabled = io.display.dispcnt(9)
   val bg2RegularEnabled = mode === 0.U && io.display.dispcnt(10)
   val bg3RegularEnabled = mode === 0.U && io.display.dispcnt(11)
-  val bg2AffineEnabled = affineBgMode && io.display.dispcnt(10)
-  val bg3AffineEnabled = affineBgMode && !io.display.dispcnt(10) && io.display.dispcnt(11)
   val useBg1 = !bg0Enabled && bg1Enabled
   val useBg2 = !bg0Enabled && !bg1Enabled && bg2RegularEnabled
   val useBg3 = !bg0Enabled && !bg1Enabled && !bg2RegularEnabled && bg3RegularEnabled
+  val bg2AffineEnabled =
+    (mode === 2.U && io.display.dispcnt(10)) ||
+      (mode === 1.U && !bg0Enabled && !bg1Enabled && io.display.dispcnt(10))
+  val bg3AffineEnabled = mode === 2.U && !io.display.dispcnt(10) && io.display.dispcnt(11)
   val selectedBgFirstTarget =
     Mux(
       bg2AffineEnabled,
