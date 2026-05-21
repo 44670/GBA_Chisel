@@ -90,6 +90,12 @@ uint8_t rtcReadByte(VGpioPeripheralCheck &top) {
   return value;
 }
 
+void rtcWriteByte(VGpioPeripheralCheck &top, uint8_t value) {
+  for (int i = 0; i < 8; ++i) {
+    rtcBit(top, static_cast<uint8_t>((value >> i) & 1));
+  }
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -145,6 +151,38 @@ int main(int argc, char **argv) {
   expectEq("rtc time hour", rtcReadByte(top), 0x23);
   expectEq("rtc time minute", rtcReadByte(top), 0x59);
   expectEq("rtc time second", rtcReadByte(top), 0x45);
+
+  initialize(top);
+  writeGpio(top, 2, 1);
+  writeGpio(top, 1, 0x4);
+  rtcCommand(top, 0x62);
+  writeGpio(top, 1, 0x2);
+  rtcWriteByte(top, 0x96);
+  writeGpio(top, 1, 0x4);
+  rtcCommand(top, 0x63);
+  expectEq("rtc control writeback", rtcReadByte(top), 0x96);
+
+  initialize(top);
+  writeGpio(top, 2, 1);
+  writeGpio(top, 1, 0x4);
+  rtcCommand(top, 0x64);
+  writeGpio(top, 1, 0x2);
+  rtcWriteByte(top, 0x24);
+  rtcWriteByte(top, 0x05);
+  rtcWriteByte(top, 0x22);
+  rtcWriteByte(top, 0x03);
+  rtcWriteByte(top, 0x14);
+  rtcWriteByte(top, 0x36);
+  rtcWriteByte(top, 0x58);
+  writeGpio(top, 1, 0x4);
+  rtcCommand(top, 0x65);
+  expectEq("rtc written year", rtcReadByte(top), 0x24);
+  expectEq("rtc written month", rtcReadByte(top), 0x05);
+  expectEq("rtc written day", rtcReadByte(top), 0x22);
+  expectEq("rtc written weekday", rtcReadByte(top), 0x03);
+  expectEq("rtc written hour", rtcReadByte(top), 0x14);
+  expectEq("rtc written minute", rtcReadByte(top), 0x36);
+  expectEq("rtc written second", rtcReadByte(top), 0x58);
 
   if (failures != 0) {
     std::cerr << failures << " GPIO peripheral checks failed\n";
