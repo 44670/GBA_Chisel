@@ -30,6 +30,9 @@ struct Options {
   uint64_t traceLimit = 0;
   uint64_t watchWriteAddr = UINT64_MAX;
   uint64_t watchWriteSize = 4;
+  uint64_t watchPcAddr = UINT64_MAX;
+  uint64_t watchPcSize = 4;
+  uint64_t watchStart = 0;
 };
 
 void usage(const char *argv0) {
@@ -38,7 +41,8 @@ void usage(const char *argv0) {
             << " --screenshot out/goodboy.png --state out/goodboy.json"
             << " [--bios gba_bios.bin] [--trace out/goodboy_trace.csv]"
             << " [--trace-start N] [--trace-limit N] [--cycles N]"
-            << " [--watch-write-addr N] [--watch-write-size N]\n";
+            << " [--watch-write-addr N] [--watch-write-size N]"
+            << " [--watch-pc-addr N] [--watch-pc-size N] [--watch-start N]\n";
 }
 
 bool parseUint64(const std::string &text, uint64_t *out) {
@@ -92,6 +96,15 @@ bool parseArgs(int argc, char **argv, Options *opts) {
     } else if (arg == "--watch-write-size") {
       std::string value;
       if (!needValue(&value) || !parseUint64(value, &opts->watchWriteSize)) return false;
+    } else if (arg == "--watch-pc-addr") {
+      std::string value;
+      if (!needValue(&value) || !parseUint64(value, &opts->watchPcAddr)) return false;
+    } else if (arg == "--watch-pc-size") {
+      std::string value;
+      if (!needValue(&value) || !parseUint64(value, &opts->watchPcSize)) return false;
+    } else if (arg == "--watch-start") {
+      std::string value;
+      if (!needValue(&value) || !parseUint64(value, &opts->watchStart)) return false;
     } else {
       std::cerr << "unknown argument: " << arg << "\n";
       return false;
@@ -336,6 +349,7 @@ int main(int argc, char **argv) {
       ++traceRows;
     }
     if (opts.watchWriteAddr != UINT64_MAX && top.io_debug_bus_write &&
+        cycle >= opts.watchStart &&
         top.io_debug_bus_addr >= opts.watchWriteAddr &&
         top.io_debug_bus_addr < opts.watchWriteAddr + opts.watchWriteSize) {
       std::cerr << "watch_write cycle=" << cycle << " addr=0x" << std::hex
@@ -344,6 +358,16 @@ int main(int argc, char **argv) {
                 << " r12=0x" << top.io_debug_cpu_r12
                 << " pc=0x" << top.io_trace_pc << " instr=0x" << top.io_trace_instr
                 << " mixed=0x" << top.io_trace_mixed << std::dec << "\n";
+    }
+    if (opts.watchPcAddr != UINT64_MAX && cycle >= opts.watchStart &&
+        top.io_debug_cpu_pc >= opts.watchPcAddr &&
+        top.io_debug_cpu_pc < opts.watchPcAddr + opts.watchPcSize) {
+      std::cerr << "watch_pc cycle=" << cycle << " cpu_pc=0x" << std::hex
+                << top.io_debug_cpu_pc << " r7=0x" << top.io_debug_cpu_r7
+                << " r12=0x" << top.io_debug_cpu_r12 << " bus_addr=0x"
+                << top.io_debug_bus_addr << " bus_write=" << std::dec
+                << static_cast<int>(top.io_debug_bus_write) << std::hex
+                << " bus_data=0x" << top.io_debug_bus_writeData << std::dec << "\n";
     }
   }
 
