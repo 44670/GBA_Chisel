@@ -60,6 +60,7 @@ int main(int argc, char **argv) {
   check(top, "rotate two with carry", 0x102);
   check(top, "rotate eight", 0x401);
   check(top, "rotate sixteen", 0x880);
+  check(top, "rotate twenty four to 512", 0xc02);
   check(top, "rotate thirty", 0xf02);
 
   if (failures != 0) {

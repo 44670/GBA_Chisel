@@ -601,6 +601,11 @@ final class GbaCpu extends Module {
               irqDisableReg := true.B
               pc := 8.U
             }.elsewhen(armBranch) {
+              when(executeInstruction(24)) {
+                regs.io.writeEnable := true.B
+                regs.io.writeIndex := 14.U
+                regs.io.writeData := pc + 4.U
+              }
               pc := branchResult.target
             }.elsewhen(armBranchExchange) {
               pc := branchExchangeResult.target

@@ -12,10 +12,12 @@
 /sim/verilator/obj_dir_bios/
 /sim/verilator/obj_dir_system_regs/
 /sim/verilator/obj_dir_cpu/
+/sim/verilator/obj_dir_cpu_arm_bl/
 /sim/verilator/obj_dir_cpu_arm_halfword/
 /sim/verilator/obj_dir_cpu_arm_block/
 /sim/verilator/obj_dir_cpu_arm_multiply/
 /sim/verilator/obj_dir_cpu_arm_long_multiply/
+/sim/verilator/obj_dir_cpu_arm_loop/
 /sim/verilator/obj_dir_cpu_arm_psr/
 /sim/verilator/obj_dir_cpu_swi/
 /sim/verilator/obj_dir_cpu_irq/

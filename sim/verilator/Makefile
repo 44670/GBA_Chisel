@@ -33,6 +33,8 @@ CPU_TOP := GbaCpu
 CPU_OBJ_DIR := obj_dir_cpu
 CPU_VERILOG := ../../generated/GbaCpu.v
 CPU_TEST := cpu_boundary_test.cpp
+CPU_ARM_BL_OBJ_DIR := obj_dir_cpu_arm_bl
+CPU_ARM_BL_TEST := cpu_arm_bl_test.cpp
 CPU_ARM_HALF_OBJ_DIR := obj_dir_cpu_arm_halfword
 CPU_ARM_HALF_TEST := cpu_arm_halfword_test.cpp
 CPU_ARM_BLOCK_OBJ_DIR := obj_dir_cpu_arm_block
@@ -43,6 +45,8 @@ CPU_ARM_MUL_OBJ_DIR := obj_dir_cpu_arm_multiply
 CPU_ARM_MUL_TEST := cpu_arm_multiply_test.cpp
 CPU_ARM_LONG_MUL_OBJ_DIR := obj_dir_cpu_arm_long_multiply
 CPU_ARM_LONG_MUL_TEST := cpu_arm_long_multiply_test.cpp
+CPU_ARM_LOOP_OBJ_DIR := obj_dir_cpu_arm_loop
+CPU_ARM_LOOP_TEST := cpu_arm_loop_test.cpp
 CPU_ARM_PSR_OBJ_DIR := obj_dir_cpu_arm_psr
 CPU_ARM_PSR_TEST := cpu_arm_psr_test.cpp
 CPU_SWI_OBJ_DIR := obj_dir_cpu_swi
@@ -119,7 +123,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-masked-ram test-memorymux test-system-regs test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-stack test-workram
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-masked-ram test-memorymux test-system-regs test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-stack test-workram
 
 all: $(BIN)
 
@@ -166,6 +170,12 @@ test-cpu-boundary: $(CPU_VERILOG) $(CPU_TEST)
 	$(MAKE) -C $(CPU_OBJ_DIR) -f V$(CPU_TOP).mk
 	$(CPU_OBJ_DIR)/V$(CPU_TOP)
 
+test-cpu-arm-bl: $(CPU_VERILOG) $(CPU_ARM_BL_TEST)
+	verilator --cc $(CPU_VERILOG) --exe $(CPU_ARM_BL_TEST) --top-module $(CPU_TOP) \
+		--Mdir $(CPU_ARM_BL_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(CPU_ARM_BL_OBJ_DIR) -f V$(CPU_TOP).mk
+	$(CPU_ARM_BL_OBJ_DIR)/V$(CPU_TOP)
+
 test-cpu-arm-halfword: $(CPU_VERILOG) $(CPU_ARM_HALF_TEST)
 	verilator --cc $(CPU_VERILOG) --exe $(CPU_ARM_HALF_TEST) --top-module $(CPU_TOP) \
 		--Mdir $(CPU_ARM_HALF_OBJ_DIR) -CFLAGS "-std=c++17"
@@ -195,6 +205,12 @@ test-cpu-arm-long-multiply: $(CPU_VERILOG) $(CPU_ARM_LONG_MUL_TEST)
 		--Mdir $(CPU_ARM_LONG_MUL_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(CPU_ARM_LONG_MUL_OBJ_DIR) -f V$(CPU_TOP).mk
 	$(CPU_ARM_LONG_MUL_OBJ_DIR)/V$(CPU_TOP)
+
+test-cpu-arm-loop: $(CPU_VERILOG) $(CPU_ARM_LOOP_TEST)
+	verilator --cc $(CPU_VERILOG) --exe $(CPU_ARM_LOOP_TEST) --top-module $(CPU_TOP) \
+		--Mdir $(CPU_ARM_LOOP_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(CPU_ARM_LOOP_OBJ_DIR) -f V$(CPU_TOP).mk
+	$(CPU_ARM_LOOP_OBJ_DIR)/V$(CPU_TOP)
 
 test-cpu-arm-psr: $(CPU_VERILOG) $(CPU_ARM_PSR_TEST)
 	verilator --cc $(CPU_VERILOG) --exe $(CPU_ARM_PSR_TEST) --top-module $(CPU_TOP) \
