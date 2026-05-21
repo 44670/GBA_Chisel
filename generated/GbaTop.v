@@ -6875,8 +6875,17 @@ module MemoryMux(
   wire        isWorkRam = io_req_addr[27:24] == 4'h2 | io_req_addr[27:24] == 4'h3;
   wire        isBios = io_req_addr[27:24] == 4'h0 & io_req_addr[27:14] == 14'h0;
   wire        isIo = io_req_addr[27:24] == 4'h4;
-  wire        isDisplayIo = isIo & io_req_addr[11:8] == 4'h0 & io_req_addr[7:0] < 8'h60;
-  wire        isSoundIo = isIo & io_req_addr[11:0] > 12'h5F & io_req_addr[11:0] < 12'hA8;
+  wire [11:0] isReservedIo_wordOffset = {io_req_addr[11:2], 2'h0};
+  wire        isReservedIo =
+    isIo
+    & (io_req_addr[11:2] == 10'h16 | io_req_addr[11:2] == 10'h17
+       | io_req_addr[11:2] == 10'h23 | io_req_addr[11:2] == 10'h2A
+       | io_req_addr[11:2] == 10'h2B | isReservedIo_wordOffset > 12'hDF
+       & isReservedIo_wordOffset < 12'hFD);
+  wire        isDisplayIo =
+    isIo & ~isReservedIo & io_req_addr[11:8] == 4'h0 & io_req_addr[7:0] < 8'h60;
+  wire        isSoundIo =
+    isIo & ~isReservedIo & io_req_addr[11:0] > 12'h5F & io_req_addr[11:0] < 12'hA8;
   wire        isTimerIo = isIo & io_req_addr[11:4] == 8'h10;
   wire        isKeypadIo = isIo & io_req_addr[11:2] == 10'h4C;
   wire        isSerialIo =
@@ -6944,41 +6953,44 @@ module MemoryMux(
                   : isVram
                       ? _vram_io_resp_readData
                       : isOam ? _oam_io_resp_readData : _workRam_io_resp_readData;
+  wire        io_resp_unread_0 = isUnmapped | isReservedIo;
   wire        io_resp_done_0 =
     isBios
       ? _bios_io_resp_done
       : isGamePakRom
           ? romRead & io_rom_done
-          : isIo
-              ? (isDisplayIo
-                   ? _displayRegs_io_resp_done
-                   : isSoundIo
-                       ? _soundRegs_io_resp_done
-                       : isTimerIo
-                           ? _timerBlock_io_resp_done
-                           : isKeypadIo
-                               ? _keypadRegs_io_resp_done
-                               : isSerialIo
-                                   ? _serialBlock_io_resp_done
-                                   : _systemRegs_io_resp_done)
-              : isPalette
-                  ? _paletteRam_io_resp_done
-                  : isVram
-                      ? _vram_io_resp_done
-                      : isOam
-                          ? _oam_io_resp_done
-                          : isWorkRam ? _workRam_io_resp_done : io_req_enable;
+          : isReservedIo
+              ? io_req_enable
+              : isIo
+                  ? (isDisplayIo
+                       ? _displayRegs_io_resp_done
+                       : isSoundIo
+                           ? _soundRegs_io_resp_done
+                           : isTimerIo
+                               ? _timerBlock_io_resp_done
+                               : isKeypadIo
+                                   ? _keypadRegs_io_resp_done
+                                   : isSerialIo
+                                       ? _serialBlock_io_resp_done
+                                       : _systemRegs_io_resp_done)
+                  : isPalette
+                      ? _paletteRam_io_resp_done
+                      : isVram
+                          ? _vram_io_resp_done
+                          : isOam
+                              ? _oam_io_resp_done
+                              : isWorkRam ? _workRam_io_resp_done : io_req_enable;
   always @(posedge clock) begin
     if (reset) begin
       openBusReg <= 32'h0;
       pendingOpenBusUpdateReg <= 1'h0;
     end
     else begin
-      if (isRead & io_resp_done_0 & ~isUnmapped | pendingOpenBusUpdateReg
+      if (isRead & io_resp_done_0 & ~isUnmapped & ~isReservedIo | pendingOpenBusUpdateReg
           & io_resp_done_0)
         openBusReg <= mappedReadData;
       pendingOpenBusUpdateReg <=
-        isRead & ~io_resp_done_0 & ~isUnmapped | pendingOpenBusUpdateReg
+        isRead & ~io_resp_done_0 & ~isUnmapped & ~isReservedIo | pendingOpenBusUpdateReg
         & ~io_resp_done_0;
     end
   end // always @(posedge)
@@ -7193,9 +7205,9 @@ module MemoryMux(
     .io_irqMasterEnable  (io_irqMasterEnable),
     .io_halt             (io_halt)
   );
-  assign io_resp_readData = isUnmapped ? openBusReg : mappedReadData;
+  assign io_resp_readData = io_resp_unread_0 ? openBusReg : mappedReadData;
   assign io_resp_done = io_resp_done_0;
-  assign io_resp_unread = isUnmapped;
+  assign io_resp_unread = io_resp_unread_0;
   assign io_rom_enable = romRead;
   assign io_rom_addr = {io_req_addr[24:2], 2'h0};
   assign io_soundDmaReq = {_soundDmaB_io_dmaReq, _soundDmaA_io_dmaReq};

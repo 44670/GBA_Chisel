@@ -201,6 +201,13 @@ int main(int argc, char **argv) {
   expectEq("io unread", top.io_resp_unread, 0);
   expectEq("io ime reset", top.io_resp_readData, 0);
 
+  evalRead(top, 0x04000058, 2);
+  expectEq("reserved display gap completes as unread", top.io_resp_done, 1);
+  expectEq("reserved display gap unread", top.io_resp_unread, 1);
+  evalRead(top, 0x040000e0, 2);
+  expectEq("reserved dma gap completes as unread", top.io_resp_done, 1);
+  expectEq("reserved dma gap unread", top.io_resp_unread, 1);
+
   expectEq("soundbias through memory mux", readRam(top, 0x04000088, 1), 0x0200);
   writeRam(top, 0x04000090, 0x11223344, 2);
   expectEq("wave ram through memory mux", readRam(top, 0x04000090, 2), 0x11223344);

@@ -9,6 +9,7 @@ import gba.common._
 import gba.reg.DisplayRegs
 import gba.reg.DisplayState
 import gba.reg.KeypadRegs
+import gba.reg.ReservedRegs
 import gba.reg.SoundRegs
 import gba.reg.SystemRegs
 import gba.serial.SerialBlock
@@ -78,8 +79,9 @@ final class MemoryMux extends Module {
   val isWorkRam = region === "h2".U || region === "h3".U
   val isBios = region === "h0".U && io.req.addr(27, 14) === 0.U
   val isIo = region === "h4".U
-  val isDisplayIo = isIo && io.req.addr(11, 8) === 0.U && io.req.addr(7, 0) < "h60".U
-  val isSoundIo = isIo && io.req.addr(11, 0) >= "h060".U && io.req.addr(11, 0) < "h0a8".U
+  val isReservedIo = isIo && ReservedRegs.isReservedOffset(io.req.addr(11, 0))
+  val isDisplayIo = isIo && !isReservedIo && io.req.addr(11, 8) === 0.U && io.req.addr(7, 0) < "h60".U
+  val isSoundIo = isIo && !isReservedIo && io.req.addr(11, 0) >= "h060".U && io.req.addr(11, 0) < "h0a8".U
   val isTimerIo = isIo && io.req.addr(11, 4) === "h10".U
   val isKeypadIo = isIo && io.req.addr(11, 2) === "h04C".U
   val serialWordOffset = Cat(io.req.addr(11, 2), 0.U(2.W))
@@ -218,7 +220,7 @@ final class MemoryMux extends Module {
         )
       )
     )
-  io.resp.readData := Mux(isUnmapped, openBusReg, mappedReadData)
+  io.resp.readData := Mux(isUnmapped || isReservedIo, openBusReg, mappedReadData)
   io.resp.done := Mux(
     isBios,
     bios.io.resp.done,
@@ -226,34 +228,38 @@ final class MemoryMux extends Module {
       isGamePakRom,
       romRead && io.rom.done,
       Mux(
-        isIo,
+        isReservedIo,
+        io.req.enable,
         Mux(
-          isDisplayIo,
-          displayRegs.io.resp.done,
+          isIo,
           Mux(
-            isSoundIo,
-            soundRegs.io.resp.done,
+            isDisplayIo,
+            displayRegs.io.resp.done,
             Mux(
-              isTimerIo,
-              timerBlock.io.resp.done,
-              Mux(isKeypadIo, keypadRegs.io.resp.done, Mux(isSerialIo, serialBlock.io.resp.done, systemRegs.io.resp.done))
+              isSoundIo,
+              soundRegs.io.resp.done,
+              Mux(
+                isTimerIo,
+                timerBlock.io.resp.done,
+                Mux(isKeypadIo, keypadRegs.io.resp.done, Mux(isSerialIo, serialBlock.io.resp.done, systemRegs.io.resp.done))
+              )
             )
+          ),
+          Mux(
+            isPalette,
+            paletteRam.io.resp.done,
+            Mux(isVram, vram.io.resp.done, Mux(isOam, oam.io.resp.done, Mux(isWorkRam, workRam.io.resp.done, io.req.enable)))
           )
-        ),
-        Mux(
-          isPalette,
-          paletteRam.io.resp.done,
-          Mux(isVram, vram.io.resp.done, Mux(isOam, oam.io.resp.done, Mux(isWorkRam, workRam.io.resp.done, io.req.enable)))
         )
       )
     )
   )
-  io.resp.unread := isUnmapped
-  val mappedReadDone = io.req.enable && io.req.readNotWrite && io.resp.done && !isUnmapped
+  io.resp.unread := isUnmapped || isReservedIo
+  val mappedReadDone = io.req.enable && io.req.readNotWrite && io.resp.done && !isUnmapped && !isReservedIo
   when(mappedReadDone || (pendingOpenBusUpdateReg && io.resp.done)) {
     openBusReg := mappedReadData
   }
-  pendingOpenBusUpdateReg := (io.req.enable && io.req.readNotWrite && !io.resp.done && !isUnmapped) ||
+  pendingOpenBusUpdateReg := (io.req.enable && io.req.readNotWrite && !io.resp.done && !isUnmapped && !isReservedIo) ||
     (pendingOpenBusUpdateReg && !io.resp.done)
   io.irqFlags := systemRegs.io.irqFlags
   io.irqPending := systemRegs.io.irqPending
