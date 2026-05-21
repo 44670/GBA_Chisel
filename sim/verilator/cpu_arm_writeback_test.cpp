@@ -204,6 +204,48 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 0;
   top.eval();
   expectEq("pre-index updated sp load address", top.io_busReq_addr, 0x7c);
+  top.io_busResp_readData = 0x00000066;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("pre-index updated sp load next fetch", top.io_busReq_addr, 56);
+
+  top.io_busResp_readData = 0xe5cd4003; // STRB r4,[sp,#3]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("arm byte store request address", top.io_busReq_addr, 0x7f);
+  expectEq("arm byte store request access", top.io_busReq_access, 0);
+  expectEq("arm byte store byte enable", top.io_busReq_byteEnable, 0x8);
+  expectEq("arm byte store request direction", top.io_busReq_readNotWrite, 0);
+  expectEq("arm byte store request value", top.io_busReq_writeData, 0x5a);
+
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("arm byte store next fetch", top.io_busReq_addr, 60);
+
+  top.io_busResp_readData = 0xe5dd6003; // LDRB r6,[sp,#3]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("arm byte load request address", top.io_busReq_addr, 0x7f);
+  expectEq("arm byte load request access", top.io_busReq_access, 0);
+  expectEq("arm byte load byte enable", top.io_busReq_byteEnable, 0x8);
+  expectEq("arm byte load request direction", top.io_busReq_readNotWrite, 1);
+  top.io_busResp_readData = 0x000000f1;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("arm byte load next fetch", top.io_busReq_addr, 64);
+
+  top.io_busResp_readData = 0xe58d6008; // STR r6,[sp,#8]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("arm loaded byte zero-extended store address", top.io_busReq_addr, 0x84);
+  expectEq("arm loaded byte zero-extended store access", top.io_busReq_access, 2);
+  expectEq("arm loaded byte zero-extended store value", top.io_busReq_writeData, 0xf1);
 
   if (failures != 0) {
     std::cerr << failures << " ARM writeback checks failed\n";
