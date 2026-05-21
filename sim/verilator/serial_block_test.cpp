@@ -98,9 +98,13 @@ int main(int argc, char **argv) {
   expectEq("siocnt start readback", read(top, 0x04000128, 1), 0x4082);
   for (int i = 0; i < 7; ++i) {
     advance(top, 8);
+    expectEq("serial irq waits for idle cycle", top.io_irqFlags, 0);
+    tick(top);
     expectEq("serial irq before final bit", top.io_irqFlags, 0);
   }
   advance(top, 8);
+  expectEq("serial final valid cycle no irq", top.io_irqFlags, 0);
+  tick(top);
   expectEq("serial irq pulse", top.io_irqFlags, 0x0080);
   expectEq("siocnt start clears", read(top, 0x04000128, 1), 0x4002);
   tick(top);
@@ -110,9 +114,13 @@ int main(int argc, char **argv) {
   expectEq("siocnt 32-bit slow start readback", read(top, 0x04000128, 1), 0x5080);
   for (int i = 0; i < 31; ++i) {
     advance(top, 64);
+    expectEq("serial 32-bit final valid cycle waits", top.io_irqFlags, 0);
+    tick(top);
     expectEq("serial 32-bit irq before final bit", top.io_irqFlags, 0);
   }
   advance(top, 64);
+  expectEq("serial 32-bit final valid cycle no irq", top.io_irqFlags, 0);
+  tick(top);
   expectEq("serial 32-bit irq pulse", top.io_irqFlags, 0x0080);
   expectEq("siocnt 32-bit start clears", read(top, 0x04000128, 1), 0x5000);
   tick(top);

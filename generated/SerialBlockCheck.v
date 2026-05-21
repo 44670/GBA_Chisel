@@ -186,13 +186,10 @@ module SerialBlock(
   wire        _GEN = slot == 3'h2;
   wire        _GEN_0 =
     write & _GEN & (io_req_byteEnable[0] | io_req_byteEnable[1]) & _mergedWrite_T_11[7];
-  wire [12:0] _GEN_1 = {1'h0, cyclesReg};
-  wire [12:0] accumulatedCycles =
-    io_newCyclesValid ? _GEN_1 + {5'h0, io_newCycles} : _GEN_1;
   wire [12:0] bitCycles = regs_2[1] ? 13'h8 : 13'h40;
-  wire        _GEN_2 = accumulatedCycles >= bitCycles;
+  wire        _GEN_1 = {1'h0, cyclesReg} >= bitCycles;
   wire        lastBit = regs_2[12] ? (&bitCountReg) : bitCountReg == 5'h7;
-  wire        _GEN_3 = startReg & _GEN_2 & lastBit;
+  wire        _GEN_2 = _GEN_1 & lastBit;
   always @(posedge clock) begin
     if (reset) begin
       regs_0 <= 32'h0;
@@ -225,19 +222,24 @@ module SerialBlock(
         regs_6 <= mergedWrite;
       if (write & (&slot))
         regs_7 <= mergedWrite;
-      startReg <= ~_GEN_3 & (_GEN_0 | startReg);
-      if (startReg)
-        cyclesReg <=
-          _GEN_2 ? accumulatedCycles[11:0] - bitCycles[11:0] : accumulatedCycles[11:0];
+      startReg <= (~startReg | io_newCyclesValid | ~_GEN_2) & (_GEN_0 | startReg);
+      if (startReg) begin
+        if (io_newCyclesValid)
+          cyclesReg <= cyclesReg + {4'h0, io_newCycles};
+        else if (_GEN_1)
+          cyclesReg <= cyclesReg - bitCycles[11:0];
+        else if (_GEN_0)
+          cyclesReg <= 12'h0;
+      end
       else if (_GEN_0)
         cyclesReg <= 12'h0;
-      if (~(startReg & _GEN_2) | lastBit) begin
+      if (~startReg | io_newCyclesValid | ~_GEN_1 | lastBit) begin
         if (_GEN_0)
           bitCountReg <= 5'h0;
       end
       else
         bitCountReg <= bitCountReg + 5'h1;
-      irqPulseReg <= _GEN_3 & regs_2[14];
+      irqPulseReg <= startReg & ~io_newCyclesValid & _GEN_2 & regs_2[14];
     end
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_6;

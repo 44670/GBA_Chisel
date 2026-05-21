@@ -611,6 +611,7 @@ int main(int argc, char **argv) {
   writeRam(top, 0x04000208, 0x00000001, 1);
   for (int i = 0; i < 8; ++i) {
     advanceTimer(top, 8);
+    tick(top);
   }
   expectEq("serial irq flag latched", readRam(top, 0x04000202, 1), 0x0080);
   expectEq("serial irq pending", top.io_irqPending, 1);

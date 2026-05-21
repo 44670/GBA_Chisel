@@ -70,20 +70,20 @@ final class SerialBlock extends Module {
   }
 
   when(startReg) {
-    val nextCycles = cyclesReg +& io.newCycles
-    val accumulatedCycles = Mux(io.newCyclesValid, nextCycles, cyclesReg)
     val bitCycles = Mux(regs(2)(1), 8.U(13.W), 64.U(13.W))
-    when(accumulatedCycles >= bitCycles) {
-      cyclesReg := (accumulatedCycles - bitCycles)(11, 0)
-      val lastBit = Mux(regs(2)(12), bitCountReg === 31.U, bitCountReg === 7.U)
-      when(lastBit) {
-        startReg := false.B
-        irqPulseReg := regs(2)(14)
-      }.otherwise {
-        bitCountReg := bitCountReg + 1.U
-      }
+    when(io.newCyclesValid) {
+      cyclesReg := (cyclesReg +& io.newCycles)(11, 0)
     }.otherwise {
-      cyclesReg := accumulatedCycles(11, 0)
+      when(cyclesReg >= bitCycles) {
+        cyclesReg := (cyclesReg - bitCycles)(11, 0)
+        val lastBit = Mux(regs(2)(12), bitCountReg === 31.U, bitCountReg === 7.U)
+        when(lastBit) {
+          startReg := false.B
+          irqPulseReg := regs(2)(14)
+        }.otherwise {
+          bitCountReg := bitCountReg + 1.U
+        }
+      }
     }
   }
 
