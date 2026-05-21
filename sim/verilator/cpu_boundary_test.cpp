@@ -103,6 +103,30 @@ int main(int argc, char **argv) {
   top.io_dmaCycles_addrUp = 0;
   top.eval();
 
+  top.io_waitCntValue = 0x0600;
+  top.io_waitCntUpdate = 1;
+  tick(top);
+  top.io_waitCntUpdate = 0;
+  tick(top);
+  top.io_dmaCycles_newCycles = 1;
+  top.io_dmaCycles_firstCycles = 1;
+  top.io_dmaCycles_dwordCycles = 1;
+  top.io_dmaCycles_toRom = 0;
+  top.io_dmaCycles_addrUp = 12;
+  top.eval();
+  expectEq("dma waitcnt-updated first rom2 word cycles", top.io_newCycles, 5);
+  top.io_dmaCycles_firstCycles = 0;
+  top.eval();
+  expectEq("dma waitcnt-updated sequential rom2 word cycles", top.io_newCycles, 4);
+  top.io_dmaCycles_newCycles = 0;
+  top.io_dmaCycles_dwordCycles = 0;
+  top.io_dmaCycles_addrUp = 0;
+  top.eval();
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  top.eval();
+
   top.io_coreReset = 1;
   top.eval();
   expectEq("bus reset follows core reset", top.io_busReq_reset, 1);

@@ -121,6 +121,15 @@ final class GbaCpu extends Module {
   val tracePcReg = RegInit(0.U(32.W))
   val traceInstrReg = RegInit(0.U(32.W))
   val requestIssuedReg = RegInit(false.B)
+  val waitCntUpdateReg = RegInit(false.B)
+  val memoryWait16Defaults = Seq(0, 0, 2, 0, 0, 0, 0, 0, 4, 4, 4, 4, 4, 4, 4, 0).map(_.U(8.W))
+  val memoryWait32Defaults = Seq(0, 0, 5, 0, 0, 1, 1, 0, 7, 7, 9, 9, 13, 13, 4, 0).map(_.U(8.W))
+  val memoryWaitSeq16Defaults = Seq(0, 0, 2, 0, 0, 0, 0, 0, 2, 2, 4, 4, 8, 8, 4, 0).map(_.U(8.W))
+  val memoryWaitSeq32Defaults = Seq(0, 0, 5, 0, 0, 1, 1, 0, 5, 5, 9, 9, 17, 17, 4, 0).map(_.U(8.W))
+  val memoryWait16Regs = RegInit(VecInit(memoryWait16Defaults))
+  val memoryWait32Regs = RegInit(VecInit(memoryWait32Defaults))
+  val memoryWaitSeq16Regs = RegInit(VecInit(memoryWaitSeq16Defaults))
+  val memoryWaitSeq32Regs = RegInit(VecInit(memoryWaitSeq32Defaults))
   val fetchedInstruction = io.busResp.readData
   val fetchedThumbInstruction = io.busResp.readData(15, 0)
   val thumbFormat0 = thumbReg && fetchedThumbInstruction(15, 13) === "b000".U
@@ -372,6 +381,10 @@ final class GbaCpu extends Module {
   val armDataProcessingRestoreStatus =
     armDataProcessing && dataProcessingResult.updateFlags && dataProcessingResult.rd === 15.U
 
+  def gamePakWaitState(select: UInt): UInt = MuxLookup(select, 4.U(8.W))(
+    Seq(0.U -> 4.U, 1.U -> 3.U, 2.U -> 2.U, 3.U -> 8.U)
+  )
+
   traceValidReg := false.B
   haltCycleReg := false.B
   when(io.coreReset || !io.gbaOn) {
@@ -415,7 +428,37 @@ final class GbaCpu extends Module {
     haltCycleReg := false.B
     haltCountReg := 0.U
     requestIssuedReg := false.B
+    waitCntUpdateReg := false.B
+    for (i <- 0 until 16) {
+      memoryWait16Regs(i) := memoryWait16Defaults(i)
+      memoryWait32Regs(i) := memoryWait32Defaults(i)
+      memoryWaitSeq16Regs(i) := memoryWaitSeq16Defaults(i)
+      memoryWaitSeq32Regs(i) := memoryWaitSeq32Defaults(i)
+    }
   }.otherwise {
+    waitCntUpdateReg := io.waitCntUpdate
+    when(io.waitCntUpdate) {
+      memoryWait16Regs(14) := gamePakWaitState(io.waitCntValue(1, 0))
+      memoryWaitSeq16Regs(14) := gamePakWaitState(io.waitCntValue(1, 0))
+      memoryWait16Regs(8) := gamePakWaitState(io.waitCntValue(3, 2))
+      memoryWaitSeq16Regs(8) := Mux(io.waitCntValue(4), 1.U, 2.U)
+      memoryWait16Regs(9) := gamePakWaitState(io.waitCntValue(3, 2))
+      memoryWaitSeq16Regs(9) := Mux(io.waitCntValue(4), 1.U, 2.U)
+      memoryWait16Regs(10) := gamePakWaitState(io.waitCntValue(6, 5))
+      memoryWaitSeq16Regs(10) := Mux(io.waitCntValue(7), 1.U, 4.U)
+      memoryWait16Regs(11) := gamePakWaitState(io.waitCntValue(6, 5))
+      memoryWaitSeq16Regs(11) := Mux(io.waitCntValue(7), 1.U, 4.U)
+      memoryWait16Regs(12) := gamePakWaitState(io.waitCntValue(9, 8))
+      memoryWaitSeq16Regs(12) := Mux(io.waitCntValue(10), 1.U, 8.U)
+      memoryWait16Regs(13) := gamePakWaitState(io.waitCntValue(9, 8))
+      memoryWaitSeq16Regs(13) := Mux(io.waitCntValue(10), 1.U, 8.U)
+    }
+    when(waitCntUpdateReg) {
+      for (i <- 8 to 14) {
+        memoryWait32Regs(i) := memoryWait16Regs(i) + memoryWaitSeq16Regs(i) + 1.U
+        memoryWaitSeq32Regs(i) := memoryWaitSeq16Regs(i) + memoryWaitSeq16Regs(i) + 1.U
+      }
+    }
     when(io.newHalt) {
       haltReg := true.B
       haltCountReg := 0.U
@@ -1038,65 +1081,10 @@ final class GbaCpu extends Module {
   io.debugR12 := regs.io.debugR12
   io.jump := false.B
 
-  def gamePakWaitState(select: UInt): UInt = MuxLookup(select, 4.U(8.W))(
-    Seq(0.U -> 4.U, 1.U -> 3.U, 2.U -> 2.U, 3.U -> 8.U)
-  )
-
-  def memoryWait16(region: UInt): UInt = MuxLookup(region, 0.U(8.W))(
-    Seq(
-      2.U -> 2.U,
-      8.U -> gamePakWaitState(io.waitCntValue(3, 2)),
-      9.U -> gamePakWaitState(io.waitCntValue(3, 2)),
-      10.U -> gamePakWaitState(io.waitCntValue(6, 5)),
-      11.U -> gamePakWaitState(io.waitCntValue(6, 5)),
-      12.U -> gamePakWaitState(io.waitCntValue(9, 8)),
-      13.U -> gamePakWaitState(io.waitCntValue(9, 8)),
-      14.U -> gamePakWaitState(io.waitCntValue(1, 0))
-    )
-  )
-
-  def memoryWaitSeq16(region: UInt): UInt = MuxLookup(region, 0.U(8.W))(
-    Seq(
-      2.U -> 2.U,
-      8.U -> Mux(io.waitCntValue(4), 1.U, 2.U),
-      9.U -> Mux(io.waitCntValue(4), 1.U, 2.U),
-      10.U -> Mux(io.waitCntValue(7), 1.U, 4.U),
-      11.U -> Mux(io.waitCntValue(7), 1.U, 4.U),
-      12.U -> Mux(io.waitCntValue(10), 1.U, 8.U),
-      13.U -> Mux(io.waitCntValue(10), 1.U, 8.U),
-      14.U -> gamePakWaitState(io.waitCntValue(1, 0))
-    )
-  )
-
-  def memoryWait32(region: UInt): UInt = MuxLookup(region, 0.U(8.W))(
-    Seq(
-      2.U -> 5.U,
-      5.U -> 1.U,
-      6.U -> 1.U,
-      8.U -> (memoryWait16(8.U) + memoryWaitSeq16(8.U) + 1.U),
-      9.U -> (memoryWait16(9.U) + memoryWaitSeq16(9.U) + 1.U),
-      10.U -> (memoryWait16(10.U) + memoryWaitSeq16(10.U) + 1.U),
-      11.U -> (memoryWait16(11.U) + memoryWaitSeq16(11.U) + 1.U),
-      12.U -> (memoryWait16(12.U) + memoryWaitSeq16(12.U) + 1.U),
-      13.U -> (memoryWait16(13.U) + memoryWaitSeq16(13.U) + 1.U),
-      14.U -> 4.U
-    )
-  )
-
-  def memoryWaitSeq32(region: UInt): UInt = MuxLookup(region, 0.U(8.W))(
-    Seq(
-      2.U -> 5.U,
-      5.U -> 1.U,
-      6.U -> 1.U,
-      8.U -> (memoryWaitSeq16(8.U) + memoryWaitSeq16(8.U) + 1.U),
-      9.U -> (memoryWaitSeq16(9.U) + memoryWaitSeq16(9.U) + 1.U),
-      10.U -> (memoryWaitSeq16(10.U) + memoryWaitSeq16(10.U) + 1.U),
-      11.U -> (memoryWaitSeq16(11.U) + memoryWaitSeq16(11.U) + 1.U),
-      12.U -> (memoryWaitSeq16(12.U) + memoryWaitSeq16(12.U) + 1.U),
-      13.U -> (memoryWaitSeq16(13.U) + memoryWaitSeq16(13.U) + 1.U),
-      14.U -> 4.U
-    )
-  )
+  def memoryWait16(region: UInt): UInt = memoryWait16Regs(region)
+  def memoryWaitSeq16(region: UInt): UInt = memoryWaitSeq16Regs(region)
+  def memoryWait32(region: UInt): UInt = memoryWait32Regs(region)
+  def memoryWaitSeq32(region: UInt): UInt = memoryWaitSeq32Regs(region)
 
   val dmaCycleRegion = io.dmaCycles.addrUp
   val dmaFirstCycles = Mux(
