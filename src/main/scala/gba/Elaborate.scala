@@ -18,6 +18,7 @@ import gba.cpu.ArmShifterCheck
 import gba.cpu.GbaCpu
 import gba.cpu.CpuRegisterFileCheck
 import gba.dma.DmaControllerCheck
+import gba.mem.CacheCheck
 import gba.mem.MemoryMux
 import gba.mem.MaskedRamCheck
 import gba.mem.PaletteRamCheck
@@ -56,6 +57,8 @@ object Elaborate extends App {
   val verilogPath = generatedDir.resolve("GbaTop.v")
   val memoryFirrtlPath = intermediateDir.resolve("MemoryMux.fir")
   val memoryVerilogPath = generatedDir.resolve("MemoryMux.v")
+  val cacheFirrtlPath = intermediateDir.resolve("CacheCheck.fir")
+  val cacheVerilogPath = generatedDir.resolve("CacheCheck.v")
   val maskedRamFirrtlPath = intermediateDir.resolve("MaskedRamCheck.fir")
   val maskedRamVerilogPath = generatedDir.resolve("MaskedRamCheck.v")
   val workRamFirrtlPath = intermediateDir.resolve("WorkRamCheck.fir")
@@ -138,6 +141,7 @@ object Elaborate extends App {
   val firrtl = ChiselStage.emitCHIRRTL(new GbaTop)
   Files.writeString(firrtlPath, firrtl, StandardCharsets.UTF_8)
   Files.writeString(memoryFirrtlPath, ChiselStage.emitCHIRRTL(new MemoryMux), StandardCharsets.UTF_8)
+  Files.writeString(cacheFirrtlPath, ChiselStage.emitCHIRRTL(new CacheCheck), StandardCharsets.UTF_8)
   Files.writeString(maskedRamFirrtlPath, ChiselStage.emitCHIRRTL(new MaskedRamCheck), StandardCharsets.UTF_8)
   Files.writeString(workRamFirrtlPath, ChiselStage.emitCHIRRTL(new WorkRamCheck), StandardCharsets.UTF_8)
   Files.writeString(paletteRamFirrtlPath, ChiselStage.emitCHIRRTL(new PaletteRamCheck), StandardCharsets.UTF_8)
@@ -223,6 +227,7 @@ object Elaborate extends App {
 
   runFirtool(firrtlPath, verilogPath)
   runFirtool(memoryFirrtlPath, memoryVerilogPath)
+  runFirtool(cacheFirrtlPath, cacheVerilogPath)
   runFirtool(maskedRamFirrtlPath, maskedRamVerilogPath)
   runFirtool(workRamFirrtlPath, workRamVerilogPath)
   runFirtool(paletteRamFirrtlPath, paletteRamVerilogPath)

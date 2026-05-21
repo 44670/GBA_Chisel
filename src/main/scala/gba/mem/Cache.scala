@@ -1,0 +1,92 @@
+package gba.mem
+
+import chisel3._
+import chisel3.util.Cat
+import chisel3.util.Enum
+import chisel3.util.is
+import chisel3.util.log2Ceil
+import chisel3.util.switch
+
+final class CacheIo extends Bundle {
+  val gbOn = Input(Bool())
+  val readEnable = Input(Bool())
+  val readAddr = Input(UInt(25.W))
+  val readData = Output(UInt(32.W))
+  val readDone = Output(Bool())
+  val readFull = Output(UInt(64.W))
+  val memReadEna = Output(Bool())
+  val memReadDone = Input(Bool())
+  val memReadAddr = Output(UInt(25.W))
+  val memReadData = Input(UInt(32.W))
+  val memReadData2 = Input(UInt(32.W))
+}
+
+final class Cache(entries: Int = 16, softmapBase: Int = 0) extends Module {
+  require(entries > 0 && (entries & (entries - 1)) == 0, "cache entries must be a power of two")
+
+  val io = IO(new CacheIo)
+  private val indexBits = log2Ceil(entries)
+  private val tagBits = 25 - indexBits
+
+  val idle :: readOut :: waitDone :: fillLine :: Nil = Enum(4)
+  val state = RegInit(idle)
+  val dataMem = RegInit(VecInit(Seq.fill(entries)(0.U(64.W))))
+  val tagMem = RegInit(VecInit(Seq.fill(entries)(0.U(tagBits.W))))
+  val validMem = RegInit(VecInit(Seq.fill(entries)(false.B)))
+  val indexReg = RegInit(0.U(indexBits.W))
+  val tagReg = RegInit(0.U(tagBits.W))
+  val selectUpperReg = RegInit(false.B)
+  val readAddrReg = RegInit(0.U(25.W))
+  val firstWordReg = RegInit(0.U(32.W))
+
+  val requestIndex = io.readAddr(indexBits, 1)
+  val requestTag = io.readAddr(24, indexBits)
+  val cachedLine = dataMem(indexReg)
+  val hit = validMem(indexReg) && tagMem(indexReg) === tagReg
+
+  when(!io.gbOn) {
+    for (i <- 0 until entries) {
+      validMem(i) := false.B
+    }
+    state := idle
+  }.otherwise {
+    switch(state) {
+      is(idle) {
+        when(io.readEnable) {
+          indexReg := requestIndex
+          tagReg := requestTag
+          selectUpperReg := io.readAddr(0)
+          readAddrReg := io.readAddr
+          state := readOut
+        }
+      }
+      is(readOut) {
+        state := Mux(hit, idle, waitDone)
+      }
+      is(waitDone) {
+        when(io.memReadDone) {
+          firstWordReg := io.memReadData
+          state := fillLine
+        }
+      }
+      is(fillLine) {
+        dataMem(indexReg) := Mux(selectUpperReg, Cat(firstWordReg, io.memReadData2), Cat(io.memReadData2, firstWordReg))
+        tagMem(indexReg) := tagReg
+        validMem(indexReg) := true.B
+        state := idle
+      }
+    }
+  }
+
+  io.readFull := cachedLine
+  io.readData := Mux(selectUpperReg, cachedLine(63, 32), cachedLine(31, 0))
+  io.readDone := state === readOut && hit
+  io.memReadEna := state === readOut && !hit
+  io.memReadAddr := softmapBase.U(25.W) + readAddrReg
+}
+
+final class CacheCheck extends Module {
+  val io = IO(new CacheIo)
+  val cache = Module(new Cache(entries = 16))
+  cache.io <> io
+}

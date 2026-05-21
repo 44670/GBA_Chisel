@@ -1,0 +1,114 @@
+#include "VCacheCheck.h"
+#include "verilated.h"
+
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void tick(VCacheCheck &top) {
+  top.clock = 0;
+  top.eval();
+  top.clock = 1;
+  top.eval();
+  top.clock = 0;
+  top.eval();
+}
+
+void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
+  if (actual != expected) {
+    std::cerr << name << ": expected 0x" << std::hex << expected
+              << ", got 0x" << actual << std::dec << "\n";
+    ++failures;
+  }
+}
+
+void initialize(VCacheCheck &top) {
+  top.clock = 0;
+  top.reset = 1;
+  top.io_gbOn = 0;
+  top.io_readEnable = 0;
+  top.io_readAddr = 0;
+  top.io_memReadDone = 0;
+  top.io_memReadData = 0;
+  top.io_memReadData2 = 0;
+  tick(top);
+  top.reset = 0;
+  tick(top);
+}
+
+void request(VCacheCheck &top, uint32_t addr) {
+  top.io_readAddr = addr;
+  top.io_readEnable = 1;
+  tick(top);
+  top.io_readEnable = 0;
+  top.eval();
+}
+
+void fillMiss(VCacheCheck &top, uint32_t first, uint32_t second) {
+  expectEq("miss asserts memory read", top.io_memReadEna, 1);
+  top.io_memReadDone = 1;
+  top.io_memReadData = first;
+  top.io_memReadData2 = second;
+  tick(top);
+  tick(top);
+  tick(top);
+  top.io_memReadDone = 0;
+  top.io_memReadData = 0;
+  top.io_memReadData2 = 0;
+  top.eval();
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  VerilatedContext context;
+  context.commandArgs(argc, argv);
+  VCacheCheck top{&context};
+  initialize(top);
+
+  top.io_gbOn = 1;
+  request(top, 0x00000010);
+  expectEq("miss memory address", top.io_memReadAddr, 0x00000010);
+  fillMiss(top, 0x11223344, 0x55667788);
+
+  request(top, 0x00000010);
+  expectEq("low dword hit done", top.io_readDone, 1);
+  expectEq("low dword hit data", top.io_readData, 0x11223344);
+  expectEq("full line low request", static_cast<uint32_t>(top.io_readFull), 0x11223344);
+  expectEq("full line high half", static_cast<uint32_t>(top.io_readFull >> 32), 0x55667788);
+  tick(top);
+
+  request(top, 0x00000011);
+  expectEq("upper dword hit done", top.io_readDone, 1);
+  expectEq("upper dword hit data", top.io_readData, 0x55667788);
+  tick(top);
+
+  request(top, 0x00000031);
+  expectEq("alias miss asserts memory read", top.io_memReadEna, 1);
+  expectEq("alias miss memory address", top.io_memReadAddr, 0x00000031);
+  fillMiss(top, 0xaabbccdd, 0xeeff0011);
+
+  request(top, 0x00000031);
+  expectEq("upper-filled line hit data", top.io_readData, 0xaabbccdd);
+  expectEq("upper-filled line lower pair", static_cast<uint32_t>(top.io_readFull), 0xeeff0011);
+  expectEq("upper-filled line upper pair", static_cast<uint32_t>(top.io_readFull >> 32), 0xaabbccdd);
+  tick(top);
+
+  top.io_gbOn = 0;
+  tick(top);
+  top.io_gbOn = 1;
+  request(top, 0x00000031);
+  expectEq("gb off invalidates cache", top.io_memReadEna, 1);
+
+  if (failures != 0) {
+    std::cerr << failures << " cache checks failed\n";
+    return 1;
+  }
+
+  std::cout << "Cache checks passed\n";
+  return 0;
+}
