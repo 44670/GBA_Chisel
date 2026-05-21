@@ -140,6 +140,39 @@ void advanceTimer(VMemoryMux &top, uint8_t cycles) {
   top.eval();
 }
 
+void expectFlashErase(VMemoryMux &top, uint32_t firstExpected, uint32_t countExpected) {
+  uint32_t firstAddr = 0;
+  uint32_t lastAddr = 0;
+  uint32_t writes = 0;
+  bool done = false;
+
+  for (uint32_t i = 0; i < countExpected + 8 && !done; ++i) {
+    top.clock = 0;
+    top.eval();
+    if (top.io_saveMemory_enable) {
+      if (writes == 0) {
+        firstAddr = top.io_saveMemory_addr;
+      }
+      lastAddr = top.io_saveMemory_addr;
+      ++writes;
+      expectEq("flash erase write direction", top.io_saveMemory_readNotWrite, 0);
+      expectEq("flash erase write data", top.io_saveMemory_readData, 0xff);
+      expectEq("flash erase save flag", top.io_saveFlash, 1);
+    }
+    if (top.io_resp_done) {
+      done = true;
+      break;
+    }
+    top.clock = 1;
+    top.eval();
+  }
+
+  expectEq("flash erase completed", done ? 1 : 0, 1);
+  expectEq("flash erase first addr", firstAddr, firstExpected);
+  expectEq("flash erase last addr", lastAddr, firstExpected + countExpected - 1);
+  expectEq("flash erase write count", writes, countExpected);
+}
+
 uint8_t byteEnable(uint32_t addr, uint8_t access) {
   const uint8_t lane = addr & 0x3;
   if (access == 0) {
@@ -291,6 +324,38 @@ int main(int argc, char **argv) {
   flashBankTop.eval();
   expectEq("flash banked program addr", flashBankTop.io_saveMemory_addr, 0x10004);
   expectEq("flash banked program data", flashBankTop.io_saveMemory_readData, 0x88);
+
+  VMemoryMux flashSectorEraseTop{&context};
+  initialize(flashSectorEraseTop);
+  writeRam(flashSectorEraseTop, 0x0e005555, 0x000000aa, 0);
+  writeRam(flashSectorEraseTop, 0x0e002aaa, 0x00000055, 0);
+  writeRam(flashSectorEraseTop, 0x0e005555, 0x00000080, 0);
+  writeRam(flashSectorEraseTop, 0x0e005555, 0x000000aa, 0);
+  writeRam(flashSectorEraseTop, 0x0e002aaa, 0x00000055, 0);
+  flashSectorEraseTop.io_req_addr = 0x0e003000;
+  flashSectorEraseTop.io_req_writeData = 0x00000030;
+  flashSectorEraseTop.io_req_readNotWrite = 0;
+  flashSectorEraseTop.io_req_enable = 1;
+  flashSectorEraseTop.io_req_access = 0;
+  flashSectorEraseTop.io_req_byteEnable = 0x1;
+  flashSectorEraseTop.io_saveMemory_done = 1;
+  expectFlashErase(flashSectorEraseTop, 0x3000, 4096);
+
+  VMemoryMux flashChipEraseTop{&context};
+  initialize(flashChipEraseTop);
+  writeRam(flashChipEraseTop, 0x0e005555, 0x000000aa, 0);
+  writeRam(flashChipEraseTop, 0x0e002aaa, 0x00000055, 0);
+  writeRam(flashChipEraseTop, 0x0e005555, 0x00000080, 0);
+  writeRam(flashChipEraseTop, 0x0e005555, 0x000000aa, 0);
+  writeRam(flashChipEraseTop, 0x0e002aaa, 0x00000055, 0);
+  flashChipEraseTop.io_req_addr = 0x0e005555;
+  flashChipEraseTop.io_req_writeData = 0x00000010;
+  flashChipEraseTop.io_req_readNotWrite = 0;
+  flashChipEraseTop.io_req_enable = 1;
+  flashChipEraseTop.io_req_access = 0;
+  flashChipEraseTop.io_req_byteEnable = 0x1;
+  flashChipEraseTop.io_saveMemory_done = 1;
+  expectFlashErase(flashChipEraseTop, 0x00000, 131072);
 
   initialize(top);
   expectEq("soundbias through memory mux", readRam(top, 0x04000088, 1), 0x0200);

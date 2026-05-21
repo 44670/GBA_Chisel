@@ -116,12 +116,18 @@ final class MemoryMux extends Module {
     io.req.enable && !isBios && !isGamePakRom && !isIo && !isPalette && !isVram && !isOam && !isWorkRam && !isSram
   val romRead = isRead && isGamePakRom
   val saveWrite = io.req.enable && isSram && !io.req.readNotWrite
-  val flashReadArray :: flashCmd1 :: flashCmd2 :: flashAutoselect :: flashProgram :: flashSetBank :: Nil = Enum(6)
+  val (
+    flashReadArray :: flashCmd1 :: flashCmd2 :: flashAutoselect :: flashCmd3 :: flashCmd4 :: flashCmd5 ::
+      flashProgram :: flashSetBank :: Nil
+  ) = Enum(9)
   val flashState = RegInit(flashReadArray)
   val flashReadState = RegInit(flashReadArray)
   val flashNotSram = RegInit(false.B)
   val flashSramDecided = RegInit(false.B)
   val flashBank = RegInit(false.B)
+  val flashEraseActive = RegInit(false.B)
+  val flashEraseAddr = RegInit(0.U(17.W))
+  val flashEraseRemaining = RegInit(0.U(18.W))
   val saveAddr5555 = dontTouch(WireDefault(io.req.addr(15, 0) === "h5555".U))
   val saveAddr2aaa = dontTouch(WireDefault(io.req.addr(15, 0) === "h2aaa".U))
   val saveAddr0000 = dontTouch(WireDefault(io.req.addr(15, 0) === 0.U))
@@ -129,15 +135,20 @@ final class MemoryMux extends Module {
   val saveWriteAa = dontTouch(WireDefault(saveWriteByte === "haa".U))
   val saveWrite55 = dontTouch(WireDefault(saveWriteByte === "h55".U))
   val saveWrite90 = dontTouch(WireDefault(saveWriteByte === "h90".U))
+  val saveWrite80 = dontTouch(WireDefault(saveWriteByte === "h80".U))
   val saveWriteA0 = dontTouch(WireDefault(saveWriteByte === "ha0".U))
   val saveWriteB0 = dontTouch(WireDefault(saveWriteByte === "hb0".U))
+  val saveWrite30 = dontTouch(WireDefault(saveWriteByte === "h30".U))
+  val saveWrite10 = dontTouch(WireDefault(saveWriteByte === "h10".U))
   val saveWriteF0 = dontTouch(WireDefault(saveWriteByte === "hf0".U))
   val firstFlashDetect = saveWrite && !flashSramDecided && region === "hE".U && saveAddr5555
   val flashMode = flashNotSram || firstFlashDetect
   val flashAutoselectRead = isRead && isSram && flashMode && flashReadState === flashAutoselect
   val flashProgramWrite = saveWrite && flashMode && flashState === flashProgram
-  val flashImmediateWrite = saveWrite && flashMode && !flashProgramWrite
-  val saveMemAccess = io.req.enable && isSram && !flashAutoselectRead && !flashImmediateWrite
+  val flashEraseStart = saveWrite && flashMode && flashState === flashCmd5 && (saveWrite30 || saveWrite10)
+  val flashEraseDone = flashEraseActive && io.saveMemory.done && flashEraseRemaining === 1.U
+  val flashImmediateWrite = saveWrite && flashMode && !flashProgramWrite && !flashEraseStart && !flashEraseActive
+  val saveMemAccess = flashEraseActive || (io.req.enable && isSram && !flashAutoselectRead && !flashImmediateWrite && !flashEraseStart)
   val openBusReg = RegInit(0.U(32.W))
   val pendingOpenBusUpdateReg = RegInit(false.B)
   val bios = Module(new Bios)
@@ -210,13 +221,17 @@ final class MemoryMux extends Module {
 
   io.rom.enable := romRead
   io.rom.addr := Cat(io.req.addr(24, 2), 0.U(2.W))
-  io.saveMemory.readData := Cat(0.U(24.W), io.req.writeData(7, 0))
-  io.saveMemory.addr := Mux(flashMode, Cat(0.U(9.W), flashBank, io.req.addr(15, 0)), Cat(0.U(10.W), io.req.addr(15, 0)))
-  io.saveMemory.readNotWrite := io.req.readNotWrite
+  io.saveMemory.readData := Mux(flashEraseActive, "hff".U(32.W), Cat(0.U(24.W), io.req.writeData(7, 0)))
+  io.saveMemory.addr := Mux(
+    flashEraseActive,
+    Cat(0.U(9.W), flashEraseAddr),
+    Mux(flashMode, Cat(0.U(9.W), flashBank, io.req.addr(15, 0)), Cat(0.U(10.W), io.req.addr(15, 0)))
+  )
+  io.saveMemory.readNotWrite := io.req.readNotWrite && !flashEraseActive
   io.saveMemory.enable := saveMemAccess
   io.saveEeprom := false.B
   io.saveSram := saveMemAccess && !flashMode
-  io.saveFlash := flashProgramWrite
+  io.saveFlash := flashProgramWrite || flashEraseActive
 
   val byteLane = io.req.addr(1, 0)
   val halfLane = io.req.addr(1)
@@ -301,7 +316,7 @@ final class MemoryMux extends Module {
       romRead && io.rom.done,
       Mux(
         isSram,
-        Mux(flashAutoselectRead || flashImmediateWrite, true.B, saveMemAccess && io.saveMemory.done),
+        Mux(flashAutoselectRead || flashImmediateWrite || flashEraseDone, true.B, saveMemAccess && io.saveMemory.done && !flashEraseActive),
         Mux(
           isReservedIo,
           io.req.enable,
@@ -342,7 +357,7 @@ final class MemoryMux extends Module {
         flashNotSram := true.B
       }
     }
-    when(flashMode) {
+    when(flashMode && !flashEraseActive) {
       switch(flashState) {
         is(flashReadArray) {
           when(saveAddr5555 && saveWriteAa) {
@@ -361,6 +376,8 @@ final class MemoryMux extends Module {
             when(saveWrite90) {
               flashState := flashAutoselect
               flashReadState := flashAutoselect
+            }.elsewhen(saveWrite80) {
+              flashState := flashCmd3
             }.elsewhen(saveWriteF0) {
               flashState := flashReadArray
               flashReadState := flashReadArray
@@ -388,6 +405,40 @@ final class MemoryMux extends Module {
             flashReadState := flashReadArray
           }
         }
+        is(flashCmd3) {
+          when(saveAddr5555 && saveWriteAa) {
+            flashState := flashCmd4
+          }.otherwise {
+            flashState := flashReadArray
+            flashReadState := flashReadArray
+          }
+        }
+        is(flashCmd4) {
+          when(saveAddr2aaa && saveWrite55) {
+            flashState := flashCmd5
+          }.otherwise {
+            flashState := flashReadArray
+            flashReadState := flashReadArray
+          }
+        }
+        is(flashCmd5) {
+          when(saveWrite30) {
+            flashEraseActive := true.B
+            flashEraseAddr := Cat(flashBank, io.req.addr(15, 12), 0.U(12.W))
+            flashEraseRemaining := 4096.U
+            flashState := flashReadArray
+            flashReadState := flashAutoselect
+          }.elsewhen(saveWrite10) {
+            flashEraseActive := true.B
+            flashEraseAddr := 0.U
+            flashEraseRemaining := 131072.U
+            flashState := flashReadArray
+            flashReadState := flashAutoselect
+          }.otherwise {
+            flashState := flashReadArray
+            flashReadState := flashReadArray
+          }
+        }
         is(flashProgram) {
           when(io.saveMemory.done) {
             flashState := flashReadArray
@@ -402,6 +453,16 @@ final class MemoryMux extends Module {
           flashReadState := flashReadArray
         }
       }
+    }
+  }
+  when(flashEraseActive && io.saveMemory.done) {
+    when(flashEraseRemaining === 1.U) {
+      flashEraseActive := false.B
+      flashEraseRemaining := 0.U
+      flashState := flashReadArray
+    }.otherwise {
+      flashEraseAddr := flashEraseAddr + 1.U
+      flashEraseRemaining := flashEraseRemaining - 1.U
     }
   }
   val mappedReadDone = io.req.enable && io.req.readNotWrite && io.resp.done && !isUnmapped && !isReservedIo
