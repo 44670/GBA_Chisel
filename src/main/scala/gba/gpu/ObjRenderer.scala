@@ -148,8 +148,8 @@ final class ObjRenderer extends Module {
   val mosaicVPeriod = Cat(0.U(4.W), io.display.mosaic(15, 12)) + 1.U
   val sourcePixelX = Mux(objMosaic && io.display.mosaic(11, 8) =/= 0.U, pixelX - (pixelX % mosaicHPeriod), pixelX)
   val sourcePixelY = Mux(objMosaic && io.display.mosaic(15, 12) =/= 0.U, pixelY - (pixelY % mosaicVPeriod), pixelY)
-  val affineRelX = pixelX.zext - (fieldWidth >> 1).zext
-  val affineRelY = pixelY.zext - (fieldHeight >> 1).zext
+  val affineRelX = sourcePixelX.zext - (fieldWidth >> 1).zext
+  val affineRelY = sourcePixelY.zext - (fieldHeight >> 1).zext
   val affineSourceXRaw =
     ((affinePa.asSInt * affineRelX) + (affinePb.asSInt * affineRelY) + Cat(objWidth, 0.U(7.W)).zext) >> 8
   val affineSourceYRaw =

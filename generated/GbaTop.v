@@ -11849,8 +11849,8 @@ module ObjRenderer(
   wire [7:0]  _sourcePixelY_T_3 = _GEN_0 % ({4'h0, io_display_mosaic[15:12]} + 8'h1);
   wire [6:0]  sourcePixelY =
     attr0[12] & (|(io_display_mosaic[15:12])) ? pixelY - _sourcePixelY_T_3[6:0] : pixelY;
-  wire [7:0]  _affineRelX_T_3 = _GEN - {1'h0, fieldWidth[7:1]};
-  wire [7:0]  _affineRelY_T_3 = _GEN_0 - {1'h0, fieldHeight[7:1]};
+  wire [7:0]  _affineRelX_T_3 = {1'h0, sourcePixelX} - {1'h0, fieldWidth[7:1]};
+  wire [7:0]  _affineRelY_T_3 = {1'h0, sourcePixelY} - {1'h0, fieldHeight[7:1]};
   wire [23:0] _GEN_1 = {{16{_affineRelX_T_3[7]}}, _affineRelX_T_3};
   wire [23:0] _GEN_2 = {{16{_affineRelY_T_3[7]}}, _affineRelY_T_3};
   wire [23:0] _affineSourceXRaw_T_9 =
