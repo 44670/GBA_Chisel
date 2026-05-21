@@ -127,26 +127,29 @@ final class BitmapRenderer extends Module {
   val tilePixelColor = RegInit(0.U(15.W))
 
   val regularBgMode = mode === 0.U || mode === 1.U
+  val affineBgMode = mode === 2.U
   val bg0Enabled = io.display.dispcnt(8)
   val bg1Enabled = io.display.dispcnt(9)
   val bg2RegularEnabled = mode === 0.U && io.display.dispcnt(10)
   val bg3RegularEnabled = mode === 0.U && io.display.dispcnt(11)
+  val bg2AffineEnabled = affineBgMode && io.display.dispcnt(10)
   val useBg1 = !bg0Enabled && bg1Enabled
   val useBg2 = !bg0Enabled && !bg1Enabled && bg2RegularEnabled
   val useBg3 = !bg0Enabled && !bg1Enabled && !bg2RegularEnabled && bg3RegularEnabled
   val selectedBgFirstTarget =
-    Mux(useBg1, io.display.bldcnt(1), Mux(useBg2, io.display.bldcnt(2), Mux(useBg3, io.display.bldcnt(3), io.display.bldcnt(0))))
+    Mux(bg2AffineEnabled, io.display.bldcnt(2), Mux(useBg1, io.display.bldcnt(1), Mux(useBg2, io.display.bldcnt(2), Mux(useBg3, io.display.bldcnt(3), io.display.bldcnt(0)))))
   val selectedBgCnt =
-    Mux(useBg1, io.display.bg1cnt, Mux(useBg2, io.display.bg2cnt, Mux(useBg3, io.display.bg3cnt, io.display.bg0cnt)))
+    Mux(bg2AffineEnabled, io.display.bg2cnt, Mux(useBg1, io.display.bg1cnt, Mux(useBg2, io.display.bg2cnt, Mux(useBg3, io.display.bg3cnt, io.display.bg0cnt))))
   val selectedBgHofs =
     Mux(useBg1, io.display.bg1hofs, Mux(useBg2, io.display.bg2hofs, Mux(useBg3, io.display.bg3hofs, io.display.bg0hofs)))
   val selectedBgVofs =
     Mux(useBg1, io.display.bg1vofs, Mux(useBg2, io.display.bg2vofs, Mux(useBg3, io.display.bg3vofs, io.display.bg0vofs)))
   val tileMode0Active =
     regularBgMode && (bg0Enabled || bg1Enabled || bg2RegularEnabled || bg3RegularEnabled) && !forcedBlank
-  val selectedBgFourBpp = !selectedBgCnt(7)
+  val tileAffineActive = bg2AffineEnabled && !forcedBlank
+  val selectedBgFourBpp = !selectedBgCnt(7) && !tileAffineActive
   val selectedBgSize = selectedBgCnt(15, 14)
-  val tileCanRun = tileMode0Active
+  val tileCanRun = tileMode0Active || tileAffineActive
   val screenX = tileX + selectedBgHofs
   val screenY = tileY + selectedBgVofs
   val screenTileIndex = screenY(7, 3) * 32.U(10.W) + screenX(7, 3)
@@ -158,14 +161,39 @@ final class BitmapRenderer extends Module {
     )
   )
   val screenBlockWordBase = Cat(selectedBgCnt(12, 8), 0.U(9.W))
-  val mapWordAddr = screenBlockWordBase + screenBlockOffset + screenTileIndex(9, 1)
+  val regularMapWordAddr = screenBlockWordBase + screenBlockOffset + screenTileIndex(9, 1)
   val charBlockWordBase = Cat(selectedBgCnt(3, 2), 0.U(12.W))
-  val mapEntry = Mux(screenTileIndex(0), io.vramScanReadData(31, 16), io.vramScanReadData(15, 0))
-  val tileNumber = mapEntry(9, 0)
+  val affineTileXRaw = (io.display.bg2x.asSInt + (io.display.bg2pa.asSInt * tileX.zext) +
+    (io.display.bg2pb.asSInt * tileY.zext)) >> 8
+  val affineTileYRaw = (io.display.bg2y.asSInt + (io.display.bg2pc.asSInt * tileX.zext) +
+    (io.display.bg2pd.asSInt * tileY.zext)) >> 8
+  val affineSize = MuxLookup(selectedBgSize, 128.U(11.W))(Seq(1.U -> 256.U, 2.U -> 512.U, 3.U -> 1024.U))
+  val affineWrapMask = affineSize - 1.U
+  val affineInBounds =
+    selectedBgCnt(13) ||
+      (affineTileXRaw >= 0.S && affineTileYRaw >= 0.S && affineTileXRaw < affineSize.zext && affineTileYRaw < affineSize.zext)
+  val affineTileX = affineTileXRaw.asUInt & affineWrapMask
+  val affineTileY = affineTileYRaw.asUInt & affineWrapMask
+  val affineTilesPerRow = affineSize(10, 3)
+  val affineMapByteAddr = Cat(selectedBgCnt(12, 8), 0.U(11.W)) + affineTileY(10, 3) * affineTilesPerRow + affineTileX(10, 3)
+  val affineMapWordAddr = affineMapByteAddr(15, 2)
+  val mapWordAddr = Mux(tileAffineActive, affineMapWordAddr, regularMapWordAddr)
+  val regularMapEntry = Mux(screenTileIndex(0), io.vramScanReadData(31, 16), io.vramScanReadData(15, 0))
+  val affineMapByteLane = affineMapByteAddr(1, 0)
+  val affineMapEntry = MuxLookup(affineMapByteLane, io.vramScanReadData(7, 0))(
+    Seq(
+      0.U -> io.vramScanReadData(7, 0),
+      1.U -> io.vramScanReadData(15, 8),
+      2.U -> io.vramScanReadData(23, 16),
+      3.U -> io.vramScanReadData(31, 24)
+    )
+  )
+  val tileNumber = Mux(tileAffineActive, Cat(0.U(2.W), affineMapEntry), regularMapEntry(9, 0))
+  val mapEntry = regularMapEntry
   val hFlip = mapEntry(10)
   val vFlip = mapEntry(11)
-  val tileLocalX = Mux(hFlip, 7.U - screenX(2, 0), screenX(2, 0))
-  val tileLocalY = Mux(vFlip, 7.U - screenY(2, 0), screenY(2, 0))
+  val tileLocalX = Mux(tileAffineActive, affineTileX(2, 0), Mux(hFlip, 7.U - screenX(2, 0), screenX(2, 0)))
+  val tileLocalY = Mux(tileAffineActive, affineTileY(2, 0), Mux(vFlip, 7.U - screenY(2, 0), screenY(2, 0)))
   val tileByteOffset4bpp =
     Cat(tileNumber, 0.U(5.W)) + Cat(0.U(2.W), tileLocalY, 0.U(2.W)) + Cat(0.U(4.W), tileLocalX(2, 1))
   val tileByteOffset8bpp =
@@ -184,6 +212,15 @@ final class BitmapRenderer extends Module {
   val tilePaletteIndex = Cat(tilePaletteBank, tileColorIndex)
   val tilePaletteColor = Mux(tilePaletteHalf, io.paletteScanReadData(30, 16), io.paletteScanReadData(14, 0))
 
+  def advanceTilePixel(): Unit = {
+    when(tileX === 239.U) {
+      tileX := 0.U
+      tileY := Mux(tileY === 159.U, 0.U, tileY + 1.U)
+    }.otherwise {
+      tileX := tileX + 1.U
+    }
+  }
+
   tilePixelValid := false.B
   when(!tileCanRun) {
     tileState := tileIdle
@@ -194,8 +231,12 @@ final class BitmapRenderer extends Module {
       is(tileIdle) {
         tilePixelX := tileX
         tilePixelY := tileY
-        tileVramAddr := mapWordAddr
-        tileState := tileMapReq
+        when(tileAffineActive && !affineInBounds) {
+          advanceTilePixel()
+        }.otherwise {
+          tileVramAddr := mapWordAddr
+          tileState := tileMapReq
+        }
       }
       is(tileMapReq) {
         tileState := tileMapWait0
@@ -239,12 +280,7 @@ final class BitmapRenderer extends Module {
         when(io.paletteScanReadValid) {
           tilePixelColor := tilePaletteColor
           tilePixelValid := true.B
-          when(tileX === 239.U) {
-            tileX := 0.U
-            tileY := Mux(tileY === 159.U, 0.U, tileY + 1.U)
-          }.otherwise {
-            tileX := tileX + 1.U
-          }
+          advanceTilePixel()
           tileState := tileIdle
         }
       }

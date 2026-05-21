@@ -405,6 +405,32 @@ int main(int argc, char **argv) {
   expectEq("mode1 bg0 8bpp pixel x3", top.io_pixel_x, 3);
   expectEq("mode1 bg0 8bpp pixel x3 data", top.io_pixel_data, expandRgb15(0x7c00));
 
+  initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 2u;
+  top.io_display_bg2cnt = (2u << 2) | (4u << 8); // BG2 affine: char block 2, screen block 4, 128x128.
+  top.io_vramScanReadData = 0;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadData = 0;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  waitUntil(top, "mode2 bg2 map address", [&] { return top.io_vramScanAddr == 0x800; });
+  expectEq("mode2 bg2 map address", top.io_vramScanAddr, 0x800);
+
+  top.io_vramScanReadData = 0x00000006; // Tile 6 in affine byte map lane 0.
+  waitUntil(top, "mode2 bg2 tile address", [&] { return top.io_vramScanAddr == 0x2060; });
+  expectEq("mode2 bg2 tile address", top.io_vramScanAddr, 0x2060);
+
+  top.io_vramScanReadData = 0x00000007; // First 8bpp pixel has palette index 7.
+  waitUntil(top, "mode2 bg2 palette address", [&] { return top.io_paletteScanAddr == 3; });
+  expectEq("mode2 bg2 palette address", top.io_paletteScanAddr, 3);
+
+  top.io_paletteScanReadData = 0x03e0001f;
+  waitUntil(top, "mode2 bg2 pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("mode2 bg2 pixel we", top.io_pixel_we, 1);
+  expectEq("mode2 bg2 pixel x", top.io_pixel_x, 0);
+  expectEq("mode2 bg2 pixel y", top.io_pixel_y, 0);
+  expectEq("mode2 bg2 pixel data", top.io_pixel_data, expandRgb15(0x03e0));
+
   if (failures != 0) {
     std::cerr << failures << " bitmap renderer checks failed\n";
     return 1;
