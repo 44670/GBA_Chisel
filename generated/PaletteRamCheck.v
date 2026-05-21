@@ -271,7 +271,7 @@ module PaletteRam(
     .clock             (clock),
     .reset             (reset),
     .io_cpu_enable     (hit),
-    .io_cpu_write      (~io_req_readNotWrite),
+    .io_cpu_write      (~io_req_readNotWrite & (|io_req_access)),
     .io_cpu_addr       (io_req_addr[9:2]),
     .io_cpu_writeData  (casez_tmp_0),
     .io_cpu_byteEnable (casez_tmp_1[3:0]),
