@@ -197,6 +197,10 @@ int main(int argc, char **argv) {
   expectEq("io unread", top.io_resp_unread, 0);
   expectEq("io ime reset", top.io_resp_readData, 0);
 
+  expectEq("soundbias through memory mux", readRam(top, 0x04000088, 1), 0x0200);
+  writeRam(top, 0x04000090, 0x11223344, 2);
+  expectEq("wave ram through memory mux", readRam(top, 0x04000090, 2), 0x11223344);
+
   writeRam(top, 0x04000120, 0x11223344, 2);
   expectEq("serial data through memory mux", readRam(top, 0x04000120, 2), 0x11223344);
   writeRam(top, 0x04000128, 0x00004082, 1);

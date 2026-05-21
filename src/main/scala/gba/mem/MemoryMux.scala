@@ -8,6 +8,7 @@ import gba.common._
 import gba.reg.DisplayRegs
 import gba.reg.DisplayState
 import gba.reg.KeypadRegs
+import gba.reg.SoundRegs
 import gba.reg.SystemRegs
 import gba.serial.SerialBlock
 import gba.timer.TimerBlock
@@ -70,6 +71,7 @@ final class MemoryMux extends Module {
   val isBios = region === "h0".U && io.req.addr(27, 14) === 0.U
   val isIo = region === "h4".U
   val isDisplayIo = isIo && io.req.addr(11, 8) === 0.U && io.req.addr(7, 0) < "h60".U
+  val isSoundIo = isIo && io.req.addr(11, 0) >= "h060".U && io.req.addr(11, 0) < "h0a8".U
   val isTimerIo = isIo && io.req.addr(11, 4) === "h10".U
   val isKeypadIo = isIo && io.req.addr(11, 2) === "h04C".U
   val serialWordOffset = Cat(io.req.addr(11, 2), 0.U(2.W))
@@ -109,6 +111,8 @@ final class MemoryMux extends Module {
   oam.io.scanAddr2 := 0.U
   val displayRegs = Module(new DisplayRegs)
   displayRegs.io.req := io.req
+  val soundRegs = Module(new SoundRegs)
+  soundRegs.io.req := io.req
   val keypadRegs = Module(new KeypadRegs)
   keypadRegs.io.req := io.req
   keypadRegs.io.keypad := io.keypad
@@ -160,12 +164,16 @@ final class MemoryMux extends Module {
             isDisplayIo,
             displayRegs.io.resp.readData,
             Mux(
-              isTimerIo,
-              timerBlock.io.resp.readData,
+              isSoundIo,
+              soundRegs.io.resp.readData,
               Mux(
-                isKeypadIo,
-                keypadRegs.io.resp.readData,
-                Mux(isSerialIo, serialBlock.io.resp.readData, systemRegs.io.resp.readData)
+                isTimerIo,
+                timerBlock.io.resp.readData,
+                Mux(
+                  isKeypadIo,
+                  keypadRegs.io.resp.readData,
+                  Mux(isSerialIo, serialBlock.io.resp.readData, systemRegs.io.resp.readData)
+                )
               )
             )
           ),
@@ -190,9 +198,13 @@ final class MemoryMux extends Module {
           isDisplayIo,
           displayRegs.io.resp.done,
           Mux(
-            isTimerIo,
-            timerBlock.io.resp.done,
-            Mux(isKeypadIo, keypadRegs.io.resp.done, Mux(isSerialIo, serialBlock.io.resp.done, systemRegs.io.resp.done))
+            isSoundIo,
+            soundRegs.io.resp.done,
+            Mux(
+              isTimerIo,
+              timerBlock.io.resp.done,
+              Mux(isKeypadIo, keypadRegs.io.resp.done, Mux(isSerialIo, serialBlock.io.resp.done, systemRegs.io.resp.done))
+            )
           )
         ),
         Mux(

@@ -1911,6 +1911,307 @@ module DisplayRegs(
   assign io_state_bg0vofs = halfRegs_9[8:0];
 endmodule
 
+module SoundRegs(
+  input         clock,
+  input         reset,
+  input  [27:0] io_req_addr,
+  input  [31:0] io_req_writeData,
+  input         io_req_readNotWrite,
+  input         io_req_enable,
+  input  [1:0]  io_req_access,
+  input  [3:0]  io_req_byteEnable,
+  output [31:0] io_resp_readData,
+  output        io_resp_done
+);
+
+  reg  [31:0] regs_0;
+  reg  [31:0] regs_1;
+  reg  [31:0] regs_2;
+  reg  [31:0] regs_3;
+  reg  [31:0] regs_4;
+  reg  [31:0] regs_5;
+  reg  [31:0] regs_6;
+  reg  [31:0] regs_7;
+  reg  [31:0] regs_8;
+  reg  [31:0] regs_9;
+  reg  [31:0] regs_10;
+  reg  [31:0] regs_11;
+  reg  [31:0] regs_12;
+  reg  [31:0] regs_13;
+  reg  [31:0] regs_14;
+  reg  [31:0] regs_15;
+  reg  [31:0] regs_16;
+  reg  [31:0] regs_17;
+  wire        hit =
+    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:0] > 12'h5F
+    & io_req_addr[11:0] < 12'hA8;
+  wire [4:0]  _slot_T_2 = io_req_addr[6:2] + 5'h8;
+  reg  [31:0] casez_tmp;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp = {24'h0, io_req_writeData[7:0]};
+      2'b01:
+        casez_tmp = {16'h0, io_req_writeData[7:0], 8'h0};
+      2'b10:
+        casez_tmp = {8'h0, io_req_writeData[7:0], 16'h0};
+      default:
+        casez_tmp = {io_req_writeData[7:0], 24'h0};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_0;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_0 = casez_tmp;
+      2'b01:
+        casez_tmp_0 =
+          io_req_addr[1]
+            ? {io_req_writeData[15:0], 16'h0}
+            : {16'h0, io_req_writeData[15:0]};
+      2'b10:
+        casez_tmp_0 = io_req_writeData;
+      default:
+        casez_tmp_0 = io_req_writeData;
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_1;
+  always_comb begin
+    casez (_slot_T_2)
+      5'b00000:
+        casez_tmp_1 = regs_0;
+      5'b00001:
+        casez_tmp_1 = regs_1;
+      5'b00010:
+        casez_tmp_1 = regs_2;
+      5'b00011:
+        casez_tmp_1 = regs_3;
+      5'b00100:
+        casez_tmp_1 = regs_4;
+      5'b00101:
+        casez_tmp_1 = regs_5;
+      5'b00110:
+        casez_tmp_1 = regs_6;
+      5'b00111:
+        casez_tmp_1 = regs_7;
+      5'b01000:
+        casez_tmp_1 = regs_8;
+      5'b01001:
+        casez_tmp_1 = regs_9;
+      5'b01010:
+        casez_tmp_1 = regs_10;
+      5'b01011:
+        casez_tmp_1 = regs_11;
+      5'b01100:
+        casez_tmp_1 = regs_12;
+      5'b01101:
+        casez_tmp_1 = regs_13;
+      5'b01110:
+        casez_tmp_1 = regs_14;
+      5'b01111:
+        casez_tmp_1 = regs_15;
+      5'b10000:
+        casez_tmp_1 = regs_16;
+      5'b10001:
+        casez_tmp_1 = regs_17;
+      5'b10010:
+        casez_tmp_1 = regs_0;
+      5'b10011:
+        casez_tmp_1 = regs_0;
+      5'b10100:
+        casez_tmp_1 = regs_0;
+      5'b10101:
+        casez_tmp_1 = regs_0;
+      5'b10110:
+        casez_tmp_1 = regs_0;
+      5'b10111:
+        casez_tmp_1 = regs_0;
+      5'b11000:
+        casez_tmp_1 = regs_0;
+      5'b11001:
+        casez_tmp_1 = regs_0;
+      5'b11010:
+        casez_tmp_1 = regs_0;
+      5'b11011:
+        casez_tmp_1 = regs_0;
+      5'b11100:
+        casez_tmp_1 = regs_0;
+      5'b11101:
+        casez_tmp_1 = regs_0;
+      5'b11110:
+        casez_tmp_1 = regs_0;
+      default:
+        casez_tmp_1 = regs_0;
+    endcase
+  end // always_comb
+  wire        _readMask_T_18 = _slot_T_2 == 5'h9;
+  wire        _readMask_T_22 = _slot_T_2 == 5'hB;
+  wire        _readMask_T_24 = _slot_T_2 == 5'h10;
+  wire        _readMask_T_26 = _slot_T_2 == 5'h11;
+  wire [31:0] readMask =
+    _readMask_T_26 | _readMask_T_24 | _readMask_T_22
+      ? 32'h0
+      : _slot_T_2 == 5'hA
+          ? 32'hC3FF
+          : _readMask_T_18
+              ? 32'h80
+              : _slot_T_2 == 5'h8
+                  ? 32'h770FFFFF
+                  : _slot_T_2 == 5'h7
+                      ? 32'h40FF
+                      : _slot_T_2 == 5'h6
+                          ? 32'hFF00
+                          : _slot_T_2 == 5'h5
+                              ? 32'h4000
+                              : _slot_T_2 == 5'h4
+                                  ? 32'hE00000E0
+                                  : _slot_T_2 == 5'h3
+                                      ? 32'h4000
+                                      : _slot_T_2 == 5'h2
+                                          ? 32'hFFC0
+                                          : _slot_T_2 == 5'h1
+                                              ? 32'h4000
+                                              : (|_slot_T_2)
+                                                  ? 32'hFFFFFFFF
+                                                  : 32'hFFC0007F;
+  wire [7:0]  _io_resp_readData_selectedWord_T = casez_tmp_1[7:0] & readMask[7:0];
+  wire [7:0]  _io_resp_readData_selectedHalf_T_4 = casez_tmp_1[15:8] & readMask[15:8];
+  wire [7:0]  _io_resp_readData_selectedHalf_T_8 = casez_tmp_1[23:16] & readMask[23:16];
+  wire [7:0]  _io_resp_readData_selectedWord_T_7 = casez_tmp_1[31:24] & readMask[31:24];
+  reg  [7:0]  casez_tmp_2;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_2 = _io_resp_readData_selectedWord_T;
+      2'b01:
+        casez_tmp_2 = _io_resp_readData_selectedHalf_T_4;
+      2'b10:
+        casez_tmp_2 = _io_resp_readData_selectedHalf_T_8;
+      default:
+        casez_tmp_2 = _io_resp_readData_selectedWord_T_7;
+    endcase
+  end // always_comb
+  wire [15:0] _io_resp_readData_selectedWord_T_3 = casez_tmp_1[15:0] & readMask[15:0];
+  wire [15:0] _io_resp_readData_selectedWord_T_4 = casez_tmp_1[31:16] & readMask[31:16];
+  reg  [31:0] casez_tmp_3;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_3 = {16'h0, _io_resp_readData_selectedWord_T_3};
+      2'b01:
+        casez_tmp_3 =
+          {_io_resp_readData_selectedWord_T, 16'h0, _io_resp_readData_selectedHalf_T_4};
+      2'b10:
+        casez_tmp_3 = {16'h0, _io_resp_readData_selectedWord_T_4};
+      default:
+        casez_tmp_3 =
+          {_io_resp_readData_selectedHalf_T_8, 16'h0, _io_resp_readData_selectedWord_T_7};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_4;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_4 = casez_tmp_1 & readMask;
+      2'b01:
+        casez_tmp_4 =
+          {_io_resp_readData_selectedWord_T, casez_tmp_1[31:8] & readMask[31:8]};
+      2'b10:
+        casez_tmp_4 =
+          {_io_resp_readData_selectedWord_T_3, _io_resp_readData_selectedWord_T_4};
+      default:
+        casez_tmp_4 =
+          {casez_tmp_1[23:0] & readMask[23:0], _io_resp_readData_selectedWord_T_7};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_5;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_5 = {24'h0, casez_tmp_2};
+      2'b01:
+        casez_tmp_5 = casez_tmp_3;
+      2'b10:
+        casez_tmp_5 = casez_tmp_4;
+      default:
+        casez_tmp_5 = casez_tmp_4;
+    endcase
+  end // always_comb
+  wire        write = hit & ~io_req_readNotWrite;
+  wire [31:0] writeMask =
+    _readMask_T_26 | _readMask_T_24
+      ? 32'hFFFFFFFF
+      : _readMask_T_22 ? 32'h0 : _readMask_T_18 ? 32'h80 : 32'hFFFFFFFF;
+  wire [31:0] _regs_T_3 =
+    {io_req_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_1[31:24],
+     io_req_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_1[23:16],
+     io_req_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_1[15:8],
+     io_req_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0]} & writeMask | casez_tmp_1
+    & ~writeMask;
+  always @(posedge clock) begin
+    if (reset) begin
+      regs_0 <= 32'h0;
+      regs_1 <= 32'h0;
+      regs_2 <= 32'h0;
+      regs_3 <= 32'h0;
+      regs_4 <= 32'h0;
+      regs_5 <= 32'h0;
+      regs_6 <= 32'h0;
+      regs_7 <= 32'h0;
+      regs_8 <= 32'h0;
+      regs_9 <= 32'h0;
+      regs_10 <= 32'h200;
+      regs_11 <= 32'h0;
+      regs_12 <= 32'h0;
+      regs_13 <= 32'h0;
+      regs_14 <= 32'h0;
+      regs_15 <= 32'h0;
+      regs_16 <= 32'h0;
+      regs_17 <= 32'h0;
+    end
+    else begin
+      if (write & ~(|_slot_T_2))
+        regs_0 <= _regs_T_3;
+      if (write & _slot_T_2 == 5'h1)
+        regs_1 <= _regs_T_3;
+      if (write & _slot_T_2 == 5'h2)
+        regs_2 <= _regs_T_3;
+      if (write & _slot_T_2 == 5'h3)
+        regs_3 <= _regs_T_3;
+      if (write & _slot_T_2 == 5'h4)
+        regs_4 <= _regs_T_3;
+      if (write & _slot_T_2 == 5'h5)
+        regs_5 <= _regs_T_3;
+      if (write & _slot_T_2 == 5'h6)
+        regs_6 <= _regs_T_3;
+      if (write & _slot_T_2 == 5'h7)
+        regs_7 <= _regs_T_3;
+      if (write & _slot_T_2 == 5'h8)
+        regs_8 <= _regs_T_3;
+      if (write & _slot_T_2 == 5'h9)
+        regs_9 <= _regs_T_3;
+      if (write & _slot_T_2 == 5'hA)
+        regs_10 <= _regs_T_3;
+      if (write & _slot_T_2 == 5'hB)
+        regs_11 <= _regs_T_3;
+      if (write & _slot_T_2 == 5'hC)
+        regs_12 <= _regs_T_3;
+      if (write & _slot_T_2 == 5'hD)
+        regs_13 <= _regs_T_3;
+      if (write & _slot_T_2 == 5'hE)
+        regs_14 <= _regs_T_3;
+      if (write & _slot_T_2 == 5'hF)
+        regs_15 <= _regs_T_3;
+      if (write & _slot_T_2 == 5'h10)
+        regs_16 <= _regs_T_3;
+      if (write & _slot_T_2 == 5'h11)
+        regs_17 <= _regs_T_3;
+    end
+  end // always @(posedge)
+  assign io_resp_readData = casez_tmp_5;
+  assign io_resp_done = hit;
+endmodule
+
 module KeypadRegs(
   input         clock,
   input         reset,
@@ -2893,6 +3194,8 @@ module MemoryMux(
   wire [31:0] _keypadRegs_io_resp_readData;
   wire        _keypadRegs_io_resp_done;
   wire [15:0] _keypadRegs_io_irqFlags;
+  wire [31:0] _soundRegs_io_resp_readData;
+  wire        _soundRegs_io_resp_done;
   wire [31:0] _displayRegs_io_resp_readData;
   wire        _displayRegs_io_resp_done;
   wire [15:0] _displayRegs_io_irqFlags;
@@ -2914,6 +3217,7 @@ module MemoryMux(
   wire        isBios = io_req_addr[27:24] == 4'h0 & io_req_addr[27:14] == 14'h0;
   wire        isIo = io_req_addr[27:24] == 4'h4;
   wire        isDisplayIo = isIo & io_req_addr[11:8] == 4'h0 & io_req_addr[7:0] < 8'h60;
+  wire        isSoundIo = isIo & io_req_addr[11:0] > 12'h5F & io_req_addr[11:0] < 12'hA8;
   wire        isTimerIo = isIo & io_req_addr[11:4] == 8'h10;
   wire        isKeypadIo = isIo & io_req_addr[11:2] == 10'h4C;
   wire        isSerialIo =
@@ -2967,13 +3271,15 @@ module MemoryMux(
           : isIo
               ? (isDisplayIo
                    ? _displayRegs_io_resp_readData
-                   : isTimerIo
-                       ? _timerBlock_io_resp_readData
-                       : isKeypadIo
-                           ? _keypadRegs_io_resp_readData
-                           : isSerialIo
-                               ? _serialBlock_io_resp_readData
-                               : _systemRegs_io_resp_readData)
+                   : isSoundIo
+                       ? _soundRegs_io_resp_readData
+                       : isTimerIo
+                           ? _timerBlock_io_resp_readData
+                           : isKeypadIo
+                               ? _keypadRegs_io_resp_readData
+                               : isSerialIo
+                                   ? _serialBlock_io_resp_readData
+                                   : _systemRegs_io_resp_readData)
               : isPalette
                   ? _paletteRam_io_resp_readData
                   : isVram
@@ -2987,13 +3293,15 @@ module MemoryMux(
           : isIo
               ? (isDisplayIo
                    ? _displayRegs_io_resp_done
-                   : isTimerIo
-                       ? _timerBlock_io_resp_done
-                       : isKeypadIo
-                           ? _keypadRegs_io_resp_done
-                           : isSerialIo
-                               ? _serialBlock_io_resp_done
-                               : _systemRegs_io_resp_done)
+                   : isSoundIo
+                       ? _soundRegs_io_resp_done
+                       : isTimerIo
+                           ? _timerBlock_io_resp_done
+                           : isKeypadIo
+                               ? _keypadRegs_io_resp_done
+                               : isSerialIo
+                                   ? _serialBlock_io_resp_done
+                                   : _systemRegs_io_resp_done)
               : isPalette
                   ? _paletteRam_io_resp_done
                   : isVram
@@ -3108,6 +3416,18 @@ module MemoryMux(
     .io_state_bg0cnt     (io_displayState_bg0cnt),
     .io_state_bg0hofs    (io_displayState_bg0hofs),
     .io_state_bg0vofs    (io_displayState_bg0vofs)
+  );
+  SoundRegs soundRegs (
+    .clock               (clock),
+    .reset               (reset),
+    .io_req_addr         (io_req_addr),
+    .io_req_writeData    (io_req_writeData),
+    .io_req_readNotWrite (io_req_readNotWrite),
+    .io_req_enable       (io_req_enable),
+    .io_req_access       (io_req_access),
+    .io_req_byteEnable   (io_req_byteEnable),
+    .io_resp_readData    (_soundRegs_io_resp_readData),
+    .io_resp_done        (_soundRegs_io_resp_done)
   );
   KeypadRegs keypadRegs (
     .clock               (clock),
