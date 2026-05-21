@@ -1,0 +1,243 @@
+package gba.gpu
+
+import chisel3._
+import chisel3.util.Cat
+import chisel3.util.Enum
+import chisel3.util.MuxLookup
+import chisel3.util.is
+import chisel3.util.switch
+import gba.reg.DisplayState
+
+final class ObjRendererIo extends Bundle {
+  val display = Input(new DisplayState)
+  val oamScanAddr = Output(UInt(8.W))
+  val oamScanReadData = Input(UInt(32.W))
+  val oamScanReadValid = Input(Bool())
+  val vramScanAddr = Output(UInt(15.W))
+  val vramScanReadData = Input(UInt(32.W))
+  val vramScanReadValid = Input(Bool())
+  val paletteScanAddr = Output(UInt(8.W))
+  val paletteScanReadData = Input(UInt(32.W))
+  val paletteScanReadValid = Input(Bool())
+  val pixel = Output(new PixelOut)
+}
+
+final class ObjRenderer extends Module {
+  val io = IO(new ObjRendererIo)
+
+  private def expand5(value: UInt): UInt = Cat(value, value(4))
+  private def rgb15ToRgb18(value: UInt): UInt = Cat(expand5(value(14, 10)), expand5(value(9, 5)), expand5(value(4, 0)))
+
+  private def widthFor(shape: UInt, size: UInt): UInt = {
+    MuxLookup(Cat(shape, size), 8.U(7.W))(
+      Seq(
+        "b0000".U -> 8.U,
+        "b0001".U -> 16.U,
+        "b0010".U -> 32.U,
+        "b0011".U -> 64.U,
+        "b0100".U -> 16.U,
+        "b0101".U -> 32.U,
+        "b0110".U -> 32.U,
+        "b0111".U -> 64.U,
+        "b1000".U -> 8.U,
+        "b1001".U -> 8.U,
+        "b1010".U -> 16.U,
+        "b1011".U -> 32.U
+      )
+    )
+  }
+
+  private def heightFor(shape: UInt, size: UInt): UInt = {
+    MuxLookup(Cat(shape, size), 8.U(7.W))(
+      Seq(
+        "b0000".U -> 8.U,
+        "b0001".U -> 16.U,
+        "b0010".U -> 32.U,
+        "b0011".U -> 64.U,
+        "b0100".U -> 8.U,
+        "b0101".U -> 8.U,
+        "b0110".U -> 16.U,
+        "b0111".U -> 32.U,
+        "b1000".U -> 16.U,
+        "b1001".U -> 32.U,
+        "b1010".U -> 32.U,
+        "b1011".U -> 64.U
+      )
+    )
+  }
+
+  val idle :: oam0Req :: oam0Wait :: oam1Req :: oam1Wait :: pixelSetup :: tileReq :: tileWait :: paletteReq :: paletteWait :: nextPixel :: Nil = Enum(11)
+
+  val state = RegInit(idle)
+  val objIndex = RegInit(0.U(7.W))
+  val pixelX = RegInit(0.U(7.W))
+  val pixelY = RegInit(0.U(7.W))
+  val attr0 = RegInit(0.U(16.W))
+  val attr1 = RegInit(0.U(16.W))
+  val attr2 = RegInit(0.U(16.W))
+  val objWidth = RegInit(8.U(7.W))
+  val objHeight = RegInit(8.U(7.W))
+  val objColorIndex = RegInit(0.U(8.W))
+  val objPaletteHalf = RegInit(false.B)
+  val objPaletteAddr = RegInit(0.U(8.W))
+  val objPixelValid = RegInit(false.B)
+  val objPixelColor = RegInit(0.U(15.W))
+  val objPixelX = RegInit(0.U(8.W))
+  val objPixelY = RegInit(0.U(8.W))
+  val objVramAddr = RegInit(0.U(15.W))
+  val objOamAddr = RegInit(0.U(8.W))
+
+  val enabled = io.display.dispcnt(12) && !io.display.dispcnt(7)
+  val oneDimMapping = io.display.dispcnt(6)
+  val affine = attr0(8)
+  val disabled = !affine && attr0(9)
+  val objMode = attr0(11, 10)
+  val color256 = attr0(13)
+  val shape = attr0(15, 14)
+  val size = attr1(15, 14)
+  val hFlip = !affine && attr1(12)
+  val vFlip = !affine && attr1(13)
+  val rawY = attr0(7, 0)
+  val rawX = attr1(8, 0)
+  val tileNumber = attr2(9, 0)
+  val paletteBank = attr2(15, 12)
+  val supportedObj = enabled && !affine && !disabled && objMode === 0.U && shape =/= 3.U
+
+  val screenXFull = rawX + pixelX
+  val screenYFull = rawY + pixelY
+  val pixelVisible = rawX < 240.U && rawY < 160.U && screenXFull < 240.U && screenYFull < 160.U
+  val localX = Mux(hFlip, objWidth - 1.U - pixelX, pixelX)
+  val localY = Mux(vFlip, objHeight - 1.U - pixelY, pixelY)
+  val tilesPerRow = objWidth(6, 3)
+  val tileX = localX(6, 3)
+  val tileY = localY(6, 3)
+  val tileStep = Mux(color256, 2.U(11.W), 1.U(11.W))
+  val linearTileOffset = (tileY * tilesPerRow + tileX) * tileStep
+  val tileIndex = tileNumber + Mux(oneDimMapping, linearTileOffset, tileY * 32.U(11.W) + tileX * tileStep)
+  val tileByteOffset4bpp = Cat(tileIndex, 0.U(5.W)) + Cat(0.U(6.W), localY(2, 0), 0.U(2.W)) + Cat(0.U(8.W), localX(2, 1))
+  val tileByteOffset8bpp = Cat(tileIndex, 0.U(5.W)) + Cat(0.U(5.W), localY(2, 0), 0.U(3.W)) + Cat(0.U(8.W), localX(2, 0))
+  val tileByteOffset = Mux(color256, tileByteOffset8bpp, tileByteOffset4bpp)
+  val tileWordAddr = "h4000".U(15.W) + tileByteOffset(14, 2)
+  val tileByteLane = tileByteOffset(1, 0)
+  val tileByte = MuxLookup(tileByteLane, io.vramScanReadData(7, 0))(
+    Seq(
+      0.U -> io.vramScanReadData(7, 0),
+      1.U -> io.vramScanReadData(15, 8),
+      2.U -> io.vramScanReadData(23, 16),
+      3.U -> io.vramScanReadData(31, 24)
+    )
+  )
+  val tileNibble = Mux(localX(0), tileByte(7, 4), tileByte(3, 0))
+  val nextColorIndex = Mux(color256, tileByte, Cat(0.U(4.W), tileNibble))
+  val nextPaletteIndex = Mux(color256, nextColorIndex, Cat(paletteBank, tileNibble))
+  val paletteColor = Mux(objPaletteHalf, io.paletteScanReadData(30, 16), io.paletteScanReadData(14, 0))
+
+  def advancePixel(): Unit = {
+    when(pixelX === objWidth - 1.U) {
+      pixelX := 0.U
+      when(pixelY === objHeight - 1.U) {
+        pixelY := 0.U
+        objIndex := objIndex + 1.U
+        state := idle
+      }.otherwise {
+        pixelY := pixelY + 1.U
+        state := pixelSetup
+      }
+    }.otherwise {
+      pixelX := pixelX + 1.U
+      state := pixelSetup
+    }
+  }
+
+  objPixelValid := false.B
+  when(!enabled) {
+    state := idle
+    objIndex := 0.U
+    pixelX := 0.U
+    pixelY := 0.U
+  }.otherwise {
+    switch(state) {
+      is(idle) {
+        objOamAddr := Cat(objIndex, 0.U(1.W))
+        state := oam0Req
+      }
+      is(oam0Req) {
+        state := oam0Wait
+      }
+      is(oam0Wait) {
+        when(io.oamScanReadValid) {
+          attr0 := io.oamScanReadData(15, 0)
+          attr1 := io.oamScanReadData(31, 16)
+          objOamAddr := Cat(objIndex, 0.U(1.W)) + 1.U
+          state := oam1Req
+        }
+      }
+      is(oam1Req) {
+        state := oam1Wait
+      }
+      is(oam1Wait) {
+        when(io.oamScanReadValid) {
+          attr2 := io.oamScanReadData(15, 0)
+          objWidth := widthFor(attr0(15, 14), attr1(15, 14))
+          objHeight := heightFor(attr0(15, 14), attr1(15, 14))
+          pixelX := 0.U
+          pixelY := 0.U
+          state := Mux(supportedObj, pixelSetup, idle)
+          when(!supportedObj) {
+            objIndex := objIndex + 1.U
+          }
+        }
+      }
+      is(pixelSetup) {
+        when(pixelVisible) {
+          objPixelX := screenXFull(7, 0)
+          objPixelY := screenYFull(7, 0)
+          objVramAddr := tileWordAddr
+          state := tileReq
+        }.otherwise {
+          advancePixel()
+        }
+      }
+      is(tileReq) {
+        state := tileWait
+      }
+      is(tileWait) {
+        when(io.vramScanReadValid) {
+          objColorIndex := nextColorIndex
+          objPaletteHalf := nextPaletteIndex(0)
+          objPaletteAddr := "h80".U(8.W) + nextPaletteIndex(7, 1)
+          state := Mux(nextColorIndex === 0.U, nextPixel, paletteReq)
+        }
+      }
+      is(paletteReq) {
+        state := paletteWait
+      }
+      is(paletteWait) {
+        when(io.paletteScanReadValid) {
+          objPixelColor := paletteColor
+          objPixelValid := true.B
+          state := nextPixel
+        }
+      }
+      is(nextPixel) {
+        advancePixel()
+      }
+    }
+  }
+
+  val objPixelAddr = objPixelY * 240.U(16.W) + objPixelX
+  io.oamScanAddr := objOamAddr
+  io.vramScanAddr := objVramAddr
+  io.paletteScanAddr := objPaletteAddr
+  io.pixel.x := objPixelX
+  io.pixel.y := objPixelY
+  io.pixel.addr := objPixelAddr
+  io.pixel.data := rgb15ToRgb18(objPixelColor)
+  io.pixel.we := objPixelValid
+}
+
+final class ObjRendererCheck extends Module {
+  val io = IO(new ObjRendererIo)
+  val renderer = Module(new ObjRenderer)
+  renderer.io <> io
+}

@@ -54,6 +54,11 @@ BITMAP_OBJ_DIR := obj_dir_bitmap_renderer
 BITMAP_VERILOG := ../../generated/BitmapRendererCheck.v
 BITMAP_TEST := bitmap_renderer_test.cpp
 
+OBJ_RENDERER_TOP := ObjRendererCheck
+OBJ_RENDERER_OBJ_DIR := obj_dir_obj_renderer
+OBJ_RENDERER_VERILOG := ../../generated/ObjRendererCheck.v
+OBJ_RENDERER_TEST := obj_renderer_test.cpp
+
 CPU_TOP := GbaCpu
 CPU_OBJ_DIR := obj_dir_cpu
 CPU_VERILOG := ../../generated/GbaCpu.v
@@ -150,7 +155,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-masked-ram test-memorymux test-oam-ram test-palette-ram test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-stack test-vram test-workram
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-stack test-vram test-workram
 
 all: $(BIN)
 
@@ -220,6 +225,12 @@ test-bitmap-renderer: $(BITMAP_VERILOG) $(BITMAP_TEST)
 		--Mdir $(BITMAP_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(BITMAP_OBJ_DIR) -f V$(BITMAP_TOP).mk
 	$(BITMAP_OBJ_DIR)/V$(BITMAP_TOP)
+
+test-obj-renderer: $(OBJ_RENDERER_VERILOG) $(OBJ_RENDERER_TEST)
+	verilator --cc $(OBJ_RENDERER_VERILOG) --exe $(OBJ_RENDERER_TEST) --top-module $(OBJ_RENDERER_TOP) \
+		--Mdir $(OBJ_RENDERER_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(OBJ_RENDERER_OBJ_DIR) -f V$(OBJ_RENDERER_TOP).mk
+	$(OBJ_RENDERER_OBJ_DIR)/V$(OBJ_RENDERER_TOP)
 
 test-cpu-boundary: $(CPU_VERILOG) $(CPU_TEST)
 	verilator --cc $(CPU_VERILOG) --exe $(CPU_TEST) --top-module $(CPU_TOP) \
