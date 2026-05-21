@@ -190,6 +190,41 @@ final class SoundSquareChannel(hasSweep: Boolean) extends Module {
 
 final class SoundSquareChannelCheck extends Module {
   val io = IO(new SoundSquareChannelIo)
+  val noSweepSoundOut = IO(Output(SInt(16.W)))
+  val noSweepSoundOn = IO(Output(Bool()))
   val channel = Module(new SoundSquareChannel(hasSweep = true))
-  channel.io <> io
+  val noSweepChannel = Module(new SoundSquareChannel(hasSweep = false))
+
+  def connectInputs(target: SoundSquareChannel): Unit = {
+    target.io.gbOn := io.gbOn
+    target.io.coreReset := io.coreReset
+    target.io.chOnSaveState := io.chOnSaveState
+    target.io.loadingSaveState := io.loadingSaveState
+    target.io.newCyclesValid := io.newCyclesValid
+    target.io.sweepShift := io.sweepShift
+    target.io.sweepDecrease := io.sweepDecrease
+    target.io.sweepTime := io.sweepTime
+    target.io.soundLength := io.soundLength
+    target.io.waveDuty := io.waveDuty
+    target.io.envelopeStepTime := io.envelopeStepTime
+    target.io.envelopeIncrease := io.envelopeIncrease
+    target.io.initialVolume := io.initialVolume
+    target.io.frequency := io.frequency
+    target.io.lengthEnable := io.lengthEnable
+    target.io.initial := io.initial
+    target.io.soundLengthWritten := io.soundLengthWritten
+    target.io.waveDutyWritten := io.waveDutyWritten
+    target.io.initialVolumeWritten := io.initialVolumeWritten
+    target.io.frequencyLowWritten := io.frequencyLowWritten
+    target.io.frequencyHighWritten := io.frequencyHighWritten
+    target.io.initialWritten := io.initialWritten
+  }
+
+  connectInputs(channel)
+  connectInputs(noSweepChannel)
+  io.soundOut := channel.io.soundOut
+  io.soundOn := channel.io.soundOn
+  io.debug := channel.io.debug
+  noSweepSoundOut := noSweepChannel.io.soundOut
+  noSweepSoundOn := noSweepChannel.io.soundOn
 }

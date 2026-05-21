@@ -179,10 +179,12 @@ int main(int argc, char **argv) {
   top.io_initialWritten = 0;
   top.io_initial = 0;
   expectEq("sweep overflow test starts", top.io_soundOn, 1);
+  expectEq("no-sweep mirror starts", top.noSweepSoundOn, 1);
   pulseCpuCycles(top, 32768);
   tick(top);
   tick(top);
   expectEq("sweep overflow disables channel", top.io_soundOn, 0);
+  expectEq("no-sweep channel ignores sweep overflow", top.noSweepSoundOn, 1);
 
   if (failures != 0) {
     std::cerr << failures << " sound square checks failed\n";
