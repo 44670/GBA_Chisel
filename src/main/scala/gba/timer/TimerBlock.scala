@@ -13,6 +13,8 @@ final class TimerBlockIo extends Bundle {
   val newCycles = Input(UInt(8.W))
   val newCyclesValid = Input(Bool())
   val irqFlags = Output(UInt(16.W))
+  val timer0Tick = Output(Bool())
+  val timer1Tick = Output(Bool())
   val debug0 = Output(UInt(32.W))
   val debug1 = Output(UInt(32.W))
   val debug2 = Output(UInt(32.W))
@@ -118,6 +120,8 @@ final class TimerBlock extends Module {
   io.resp.done := hit
   io.resp.unread := io.req.enable && !hit
   io.irqFlags := Cat(0.U(9.W), tickWires(3) && controlRegs(3)(6), tickWires(2) && controlRegs(2)(6), tickWires(1) && controlRegs(1)(6), tickWires(0) && controlRegs(0)(6), 0.U(3.W))
+  io.timer0Tick := tickWires(0)
+  io.timer1Tick := tickWires(1)
   io.debug0 := readWords(0)
   io.debug1 := readWords(1)
   io.debug2 := readWords(2)

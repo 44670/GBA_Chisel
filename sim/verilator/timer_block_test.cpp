@@ -105,6 +105,7 @@ int main(int argc, char **argv) {
 
   advance(top, 1);
   expectEq("timer0 irq pulse", top.io_irqFlags, 0x0008);
+  expectEq("timer0 tick pulse", top.io_timer0Tick, 1);
   finishAdvance(top);
   expectEq("timer0 reload after overflow", read(top, 0x04000100, 1), 0xfffe);
 

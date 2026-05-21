@@ -41,6 +41,8 @@ final class MemoryMuxIo extends Bundle {
   val timerDebug1 = Output(UInt(32.W))
   val timerDebug2 = Output(UInt(32.W))
   val timerDebug3 = Output(UInt(32.W))
+  val timer0Tick = Output(Bool())
+  val timer1Tick = Output(Bool())
   val displayState = Output(new DisplayState)
   val vramScanAddr = Input(UInt(15.W))
   val vramScanReadData = Output(UInt(32.W))
@@ -233,6 +235,8 @@ final class MemoryMux extends Module {
   io.timerDebug1 := timerBlock.io.debug1
   io.timerDebug2 := timerBlock.io.debug2
   io.timerDebug3 := timerBlock.io.debug3
+  io.timer0Tick := timerBlock.io.timer0Tick
+  io.timer1Tick := timerBlock.io.timer1Tick
   io.displayState := displayRegs.io.state
   io.vramScanReadData := vram.io.scanReadData
   io.vramScanReadValid := vram.io.scanReadValid

@@ -14,6 +14,8 @@ module TimerBlock(
   input  [7:0]  io_newCycles,
   input         io_newCyclesValid,
   output [15:0] io_irqFlags,
+  output        io_timer0Tick,
+  output        io_timer1Tick,
   output [31:0] io_debug0,
   output [31:0] io_debug1,
   output [31:0] io_debug2,
@@ -364,6 +366,8 @@ module TimerBlock(
      tickWires_1 & controlRegs_1[6],
      tickWires_0 & controlRegs_0[6],
      3'h0};
+  assign io_timer0Tick = tickWires_0;
+  assign io_timer1Tick = tickWires_1;
   assign io_debug0 = {8'h0, controlRegs_0[7:0], counterRegs_0};
   assign io_debug1 = {8'h0, controlRegs_1[7:0], counterRegs_1};
   assign io_debug2 = {8'h0, controlRegs_2[7:0], counterRegs_2};
@@ -386,6 +390,8 @@ module TimerBlockCheck(
   input  [7:0]  io_newCycles,
   input         io_newCyclesValid,
   output [15:0] io_irqFlags,
+  output        io_timer0Tick,
+  output        io_timer1Tick,
   output [31:0] io_debug0,
   output [31:0] io_debug1,
   output [31:0] io_debug2,
@@ -407,6 +413,8 @@ module TimerBlockCheck(
     .io_newCycles        (io_newCycles),
     .io_newCyclesValid   (io_newCyclesValid),
     .io_irqFlags         (io_irqFlags),
+    .io_timer0Tick       (io_timer0Tick),
+    .io_timer1Tick       (io_timer1Tick),
     .io_debug0           (io_debug0),
     .io_debug1           (io_debug1),
     .io_debug2           (io_debug2),
