@@ -38,10 +38,12 @@ final class Cache(entries: Int = 16, softmapBase: Int = 0) extends Module {
   val selectUpperReg = RegInit(false.B)
   val readAddrReg = RegInit(0.U(25.W))
   val firstWordReg = RegInit(0.U(32.W))
+  val secondWordReg = RegInit(0.U(32.W))
 
   val requestIndex = io.readAddr(indexBits, 1)
   val requestTag = io.readAddr(24, indexBits)
   val cachedLine = dataMem(indexReg)
+  val fillLineData = Mux(selectUpperReg, Cat(firstWordReg, secondWordReg), Cat(secondWordReg, firstWordReg))
   val hit = validMem(indexReg) && tagMem(indexReg) === tagReg
 
   when(!io.gbOn) {
@@ -61,16 +63,25 @@ final class Cache(entries: Int = 16, softmapBase: Int = 0) extends Module {
         }
       }
       is(readOut) {
-        state := Mux(hit, idle, waitDone)
+        when(hit) {
+          state := idle
+        }.elsewhen(io.memReadDone) {
+          firstWordReg := io.memReadData
+          secondWordReg := io.memReadData2
+          state := fillLine
+        }.otherwise {
+          state := waitDone
+        }
       }
       is(waitDone) {
         when(io.memReadDone) {
           firstWordReg := io.memReadData
+          secondWordReg := io.memReadData2
           state := fillLine
         }
       }
       is(fillLine) {
-        dataMem(indexReg) := Mux(selectUpperReg, Cat(firstWordReg, io.memReadData2), Cat(io.memReadData2, firstWordReg))
+        dataMem(indexReg) := fillLineData
         tagMem(indexReg) := tagReg
         validMem(indexReg) := true.B
         state := idle
@@ -78,9 +89,10 @@ final class Cache(entries: Int = 16, softmapBase: Int = 0) extends Module {
     }
   }
 
-  io.readFull := cachedLine
-  io.readData := Mux(selectUpperReg, cachedLine(63, 32), cachedLine(31, 0))
-  io.readDone := state === readOut && hit
+  val readLine = Mux(state === fillLine, fillLineData, cachedLine)
+  io.readFull := readLine
+  io.readData := Mux(selectUpperReg, readLine(63, 32), readLine(31, 0))
+  io.readDone := (state === readOut && hit) || state === fillLine
   io.memReadEna := state === readOut && !hit
   io.memReadAddr := softmapBase.U(25.W) + readAddrReg
 }

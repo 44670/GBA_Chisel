@@ -54,7 +54,7 @@ void fillMiss(VCacheCheck &top, uint32_t first, uint32_t second) {
   top.io_memReadData = first;
   top.io_memReadData2 = second;
   tick(top);
-  tick(top);
+  expectEq("filled miss returns done", top.io_readDone, 1);
   tick(top);
   top.io_memReadDone = 0;
   top.io_memReadData = 0;

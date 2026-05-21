@@ -69,6 +69,9 @@ module Cache(
   reg         selectUpperReg;
   reg  [24:0] readAddrReg;
   reg  [31:0] firstWordReg;
+  reg  [31:0] secondWordReg;
+  wire [63:0] fillLineData =
+    selectUpperReg ? {firstWordReg, secondWordReg} : {secondWordReg, firstWordReg};
   reg  [20:0] casez_tmp;
   always_comb begin
     casez (indexReg)
@@ -150,7 +153,7 @@ module Cache(
       2'b00:
         casez_tmp_1 = io_readEnable ? 2'h1 : state;
       2'b01:
-        casez_tmp_1 = {~hit, 1'h0};
+        casez_tmp_1 = hit ? 2'h0 : {1'h1, io_memReadDone};
       2'b10:
         casez_tmp_1 = io_memReadDone ? 2'h3 : state;
       default:
@@ -194,12 +197,11 @@ module Cache(
         casez_tmp_2 = dataMem_15;
     endcase
   end // always_comb
+  wire [63:0] readLine = (&state) ? fillLineData : casez_tmp_2;
   wire        _io_memReadEna_T = state == 2'h1;
   wire        _GEN = state == 2'h0;
   wire        _GEN_0 = state == 2'h1;
   wire        _GEN_1 = state == 2'h2;
-  wire [63:0] _dataMem_T_2 =
-    selectUpperReg ? {firstWordReg, io_memReadData2} : {io_memReadData2, firstWordReg};
   wire        _GEN_2 = (&state) & indexReg == 4'h0;
   wire        _GEN_3 = _GEN | _GEN_0 | _GEN_1;
   wire        _GEN_4 = ~io_gbOn | _GEN_3;
@@ -290,6 +292,7 @@ module Cache(
       selectUpperReg <= 1'h0;
       readAddrReg <= 25'h0;
       firstWordReg <= 32'h0;
+      secondWordReg <= 32'h0;
     end
     else begin
       if (io_gbOn)
@@ -299,67 +302,67 @@ module Cache(
       if (_GEN_5) begin
       end
       else
-        dataMem_0 <= _dataMem_T_2;
+        dataMem_0 <= fillLineData;
       if (_GEN_7) begin
       end
       else
-        dataMem_1 <= _dataMem_T_2;
+        dataMem_1 <= fillLineData;
       if (_GEN_9) begin
       end
       else
-        dataMem_2 <= _dataMem_T_2;
+        dataMem_2 <= fillLineData;
       if (_GEN_11) begin
       end
       else
-        dataMem_3 <= _dataMem_T_2;
+        dataMem_3 <= fillLineData;
       if (_GEN_13) begin
       end
       else
-        dataMem_4 <= _dataMem_T_2;
+        dataMem_4 <= fillLineData;
       if (_GEN_15) begin
       end
       else
-        dataMem_5 <= _dataMem_T_2;
+        dataMem_5 <= fillLineData;
       if (_GEN_17) begin
       end
       else
-        dataMem_6 <= _dataMem_T_2;
+        dataMem_6 <= fillLineData;
       if (_GEN_19) begin
       end
       else
-        dataMem_7 <= _dataMem_T_2;
+        dataMem_7 <= fillLineData;
       if (_GEN_21) begin
       end
       else
-        dataMem_8 <= _dataMem_T_2;
+        dataMem_8 <= fillLineData;
       if (_GEN_23) begin
       end
       else
-        dataMem_9 <= _dataMem_T_2;
+        dataMem_9 <= fillLineData;
       if (_GEN_25) begin
       end
       else
-        dataMem_10 <= _dataMem_T_2;
+        dataMem_10 <= fillLineData;
       if (_GEN_27) begin
       end
       else
-        dataMem_11 <= _dataMem_T_2;
+        dataMem_11 <= fillLineData;
       if (_GEN_29) begin
       end
       else
-        dataMem_12 <= _dataMem_T_2;
+        dataMem_12 <= fillLineData;
       if (_GEN_31) begin
       end
       else
-        dataMem_13 <= _dataMem_T_2;
+        dataMem_13 <= fillLineData;
       if (_GEN_33) begin
       end
       else
-        dataMem_14 <= _dataMem_T_2;
+        dataMem_14 <= fillLineData;
       if (_GEN_35) begin
       end
       else
-        dataMem_15 <= _dataMem_T_2;
+        dataMem_15 <= fillLineData;
       if (_GEN_5) begin
       end
       else
@@ -446,15 +449,25 @@ module Cache(
         selectUpperReg <= io_readAddr[0];
         readAddrReg <= io_readAddr;
       end
-      if (~io_gbOn | _GEN | _GEN_0 | ~(_GEN_1 & io_memReadDone)) begin
+      if (~(~io_gbOn | _GEN)) begin
+        if (_GEN_0) begin
+          if (hit | ~io_memReadDone) begin
+          end
+          else begin
+            firstWordReg <= io_memReadData;
+            secondWordReg <= io_memReadData2;
+          end
+        end
+        else if (_GEN_1 & io_memReadDone) begin
+          firstWordReg <= io_memReadData;
+          secondWordReg <= io_memReadData2;
+        end
       end
-      else
-        firstWordReg <= io_memReadData;
     end
   end // always @(posedge)
-  assign io_readData = selectUpperReg ? casez_tmp_2[63:32] : casez_tmp_2[31:0];
-  assign io_readDone = _io_memReadEna_T & hit;
-  assign io_readFull = casez_tmp_2;
+  assign io_readData = selectUpperReg ? readLine[63:32] : readLine[31:0];
+  assign io_readDone = _io_memReadEna_T & hit | (&state);
+  assign io_readFull = readLine;
   assign io_memReadEna = _io_memReadEna_T & ~hit;
   assign io_memReadAddr = readAddrReg;
 endmodule
