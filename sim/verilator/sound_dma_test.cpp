@@ -1,0 +1,133 @@
+#include "VSoundDmaCheck.h"
+#include "verilated.h"
+
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void tick(VSoundDmaCheck &top) {
+  top.clock = 0;
+  top.eval();
+  top.clock = 1;
+  top.eval();
+  top.clock = 0;
+  top.eval();
+}
+
+void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
+  if (actual != expected) {
+    std::cerr << name << ": expected 0x" << std::hex << expected
+              << ", got 0x" << actual << std::dec << "\n";
+    ++failures;
+  }
+}
+
+void initialize(VSoundDmaCheck &top) {
+  top.clock = 0;
+  top.reset = 1;
+  top.io_fifoWriteData = 0;
+  top.io_fifoWriteEnable = 0;
+  top.io_fifoByteEnable = 0xf;
+  top.io_settingsNew = 0;
+  top.io_enableRight = 0;
+  top.io_enableLeft = 0;
+  top.io_timerSelect = 0;
+  top.io_resetFifo = 0;
+  top.io_volumeHigh = 0;
+  top.io_timer0Tick = 0;
+  top.io_timer1Tick = 0;
+  tick(top);
+  top.reset = 0;
+  tick(top);
+}
+
+void writeFifo(VSoundDmaCheck &top, uint32_t value) {
+  top.io_fifoWriteData = value;
+  top.io_fifoByteEnable = 0xf;
+  top.io_fifoWriteEnable = 1;
+  tick(top);
+  top.io_fifoWriteEnable = 0;
+  top.eval();
+}
+
+void requestSample(VSoundDmaCheck &top) {
+  top.io_timer0Tick = 1;
+  tick(top);
+  top.io_timer0Tick = 0;
+  top.eval();
+}
+
+void serviceSample(VSoundDmaCheck &top) {
+  tick(top);
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  VerilatedContext context;
+  context.commandArgs(argc, argv);
+  VSoundDmaCheck top{&context};
+  initialize(top);
+
+  expectEq("fifo reset count", top.io_fifoCount, 0);
+  expectEq("sound off reset", top.io_soundOn, 0);
+
+  for (uint32_t i = 0; i < 7; ++i) {
+    writeFifo(top, 0x11110000 + i);
+  }
+  expectEq("fifo accepts seven dwords", top.io_fifoCount, 7);
+  writeFifo(top, 0xdeadbeef);
+  expectEq("fifo ignores eighth dword", top.io_fifoCount, 7);
+
+  top.io_settingsNew = 1;
+  top.io_resetFifo = 1;
+  tick(top);
+  top.io_settingsNew = 0;
+  top.io_resetFifo = 0;
+  top.eval();
+  expectEq("settings reset fifo", top.io_fifoCount, 0);
+
+  top.io_enableLeft = 1;
+  top.io_enableRight = 1;
+  writeFifo(top, 0x04fe0201);
+  expectEq("sound on when either side enabled", top.io_soundOn, 1);
+  expectEq("fifo count before sample", top.io_fifoCount, 1);
+
+  requestSample(top);
+  expectEq("new sample request visible", top.io_newSample, 1);
+  serviceSample(top);
+  expectEq("dma requested at low fifo count", top.io_dmaReq, 1);
+  requestSample(top);
+  serviceSample(top);
+  requestSample(top);
+  serviceSample(top);
+  requestSample(top);
+  serviceSample(top);
+  expectEq("fifo word consumed after four samples", top.io_fifoCount, 0);
+  expectEq("sample byte0 left", top.io_soundOutLeft, 0x0002);
+  expectEq("sample byte0 right", top.io_soundOutRight, 0x0002);
+
+  requestSample(top);
+  serviceSample(top);
+  expectEq("sample byte1", top.io_soundOutLeft, 0x0004);
+  top.io_enableRight = 0;
+  top.eval();
+  expectEq("right gate", top.io_soundOutRight, 0);
+
+  top.io_volumeHigh = 1;
+  requestSample(top);
+  serviceSample(top);
+  expectEq("signed byte2 high volume", top.io_soundOutLeft, 0xfff8);
+
+  if (failures != 0) {
+    std::cerr << failures << " sound DMA checks failed\n";
+    return 1;
+  }
+
+  std::cout << "Sound DMA checks passed\n";
+  return 0;
+}

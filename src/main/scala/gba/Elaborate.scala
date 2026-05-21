@@ -4,6 +4,7 @@ import _root_.circt.stage.ChiselStage
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+import gba.apu.SoundDmaCheck
 import gba.cpu.ArmAluCheck
 import gba.cpu.ArmBranchCheck
 import gba.cpu.ArmConditionCheck
@@ -97,6 +98,8 @@ object Elaborate extends App {
   val serialBlockVerilogPath = generatedDir.resolve("SerialBlockCheck.v")
   val soundRegsFirrtlPath = intermediateDir.resolve("SoundRegsCheck.fir")
   val soundRegsVerilogPath = generatedDir.resolve("SoundRegsCheck.v")
+  val soundDmaFirrtlPath = intermediateDir.resolve("SoundDmaCheck.fir")
+  val soundDmaVerilogPath = generatedDir.resolve("SoundDmaCheck.v")
   val bitmapRendererFirrtlPath = intermediateDir.resolve("BitmapRendererCheck.fir")
   val bitmapRendererVerilogPath = generatedDir.resolve("BitmapRendererCheck.v")
   val objRendererFirrtlPath = intermediateDir.resolve("ObjRendererCheck.fir")
@@ -147,6 +150,7 @@ object Elaborate extends App {
   Files.writeString(timerBlockFirrtlPath, ChiselStage.emitCHIRRTL(new TimerBlockCheck), StandardCharsets.UTF_8)
   Files.writeString(serialBlockFirrtlPath, ChiselStage.emitCHIRRTL(new SerialBlockCheck), StandardCharsets.UTF_8)
   Files.writeString(soundRegsFirrtlPath, ChiselStage.emitCHIRRTL(new SoundRegsCheck), StandardCharsets.UTF_8)
+  Files.writeString(soundDmaFirrtlPath, ChiselStage.emitCHIRRTL(new SoundDmaCheck), StandardCharsets.UTF_8)
   Files.writeString(bitmapRendererFirrtlPath, ChiselStage.emitCHIRRTL(new BitmapRendererCheck), StandardCharsets.UTF_8)
   Files.writeString(objRendererFirrtlPath, ChiselStage.emitCHIRRTL(new ObjRendererCheck), StandardCharsets.UTF_8)
 
@@ -197,6 +201,7 @@ object Elaborate extends App {
   runFirtool(timerBlockFirrtlPath, timerBlockVerilogPath)
   runFirtool(serialBlockFirrtlPath, serialBlockVerilogPath)
   runFirtool(soundRegsFirrtlPath, soundRegsVerilogPath)
+  runFirtool(soundDmaFirrtlPath, soundDmaVerilogPath)
   runFirtool(bitmapRendererFirrtlPath, bitmapRendererVerilogPath)
   runFirtool(objRendererFirrtlPath, objRendererVerilogPath)
 }
