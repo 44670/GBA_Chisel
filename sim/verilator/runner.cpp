@@ -300,7 +300,8 @@ int main(int argc, char **argv) {
 
   std::ofstream trace;
   uint64_t traceRows = 0;
-  if (!opts.trace.empty()) {
+  const bool traceEnabled = !opts.trace.empty();
+  if (traceEnabled) {
     trace.open(opts.trace);
     trace << "cycle,valid,pc,instr,mixed\n";
   }
@@ -318,7 +319,7 @@ int main(int argc, char **argv) {
       }
     }
 
-    if (trace && top.io_trace_valid && cycle >= opts.traceStart &&
+    if (traceEnabled && trace && top.io_trace_valid && cycle >= opts.traceStart &&
         (opts.traceLimit == 0 || traceRows < opts.traceLimit)) {
       trace << cycle << ",1,0x" << std::hex << top.io_trace_pc << ",0x"
             << top.io_trace_instr << ",0x" << top.io_trace_mixed << std::dec << "\n";

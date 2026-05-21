@@ -13,6 +13,9 @@ final class DisplayState extends Bundle {
   val dot = UInt(11.W)
   val hblank = Bool()
   val vblank = Bool()
+  val bg0cnt = UInt(16.W)
+  val bg0hofs = UInt(9.W)
+  val bg0vofs = UInt(9.W)
 }
 
 final class DisplayRegsIo extends Bundle {
@@ -100,6 +103,9 @@ final class DisplayRegs extends Module {
   io.state.dot := dotCounter
   io.state.hblank := hblankReg
   io.state.vblank := vblankReg
+  io.state.bg0cnt := halfRegs(4)
+  io.state.bg0hofs := halfRegs(8)(8, 0)
+  io.state.bg0vofs := halfRegs(9)(8, 0)
 }
 
 final class DisplayRegsCheck extends Module {

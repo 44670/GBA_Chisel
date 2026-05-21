@@ -3714,7 +3714,10 @@ module DisplayRegs(
   output [15:0] io_irqFlags,
   output [15:0] io_state_dispcnt,
   output [7:0]  io_state_vcount,
-  output [10:0] io_state_dot
+  output [10:0] io_state_dot,
+  output [15:0] io_state_bg0cnt,
+  output [8:0]  io_state_bg0hofs,
+  output [8:0]  io_state_bg0vofs
 );
 
   reg  [15:0] halfRegs_0;
@@ -4376,6 +4379,9 @@ module DisplayRegs(
   assign io_state_dispcnt = halfRegs_0;
   assign io_state_vcount = lineCounter;
   assign io_state_dot = dotCounter;
+  assign io_state_bg0cnt = halfRegs_4;
+  assign io_state_bg0hofs = halfRegs_8[8:0];
+  assign io_state_bg0vofs = halfRegs_9[8:0];
 endmodule
 
 module SystemRegs(
@@ -4536,6 +4542,9 @@ module MemoryMux(
   output [15:0] io_displayState_dispcnt,
   output [7:0]  io_displayState_vcount,
   output [10:0] io_displayState_dot,
+  output [15:0] io_displayState_bg0cnt,
+  output [8:0]  io_displayState_bg0hofs,
+  output [8:0]  io_displayState_bg0vofs,
   input  [14:0] io_vramScanAddr,
   output [31:0] io_vramScanReadData,
   output        io_vramScanReadValid,
@@ -4672,7 +4681,10 @@ module MemoryMux(
     .io_irqFlags         (_displayRegs_io_irqFlags),
     .io_state_dispcnt    (io_displayState_dispcnt),
     .io_state_vcount     (io_displayState_vcount),
-    .io_state_dot        (io_displayState_dot)
+    .io_state_dot        (io_displayState_dot),
+    .io_state_bg0cnt     (io_displayState_bg0cnt),
+    .io_state_bg0hofs    (io_displayState_bg0hofs),
+    .io_state_bg0vofs    (io_displayState_bg0vofs)
   );
   SystemRegs systemRegs (
     .clock               (clock),
@@ -4728,6 +4740,9 @@ module BitmapRenderer(
   input  [15:0] io_display_dispcnt,
   input  [7:0]  io_display_vcount,
   input  [10:0] io_display_dot,
+  input  [15:0] io_display_bg0cnt,
+  input  [8:0]  io_display_bg0hofs,
+  input  [8:0]  io_display_bg0vofs,
   output [14:0] io_vramScanAddr,
   input  [31:0] io_vramScanReadData,
   input         io_vramScanReadValid,
@@ -4781,11 +4796,76 @@ module BitmapRenderer(
   reg         paletteHalfSelectReg;
   reg  [31:0] paletteWordReg;
   reg         paletteValidReg;
-  wire        _io_pixel_we_T_1 = modeReg2 == 3'h4;
+  wire        _bitmapPixel_we_T_1 = modeReg2 == 3'h4;
   wire [14:0] color15 =
-    _io_pixel_we_T_1
+    _bitmapPixel_we_T_1
       ? (paletteHalfSelectReg ? paletteWordReg[30:16] : paletteWordReg[14:0])
       : directColorReg[14:0];
+  reg  [1:0]  tileState;
+  reg  [7:0]  tileX;
+  reg  [7:0]  tileY;
+  reg  [7:0]  tilePixelX;
+  reg  [7:0]  tilePixelY;
+  reg  [14:0] tileVramAddr;
+  reg  [7:0]  tilePaletteAddr;
+  reg  [3:0]  tilePaletteBank;
+  reg         tilePaletteHalf;
+  reg  [1:0]  tileByteLane;
+  reg         tileNibbleHigh;
+  reg         tilePixelValid;
+  reg  [14:0] tilePixelColor;
+  wire        tileCanRun =
+    io_display_dispcnt[2:0] == 3'h0 & io_display_dispcnt[8] & ~(io_display_dispcnt[7])
+    & ~(io_display_bg0cnt[7]) & io_display_bg0cnt[15:14] == 2'h0;
+  reg  [7:0]  casez_tmp_0;
+  always_comb begin
+    casez (tileByteLane)
+      2'b00:
+        casez_tmp_0 = io_vramScanReadData[7:0];
+      2'b01:
+        casez_tmp_0 = io_vramScanReadData[15:8];
+      2'b10:
+        casez_tmp_0 = io_vramScanReadData[23:16];
+      default:
+        casez_tmp_0 = io_vramScanReadData[31:24];
+    endcase
+  end // always_comb
+  wire        _GEN = (&tileState) & io_paletteScanReadValid;
+  reg  [1:0]  casez_tmp_1;
+  always_comb begin
+    casez (tileState)
+      2'b00:
+        casez_tmp_1 = 2'h1;
+      2'b01:
+        casez_tmp_1 = io_vramScanReadValid ? 2'h2 : tileState;
+      2'b10:
+        casez_tmp_1 = io_vramScanReadValid ? 2'h3 : tileState;
+      default:
+        casez_tmp_1 = _GEN ? 2'h0 : tileState;
+    endcase
+  end // always_comb
+  wire        _GEN_0 = tileX == 8'hEF;
+  wire [7:0]  _screenX_T = tileX + io_display_bg0hofs[7:0];
+  wire [7:0]  _screenY_T = tileY + io_display_bg0vofs[7:0];
+  wire [9:0]  _screenTileIndex_T_3 = {_screenY_T[7:3], 5'h0} + {5'h0, _screenX_T[7:3]};
+  wire [15:0] mapEntry =
+    _screenTileIndex_T_3[0] ? io_vramScanReadData[31:16] : io_vramScanReadData[15:0];
+  wire [2:0]  tileLocalX = mapEntry[10] ? 3'h7 - _screenX_T[2:0] : _screenX_T[2:0];
+  wire [14:0] _tileByteOffset_T_6 =
+    {mapEntry[9:0], 5'h0}
+    + {10'h0, mapEntry[11] ? 3'h7 - _screenY_T[2:0] : _screenY_T[2:0], 2'h0}
+    + {13'h0, tileLocalX[2:1]};
+  wire [3:0]  tileNibble = tileNibbleHigh ? casez_tmp_0[7:4] : casez_tmp_0[3:0];
+  wire        _GEN_1 = tileState == 2'h0;
+  wire        _GEN_2 = tileState == 2'h1;
+  wire        _GEN_3 = _GEN_2 & io_vramScanReadValid;
+  wire        _GEN_4 = ~tileCanRun | _GEN_1 | ~_GEN_3;
+  wire        _GEN_5 = tileState == 2'h2;
+  wire [7:0]  nextPaletteIndex =
+    tileNibble == 4'h0 ? 8'h0 : {tilePaletteBank, tileNibble};
+  wire        _GEN_6 = ~tileCanRun | _GEN_1 | _GEN_2 | ~(_GEN_5 & io_vramScanReadValid);
+  wire        _GEN_7 = _GEN_1 | _GEN_2 | _GEN_5;
+  wire        _GEN_8 = ~tileCanRun | _GEN_7;
   always @(posedge clock) begin
     if (reset) begin
       xReg <= 8'h0;
@@ -4807,6 +4887,19 @@ module BitmapRenderer(
       paletteHalfSelectReg <= 1'h0;
       paletteWordReg <= 32'h0;
       paletteValidReg <= 1'h0;
+      tileState <= 2'h0;
+      tileX <= 8'h0;
+      tileY <= 8'h0;
+      tilePixelX <= 8'h0;
+      tilePixelY <= 8'h0;
+      tileVramAddr <= 15'h0;
+      tilePaletteAddr <= 8'h0;
+      tilePaletteBank <= 4'h0;
+      tilePaletteHalf <= 1'h0;
+      tileByteLane <= 2'h0;
+      tileNibbleHigh <= 1'h0;
+      tilePixelValid <= 1'h0;
+      tilePixelColor <= 15'h0;
     end
     else begin
       xReg <= io_display_dot[7:0];
@@ -4832,21 +4925,86 @@ module BitmapRenderer(
       paletteHalfSelectReg <= casez_tmp[0];
       paletteWordReg <= io_paletteScanReadData;
       paletteValidReg <= io_paletteScanReadValid;
+      if (tileCanRun) begin
+        tileState <= casez_tmp_1;
+        if (_GEN_7 | ~_GEN) begin
+        end
+        else
+          tileX <= _GEN_0 ? 8'h0 : tileX + 8'h1;
+        if (_GEN_7 | ~((&tileState) & io_paletteScanReadValid & _GEN_0)) begin
+        end
+        else
+          tileY <= tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
+        if (_GEN_1)
+          tileVramAddr <=
+            {2'h0, {io_display_bg0cnt[12:8], 8'h0} + {4'h0, _screenTileIndex_T_3[9:1]}};
+        else if (_GEN_3)
+          tileVramAddr <=
+            {1'h0, {io_display_bg0cnt[3:2], 12'h0} + {1'h0, _tileByteOffset_T_6[14:2]}};
+      end
+      else begin
+        tileState <= 2'h0;
+        tileX <= 8'h0;
+        tileY <= 8'h0;
+      end
+      if (tileCanRun & _GEN_1) begin
+        tilePixelX <= tileX;
+        tilePixelY <= tileY;
+      end
+      if (_GEN_6) begin
+      end
+      else
+        tilePaletteAddr <= {1'h0, nextPaletteIndex[7:1]};
+      if (_GEN_4) begin
+      end
+      else
+        tilePaletteBank <= mapEntry[15:12];
+      if (_GEN_6) begin
+      end
+      else
+        tilePaletteHalf <= nextPaletteIndex[0];
+      if (_GEN_4) begin
+      end
+      else begin
+        tileByteLane <= _tileByteOffset_T_6[1:0];
+        tileNibbleHigh <= tileLocalX[0];
+      end
+      tilePixelValid <= ~_GEN_8 & (&tileState) & io_paletteScanReadValid;
+      if (_GEN_8 | ~_GEN) begin
+      end
+      else
+        tilePixelColor <=
+          tilePaletteHalf ? io_paletteScanReadData[30:16] : io_paletteScanReadData[14:0];
     end
   end // always @(posedge)
   assign io_vramScanAddr =
-    mode5
-      ? mode4PageWord + _mode5PixelIndex_T_1[15:1]
-      : mode4
-          ? mode4PageWord + {1'h0, _pixelIndex_T_1[15:2]}
-          : mode3 ? _pixelIndex_T_1[15:1] : 15'h0;
-  assign io_paletteScanAddr = {1'h0, casez_tmp[7:1]};
-  assign io_pixel_x = xReg2;
-  assign io_pixel_y = yReg2;
-  assign io_pixel_addr = pixelIndexReg2[15:0];
+    tileCanRun
+      ? tileVramAddr
+      : mode5
+          ? mode4PageWord + _mode5PixelIndex_T_1[15:1]
+          : mode4
+              ? mode4PageWord + {1'h0, _pixelIndex_T_1[15:2]}
+              : mode3 ? _pixelIndex_T_1[15:1] : 15'h0;
+  assign io_paletteScanAddr = tileCanRun ? tilePaletteAddr : {1'h0, casez_tmp[7:1]};
+  assign io_pixel_x = tilePixelValid ? tilePixelX : xReg2;
+  assign io_pixel_y = tilePixelValid ? tilePixelY : yReg2;
+  assign io_pixel_addr =
+    tilePixelValid
+      ? {8'h0, tilePixelY} * 16'hF0 + {8'h0, tilePixelX}
+      : pixelIndexReg2[15:0];
   assign io_pixel_data =
-    {color15[14:10], color15[14], color15[9:5], color15[9], color15[4:0], color15[4]};
-  assign io_pixel_we = activeReg2 & vramValidReg2 & (~_io_pixel_we_T_1 | paletteValidReg);
+    tilePixelValid
+      ? {tilePixelColor[14:10],
+         tilePixelColor[14],
+         tilePixelColor[9:5],
+         tilePixelColor[9],
+         tilePixelColor[4:0],
+         tilePixelColor[4]}
+      : {color15[14:10], color15[14], color15[9:5], color15[9], color15[4:0], color15[4]};
+  assign io_pixel_we =
+    tilePixelValid
+      ? tilePixelValid
+      : activeReg2 & vramValidReg2 & (~_bitmapPixel_we_T_1 | paletteValidReg);
 endmodule
 
 module GbaTop(
@@ -4919,6 +5077,9 @@ module GbaTop(
   wire [15:0] _memoryMux_io_displayState_dispcnt;
   wire [7:0]  _memoryMux_io_displayState_vcount;
   wire [10:0] _memoryMux_io_displayState_dot;
+  wire [15:0] _memoryMux_io_displayState_bg0cnt;
+  wire [8:0]  _memoryMux_io_displayState_bg0hofs;
+  wire [8:0]  _memoryMux_io_displayState_bg0vofs;
   wire [31:0] _memoryMux_io_vramScanReadData;
   wire        _memoryMux_io_vramScanReadValid;
   wire [31:0] _memoryMux_io_paletteScanReadData;
@@ -4972,6 +5133,9 @@ module GbaTop(
     .io_displayState_dispcnt (_memoryMux_io_displayState_dispcnt),
     .io_displayState_vcount  (_memoryMux_io_displayState_vcount),
     .io_displayState_dot     (_memoryMux_io_displayState_dot),
+    .io_displayState_bg0cnt  (_memoryMux_io_displayState_bg0cnt),
+    .io_displayState_bg0hofs (_memoryMux_io_displayState_bg0hofs),
+    .io_displayState_bg0vofs (_memoryMux_io_displayState_bg0vofs),
     .io_vramScanAddr         (_bitmapRenderer_io_vramScanAddr),
     .io_vramScanReadData     (_memoryMux_io_vramScanReadData),
     .io_vramScanReadValid    (_memoryMux_io_vramScanReadValid),
@@ -4985,6 +5149,9 @@ module GbaTop(
     .io_display_dispcnt      (_memoryMux_io_displayState_dispcnt),
     .io_display_vcount       (_memoryMux_io_displayState_vcount),
     .io_display_dot          (_memoryMux_io_displayState_dot),
+    .io_display_bg0cnt       (_memoryMux_io_displayState_bg0cnt),
+    .io_display_bg0hofs      (_memoryMux_io_displayState_bg0hofs),
+    .io_display_bg0vofs      (_memoryMux_io_displayState_bg0vofs),
     .io_vramScanAddr         (_bitmapRenderer_io_vramScanAddr),
     .io_vramScanReadData     (_memoryMux_io_vramScanReadData),
     .io_vramScanReadValid    (_memoryMux_io_vramScanReadValid),

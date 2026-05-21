@@ -24,6 +24,9 @@ void initialize(VBitmapRendererCheck &top) {
   top.io_display_dot = 0;
   top.io_display_hblank = 0;
   top.io_display_vblank = 0;
+  top.io_display_bg0cnt = 0;
+  top.io_display_bg0hofs = 0;
+  top.io_display_bg0vofs = 0;
   top.io_vramScanReadData = 0;
   top.io_vramScanReadValid = 0;
   top.io_paletteScanReadData = 0;
@@ -101,6 +104,33 @@ int main(int argc, char **argv) {
   expectEq("mode5 pixel we", top.io_pixel_we, 1);
   expectEq("mode5 pixel x", top.io_pixel_x, 4);
   expectEq("mode5 pixel data", top.io_pixel_data, expandRgb15(0x001f));
+
+  top.io_display_dispcnt = (1u << 8);
+  top.io_display_bg0cnt = (2u << 8); // screen block 2, char block 0, 4bpp, 256x256.
+  top.io_display_bg0hofs = 0;
+  top.io_display_bg0vofs = 0;
+  top.io_vramScanReadData = 0;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadData = 0;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  tick(top);
+  expectEq("mode0 map address", top.io_vramScanAddr, 0x200);
+
+  top.io_vramScanReadData = 0x00002001; // tile 1, palette bank 2.
+  tick(top);
+  expectEq("mode0 tile address", top.io_vramScanAddr, 8);
+
+  top.io_vramScanReadData = 0x00000005; // first pixel color index 5.
+  tick(top);
+  expectEq("mode0 palette address", top.io_paletteScanAddr, 0x12);
+
+  top.io_paletteScanReadData = 0x7c00001f;
+  tick(top);
+  expectEq("mode0 pixel we", top.io_pixel_we, 1);
+  expectEq("mode0 pixel x", top.io_pixel_x, 0);
+  expectEq("mode0 pixel y", top.io_pixel_y, 0);
+  expectEq("mode0 pixel data", top.io_pixel_data, expandRgb15(0x7c00));
 
   if (failures != 0) {
     std::cerr << failures << " bitmap renderer checks failed\n";

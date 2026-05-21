@@ -1210,7 +1210,10 @@ module DisplayRegs(
   output [7:0]  io_state_vcount,
   output [10:0] io_state_dot,
   output        io_state_hblank,
-  output        io_state_vblank
+  output        io_state_vblank,
+  output [15:0] io_state_bg0cnt,
+  output [8:0]  io_state_bg0hofs,
+  output [8:0]  io_state_bg0vofs
 );
 
   reg  [15:0] halfRegs_0;
@@ -1876,6 +1879,9 @@ module DisplayRegs(
   assign io_state_dot = dotCounter;
   assign io_state_hblank = hblankReg;
   assign io_state_vblank = vblankReg;
+  assign io_state_bg0cnt = halfRegs_4;
+  assign io_state_bg0hofs = halfRegs_8[8:0];
+  assign io_state_bg0vofs = halfRegs_9[8:0];
 endmodule
 
 module SystemRegs(
@@ -2050,6 +2056,9 @@ module MemoryMux(
   output [10:0] io_displayState_dot,
   output        io_displayState_hblank,
   output        io_displayState_vblank,
+  output [15:0] io_displayState_bg0cnt,
+  output [8:0]  io_displayState_bg0hofs,
+  output [8:0]  io_displayState_bg0vofs,
   input  [14:0] io_vramScanAddr,
   output [31:0] io_vramScanReadData,
   output        io_vramScanReadValid,
@@ -2191,7 +2200,10 @@ module MemoryMux(
     .io_state_vcount     (io_displayState_vcount),
     .io_state_dot        (io_displayState_dot),
     .io_state_hblank     (io_displayState_hblank),
-    .io_state_vblank     (io_displayState_vblank)
+    .io_state_vblank     (io_displayState_vblank),
+    .io_state_bg0cnt     (io_displayState_bg0cnt),
+    .io_state_bg0hofs    (io_displayState_bg0hofs),
+    .io_state_bg0vofs    (io_displayState_bg0vofs)
   );
   SystemRegs systemRegs (
     .clock               (clock),

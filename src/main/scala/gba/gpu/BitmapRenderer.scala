@@ -2,7 +2,10 @@ package gba.gpu
 
 import chisel3._
 import chisel3.util.Cat
+import chisel3.util.Enum
 import chisel3.util.MuxLookup
+import chisel3.util.is
+import chisel3.util.switch
 import gba.reg.DisplayState
 
 final class PixelOut extends Bundle {
@@ -52,7 +55,7 @@ final class BitmapRenderer extends Module {
   val mode5PageWord = Mux(secondFrame, "h2800".U(15.W), 0.U(15.W))
   val mode5WordAddr = mode5PageWord + mode5PixelIndex(15, 1)
 
-  io.vramScanAddr := MuxLookup(mode, 0.U(15.W))(
+  val bitmapVramScanAddr = MuxLookup(mode, 0.U(15.W))(
     Seq(
       3.U -> mode3WordAddr,
       4.U -> mode4WordAddr,
@@ -79,7 +82,7 @@ final class BitmapRenderer extends Module {
       3.U -> vramWordReg(31, 24)
     )
   )
-  io.paletteScanAddr := paletteIndex(7, 1)
+  val bitmapPaletteScanAddr = paletteIndex(7, 1)
 
   val xReg2 = RegNext(xReg, 0.U)
   val yReg2 = RegNext(yReg, 0.U)
@@ -94,11 +97,117 @@ final class BitmapRenderer extends Module {
   val palettedColor = Mux(paletteHalfSelectReg, paletteWordReg(30, 16), paletteWordReg(14, 0))
   val color15 = Mux(modeReg2 === 4.U, palettedColor, directColorReg(14, 0))
 
-  io.pixel.x := xReg2
-  io.pixel.y := yReg2
-  io.pixel.addr := pixelIndexReg2
-  io.pixel.data := rgb15ToRgb18(color15)
-  io.pixel.we := activeReg2 && vramValidReg2 && Mux(modeReg2 === 4.U, paletteValidReg, true.B)
+  val tileIdle :: tileMapWait :: tileTileWait :: tilePaletteWait :: Nil = Enum(4)
+  val tileState = RegInit(tileIdle)
+  val tileX = RegInit(0.U(8.W))
+  val tileY = RegInit(0.U(8.W))
+  val tilePixelX = RegInit(0.U(8.W))
+  val tilePixelY = RegInit(0.U(8.W))
+  val tileVramAddr = RegInit(0.U(15.W))
+  val tilePaletteAddr = RegInit(0.U(8.W))
+  val tileColorIndex = RegInit(0.U(4.W))
+  val tilePaletteBank = RegInit(0.U(4.W))
+  val tilePaletteHalf = RegInit(false.B)
+  val tileByteLane = RegInit(0.U(2.W))
+  val tileNibbleHigh = RegInit(false.B)
+  val tilePixelValid = RegInit(false.B)
+  val tilePixelColor = RegInit(0.U(15.W))
+
+  val tileMode0Active = mode === 0.U && io.display.dispcnt(8) && !forcedBlank
+  val bg0FourBpp = !io.display.bg0cnt(7)
+  val bg0RegularSize0 = io.display.bg0cnt(15, 14) === 0.U
+  val tileCanRun = tileMode0Active && bg0FourBpp && bg0RegularSize0
+  val screenX = tileX + io.display.bg0hofs
+  val screenY = tileY + io.display.bg0vofs
+  val screenTileIndex = screenY(7, 3) * 32.U(10.W) + screenX(7, 3)
+  val screenBlockWordBase = Cat(io.display.bg0cnt(12, 8), 0.U(8.W))
+  val mapWordAddr = screenBlockWordBase + screenTileIndex(9, 1)
+  val charBlockWordBase = Cat(io.display.bg0cnt(3, 2), 0.U(12.W))
+  val mapEntry = Mux(screenTileIndex(0), io.vramScanReadData(31, 16), io.vramScanReadData(15, 0))
+  val tileNumber = mapEntry(9, 0)
+  val hFlip = mapEntry(10)
+  val vFlip = mapEntry(11)
+  val tileLocalX = Mux(hFlip, 7.U - screenX(2, 0), screenX(2, 0))
+  val tileLocalY = Mux(vFlip, 7.U - screenY(2, 0), screenY(2, 0))
+  val tileByteOffset = Cat(tileNumber, 0.U(5.W)) + Cat(0.U(2.W), tileLocalY, 0.U(2.W)) + Cat(0.U(4.W), tileLocalX(2, 1))
+  val tileWordAddr = charBlockWordBase + tileByteOffset(14, 2)
+  val tileByte = MuxLookup(tileByteLane, io.vramScanReadData(7, 0))(
+    Seq(
+      0.U -> io.vramScanReadData(7, 0),
+      1.U -> io.vramScanReadData(15, 8),
+      2.U -> io.vramScanReadData(23, 16),
+      3.U -> io.vramScanReadData(31, 24)
+    )
+  )
+  val tileNibble = Mux(tileNibbleHigh, tileByte(7, 4), tileByte(3, 0))
+  val tilePaletteIndex = Cat(tilePaletteBank, tileColorIndex)
+  val tilePaletteColor = Mux(tilePaletteHalf, io.paletteScanReadData(30, 16), io.paletteScanReadData(14, 0))
+
+  tilePixelValid := false.B
+  when(!tileCanRun) {
+    tileState := tileIdle
+    tileX := 0.U
+    tileY := 0.U
+  }.otherwise {
+    switch(tileState) {
+      is(tileIdle) {
+        tilePixelX := tileX
+        tilePixelY := tileY
+        tileVramAddr := mapWordAddr
+        tileState := tileMapWait
+      }
+      is(tileMapWait) {
+        when(io.vramScanReadValid) {
+          tilePaletteBank := mapEntry(15, 12)
+          tileByteLane := tileByteOffset(1, 0)
+          tileNibbleHigh := tileLocalX(0)
+          tileVramAddr := tileWordAddr
+          tileState := tileTileWait
+        }
+      }
+      is(tileTileWait) {
+        when(io.vramScanReadValid) {
+          val nextPaletteIndex = Mux(tileNibble === 0.U, 0.U(8.W), Cat(tilePaletteBank, tileNibble))
+          tileColorIndex := tileNibble
+          tilePaletteHalf := nextPaletteIndex(0)
+          tilePaletteAddr := nextPaletteIndex(7, 1)
+          tileState := tilePaletteWait
+        }
+      }
+      is(tilePaletteWait) {
+        when(io.paletteScanReadValid) {
+          tilePixelColor := tilePaletteColor
+      tilePixelValid := true.B
+          when(tileX === 239.U) {
+            tileX := 0.U
+            tileY := Mux(tileY === 159.U, 0.U, tileY + 1.U)
+          }.otherwise {
+            tileX := tileX + 1.U
+          }
+          tileState := tileIdle
+        }
+      }
+    }
+  }
+
+  val tilePixelAddr = tilePixelY * 240.U(16.W) + tilePixelX
+  val tilePixel = Wire(new PixelOut)
+  tilePixel.x := tilePixelX
+  tilePixel.y := tilePixelY
+  tilePixel.addr := tilePixelAddr
+  tilePixel.data := rgb15ToRgb18(tilePixelColor)
+  tilePixel.we := tilePixelValid
+
+  val bitmapPixel = Wire(new PixelOut)
+  bitmapPixel.x := xReg2
+  bitmapPixel.y := yReg2
+  bitmapPixel.addr := pixelIndexReg2
+  bitmapPixel.data := rgb15ToRgb18(color15)
+  bitmapPixel.we := activeReg2 && vramValidReg2 && Mux(modeReg2 === 4.U, paletteValidReg, true.B)
+
+  io.vramScanAddr := Mux(tileCanRun, tileVramAddr, bitmapVramScanAddr)
+  io.paletteScanAddr := Mux(tileCanRun, tilePaletteAddr, bitmapPaletteScanAddr)
+  io.pixel := Mux(tilePixel.we, tilePixel, bitmapPixel)
 }
 
 final class BitmapRendererCheck extends Module {
