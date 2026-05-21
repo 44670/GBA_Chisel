@@ -42,6 +42,17 @@ uint16_t brightenRef(uint16_t color, uint8_t coeff) {
   return out;
 }
 
+uint16_t darkenRef(uint16_t color, uint8_t coeff) {
+  const uint32_t evy = coeff > 16 ? 16 : coeff;
+  uint16_t out = 0;
+  for (int shift : {0, 5, 10}) {
+    const uint32_t channel = (color >> shift) & 0x1f;
+    const uint32_t delta = (channel * evy) >> 4;
+    out |= static_cast<uint16_t>((channel > delta ? channel - delta : 0) << shift);
+  }
+  return out;
+}
+
 void setDefaults(VDrawerMergeCheck &top) {
   top.io_bgValid = 0;
   top.io_bgColor = 0;
@@ -192,6 +203,16 @@ int main(int argc, char **argv) {
   top.io_bldy = 16;
   top.eval();
   expectEq("brightness selected", top.io_outColor, brightenRef(0x4210, 16));
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x4210;
+  top.io_bgPriority = 0;
+  top.io_bgFirstTarget = 1;
+  top.io_bldcnt = 0x00c0;
+  top.io_bldy = 8;
+  top.eval();
+  expectEq("darkness selected", top.io_outColor, darkenRef(0x4210, 8));
 
   setDefaults(top);
   top.io_bgValid = 1;
