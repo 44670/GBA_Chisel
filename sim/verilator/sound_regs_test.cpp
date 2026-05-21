@@ -249,9 +249,14 @@ int main(int argc, char **argv) {
   top.io_ch4SoundOn = 1;
   top.eval();
   expectEq("soundcnt_x channel status readback", read(top, 0x04000084, 1), 0x008f);
+  write(top, 0x04000080, 0x00000000, 1, 0x3);
+  expectEq("soundcnt_x status gated by route disable", read(top, 0x04000084, 1), 0x0080);
+  write(top, 0x04000080, 0x00000100, 1, 0x3);
+  expectEq("soundcnt_x status gated by route enable", read(top, 0x04000084, 1), 0x0081);
   top.io_ch2SoundOn = 0;
   top.io_ch4SoundOn = 0;
   top.eval();
+  write(top, 0x04000080, 0x00005500, 1, 0x3);
   expectEq("soundcnt_x live channel status readback", read(top, 0x04000084, 1), 0x0085);
 
   write(top, 0x04000088, 0x0000ffff, 1, 0x3);

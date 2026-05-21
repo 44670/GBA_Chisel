@@ -188,7 +188,11 @@ final class SoundRegs extends Module {
       17.U -> 0.U(32.W)
     )
   )
-  val soundCntXStatus = Cat(0.U(24.W), regs(9)(7), 0.U(3.W), io.ch4SoundOn, io.ch3SoundOn, io.ch2SoundOn, io.ch1SoundOn)
+  val ch1RoutedOn = io.ch1SoundOn && (regs(8)(8) || regs(8)(12))
+  val ch2RoutedOn = io.ch2SoundOn && (regs(8)(9) || regs(8)(13))
+  val ch3RoutedOn = io.ch3SoundOn && (regs(8)(10) || regs(8)(14))
+  val ch4RoutedOn = io.ch4SoundOn && (regs(8)(11) || regs(8)(15))
+  val soundCntXStatus = Cat(0.U(24.W), regs(9)(7), 0.U(3.W), ch4RoutedOn, ch3RoutedOn, ch2RoutedOn, ch1RoutedOn)
   val maskedReadWord = regs(slot) & readMask
   val readWord = Mux(slot === 9.U, soundCntXStatus, maskedReadWord)
 

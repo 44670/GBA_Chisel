@@ -529,14 +529,14 @@ int main(int argc, char **argv) {
   writeRam(top, 0x04000068, 0x0000c000, 1);
   writeRam(top, 0x0400006c, 0x0000c7ff, 1);
   tick(top);
-  expectEq("soundcnt_x ch1/ch2 status through memory mux", readRam(top, 0x04000084, 1), 0x0083);
+  expectEq("soundcnt_x ch2 routed status through memory mux", readRam(top, 0x04000084, 1), 0x0082);
   expectEq("square channel 2 left audio through mixer", top.io_audioLeft, 0xfac0);
   expectEq("square channel 2 right audio through mixer", top.io_audioRight, 0xfac0);
   writeRam(top, 0x04000080, 0x00028877, 2);
   writeRam(top, 0x04000078, 0x0000c000, 1);
   writeRam(top, 0x0400007c, 0x00008000, 1);
   tick(top);
-  expectEq("soundcnt_x noise status through memory mux", readRam(top, 0x04000084, 1), 0x008b);
+  expectEq("soundcnt_x noise routed status through memory mux", readRam(top, 0x04000084, 1), 0x0088);
   expectEq("noise channel left audio through mixer", top.io_audioLeft, 0xfac0);
   expectEq("noise channel right audio through mixer", top.io_audioRight, 0xfac0);
   writeRam(top, 0x04000080, 0x00024477, 2);
@@ -546,7 +546,7 @@ int main(int argc, char **argv) {
   for (int i = 0; i < 6; ++i) {
     tick(top);
   }
-  expectEq("soundcnt_x all psg status through memory mux", readRam(top, 0x04000084, 1), 0x008f);
+  expectEq("soundcnt_x wave routed status through memory mux", readRam(top, 0x04000084, 1), 0x0084);
   expectEq("wave channel left audio through mixer", top.io_audioLeft, 0x0620);
   expectEq("wave channel right audio through mixer", top.io_audioRight, 0x0620);
 
