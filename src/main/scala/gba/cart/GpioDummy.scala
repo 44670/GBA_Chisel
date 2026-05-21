@@ -2,6 +2,7 @@ package gba.cart
 
 import chisel3._
 import chisel3.util.Cat
+import chisel3.util.Enum
 import chisel3.util.is
 import chisel3.util.MuxLookup
 import chisel3.util.switch
@@ -55,6 +56,7 @@ final class GpioPeripheral extends Module {
     val gpio = new GpioPeripheralBus
     val solarIn = Input(UInt(3.W))
     val analogX = Input(SInt(8.W))
+    val rtc = new gba.RtcPort
     val rumble = Output(Bool())
   })
 
@@ -64,6 +66,26 @@ final class GpioPeripheral extends Module {
   val rumbleReg = RegInit(false.B)
   val doneReg = RegInit(false.B)
   val dinReg = RegInit(0.U(4.W))
+  val retvalReg = RegInit(0.U(4.W))
+  val commandReg = RegInit(0.U(8.W))
+  val dataLenReg = RegInit(0.U(3.W))
+  val bitsReg = RegInit(0.U(6.W))
+  val sIdle :: sCommand :: sData :: sReadData :: Nil = Enum(4)
+  val stateReg = RegInit(sIdle)
+  val dataRegs = RegInit(VecInit(Seq.fill(7)(0.U(8.W))))
+  val ctlReg = RegInit("h40".U(8.W))
+  val saveRtcReg = RegInit(false.B)
+  val saveCtlReg = RegInit(false.B)
+  val rtcTimestampReg = RegInit(0.U(32.W))
+  val rtcTimestampNewReg = RegInit(false.B)
+  val rtcInUseReg = RegInit(false.B)
+  val tmYearReg = RegInit("h09".U(8.W))
+  val tmMonReg = RegInit("h12".U(5.W))
+  val tmMdayReg = RegInit("h31".U(6.W))
+  val tmWdayReg = RegInit("h6".U(3.W))
+  val tmHourReg = RegInit("h23".U(6.W))
+  val tmMinReg = RegInit("h59".U(7.W))
+  val tmSecReg = RegInit("h45".U(7.W))
 
   val solarThreshold = MuxLookup(io.solarIn, "hfa".U(8.W))(
     Seq(
@@ -93,9 +115,47 @@ final class GpioPeripheral extends Module {
     gyroValue := "h0d80".U
   }
   val gyroHigh = selectedReg === "hb".U && gyroValue(clockSlowReg(3, 0))
-  val gpioDataRead = Mux(enableReg, Cat(Mux(solarHigh, 1.U, 0.U), Mux(gyroHigh, 1.U, 0.U), 0.U(2.W)), 0.U(4.W))
+  val gpioDataRead = Mux(
+    enableReg,
+    Mux(selectedReg(2), retvalReg, 0.U(4.W)) |
+      Cat(Mux(solarHigh, 1.U, 0.U), Mux(gyroHigh, 1.U, 0.U), 0.U(2.W)),
+    0.U(4.W)
+  )
+  val dataIndex = bitsReg(5, 3)
+  val dataBitIndex = bitsReg(2, 0)
+  val dataBitCheck = (Cat(dataLenReg, 0.U(3.W)) - 1.U)(5, 0)
+  val commandNext = commandReg | Mux(io.gpio.dout(1), (1.U(8.W) << (7.U - bitsReg(2, 0)))(7, 0), 0.U(8.W))
+  val shiftedDataByte = Cat(io.gpio.dout(1), dataRegs(dataIndex)(7, 1))
+  val rtcDateTime = Wire(Vec(7, UInt(8.W)))
+  rtcDateTime(0) := tmYearReg
+  rtcDateTime(1) := Cat(0.U(3.W), tmMonReg)
+  rtcDateTime(2) := Cat(0.U(2.W), tmMdayReg)
+  rtcDateTime(3) := Cat(0.U(5.W), tmWdayReg)
+  rtcDateTime(4) := Cat(0.U(2.W), tmHourReg)
+  rtcDateTime(5) := Cat(0.U(1.W), tmMinReg)
+  rtcDateTime(6) := Cat(0.U(1.W), tmSecReg)
+
+  def loadDateTimeData(): Unit = {
+    for (i <- 0 until 7) {
+      dataRegs(i) := rtcDateTime(i)
+    }
+  }
 
   doneReg := false.B
+  rtcTimestampNewReg := io.rtc.timestampNew
+  when(io.rtc.timestampNew =/= rtcTimestampNewReg) {
+    rtcTimestampReg := io.rtc.timestampIn
+  }
+  when(io.rtc.saveLoaded) {
+    rtcInUseReg := true.B
+    tmYearReg := io.rtc.savedTimeIn(41, 34)
+    tmMonReg := io.rtc.savedTimeIn(33, 29)
+    tmMdayReg := io.rtc.savedTimeIn(28, 23)
+    tmWdayReg := io.rtc.savedTimeIn(22, 20)
+    tmHourReg := io.rtc.savedTimeIn(19, 14)
+    tmMinReg := io.rtc.savedTimeIn(13, 7)
+    tmSecReg := io.rtc.savedTimeIn(6, 0)
+  }
 
   when(io.gpio.writeEna) {
     switch(io.gpio.addr) {
@@ -116,6 +176,95 @@ final class GpioPeripheral extends Module {
           }.elsewhen(io.gpio.dout(1)) {
             clockSlowReg := clockSlowReg - 1.U
           }
+        }
+        when(stateReg === sIdle && retvalReg === 1.U && io.gpio.dout === 5.U) {
+          stateReg := sCommand
+          bitsReg := 0.U
+          commandReg := 0.U
+          rtcInUseReg := true.B
+          retvalReg := io.gpio.dout
+        }.elsewhen(!retvalReg(0) && io.gpio.dout(0)) {
+          retvalReg := io.gpio.dout
+          switch(stateReg) {
+            is(sCommand) {
+              commandReg := commandNext
+              bitsReg := bitsReg + 1.U
+              when(bitsReg === 7.U) {
+                bitsReg := 0.U
+                switch(commandNext) {
+                  is("h60".U) {
+                    stateReg := sIdle
+                  }
+                  is("h62".U) {
+                    stateReg := sReadData
+                    dataLenReg := 1.U
+                    saveCtlReg := true.B
+                  }
+                  is("h63".U) {
+                    stateReg := sData
+                    dataLenReg := 1.U
+                    dataRegs(0) := ctlReg
+                  }
+                  is("h64".U) {
+                    stateReg := sReadData
+                    dataLenReg := 7.U
+                    saveRtcReg := true.B
+                  }
+                  is("h65".U) {
+                    stateReg := sData
+                    dataLenReg := 7.U
+                    loadDateTimeData()
+                  }
+                  is("h67".U) {
+                    stateReg := sData
+                    dataLenReg := 3.U
+                    dataRegs(0) := Cat(0.U(2.W), tmHourReg)
+                    dataRegs(1) := Cat(0.U(1.W), tmMinReg)
+                    dataRegs(2) := Cat(0.U(1.W), tmSecReg)
+                  }
+                  is("h66".U) {
+                    stateReg := sIdle
+                  }
+                }
+              }
+            }
+            is(sData) {
+              when(selectedReg(2)) {
+                retvalReg := Cat(io.gpio.dout(3, 2), dataRegs(dataIndex)(dataBitIndex), io.gpio.dout(0))
+                bitsReg := bitsReg + 1.U
+                when(bitsReg === dataBitCheck) {
+                  bitsReg := 0.U
+                  stateReg := sIdle
+                }
+              }
+            }
+            is(sReadData) {
+              when(selectedReg(1)) {
+                dataRegs(dataIndex) := shiftedDataByte
+                bitsReg := bitsReg + 1.U
+                when(bitsReg === dataBitCheck) {
+                  bitsReg := 0.U
+                  stateReg := sIdle
+                  when(saveCtlReg) {
+                    ctlReg := shiftedDataByte
+                  }
+                  when(saveRtcReg) {
+                    tmYearReg := dataRegs(0)
+                    tmMonReg := dataRegs(1)(4, 0)
+                    tmMdayReg := dataRegs(2)(5, 0)
+                    tmWdayReg := dataRegs(3)(2, 0)
+                    tmHourReg := dataRegs(4)(5, 0)
+                    tmMinReg := dataRegs(5)(6, 0)
+                    tmSecReg := shiftedDataByte(6, 0)
+                  }
+                  saveCtlReg := false.B
+                  saveRtcReg := false.B
+                }
+              }
+            }
+          }
+        }.otherwise {
+          retvalReg := io.gpio.dout
         }
       }
       is(1.U) {
@@ -144,6 +293,9 @@ final class GpioPeripheral extends Module {
   io.gpio.done := doneReg
   io.gpio.din := dinReg
   io.rumble := rumbleReg
+  io.rtc.timestampOut := rtcTimestampReg
+  io.rtc.savedTimeOut := Cat(tmYearReg, tmMonReg, tmMdayReg, tmWdayReg, tmHourReg, tmMinReg, tmSecReg)
+  io.rtc.inUse := rtcInUseReg
 }
 
 final class GpioPeripheralCheck extends Module {
@@ -151,6 +303,7 @@ final class GpioPeripheralCheck extends Module {
     val gpio = new GpioPeripheralBus
     val solarIn = Input(UInt(3.W))
     val analogX = Input(SInt(8.W))
+    val rtc = new gba.RtcPort
     val rumble = Output(Bool())
   })
   val peripheral = Module(new GpioPeripheral)

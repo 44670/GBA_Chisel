@@ -35,6 +35,11 @@ void initialize(VGpioPeripheralCheck &top) {
   top.io_gpio_addr = 0;
   top.io_solarIn = 0;
   top.io_analogX = 0;
+  top.io_rtc_timestampNew = 0;
+  top.io_rtc_timestampIn = 0;
+  top.io_rtc_timestampSaved = 0;
+  top.io_rtc_savedTimeIn = 0;
+  top.io_rtc_saveLoaded = 0;
   tick(top);
   top.reset = 0;
   tick(top);
@@ -57,6 +62,32 @@ uint8_t readGpio(VGpioPeripheralCheck &top, uint8_t addr) {
   top.eval();
   expectEq("gpio read done", top.io_gpio_done, 1);
   return top.io_gpio_din & 0xf;
+}
+
+void rtcStart(VGpioPeripheralCheck &top) {
+  writeGpio(top, 0, 0x1);
+  writeGpio(top, 0, 0x5);
+}
+
+void rtcBit(VGpioPeripheralCheck &top, uint8_t bit) {
+  writeGpio(top, 0, static_cast<uint8_t>(bit << 1));
+  writeGpio(top, 0, static_cast<uint8_t>((bit << 1) | 1));
+}
+
+void rtcCommand(VGpioPeripheralCheck &top, uint8_t command) {
+  rtcStart(top);
+  for (int i = 7; i >= 0; --i) {
+    rtcBit(top, static_cast<uint8_t>((command >> i) & 1));
+  }
+}
+
+uint8_t rtcReadByte(VGpioPeripheralCheck &top) {
+  uint8_t value = 0;
+  for (int i = 0; i < 8; ++i) {
+    rtcBit(top, 0);
+    value |= static_cast<uint8_t>(((readGpio(top, 0) >> 1) & 1) << i);
+  }
+  return value;
 }
 
 }  // namespace
@@ -83,9 +114,9 @@ int main(int argc, char **argv) {
   for (int i = 0; i < 0x43; ++i) {
     writeGpio(top, 0, 0x1);
   }
-  expectEq("solar below threshold", readGpio(top, 0), 0);
+  expectEq("solar below threshold", readGpio(top, 0), 1);
   writeGpio(top, 0, 0x1);
-  expectEq("solar reaches threshold", readGpio(top, 0), 0x8);
+  expectEq("solar reaches threshold", readGpio(top, 0), 0x9);
 
   initialize(top);
   writeGpio(top, 2, 1);
@@ -95,6 +126,25 @@ int main(int argc, char **argv) {
     writeGpio(top, 0, 0x2);
   }
   expectEq("gyro middle bit read", readGpio(top, 0), 0x4);
+
+  initialize(top);
+  writeGpio(top, 2, 1);
+  writeGpio(top, 1, 0x4);
+  rtcCommand(top, 0x63);
+  expectEq("rtc control read", rtcReadByte(top), 0x40);
+  expectEq("rtc in use after command", top.io_rtc_inUse, 1);
+
+  initialize(top);
+  writeGpio(top, 2, 1);
+  writeGpio(top, 1, 0x4);
+  rtcCommand(top, 0x65);
+  expectEq("rtc date year", rtcReadByte(top), 0x09);
+  expectEq("rtc date month", rtcReadByte(top), 0x12);
+  expectEq("rtc date day", rtcReadByte(top), 0x31);
+  expectEq("rtc date weekday", rtcReadByte(top), 0x06);
+  expectEq("rtc time hour", rtcReadByte(top), 0x23);
+  expectEq("rtc time minute", rtcReadByte(top), 0x59);
+  expectEq("rtc time second", rtcReadByte(top), 0x45);
 
   if (failures != 0) {
     std::cerr << failures << " GPIO peripheral checks failed\n";

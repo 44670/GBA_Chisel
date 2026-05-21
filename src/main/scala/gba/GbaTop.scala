@@ -203,6 +203,7 @@ final class GbaTop extends Module {
   gpio.io.gpio <> memoryMux.io.gpio
   gpio.io.solarIn := io.solarIn
   gpio.io.analogX := Mux(io.tiltEnable, io.analogTiltX, 0.S)
+  gpio.io.rtc <> io.rtc
   memoryMux.io.biosLoad.addr := io.biosWrite.addr
   memoryMux.io.biosLoad.data := io.biosWrite.data
   memoryMux.io.biosLoad.write := io.biosWrite.write
@@ -219,10 +220,6 @@ final class GbaTop extends Module {
   io.saveFlash := memoryMux.io.saveFlash
 
   io.rumble := gpio.io.rumble
-
-  io.rtc.timestampOut := 0.U
-  io.rtc.savedTimeOut := 0.U
-  io.rtc.inUse := false.B
 
   io.debugBus.readData := 0.U
 

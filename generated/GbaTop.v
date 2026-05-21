@@ -10030,17 +10030,24 @@ module Cache(
 endmodule
 
 module GpioPeripheral(
-  input        clock,
-  input        reset,
-  input        io_gpio_readEna,
-  output       io_gpio_done,
-  output [3:0] io_gpio_din,
-  input  [3:0] io_gpio_dout,
-  input        io_gpio_writeEna,
-  input  [1:0] io_gpio_addr,
-  input  [2:0] io_solarIn,
-  input  [7:0] io_analogX,
-  output       io_rumble
+  input         clock,
+  input         reset,
+  input         io_gpio_readEna,
+  output        io_gpio_done,
+  output [3:0]  io_gpio_din,
+  input  [3:0]  io_gpio_dout,
+  input         io_gpio_writeEna,
+  input  [1:0]  io_gpio_addr,
+  input  [2:0]  io_solarIn,
+  input  [7:0]  io_analogX,
+  input         io_rtc_timestampNew,
+  input  [31:0] io_rtc_timestampIn,
+  input  [41:0] io_rtc_savedTimeIn,
+  input         io_rtc_saveLoaded,
+  output [31:0] io_rtc_timestampOut,
+  output [41:0] io_rtc_savedTimeOut,
+  output        io_rtc_inUse,
+  output        io_rumble
 );
 
   reg         enableReg;
@@ -10049,6 +10056,31 @@ module GpioPeripheral(
   reg         rumbleReg;
   reg         doneReg;
   reg  [3:0]  dinReg;
+  reg  [3:0]  retvalReg;
+  reg  [7:0]  commandReg;
+  reg  [2:0]  dataLenReg;
+  reg  [5:0]  bitsReg;
+  reg  [1:0]  stateReg;
+  reg  [7:0]  dataRegs_0;
+  reg  [7:0]  dataRegs_1;
+  reg  [7:0]  dataRegs_2;
+  reg  [7:0]  dataRegs_3;
+  reg  [7:0]  dataRegs_4;
+  reg  [7:0]  dataRegs_5;
+  reg  [7:0]  dataRegs_6;
+  reg  [7:0]  ctlReg;
+  reg         saveRtcReg;
+  reg         saveCtlReg;
+  reg  [31:0] rtcTimestampReg;
+  reg         rtcTimestampNewReg;
+  reg         rtcInUseReg;
+  reg  [7:0]  tmYearReg;
+  reg  [4:0]  tmMonReg;
+  reg  [5:0]  tmMdayReg;
+  reg  [2:0]  tmWdayReg;
+  reg  [5:0]  tmHourReg;
+  reg  [6:0]  tmMinReg;
+  reg  [6:0]  tmSecReg;
   reg  [7:0]  casez_tmp;
   always_comb begin
     casez (io_solarIn)
@@ -10070,6 +10102,27 @@ module GpioPeripheral(
         casez_tmp = 8'h44;
     endcase
   end // always_comb
+  reg  [7:0]  casez_tmp_0;
+  always_comb begin
+    casez (bitsReg[5:3])
+      3'b000:
+        casez_tmp_0 = dataRegs_0;
+      3'b001:
+        casez_tmp_0 = dataRegs_1;
+      3'b010:
+        casez_tmp_0 = dataRegs_2;
+      3'b011:
+        casez_tmp_0 = dataRegs_3;
+      3'b100:
+        casez_tmp_0 = dataRegs_4;
+      3'b101:
+        casez_tmp_0 = dataRegs_5;
+      3'b110:
+        casez_tmp_0 = dataRegs_6;
+      default:
+        casez_tmp_0 = dataRegs_0;
+    endcase
+  end // always_comb
   wire [7:0]  _clockSlowReg_T = clockSlowReg + 8'h1;
   wire [7:0]  _analogMagnitudeHalf_T = 8'h0 - io_analogX;
   wire [15:0] _gyroHigh_T_2 =
@@ -10082,9 +10135,36 @@ module GpioPeripheral(
                : $signed(io_analogX) < -8'sh5
                    ? 16'hD80 - {9'h0, _analogMagnitudeHalf_T[7:1]}
                    : 16'hD80) >> clockSlowReg[3:0];
+  wire [7:0]  rtcDateTime_4 = {2'h0, tmHourReg};
+  wire [7:0]  rtcDateTime_5 = {1'h0, tmMinReg};
+  wire [7:0]  rtcDateTime_6 = {1'h0, tmSecReg};
   wire        _solarHigh_T = selectedReg == 4'h7;
   wire        _gyroHigh_T = selectedReg == 4'hB;
-  wire        _GEN = io_gpio_addr == 2'h1;
+  wire [14:0] _commandNext_T_4 = 15'h1 << 3'h7 - bitsReg[2:0];
+  wire [7:0]  _commandNext_T_6 = io_gpio_dout[1] ? _commandNext_T_4[7:0] : 8'h0;
+  wire [7:0]  commandNext = commandReg | _commandNext_T_6;
+  wire [7:0]  shiftedDataByte = {io_gpio_dout[1], casez_tmp_0[7:1]};
+  wire        _GEN = io_gpio_writeEna & ~(|io_gpio_addr);
+  wire        _GEN_0 = stateReg == 2'h0 & retvalReg == 4'h1 & io_gpio_dout == 4'h5;
+  wire        _GEN_1 = ~(retvalReg[0]) & io_gpio_dout[0];
+  wire        _GEN_2 = stateReg == 2'h1;
+  wire        _GEN_3 = bitsReg == 6'h7;
+  wire        _GEN_4 = commandNext == 8'h60;
+  wire        _GEN_5 = commandNext == 8'h62;
+  wire        _GEN_6 = commandNext == 8'h63;
+  wire        _GEN_7 = commandNext == 8'h64;
+  wire        _GEN_8 = _GEN_5 | _GEN_6;
+  wire        _GEN_9 = commandNext == 8'h65;
+  wire        _GEN_10 = commandNext == 8'h67;
+  wire        _GEN_11 = stateReg == 2'h2;
+  wire        _GEN_12 = bitsReg == {dataLenReg, 3'h0} - 6'h1;
+  wire        _GEN_13 = ~_GEN | _GEN_0 | ~_GEN_1;
+  wire        _GEN_14 = (&stateReg) & selectedReg[1] & _GEN_12;
+  wire        _GEN_15 = _GEN_2 | _GEN_11;
+  wire        _GEN_16 = io_gpio_addr == 2'h1;
+  wire [7:0]  _retvalReg_T_1 = casez_tmp_0 >> bitsReg[2:0];
+  wire        _GEN_17 = _GEN_4 | _GEN_5 | _GEN_6 | _GEN_7;
+  wire        _GEN_18 = _GEN_11 | ~_GEN_14;
   always @(posedge clock) begin
     if (reset) begin
       enableReg <= 1'h0;
@@ -10093,26 +10173,47 @@ module GpioPeripheral(
       rumbleReg <= 1'h0;
       doneReg <= 1'h0;
       dinReg <= 4'h0;
+      retvalReg <= 4'h0;
+      commandReg <= 8'h0;
+      dataLenReg <= 3'h0;
+      bitsReg <= 6'h0;
+      stateReg <= 2'h0;
+      dataRegs_0 <= 8'h0;
+      dataRegs_1 <= 8'h0;
+      dataRegs_2 <= 8'h0;
+      dataRegs_3 <= 8'h0;
+      dataRegs_4 <= 8'h0;
+      dataRegs_5 <= 8'h0;
+      dataRegs_6 <= 8'h0;
+      ctlReg <= 8'h40;
+      saveRtcReg <= 1'h0;
+      saveCtlReg <= 1'h0;
+      rtcTimestampReg <= 32'h0;
+      rtcTimestampNewReg <= 1'h0;
+      rtcInUseReg <= 1'h0;
+      tmYearReg <= 8'h9;
+      tmMonReg <= 5'h12;
+      tmMdayReg <= 6'h31;
+      tmWdayReg <= 3'h6;
+      tmHourReg <= 6'h23;
+      tmMinReg <= 7'h59;
+      tmSecReg <= 7'h45;
     end
     else begin
-      if (~io_gpio_writeEna | ~(|io_gpio_addr) | _GEN | io_gpio_addr != 2'h2) begin
+      if (~io_gpio_writeEna | ~(|io_gpio_addr) | _GEN_16 | io_gpio_addr != 2'h2) begin
       end
       else
         enableReg <= io_gpio_dout[0];
-      if (io_gpio_writeEna & (|io_gpio_addr) & _GEN)
+      if (io_gpio_writeEna & (|io_gpio_addr) & _GEN_16)
         selectedReg <= io_gpio_dout;
-      if (io_gpio_writeEna & ~(|io_gpio_addr)) begin
+      if (_GEN) begin
         if (_gyroHigh_T) begin
           if (io_gpio_dout[0])
             clockSlowReg <= 8'hF;
           else if (io_gpio_dout[1])
             clockSlowReg <= clockSlowReg - 8'h1;
-          else if (_solarHigh_T) begin
-            if (io_gpio_dout[1])
-              clockSlowReg <= 8'h0;
-            else if (io_gpio_dout[0])
-              clockSlowReg <= _clockSlowReg_T;
-          end
+          else if (_solarHigh_T & io_gpio_dout[0])
+            clockSlowReg <= _clockSlowReg_T;
         end
         else if (_solarHigh_T) begin
           if (io_gpio_dout[1])
@@ -10120,10 +10221,49 @@ module GpioPeripheral(
           else if (io_gpio_dout[0])
             clockSlowReg <= _clockSlowReg_T;
         end
+        retvalReg <=
+          _GEN_0 | ~_GEN_1 | _GEN_2 | ~(_GEN_11 & selectedReg[2])
+            ? io_gpio_dout
+            : {io_gpio_dout[3:2], _retvalReg_T_1[0], io_gpio_dout[0]};
+        commandReg <=
+          _GEN_0 ? 8'h0 : {8{_GEN_1 & _GEN_2}} & _commandNext_T_6 | commandReg;
+        if (_GEN_0) begin
+          bitsReg <= 6'h0;
+          stateReg <= 2'h1;
+        end
+        else if (_GEN_1) begin
+          if (_GEN_2) begin
+            bitsReg <= _GEN_3 ? 6'h0 : bitsReg + 6'h1;
+            if (_GEN_3) begin
+              if (_GEN_4)
+                stateReg <= 2'h0;
+              else if (_GEN_5)
+                stateReg <= 2'h3;
+              else if (_GEN_6)
+                stateReg <= 2'h2;
+              else if (_GEN_7)
+                stateReg <= 2'h3;
+              else if (_GEN_9 | _GEN_10)
+                stateReg <= 2'h2;
+              else if (commandNext == 8'h66)
+                stateReg <= 2'h0;
+            end
+          end
+          else begin
+            if (_GEN_11) begin
+              if (selectedReg[2])
+                bitsReg <= _GEN_12 ? 6'h0 : bitsReg + 6'h1;
+            end
+            else if ((&stateReg) & selectedReg[1])
+              bitsReg <= _GEN_12 ? 6'h0 : bitsReg + 6'h1;
+            if (_GEN_11 ? selectedReg[2] & _GEN_12 : _GEN_14)
+              stateReg <= 2'h0;
+          end
+        end
       end
       if (io_gpio_writeEna) begin
         if (|io_gpio_addr)
-          rumbleReg <= ~(_GEN & ~(io_gpio_dout[3])) & rumbleReg;
+          rumbleReg <= ~(_GEN_16 & ~(io_gpio_dout[3])) & rumbleReg;
         else if (selectedReg[3])
           rumbleReg <= io_gpio_dout[3];
       end
@@ -10135,14 +10275,130 @@ module GpioPeripheral(
             : io_gpio_addr == 2'h1
                 ? selectedReg
                 : ~(|io_gpio_addr) & enableReg
-                    ? {_solarHigh_T & clockSlowReg >= casez_tmp,
-                       _gyroHigh_T & _gyroHigh_T_2[0],
-                       2'h0}
+                    ? (selectedReg[2] ? retvalReg : 4'h0)
+                      | {_solarHigh_T & clockSlowReg >= casez_tmp,
+                         _gyroHigh_T & _gyroHigh_T_2[0],
+                         2'h0}
                     : 4'h0;
+      if (~_GEN | _GEN_0 | ~(_GEN_1 & _GEN_2 & _GEN_3) | _GEN_4) begin
+      end
+      else if (_GEN_8)
+        dataLenReg <= 3'h1;
+      else if (_GEN_7 | _GEN_9)
+        dataLenReg <= 3'h7;
+      else if (_GEN_10)
+        dataLenReg <= 3'h3;
+      if (_GEN_13) begin
+      end
+      else if (_GEN_2) begin
+        if (~_GEN_3 | _GEN_4 | _GEN_5) begin
+        end
+        else if (_GEN_6)
+          dataRegs_0 <= ctlReg;
+        else if (~_GEN_7) begin
+          if (_GEN_9)
+            dataRegs_0 <= tmYearReg;
+          else if (_GEN_10)
+            dataRegs_0 <= rtcDateTime_4;
+        end
+        if (~_GEN_3 | _GEN_17) begin
+        end
+        else if (_GEN_9) begin
+          dataRegs_1 <= {3'h0, tmMonReg};
+          dataRegs_2 <= {2'h0, tmMdayReg};
+        end
+        else if (_GEN_10) begin
+          dataRegs_1 <= rtcDateTime_5;
+          dataRegs_2 <= rtcDateTime_6;
+        end
+        if (~_GEN_3 | _GEN_17 | ~_GEN_9) begin
+        end
+        else begin
+          dataRegs_3 <= {5'h0, tmWdayReg};
+          dataRegs_4 <= rtcDateTime_4;
+          dataRegs_5 <= rtcDateTime_5;
+          dataRegs_6 <= rtcDateTime_6;
+        end
+      end
+      else begin
+        if (_GEN_11 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h0)) begin
+        end
+        else
+          dataRegs_0 <= shiftedDataByte;
+        if (_GEN_11 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h1)) begin
+        end
+        else
+          dataRegs_1 <= shiftedDataByte;
+        if (_GEN_11 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h2)) begin
+        end
+        else
+          dataRegs_2 <= shiftedDataByte;
+        if (_GEN_11 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h3)) begin
+        end
+        else
+          dataRegs_3 <= shiftedDataByte;
+        if (_GEN_11 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h4)) begin
+        end
+        else
+          dataRegs_4 <= shiftedDataByte;
+        if (_GEN_11 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h5)) begin
+        end
+        else
+          dataRegs_5 <= shiftedDataByte;
+        if (_GEN_11 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h6)) begin
+        end
+        else
+          dataRegs_6 <= shiftedDataByte;
+      end
+      if (~_GEN | _GEN_0 | ~_GEN_1 | _GEN_15
+          | ~((&stateReg) & selectedReg[1] & _GEN_12 & saveCtlReg)) begin
+      end
+      else
+        ctlReg <= shiftedDataByte;
+      if (_GEN_13) begin
+      end
+      else begin
+        saveRtcReg <=
+          _GEN_2
+            ? _GEN_3 & ~(_GEN_4 | _GEN_8) & _GEN_7 | saveRtcReg
+            : _GEN_18 & saveRtcReg;
+        saveCtlReg <=
+          _GEN_2 ? _GEN_3 & ~_GEN_4 & _GEN_5 | saveCtlReg : _GEN_18 & saveCtlReg;
+      end
+      if (io_rtc_timestampNew != rtcTimestampNewReg)
+        rtcTimestampReg <= io_rtc_timestampIn;
+      rtcTimestampNewReg <= io_rtc_timestampNew;
+      rtcInUseReg <=
+        _GEN ? _GEN_0 | io_rtc_saveLoaded | rtcInUseReg : io_rtc_saveLoaded | rtcInUseReg;
+      if (~_GEN | _GEN_0 | ~_GEN_1 | _GEN_15
+          | ~((&stateReg) & selectedReg[1] & _GEN_12 & saveRtcReg)) begin
+        if (io_rtc_saveLoaded) begin
+          tmYearReg <= io_rtc_savedTimeIn[41:34];
+          tmMonReg <= io_rtc_savedTimeIn[33:29];
+          tmMdayReg <= io_rtc_savedTimeIn[28:23];
+          tmWdayReg <= io_rtc_savedTimeIn[22:20];
+          tmHourReg <= io_rtc_savedTimeIn[19:14];
+          tmMinReg <= io_rtc_savedTimeIn[13:7];
+          tmSecReg <= io_rtc_savedTimeIn[6:0];
+        end
+      end
+      else begin
+        tmYearReg <= dataRegs_0;
+        tmMonReg <= dataRegs_1[4:0];
+        tmMdayReg <= dataRegs_2[5:0];
+        tmWdayReg <= dataRegs_3[2:0];
+        tmHourReg <= dataRegs_4[5:0];
+        tmMinReg <= dataRegs_5[6:0];
+        tmSecReg <= casez_tmp_0[7:1];
+      end
     end
   end // always @(posedge)
   assign io_gpio_done = doneReg;
   assign io_gpio_din = dinReg;
+  assign io_rtc_timestampOut = rtcTimestampReg;
+  assign io_rtc_savedTimeOut =
+    {tmYearReg, tmMonReg, tmMdayReg, tmWdayReg, tmHourReg, tmMinReg, tmSecReg};
+  assign io_rtc_inUse = rtcInUseReg;
   assign io_rumble = rumbleReg;
 endmodule
 
@@ -11599,17 +11855,24 @@ module GbaTop(
     .io_memReadData2 (io_rom_secondDword)
   );
   GpioPeripheral gpio (
-    .clock            (clock),
-    .reset            (reset),
-    .io_gpio_readEna  (_memoryMux_io_gpio_readEna),
-    .io_gpio_done     (_gpio_io_gpio_done),
-    .io_gpio_din      (_gpio_io_gpio_din),
-    .io_gpio_dout     (_memoryMux_io_gpio_dout),
-    .io_gpio_writeEna (_memoryMux_io_gpio_writeEna),
-    .io_gpio_addr     (_memoryMux_io_gpio_addr),
-    .io_solarIn       (io_solarIn),
-    .io_analogX       (io_tiltEnable ? io_analogTiltX : 8'h0),
-    .io_rumble        (io_rumble)
+    .clock               (clock),
+    .reset               (reset),
+    .io_gpio_readEna     (_memoryMux_io_gpio_readEna),
+    .io_gpio_done        (_gpio_io_gpio_done),
+    .io_gpio_din         (_gpio_io_gpio_din),
+    .io_gpio_dout        (_memoryMux_io_gpio_dout),
+    .io_gpio_writeEna    (_memoryMux_io_gpio_writeEna),
+    .io_gpio_addr        (_memoryMux_io_gpio_addr),
+    .io_solarIn          (io_solarIn),
+    .io_analogX          (io_tiltEnable ? io_analogTiltX : 8'h0),
+    .io_rtc_timestampNew (io_rtc_timestampNew),
+    .io_rtc_timestampIn  (io_rtc_timestampIn),
+    .io_rtc_savedTimeIn  (io_rtc_savedTimeIn),
+    .io_rtc_saveLoaded   (io_rtc_saveLoaded),
+    .io_rtc_timestampOut (io_rtc_timestampOut),
+    .io_rtc_savedTimeOut (io_rtc_savedTimeOut),
+    .io_rtc_inUse        (io_rtc_inUse),
+    .io_rumble           (io_rumble)
   );
   BitmapRenderer bitmapRenderer (
     .clock                   (clock),
@@ -11726,9 +11989,6 @@ module GbaTop(
     .W1_data (21'h0)
   );
   assign io_rom_readAddr = {_romCache_io_memReadAddr[22:0], 2'h0};
-  assign io_rtc_timestampOut = 32'h0;
-  assign io_rtc_savedTimeOut = 42'h0;
-  assign io_rtc_inUse = 1'h0;
   assign io_debugBus_readData = 32'h0;
   assign io_pixel_out_x = bitmapPixelReg_x;
   assign io_pixel_out_y = bitmapPixelReg_y;
