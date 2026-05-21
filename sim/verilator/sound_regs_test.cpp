@@ -144,6 +144,36 @@ int main(int argc, char **argv) {
   expectEq("sound2 stored length enable", top.io_ch2LengthEnable, 1);
   expectEq("sound2 stored initial", top.io_ch2Initial, 1);
 
+  write(top, 0x04000078, 0x0000cda1, 1, 0x3);
+  expectEq("sound4 read mask", read(top, 0x04000078, 1), 0xcd00);
+  expectEq("sound4 length output", top.io_ch4SoundLength, 0x21);
+  expectEq("sound4 envelope step output", top.io_ch4EnvelopeStepTime, 5);
+  expectEq("sound4 envelope increase output", top.io_ch4EnvelopeIncrease, 1);
+  expectEq("sound4 initial volume output", top.io_ch4InitialVolume, 12);
+
+  top.io_req_addr = 0x0400007c;
+  top.io_req_writeData = 0x0000c0db;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 1;
+  top.io_req_byteEnable = 0x3;
+  top.eval();
+  expectEq("sound4 dividing ratio write pulse", top.io_ch4DividingRatioWritten, 1);
+  expectEq("sound4 initial write pulse", top.io_ch4InitialWritten, 1);
+  expectEq("sound4 dividing ratio output", top.io_ch4DividingRatio, 3);
+  expectEq("sound4 counter step width output", top.io_ch4CounterStepWidth, 1);
+  expectEq("sound4 shift clock output", top.io_ch4ShiftClockFrequency, 13);
+  expectEq("sound4 length enable output", top.io_ch4LengthEnable, 1);
+  expectEq("sound4 initial output", top.io_ch4Initial, 1);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+  expectEq("sound4 stored dividing ratio output", top.io_ch4DividingRatio, 3);
+  expectEq("sound4 stored counter step width output", top.io_ch4CounterStepWidth, 1);
+  expectEq("sound4 stored shift clock output", top.io_ch4ShiftClockFrequency, 13);
+  expectEq("sound4 stored length enable output", top.io_ch4LengthEnable, 1);
+  expectEq("sound4 stored initial output", top.io_ch4Initial, 1);
+
   top.io_req_addr = 0x04000080;
   top.io_req_writeData = 0xffffffff;
   top.io_req_readNotWrite = 0;
@@ -162,6 +192,8 @@ int main(int argc, char **argv) {
   expectEq("psg ch1 left enable", top.io_psgCh1EnableLeft, 1);
   expectEq("psg ch2 right enable", top.io_psgCh2EnableRight, 1);
   expectEq("psg ch2 left enable", top.io_psgCh2EnableLeft, 1);
+  expectEq("psg ch4 right enable", top.io_psgCh4EnableRight, 1);
+  expectEq("psg ch4 left enable", top.io_psgCh4EnableLeft, 1);
   expectEq("psg mix volume", top.io_psgMixVolume, 3);
   expectEq("dma a volume high", top.io_dmaAVolumeHigh, 1);
   expectEq("dma b volume high", top.io_dmaBVolumeHigh, 1);
