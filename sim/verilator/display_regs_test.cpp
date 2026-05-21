@@ -83,6 +83,20 @@ int main(int argc, char **argv) {
   write(top, 0x04000004, 0x00003f08, 1, 0x3);
   expectEq("dispstat writable bits", read(top, 0x04000004, 1) & 0xfff8, 0x3f08);
 
+  write(top, 0x04000040, 0x44332211, 2, 0xf);
+  expectEq("win0h state", top.io_state_win0h, 0x2211);
+  expectEq("win1h state", top.io_state_win1h, 0x4433);
+  write(top, 0x04000044, 0x88776655, 2, 0xf);
+  expectEq("win0v state", top.io_state_win0v, 0x6655);
+  expectEq("win1v state", top.io_state_win1v, 0x8877);
+  write(top, 0x04000048, 0xffffffff, 2, 0xf);
+  expectEq("winin read mask", read(top, 0x04000048, 1), 0x3f3f);
+  expectEq("winout read mask", read(top, 0x0400004a, 1), 0x3f3f);
+  expectEq("winin state", top.io_state_winin, 0x3f3f);
+  expectEq("winout state", top.io_state_winout, 0x3f3f);
+  write(top, 0x0400004c, 0x0000abcd, 1, 0x3);
+  expectEq("mosaic state", top.io_state_mosaic, 0xabcd);
+
   write(top, 0x04000050, 0x0000ffff, 1, 0x3);
   expectEq("bldcnt read mask", read(top, 0x04000050, 1), 0x3fff);
   expectEq("bldcnt state", top.io_state_bldcnt, 0x3fff);

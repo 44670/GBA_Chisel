@@ -5488,11 +5488,13 @@ module DisplayRegs(
       end
       if (write & io_req_addr[7:2] == 6'h12) begin
         halfRegs_36 <=
-          {io_req_byteEnable[1] ? casez_tmp_0[15:8] : halfRegs_36[15:8],
-           io_req_byteEnable[0] ? casez_tmp_0[7:0] : halfRegs_36[7:0]};
+          {2'h0,
+           {io_req_byteEnable[1] ? casez_tmp_0[13:8] : halfRegs_36[13:8],
+            io_req_byteEnable[0] ? casez_tmp_0[7:0] : halfRegs_36[7:0]} & 14'h3F3F};
         halfRegs_37 <=
-          {io_req_byteEnable[3] ? casez_tmp_0[31:24] : halfRegs_37[15:8],
-           io_req_byteEnable[2] ? casez_tmp_0[23:16] : halfRegs_37[7:0]};
+          {2'h0,
+           {io_req_byteEnable[3] ? casez_tmp_0[29:24] : halfRegs_37[13:8],
+            io_req_byteEnable[2] ? casez_tmp_0[23:16] : halfRegs_37[7:0]} & 14'h3F3F};
       end
       if (write & io_req_addr[7:2] == 6'h13) begin
         halfRegs_38 <=

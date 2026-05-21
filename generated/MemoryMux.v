@@ -1203,6 +1203,13 @@ module DisplayRegs(
   output [15:0] io_state_bg3cnt,
   output [8:0]  io_state_bg3hofs,
   output [8:0]  io_state_bg3vofs,
+  output [15:0] io_state_win0h,
+  output [15:0] io_state_win1h,
+  output [15:0] io_state_win0v,
+  output [15:0] io_state_win1v,
+  output [15:0] io_state_winin,
+  output [15:0] io_state_winout,
+  output [15:0] io_state_mosaic,
   output [15:0] io_state_bldcnt,
   output [15:0] io_state_bldalpha,
   output [4:0]  io_state_bldy
@@ -1831,11 +1838,13 @@ module DisplayRegs(
       end
       if (write & io_req_addr[7:2] == 6'h12) begin
         halfRegs_36 <=
-          {io_req_byteEnable[1] ? casez_tmp_0[15:8] : halfRegs_36[15:8],
-           io_req_byteEnable[0] ? casez_tmp_0[7:0] : halfRegs_36[7:0]};
+          {2'h0,
+           {io_req_byteEnable[1] ? casez_tmp_0[13:8] : halfRegs_36[13:8],
+            io_req_byteEnable[0] ? casez_tmp_0[7:0] : halfRegs_36[7:0]} & 14'h3F3F};
         halfRegs_37 <=
-          {io_req_byteEnable[3] ? casez_tmp_0[31:24] : halfRegs_37[15:8],
-           io_req_byteEnable[2] ? casez_tmp_0[23:16] : halfRegs_37[7:0]};
+          {2'h0,
+           {io_req_byteEnable[3] ? casez_tmp_0[29:24] : halfRegs_37[13:8],
+            io_req_byteEnable[2] ? casez_tmp_0[23:16] : halfRegs_37[7:0]} & 14'h3F3F};
       end
       if (write & io_req_addr[7:2] == 6'h13) begin
         halfRegs_38 <=
@@ -1913,6 +1922,13 @@ module DisplayRegs(
   assign io_state_bg3cnt = halfRegs_7;
   assign io_state_bg3hofs = halfRegs_14[8:0];
   assign io_state_bg3vofs = halfRegs_15[8:0];
+  assign io_state_win0h = halfRegs_32;
+  assign io_state_win1h = halfRegs_33;
+  assign io_state_win0v = halfRegs_34;
+  assign io_state_win1v = halfRegs_35;
+  assign io_state_winin = halfRegs_36;
+  assign io_state_winout = halfRegs_37;
+  assign io_state_mosaic = halfRegs_38;
   assign io_state_bldcnt = halfRegs_40;
   assign io_state_bldalpha = halfRegs_41;
   assign io_state_bldy = halfRegs_42[4:0];
@@ -3432,6 +3448,13 @@ module MemoryMux(
   output [15:0] io_displayState_bg3cnt,
   output [8:0]  io_displayState_bg3hofs,
   output [8:0]  io_displayState_bg3vofs,
+  output [15:0] io_displayState_win0h,
+  output [15:0] io_displayState_win1h,
+  output [15:0] io_displayState_win0v,
+  output [15:0] io_displayState_win1v,
+  output [15:0] io_displayState_winin,
+  output [15:0] io_displayState_winout,
+  output [15:0] io_displayState_mosaic,
   output [15:0] io_displayState_bldcnt,
   output [15:0] io_displayState_bldalpha,
   output [4:0]  io_displayState_bldy,
@@ -4113,6 +4136,13 @@ module MemoryMux(
     .io_state_bg3cnt     (io_displayState_bg3cnt),
     .io_state_bg3hofs    (io_displayState_bg3hofs),
     .io_state_bg3vofs    (io_displayState_bg3vofs),
+    .io_state_win0h      (io_displayState_win0h),
+    .io_state_win1h      (io_displayState_win1h),
+    .io_state_win0v      (io_displayState_win0v),
+    .io_state_win1v      (io_displayState_win1v),
+    .io_state_winin      (io_displayState_winin),
+    .io_state_winout     (io_displayState_winout),
+    .io_state_mosaic     (io_displayState_mosaic),
     .io_state_bldcnt     (io_displayState_bldcnt),
     .io_state_bldalpha   (io_displayState_bldalpha),
     .io_state_bldy       (io_displayState_bldy)
