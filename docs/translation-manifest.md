@@ -13,6 +13,8 @@ tracked here with an explicit reason.
 Status values:
 
 - `planned`: required GBA behavior, not translated yet
+- `partial`: some required behavior is translated and validated, but remaining
+  reference behavior is still listed in the row notes
 - `excluded`: intentionally not part of this Chisel core
 - `generated`: Chisel placeholder/build-flow artifact exists
 
