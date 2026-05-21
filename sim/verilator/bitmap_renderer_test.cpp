@@ -27,6 +27,9 @@ void initialize(VBitmapRendererCheck &top) {
   top.io_display_bg0cnt = 0;
   top.io_display_bg0hofs = 0;
   top.io_display_bg0vofs = 0;
+  top.io_display_bg1cnt = 0;
+  top.io_display_bg1hofs = 0;
+  top.io_display_bg1vofs = 0;
   top.io_vramScanReadData = 0;
   top.io_vramScanReadValid = 0;
   top.io_paletteScanReadData = 0;
@@ -143,6 +146,37 @@ int main(int argc, char **argv) {
   expectEq("mode0 pixel x", top.io_pixel_x, 0);
   expectEq("mode0 pixel y", top.io_pixel_y, 0);
   expectEq("mode0 pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  top.io_display_dispcnt = 0;
+  top.eval();
+  tick(top);
+
+  top.io_display_dispcnt = (1u << 9);
+  top.io_display_bg1cnt = (1u << 2) | (3u << 8); // BG1: char block 1, screen block 3, 4bpp.
+  top.io_display_bg1hofs = 0;
+  top.io_display_bg1vofs = 0;
+  top.io_vramScanReadData = 0;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadData = 0;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  waitUntil(top, "mode0 bg1 map address", [&] { return top.io_vramScanAddr == 0x600; });
+  expectEq("mode0 bg1 map address", top.io_vramScanAddr, 0x600);
+
+  top.io_vramScanReadData = 0x00001004; // tile 4, palette bank 1.
+  waitUntil(top, "mode0 bg1 tile address", [&] { return top.io_vramScanAddr == 0x1020; });
+  expectEq("mode0 bg1 tile address", top.io_vramScanAddr, 0x1020);
+
+  top.io_vramScanReadData = 0x00000006; // first pixel color index 6.
+  waitUntil(top, "mode0 bg1 palette address", [&] { return top.io_paletteScanAddr == 0x0b; });
+  expectEq("mode0 bg1 palette address", top.io_paletteScanAddr, 0x0b);
+
+  top.io_paletteScanReadData = 0x03e0001f;
+  waitUntil(top, "mode0 bg1 pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("mode0 bg1 pixel we", top.io_pixel_we, 1);
+  expectEq("mode0 bg1 pixel x", top.io_pixel_x, 0);
+  expectEq("mode0 bg1 pixel y", top.io_pixel_y, 0);
+  expectEq("mode0 bg1 pixel data", top.io_pixel_data, expandRgb15(0x001f));
 
   top.io_display_dispcnt = 0;
   top.eval();

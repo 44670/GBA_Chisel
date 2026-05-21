@@ -21,7 +21,10 @@ module DisplayRegs(
   output        io_state_vblank,
   output [15:0] io_state_bg0cnt,
   output [8:0]  io_state_bg0hofs,
-  output [8:0]  io_state_bg0vofs
+  output [8:0]  io_state_bg0vofs,
+  output [15:0] io_state_bg1cnt,
+  output [8:0]  io_state_bg1hofs,
+  output [8:0]  io_state_bg1vofs
 );
 
   reg  [15:0] halfRegs_0;
@@ -720,6 +723,9 @@ module DisplayRegs(
   assign io_state_bg0cnt = halfRegs_4;
   assign io_state_bg0hofs = halfRegs_8[8:0];
   assign io_state_bg0vofs = halfRegs_9[8:0];
+  assign io_state_bg1cnt = halfRegs_5;
+  assign io_state_bg1hofs = halfRegs_10[8:0];
+  assign io_state_bg1vofs = halfRegs_11[8:0];
 endmodule
 
 module DisplayRegsCheck(
@@ -745,7 +751,10 @@ module DisplayRegsCheck(
   output        io_state_vblank,
   output [15:0] io_state_bg0cnt,
   output [8:0]  io_state_bg0hofs,
-  output [8:0]  io_state_bg0vofs
+  output [8:0]  io_state_bg0vofs,
+  output [15:0] io_state_bg1cnt,
+  output [8:0]  io_state_bg1hofs,
+  output [8:0]  io_state_bg1vofs
 );
 
   DisplayRegs regs (
@@ -770,7 +779,10 @@ module DisplayRegsCheck(
     .io_state_vblank     (io_state_vblank),
     .io_state_bg0cnt     (io_state_bg0cnt),
     .io_state_bg0hofs    (io_state_bg0hofs),
-    .io_state_bg0vofs    (io_state_bg0vofs)
+    .io_state_bg0vofs    (io_state_bg0vofs),
+    .io_state_bg1cnt     (io_state_bg1cnt),
+    .io_state_bg1hofs    (io_state_bg1hofs),
+    .io_state_bg1vofs    (io_state_bg1vofs)
   );
 endmodule
 

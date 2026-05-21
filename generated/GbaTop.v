@@ -4850,7 +4850,10 @@ module DisplayRegs(
   output        io_state_vblank,
   output [15:0] io_state_bg0cnt,
   output [8:0]  io_state_bg0hofs,
-  output [8:0]  io_state_bg0vofs
+  output [8:0]  io_state_bg0vofs,
+  output [15:0] io_state_bg1cnt,
+  output [8:0]  io_state_bg1hofs,
+  output [8:0]  io_state_bg1vofs
 );
 
   reg  [15:0] halfRegs_0;
@@ -5546,6 +5549,9 @@ module DisplayRegs(
   assign io_state_bg0cnt = halfRegs_4;
   assign io_state_bg0hofs = halfRegs_8[8:0];
   assign io_state_bg0vofs = halfRegs_9[8:0];
+  assign io_state_bg1cnt = halfRegs_5;
+  assign io_state_bg1hofs = halfRegs_10[8:0];
+  assign io_state_bg1vofs = halfRegs_11[8:0];
 endmodule
 
 module SoundRegs(
@@ -6836,6 +6842,9 @@ module MemoryMux(
   output [15:0] io_displayState_bg0cnt,
   output [8:0]  io_displayState_bg0hofs,
   output [8:0]  io_displayState_bg0vofs,
+  output [15:0] io_displayState_bg1cnt,
+  output [8:0]  io_displayState_bg1hofs,
+  output [8:0]  io_displayState_bg1vofs,
   input  [14:0] io_vramScanAddr,
   output [31:0] io_vramScanReadData,
   output        io_vramScanReadValid,
@@ -7118,7 +7127,10 @@ module MemoryMux(
     .io_state_vblank     (io_displayState_vblank),
     .io_state_bg0cnt     (io_displayState_bg0cnt),
     .io_state_bg0hofs    (io_displayState_bg0hofs),
-    .io_state_bg0vofs    (io_displayState_bg0vofs)
+    .io_state_bg0vofs    (io_displayState_bg0vofs),
+    .io_state_bg1cnt     (io_displayState_bg1cnt),
+    .io_state_bg1hofs    (io_displayState_bg1hofs),
+    .io_state_bg1vofs    (io_displayState_bg1vofs)
   );
   SoundRegs soundRegs (
     .clock               (clock),
@@ -7255,6 +7267,9 @@ module BitmapRenderer(
   input  [15:0] io_display_bg0cnt,
   input  [8:0]  io_display_bg0hofs,
   input  [8:0]  io_display_bg0vofs,
+  input  [15:0] io_display_bg1cnt,
+  input  [8:0]  io_display_bg1hofs,
+  input  [8:0]  io_display_bg1vofs,
   output [14:0] io_vramScanAddr,
   input  [31:0] io_vramScanReadData,
   input         io_vramScanReadValid,
@@ -7326,9 +7341,12 @@ module BitmapRenderer(
   reg         tileNibbleHigh;
   reg         tilePixelValid;
   reg  [14:0] tilePixelColor;
+  wire        useBg1 = ~(io_display_dispcnt[8]) & io_display_dispcnt[9];
+  wire [13:0] selectedBgCnt = useBg1 ? io_display_bg1cnt[15:2] : io_display_bg0cnt[15:2];
   wire        tileCanRun =
     (io_display_dispcnt[2:0] == 3'h0 | io_display_dispcnt[2:0] == 3'h1)
-    & io_display_dispcnt[8] & ~(io_display_dispcnt[7]) & io_display_bg0cnt[15:14] == 2'h0;
+    & (io_display_dispcnt[8] | io_display_dispcnt[9]) & ~(io_display_dispcnt[7])
+    & selectedBgCnt[13:12] == 2'h0;
   reg  [7:0]  casez_tmp_0;
   always_comb begin
     casez (tileByteLane)
@@ -7343,15 +7361,17 @@ module BitmapRenderer(
     endcase
   end // always_comb
   wire        _GEN = tileX == 8'hEF;
-  wire [7:0]  _screenX_T = tileX + io_display_bg0hofs[7:0];
-  wire [7:0]  _screenY_T = tileY + io_display_bg0vofs[7:0];
+  wire [7:0]  _screenX_T =
+    tileX + (useBg1 ? io_display_bg1hofs[7:0] : io_display_bg0hofs[7:0]);
+  wire [7:0]  _screenY_T =
+    tileY + (useBg1 ? io_display_bg1vofs[7:0] : io_display_bg0vofs[7:0]);
   wire [9:0]  _screenTileIndex_T_3 = {_screenY_T[7:3], 5'h0} + {5'h0, _screenX_T[7:3]};
   wire [15:0] mapEntry =
     _screenTileIndex_T_3[0] ? io_vramScanReadData[31:16] : io_vramScanReadData[15:0];
   wire [2:0]  tileLocalX = mapEntry[10] ? 3'h7 - _screenX_T[2:0] : _screenX_T[2:0];
   wire [2:0]  tileLocalY = mapEntry[11] ? 3'h7 - _screenY_T[2:0] : _screenY_T[2:0];
   wire [14:0] tileByteOffset =
-    io_display_bg0cnt[7]
+    selectedBgCnt[5]
       ? {mapEntry[8:0], 6'h0} + {9'h0, tileLocalY, 3'h0} + {12'h0, tileLocalX}
       : {mapEntry[9:0], 5'h0} + {10'h0, tileLocalY, 2'h0} + {13'h0, tileLocalX[2:1]};
   wire [3:0]  tileNibble = tileNibbleHigh ? casez_tmp_0[7:4] : casez_tmp_0[3:0];
@@ -7366,9 +7386,9 @@ module BitmapRenderer(
   wire        _GEN_8 = tileState == 4'h5;
   wire        _GEN_9 = tileState == 4'h6;
   wire [7:0]  nextPaletteIndex =
-    (io_display_bg0cnt[7] ? casez_tmp_0 : {4'h0, tileNibble}) == 8'h0
+    (selectedBgCnt[5] ? casez_tmp_0 : {4'h0, tileNibble}) == 8'h0
       ? 8'h0
-      : io_display_bg0cnt[7] ? casez_tmp_0 : {tilePaletteBank, tileNibble};
+      : selectedBgCnt[5] ? casez_tmp_0 : {tilePaletteBank, tileNibble};
   wire        _GEN_10 =
     ~tileCanRun | _GEN_0 | _GEN_1 | _GEN_2 | _GEN_3 | _GEN_7 | _GEN_8
     | ~(_GEN_9 & io_vramScanReadValid);
@@ -7442,7 +7462,7 @@ module BitmapRenderer(
         if (_GEN_0) begin
           tileState <= 4'h1;
           tileVramAddr <=
-            {1'h0, {io_display_bg0cnt[12:8], 9'h0} + {5'h0, _screenTileIndex_T_3[9:1]}};
+            {1'h0, {selectedBgCnt[10:6], 9'h0} + {5'h0, _screenTileIndex_T_3[9:1]}};
         end
         else begin
           if (_GEN_1)
@@ -7471,7 +7491,7 @@ module BitmapRenderer(
           end
           else
             tileVramAddr <=
-              {1'h0, {io_display_bg0cnt[3:2], 12'h0} + {1'h0, tileByteOffset[14:2]}};
+              {1'h0, {selectedBgCnt[1:0], 12'h0} + {1'h0, tileByteOffset[14:2]}};
         end
         if (_GEN_15 | ~_GEN_14) begin
         end
@@ -8036,6 +8056,9 @@ module GbaTop(
   wire [15:0] _memoryMux_io_displayState_bg0cnt;
   wire [8:0]  _memoryMux_io_displayState_bg0hofs;
   wire [8:0]  _memoryMux_io_displayState_bg0vofs;
+  wire [15:0] _memoryMux_io_displayState_bg1cnt;
+  wire [8:0]  _memoryMux_io_displayState_bg1hofs;
+  wire [8:0]  _memoryMux_io_displayState_bg1vofs;
   wire [31:0] _memoryMux_io_vramScanReadData;
   wire        _memoryMux_io_vramScanReadValid;
   wire [31:0] _memoryMux_io_vramObjScanReadData;
@@ -8201,6 +8224,9 @@ module GbaTop(
     .io_displayState_bg0cnt     (_memoryMux_io_displayState_bg0cnt),
     .io_displayState_bg0hofs    (_memoryMux_io_displayState_bg0hofs),
     .io_displayState_bg0vofs    (_memoryMux_io_displayState_bg0vofs),
+    .io_displayState_bg1cnt     (_memoryMux_io_displayState_bg1cnt),
+    .io_displayState_bg1hofs    (_memoryMux_io_displayState_bg1hofs),
+    .io_displayState_bg1vofs    (_memoryMux_io_displayState_bg1vofs),
     .io_vramScanAddr            (_bitmapRenderer_io_vramScanAddr),
     .io_vramScanReadData        (_memoryMux_io_vramScanReadData),
     .io_vramScanReadValid       (_memoryMux_io_vramScanReadValid),
@@ -8226,6 +8252,9 @@ module GbaTop(
     .io_display_bg0cnt       (_memoryMux_io_displayState_bg0cnt),
     .io_display_bg0hofs      (_memoryMux_io_displayState_bg0hofs),
     .io_display_bg0vofs      (_memoryMux_io_displayState_bg0vofs),
+    .io_display_bg1cnt       (_memoryMux_io_displayState_bg1cnt),
+    .io_display_bg1hofs      (_memoryMux_io_displayState_bg1hofs),
+    .io_display_bg1vofs      (_memoryMux_io_displayState_bg1vofs),
     .io_vramScanAddr         (_bitmapRenderer_io_vramScanAddr),
     .io_vramScanReadData     (_memoryMux_io_vramScanReadData),
     .io_vramScanReadValid    (_memoryMux_io_vramScanReadValid),

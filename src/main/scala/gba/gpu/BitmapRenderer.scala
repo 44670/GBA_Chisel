@@ -115,16 +115,22 @@ final class BitmapRenderer extends Module {
   val tilePixelColor = RegInit(0.U(15.W))
 
   val regularBgMode = mode === 0.U || mode === 1.U
-  val tileMode0Active = regularBgMode && io.display.dispcnt(8) && !forcedBlank
-  val bg0FourBpp = !io.display.bg0cnt(7)
-  val bg0RegularSize0 = io.display.bg0cnt(15, 14) === 0.U
-  val tileCanRun = tileMode0Active && bg0RegularSize0
-  val screenX = tileX + io.display.bg0hofs
-  val screenY = tileY + io.display.bg0vofs
+  val bg0Enabled = io.display.dispcnt(8)
+  val bg1Enabled = io.display.dispcnt(9)
+  val useBg1 = !bg0Enabled && bg1Enabled
+  val selectedBgCnt = Mux(useBg1, io.display.bg1cnt, io.display.bg0cnt)
+  val selectedBgHofs = Mux(useBg1, io.display.bg1hofs, io.display.bg0hofs)
+  val selectedBgVofs = Mux(useBg1, io.display.bg1vofs, io.display.bg0vofs)
+  val tileMode0Active = regularBgMode && (bg0Enabled || bg1Enabled) && !forcedBlank
+  val selectedBgFourBpp = !selectedBgCnt(7)
+  val selectedBgRegularSize0 = selectedBgCnt(15, 14) === 0.U
+  val tileCanRun = tileMode0Active && selectedBgRegularSize0
+  val screenX = tileX + selectedBgHofs
+  val screenY = tileY + selectedBgVofs
   val screenTileIndex = screenY(7, 3) * 32.U(10.W) + screenX(7, 3)
-  val screenBlockWordBase = Cat(io.display.bg0cnt(12, 8), 0.U(9.W))
+  val screenBlockWordBase = Cat(selectedBgCnt(12, 8), 0.U(9.W))
   val mapWordAddr = screenBlockWordBase + screenTileIndex(9, 1)
-  val charBlockWordBase = Cat(io.display.bg0cnt(3, 2), 0.U(12.W))
+  val charBlockWordBase = Cat(selectedBgCnt(3, 2), 0.U(12.W))
   val mapEntry = Mux(screenTileIndex(0), io.vramScanReadData(31, 16), io.vramScanReadData(15, 0))
   val tileNumber = mapEntry(9, 0)
   val hFlip = mapEntry(10)
@@ -135,7 +141,7 @@ final class BitmapRenderer extends Module {
     Cat(tileNumber, 0.U(5.W)) + Cat(0.U(2.W), tileLocalY, 0.U(2.W)) + Cat(0.U(4.W), tileLocalX(2, 1))
   val tileByteOffset8bpp =
     Cat(tileNumber, 0.U(6.W)) + Cat(0.U(1.W), tileLocalY, 0.U(3.W)) + Cat(0.U(4.W), tileLocalX)
-  val tileByteOffset = Mux(bg0FourBpp, tileByteOffset4bpp, tileByteOffset8bpp)
+  val tileByteOffset = Mux(selectedBgFourBpp, tileByteOffset4bpp, tileByteOffset8bpp)
   val tileWordAddr = charBlockWordBase + tileByteOffset(14, 2)
   val tileByte = MuxLookup(tileByteLane, io.vramScanReadData(7, 0))(
     Seq(
@@ -185,9 +191,9 @@ final class BitmapRenderer extends Module {
       }
       is(tileTileWait1) {
         when(io.vramScanReadValid) {
-          val nextColorIndex = Mux(bg0FourBpp, Cat(0.U(4.W), tileNibble), tileByte)
+          val nextColorIndex = Mux(selectedBgFourBpp, Cat(0.U(4.W), tileNibble), tileByte)
           val nextPaletteIndex =
-            Mux(nextColorIndex === 0.U, 0.U(8.W), Mux(bg0FourBpp, Cat(tilePaletteBank, tileNibble), nextColorIndex))
+            Mux(nextColorIndex === 0.U, 0.U(8.W), Mux(selectedBgFourBpp, Cat(tilePaletteBank, tileNibble), nextColorIndex))
           tileColorIndex := nextColorIndex
           tilePaletteHalf := nextPaletteIndex(0)
           tilePaletteAddr := nextPaletteIndex(7, 1)

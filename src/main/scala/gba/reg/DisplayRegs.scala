@@ -17,6 +17,9 @@ final class DisplayState extends Bundle {
   val bg0cnt = UInt(16.W)
   val bg0hofs = UInt(9.W)
   val bg0vofs = UInt(9.W)
+  val bg1cnt = UInt(16.W)
+  val bg1hofs = UInt(9.W)
+  val bg1vofs = UInt(9.W)
 }
 
 final class DisplayRegsIo extends Bundle {
@@ -109,6 +112,9 @@ final class DisplayRegs extends Module {
   io.state.bg0cnt := halfRegs(4)
   io.state.bg0hofs := halfRegs(8)(8, 0)
   io.state.bg0vofs := halfRegs(9)(8, 0)
+  io.state.bg1cnt := halfRegs(5)
+  io.state.bg1hofs := halfRegs(10)(8, 0)
+  io.state.bg1vofs := halfRegs(11)(8, 0)
 }
 
 final class DisplayRegsCheck extends Module {
