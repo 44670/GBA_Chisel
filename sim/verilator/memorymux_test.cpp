@@ -39,6 +39,9 @@ void initialize(VMemoryMux &top) {
   top.io_saveMemory_done = 1;
   top.io_cartFlash1m = 0;
   top.io_dmaEepromCount = 0;
+  top.io_cartGpioEnable = 0;
+  top.io_gpio_done = 0;
+  top.io_gpio_din = 0;
   top.io_biosLoad_addr = 0;
   top.io_biosLoad_data = 0;
   top.io_biosLoad_write = 0;
@@ -268,6 +271,32 @@ int main(int argc, char **argv) {
   expectEq("eeprom idle read data", top.io_resp_readData, 1);
   expectEq("eeprom idle read done", top.io_resp_done, 1);
   expectEq("eeprom disables rom", top.io_rom_enable, 0);
+
+  top.io_cartGpioEnable = 1;
+  top.io_gpio_done = 0;
+  evalRead(top, 0x080000c6, 1);
+  expectEq("gpio read enables gpio", top.io_gpio_readEna, 1);
+  expectEq("gpio read address", top.io_gpio_addr, 1);
+  expectEq("gpio read disables rom", top.io_rom_enable, 0);
+  expectEq("gpio read waits for done", top.io_resp_done, 0);
+  top.io_gpio_din = 0xa;
+  top.io_gpio_done = 1;
+  top.eval();
+  expectEq("gpio read data", top.io_resp_readData, 0xa);
+  expectEq("gpio read done", top.io_resp_done, 1);
+  top.io_req_addr = 0x080000c8;
+  top.io_req_writeData = 0x00000005;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 1;
+  top.io_req_byteEnable = 0x3;
+  top.io_gpio_done = 0;
+  top.eval();
+  expectEq("gpio write enable", top.io_gpio_writeEna, 1);
+  expectEq("gpio write address", top.io_gpio_addr, 2);
+  expectEq("gpio write data", top.io_gpio_dout, 5);
+  expectEq("gpio write completes", top.io_resp_done, 1);
+  top.io_cartGpioEnable = 0;
 
   loadBiosWord(top, 0, 0xaabbccdd);
   loadBiosWord(top, 1, 0x11223344);

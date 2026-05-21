@@ -2,6 +2,7 @@ package gba
 
 import chisel3._
 import chisel3.util.Cat
+import gba.cart.GpioDummy
 import gba.common.CpuTracePort
 import gba.cpu.GbaCpu
 import gba.dma.DmaController
@@ -115,6 +116,7 @@ final class GbaTop extends Module {
   val cpu = Module(new GbaCpu)
   val dma = Module(new DmaController)
   val memoryMux = Module(new MemoryMux)
+  val gpio = Module(new GpioDummy)
   val bitmapRenderer = Module(new BitmapRenderer)
   val objRenderer = Module(new ObjRenderer)
 
@@ -181,6 +183,8 @@ final class GbaTop extends Module {
   memoryMux.io.rom.done := io.rom.readDone
   memoryMux.io.cartFlash1m := io.cartFlash1m
   memoryMux.io.dmaEepromCount := dma.io.eepromCount
+  memoryMux.io.cartGpioEnable := io.cartGpioEnable
+  gpio.io.gpio <> memoryMux.io.gpio
   memoryMux.io.biosLoad.addr := io.biosWrite.addr
   memoryMux.io.biosLoad.data := io.biosWrite.data
   memoryMux.io.biosLoad.write := io.biosWrite.write

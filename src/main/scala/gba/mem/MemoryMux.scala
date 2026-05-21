@@ -8,6 +8,7 @@ import chisel3.util.MuxLookup
 import chisel3.util.is
 import chisel3.util.switch
 import gba.apu.SoundDma
+import gba.cart.GpioPeripheralBus
 import gba.common._
 import gba.reg.DisplayRegs
 import gba.reg.DisplayState
@@ -43,6 +44,8 @@ final class MemoryMuxIo extends Bundle {
   val saveMemory = new SaveMemoryBus
   val cartFlash1m = Input(Bool())
   val dmaEepromCount = Input(UInt(17.W))
+  val cartGpioEnable = Input(Bool())
+  val gpio = Flipped(new GpioPeripheralBus)
   val biosLoad = new BiosLoadPort
   val irqLineFlags = Input(UInt(16.W))
   val irqFlags = Output(UInt(16.W))
@@ -113,10 +116,12 @@ final class MemoryMux extends Module {
   val isOam = region === "h7".U
   val isEeprom = region === "hD".U
   val isSram = region === "hE".U || region === "hF".U
+  val isGpio = io.cartGpioEnable && region === "h8".U &&
+    io.req.addr(27, 0) >= "h80000c4".U(28.W) && io.req.addr(27, 0) <= "h80000c8".U(28.W)
   val isRead = io.req.enable && io.req.readNotWrite
   val isUnmapped =
     io.req.enable && !isBios && !isGamePakRom && !isIo && !isPalette && !isVram && !isOam && !isWorkRam && !isEeprom && !isSram
-  val romRead = isRead && isGamePakRom
+  val romRead = isRead && isGamePakRom && !isGpio
   val eepromIdle :: eepromAddressMode :: eepromReadDummy :: eepromReadDataMode :: eepromWriteDataMode :: Nil = Enum(5)
   val eepromMode = RegInit(eepromIdle)
   val eepromRnw = RegInit(false.B)
@@ -255,6 +260,10 @@ final class MemoryMux extends Module {
 
   io.rom.enable := romRead
   io.rom.addr := Cat(io.req.addr(24, 2), 0.U(2.W))
+  io.gpio.readEna := isRead && isGpio
+  io.gpio.writeEna := io.req.enable && !io.req.readNotWrite && isGpio
+  io.gpio.addr := io.req.addr(3, 1) - 2.U
+  io.gpio.dout := io.req.writeData(3, 0)
   val flashSaveReadData = Mux(flashEraseActive, "hff".U(32.W), Cat(0.U(24.W), io.req.writeData(7, 0)))
   val flashSaveAddr = Mux(
     flashEraseActive,
@@ -310,6 +319,9 @@ final class MemoryMux extends Module {
       isBios,
       bios.io.resp.readData,
       Mux(
+        isGpio,
+        Cat(0.U(28.W), io.gpio.din),
+        Mux(
         isGamePakRom,
         readData,
         Mux(
@@ -345,6 +357,7 @@ final class MemoryMux extends Module {
           )
           )
         )
+        )
       )
     )
   io.resp.readData := Mux(isUnmapped || isReservedIo, openBusReg, mappedReadData)
@@ -352,8 +365,11 @@ final class MemoryMux extends Module {
     isBios,
     bios.io.resp.done,
     Mux(
+      isGpio,
+      Mux(isRead, io.gpio.done, io.req.enable),
+      Mux(
       isGamePakRom,
-      romRead && io.rom.done,
+      Mux(isRead, romRead && io.rom.done, io.req.enable),
       Mux(
         isEeprom,
         eepromDone,
@@ -390,6 +406,7 @@ final class MemoryMux extends Module {
           )
         )
         )
+      )
       )
     )
   )
