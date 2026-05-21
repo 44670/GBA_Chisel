@@ -232,6 +232,10 @@ final class MemoryMux extends Module {
   val soundCh2 = Module(new SoundSquareChannel(hasSweep = false))
   val soundCh3 = Module(new SoundWaveChannel)
   val soundCh4 = Module(new SoundNoiseChannel)
+  soundRegs.io.ch1SoundOn := soundCh1.io.soundOn
+  soundRegs.io.ch2SoundOn := soundCh2.io.soundOn
+  soundRegs.io.ch3SoundOn := soundCh3.io.soundOn
+  soundRegs.io.ch4SoundOn := soundCh4.io.soundOn
   soundDmaA.io.fifoWriteData := soundRegs.io.fifoAWriteData
   soundDmaA.io.fifoWriteEnable := soundRegs.io.fifoAWriteEnable
   soundDmaA.io.fifoByteEnable := soundRegs.io.fifoAByteEnable

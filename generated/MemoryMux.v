@@ -1973,6 +1973,10 @@ module SoundRegs(
   input  [3:0]  io_req_byteEnable,
   output [31:0] io_resp_readData,
   output        io_resp_done,
+  input         io_ch1SoundOn,
+  input         io_ch2SoundOn,
+  input         io_ch3SoundOn,
+  input         io_ch4SoundOn,
   output        io_soundCntHWritten,
   output        io_masterEnable,
   output [2:0]  io_ch1SweepShift,
@@ -2200,7 +2204,7 @@ module SoundRegs(
     io_req_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0];
   wire [31:0] mergedWrite =
     {_mergedWrite_T_2, _mergedWrite_T_5, _mergedWrite_T_8, _mergedWrite_T_11};
-  wire        _readMask_T_18 = _slot_T_2 == 5'h9;
+  wire        _readWord_T = _slot_T_2 == 5'h9;
   wire        _readMask_T_22 = _slot_T_2 == 5'hB;
   wire        _io_fifoAWriteEnable_T = _slot_T_2 == 5'h10;
   wire        _io_fifoBWriteEnable_T = _slot_T_2 == 5'h11;
@@ -2212,80 +2216,78 @@ module SoundRegs(
   wire        _io_ch4InitialVolumeWritten_T = _slot_T_2 == 5'h6;
   wire        _io_ch4InitialWritten_T = _slot_T_2 == 5'h7;
   wire        _liveSoundCnt_T = _slot_T_2 == 5'h8;
-  wire [31:0] readMask =
-    _io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T | _readMask_T_22
-      ? 32'h0
-      : _slot_T_2 == 5'hA
-          ? 32'hC3FF
-          : _readMask_T_18
-              ? 32'h80
-              : _liveSoundCnt_T
-                  ? 32'h770FFFFF
-                  : _io_ch4InitialWritten_T
-                      ? 32'h40FF
-                      : _io_ch4InitialVolumeWritten_T
-                          ? 32'hFF00
-                          : _io_ch3InitialWritten_T
-                              ? 32'h4000
-                              : _io_ch3SoundVolumeWritten_T
-                                  ? 32'hE00000E0
-                                  : _io_ch2InitialWritten_T
-                                      ? 32'h4000
-                                      : _io_ch2InitialVolumeWritten_T
-                                          ? 32'hFFC0
-                                          : _io_ch1InitialWritten_T
-                                              ? 32'h4000
-                                              : (|_slot_T_2)
-                                                  ? 32'hFFFFFFFF
-                                                  : 32'hFFC0007F;
-  wire [7:0]  _io_resp_readData_selectedWord_T = casez_tmp_1[7:0] & readMask[7:0];
-  wire [7:0]  _io_resp_readData_selectedHalf_T_4 = casez_tmp_1[15:8] & readMask[15:8];
-  wire [7:0]  _io_resp_readData_selectedHalf_T_8 = casez_tmp_1[23:16] & readMask[23:16];
-  wire [7:0]  _io_resp_readData_selectedWord_T_7 = casez_tmp_1[31:24] & readMask[31:24];
+  wire [31:0] readWord =
+    _readWord_T
+      ? {24'h0,
+         regs_9[7],
+         3'h0,
+         io_ch4SoundOn,
+         io_ch3SoundOn,
+         io_ch2SoundOn,
+         io_ch1SoundOn}
+      : casez_tmp_1
+        & (_io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T | _readMask_T_22
+             ? 32'h0
+             : _slot_T_2 == 5'hA
+                 ? 32'hC3FF
+                 : _readWord_T
+                     ? 32'h80
+                     : _liveSoundCnt_T
+                         ? 32'h770FFFFF
+                         : _io_ch4InitialWritten_T
+                             ? 32'h40FF
+                             : _io_ch4InitialVolumeWritten_T
+                                 ? 32'hFF00
+                                 : _io_ch3InitialWritten_T
+                                     ? 32'h4000
+                                     : _io_ch3SoundVolumeWritten_T
+                                         ? 32'hE00000E0
+                                         : _io_ch2InitialWritten_T
+                                             ? 32'h4000
+                                             : _io_ch2InitialVolumeWritten_T
+                                                 ? 32'hFFC0
+                                                 : _io_ch1InitialWritten_T
+                                                     ? 32'h4000
+                                                     : (|_slot_T_2)
+                                                         ? 32'hFFFFFFFF
+                                                         : 32'hFFC0007F);
   reg  [7:0]  casez_tmp_2;
   always_comb begin
     casez (io_req_addr[1:0])
       2'b00:
-        casez_tmp_2 = _io_resp_readData_selectedWord_T;
+        casez_tmp_2 = readWord[7:0];
       2'b01:
-        casez_tmp_2 = _io_resp_readData_selectedHalf_T_4;
+        casez_tmp_2 = readWord[15:8];
       2'b10:
-        casez_tmp_2 = _io_resp_readData_selectedHalf_T_8;
+        casez_tmp_2 = readWord[23:16];
       default:
-        casez_tmp_2 = _io_resp_readData_selectedWord_T_7;
+        casez_tmp_2 = readWord[31:24];
     endcase
   end // always_comb
-  wire [15:0] _io_resp_readData_selectedWord_T_3 = casez_tmp_1[15:0] & readMask[15:0];
-  wire [15:0] _io_resp_readData_selectedWord_T_4 = casez_tmp_1[31:16] & readMask[31:16];
   reg  [31:0] casez_tmp_3;
   always_comb begin
     casez (io_req_addr[1:0])
       2'b00:
-        casez_tmp_3 = {16'h0, _io_resp_readData_selectedWord_T_3};
+        casez_tmp_3 = {16'h0, readWord[15:0]};
       2'b01:
-        casez_tmp_3 =
-          {_io_resp_readData_selectedWord_T, 16'h0, _io_resp_readData_selectedHalf_T_4};
+        casez_tmp_3 = {readWord[7:0], 16'h0, readWord[15:8]};
       2'b10:
-        casez_tmp_3 = {16'h0, _io_resp_readData_selectedWord_T_4};
+        casez_tmp_3 = {16'h0, readWord[31:16]};
       default:
-        casez_tmp_3 =
-          {_io_resp_readData_selectedHalf_T_8, 16'h0, _io_resp_readData_selectedWord_T_7};
+        casez_tmp_3 = {readWord[23:16], 16'h0, readWord[31:24]};
     endcase
   end // always_comb
   reg  [31:0] casez_tmp_4;
   always_comb begin
     casez (io_req_addr[1:0])
       2'b00:
-        casez_tmp_4 = casez_tmp_1 & readMask;
+        casez_tmp_4 = readWord;
       2'b01:
-        casez_tmp_4 =
-          {_io_resp_readData_selectedWord_T, casez_tmp_1[31:8] & readMask[31:8]};
+        casez_tmp_4 = {readWord[7:0], readWord[31:8]};
       2'b10:
-        casez_tmp_4 =
-          {_io_resp_readData_selectedWord_T_3, _io_resp_readData_selectedWord_T_4};
+        casez_tmp_4 = {readWord[15:0], readWord[31:16]};
       default:
-        casez_tmp_4 =
-          {casez_tmp_1[23:0] & readMask[23:0], _io_resp_readData_selectedWord_T_7};
+        casez_tmp_4 = {readWord[23:0], readWord[31:24]};
     endcase
   end // always_comb
   reg  [31:0] casez_tmp_5;
@@ -2321,7 +2323,7 @@ module SoundRegs(
   wire [31:0] writeMask =
     _io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T
       ? 32'hFFFFFFFF
-      : _readMask_T_22 ? 32'h0 : _readMask_T_18 ? 32'h80 : 32'hFFFFFFFF;
+      : _readMask_T_22 ? 32'h0 : _readWord_T ? 32'h80 : 32'hFFFFFFFF;
   wire [31:0] _regs_T_3 = mergedWrite & writeMask | casez_tmp_1 & ~writeMask;
   always @(posedge clock) begin
     if (reset) begin
@@ -5532,6 +5534,10 @@ module MemoryMux(
     .io_req_byteEnable          (io_req_byteEnable),
     .io_resp_readData           (_soundRegs_io_resp_readData),
     .io_resp_done               (_soundRegs_io_resp_done),
+    .io_ch1SoundOn              (_soundCh1_io_soundOn),
+    .io_ch2SoundOn              (_soundCh2_io_soundOn),
+    .io_ch3SoundOn              (_soundCh3_io_soundOn),
+    .io_ch4SoundOn              (_soundCh4_io_soundOn),
     .io_soundCntHWritten        (_soundRegs_io_soundCntHWritten),
     .io_masterEnable            (_soundRegs_io_masterEnable),
     .io_ch1SweepShift           (_soundRegs_io_ch1SweepShift),

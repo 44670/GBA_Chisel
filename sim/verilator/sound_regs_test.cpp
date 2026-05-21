@@ -36,6 +36,10 @@ void initialize(VSoundRegsCheck &top) {
   top.io_req_access = 2;
   top.io_req_byteEnable = 0xf;
   top.io_req_reset = 0;
+  top.io_ch1SoundOn = 0;
+  top.io_ch2SoundOn = 0;
+  top.io_ch3SoundOn = 0;
+  top.io_ch4SoundOn = 0;
   tick(top);
   top.reset = 0;
   tick(top);
@@ -239,6 +243,16 @@ int main(int argc, char **argv) {
   write(top, 0x04000084, 0x000000ff, 1, 0x3);
   expectEq("soundcnt_x master enable", read(top, 0x04000084, 1), 0x0080);
   expectEq("soundcnt_x master output", top.io_masterEnable, 1);
+  top.io_ch1SoundOn = 1;
+  top.io_ch2SoundOn = 1;
+  top.io_ch3SoundOn = 1;
+  top.io_ch4SoundOn = 1;
+  top.eval();
+  expectEq("soundcnt_x channel status readback", read(top, 0x04000084, 1), 0x008f);
+  top.io_ch2SoundOn = 0;
+  top.io_ch4SoundOn = 0;
+  top.eval();
+  expectEq("soundcnt_x live channel status readback", read(top, 0x04000084, 1), 0x0085);
 
   write(top, 0x04000088, 0x0000ffff, 1, 0x3);
   expectEq("soundbias read mask", read(top, 0x04000088, 1), 0xc3ff);

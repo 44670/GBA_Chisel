@@ -10,6 +10,10 @@ import gba.mem.WorkRamWriteData
 final class SoundRegsIo extends Bundle {
   val req = Input(new ProcBusRequest)
   val resp = Output(new ProcBusResponse)
+  val ch1SoundOn = Input(Bool())
+  val ch2SoundOn = Input(Bool())
+  val ch3SoundOn = Input(Bool())
+  val ch4SoundOn = Input(Bool())
   val soundCntHWritten = Output(Bool())
   val masterEnable = Output(Bool())
   val ch1SweepShift = Output(UInt(3.W))
@@ -184,7 +188,9 @@ final class SoundRegs extends Module {
       17.U -> 0.U(32.W)
     )
   )
-  val readWord = regs(slot) & readMask
+  val soundCntXStatus = Cat(0.U(24.W), regs(9)(7), 0.U(3.W), io.ch4SoundOn, io.ch3SoundOn, io.ch2SoundOn, io.ch1SoundOn)
+  val maskedReadWord = regs(slot) & readMask
+  val readWord = Mux(slot === 9.U, soundCntXStatus, maskedReadWord)
 
   io.resp.readData := WorkRamReadData.rotate(readWord, io.req.addr(1, 0), io.req.access)
   io.resp.done := hit
