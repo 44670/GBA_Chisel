@@ -168,6 +168,61 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("mode1 bg0 8bpp pixel we", top.io_pixel_we, 1);
   expectEq("mode1 bg0 8bpp pixel data", top.io_pixel_data, expandRgb15(0x03e0));
+  expectEq("mode1 bg0 8bpp pixel x0", top.io_pixel_x, 0);
+
+  top.io_vramScanReadData = 0x00000002; // Same tile for x=1.
+  tick(top);
+  tick(top);
+  tick(top);
+  expectEq("mode1 bg0 8bpp x1 tile address", top.io_vramScanAddr, 0x20);
+
+  top.io_vramScanReadData = 0x04030201; // x=1 uses byte lane 1, palette index 2.
+  tick(top);
+  tick(top);
+  expectEq("mode1 bg0 8bpp x1 palette address", top.io_paletteScanAddr, 1);
+
+  top.io_paletteScanReadData = 0x7c00001f;
+  tick(top);
+  tick(top);
+  expectEq("mode1 bg0 8bpp pixel x1 we", top.io_pixel_we, 1);
+  expectEq("mode1 bg0 8bpp pixel x1", top.io_pixel_x, 1);
+  expectEq("mode1 bg0 8bpp pixel x1 data", top.io_pixel_data, expandRgb15(0x001f));
+
+  top.io_vramScanReadData = 0x00000002; // Same tile for x=2.
+  tick(top);
+  tick(top);
+  tick(top);
+  expectEq("mode1 bg0 8bpp x2 tile address", top.io_vramScanAddr, 0x20);
+
+  top.io_vramScanReadData = 0x04030201; // x=2 uses byte lane 2, palette index 3.
+  tick(top);
+  tick(top);
+  expectEq("mode1 bg0 8bpp x2 palette address", top.io_paletteScanAddr, 1);
+
+  top.io_paletteScanReadData = 0x03e0001f;
+  tick(top);
+  tick(top);
+  expectEq("mode1 bg0 8bpp pixel x2 we", top.io_pixel_we, 1);
+  expectEq("mode1 bg0 8bpp pixel x2", top.io_pixel_x, 2);
+  expectEq("mode1 bg0 8bpp pixel x2 data", top.io_pixel_data, expandRgb15(0x03e0));
+
+  top.io_vramScanReadData = 0x00000002; // Same tile for x=3.
+  tick(top);
+  tick(top);
+  tick(top);
+  expectEq("mode1 bg0 8bpp x3 tile address", top.io_vramScanAddr, 0x20);
+
+  top.io_vramScanReadData = 0x04030201; // x=3 uses byte lane 3, palette index 4.
+  tick(top);
+  tick(top);
+  expectEq("mode1 bg0 8bpp x3 palette address", top.io_paletteScanAddr, 2);
+
+  top.io_paletteScanReadData = 0x001f7c00;
+  tick(top);
+  tick(top);
+  expectEq("mode1 bg0 8bpp pixel x3 we", top.io_pixel_we, 1);
+  expectEq("mode1 bg0 8bpp pixel x3", top.io_pixel_x, 3);
+  expectEq("mode1 bg0 8bpp pixel x3 data", top.io_pixel_data, expandRgb15(0x7c00));
 
   if (failures != 0) {
     std::cerr << failures << " bitmap renderer checks failed\n";
