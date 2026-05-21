@@ -293,7 +293,12 @@ final class BitmapRenderer extends Module {
           tileColorIndex := nextColorIndex
           tilePaletteHalf := nextPaletteIndex(0)
           tilePaletteAddr := nextPaletteIndex(7, 1)
-          tileState := tilePaletteReq
+          when(nextColorIndex === 0.U) {
+            advanceTilePixel()
+            tileState := tileIdle
+          }.otherwise {
+            tileState := tilePaletteReq
+          }
         }
       }
       is(tilePaletteReq) {

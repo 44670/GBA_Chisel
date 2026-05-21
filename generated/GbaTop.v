@@ -10342,20 +10342,23 @@ module BitmapRenderer(
   wire        _GEN_17 = tileState == 4'h4;
   wire        _GEN_18 = tileState == 4'h5;
   wire        _GEN_19 = tileState == 4'h6;
+  wire        _nextPaletteIndex_T =
+    (selectedBgFourBpp ? {4'h0, tileNibble} : casez_tmp_3) == 8'h0;
   wire [7:0]  nextPaletteIndex =
-    (selectedBgFourBpp ? {4'h0, tileNibble} : casez_tmp_3) == 8'h0
+    _nextPaletteIndex_T
       ? 8'h0
       : selectedBgFourBpp ? {tilePaletteBank, tileNibble} : casez_tmp_3;
-  wire        _GEN_20 =
-    ~tileCanRun | _GEN_10 | _GEN_11 | _GEN_12 | _GEN_13 | _GEN_17 | _GEN_18
-    | ~(_GEN_19 & io_vramScanReadValid);
-  wire        _GEN_21 = tileState == 4'h7;
-  wire        _GEN_22 = tileState == 4'h8;
-  wire        _GEN_23 = tileState == 4'h9;
-  wire        _GEN_24 = _GEN_23 & io_paletteScanReadValid;
-  wire        _GEN_25 =
-    _GEN_11 | _GEN_12 | _GEN_13 | _GEN_17 | _GEN_18 | _GEN_19 | _GEN_21 | _GEN_22;
-  wire        _GEN_26 = ~tileCanRun | _GEN_10 | _GEN_25;
+  wire        _GEN_20 = _GEN_11 | _GEN_12 | _GEN_13 | _GEN_17 | _GEN_18;
+  wire        _GEN_21 =
+    ~tileCanRun | _GEN_10 | _GEN_20 | ~(_GEN_19 & io_vramScanReadValid);
+  wire        _GEN_22 = tileState == 4'h7;
+  wire        _GEN_23 = tileState == 4'h8;
+  wire        _GEN_24 = tileState == 4'h9;
+  wire        _GEN_25 = _GEN_24 & io_paletteScanReadValid;
+  wire        _GEN_26 = _GEN_22 | _GEN_23;
+  wire        _GEN_27 =
+    ~tileCanRun | _GEN_10 | _GEN_11 | _GEN_12 | _GEN_13 | _GEN_17 | _GEN_18 | _GEN_19
+    | _GEN_26;
   always @(posedge clock) begin
     if (reset) begin
       xReg <= 8'h0;
@@ -10450,22 +10453,32 @@ module BitmapRenderer(
             tileState <= 4'h6;
           else if (_GEN_19) begin
             if (io_vramScanReadValid)
-              tileState <= 4'h7;
+              tileState <= _nextPaletteIndex_T ? 4'h0 : 4'h7;
           end
-          else if (_GEN_21)
-            tileState <= 4'h8;
           else if (_GEN_22)
+            tileState <= 4'h8;
+          else if (_GEN_23)
             tileState <= 4'h9;
-          else if (_GEN_24)
+          else if (_GEN_25)
             tileState <= 4'h0;
-          if (_GEN_25 | ~_GEN_24) begin
+          if (~_GEN_20) begin
+            if (_GEN_19) begin
+              if (io_vramScanReadValid & _nextPaletteIndex_T)
+                tileX <= _GEN_9 ? 8'h0 : tileX + 8'h1;
+              if (io_vramScanReadValid & _nextPaletteIndex_T & _GEN_9)
+                tileY <= tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
+            end
+            else begin
+              if (_GEN_26 | ~_GEN_25) begin
+              end
+              else
+                tileX <= _GEN_9 ? 8'h0 : tileX + 8'h1;
+              if (_GEN_26 | ~(_GEN_24 & io_paletteScanReadValid & _GEN_9)) begin
+              end
+              else
+                tileY <= tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
+            end
           end
-          else
-            tileX <= _GEN_9 ? 8'h0 : tileX + 8'h1;
-          if (_GEN_25 | ~(_GEN_23 & io_paletteScanReadValid & _GEN_9)) begin
-          end
-          else
-            tileY <= tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
           if (_GEN_15 | ~_GEN_14) begin
           end
           else
@@ -10482,7 +10495,7 @@ module BitmapRenderer(
         tilePixelX <= tileX;
         tilePixelY <= tileY;
       end
-      if (_GEN_20) begin
+      if (_GEN_21) begin
       end
       else
         tilePaletteAddr <= {1'h0, nextPaletteIndex[7:1]};
@@ -10490,7 +10503,7 @@ module BitmapRenderer(
       end
       else
         tilePaletteBank <= regularMapEntry[15:12];
-      if (_GEN_20) begin
+      if (_GEN_21) begin
       end
       else
         tilePaletteHalf <= nextPaletteIndex[0];
@@ -10500,8 +10513,8 @@ module BitmapRenderer(
         tileByteLane <= tileByteOffset[1:0];
         tileNibbleHigh <= tileLocalX[0];
       end
-      tilePixelValid <= ~_GEN_26 & _GEN_23 & io_paletteScanReadValid;
-      if (_GEN_26 | ~_GEN_24) begin
+      tilePixelValid <= ~_GEN_27 & _GEN_24 & io_paletteScanReadValid;
+      if (_GEN_27 | ~_GEN_25) begin
       end
       else
         tilePixelColor <=

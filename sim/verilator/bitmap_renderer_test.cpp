@@ -67,6 +67,17 @@ void expectEq(const char *name, uint64_t got, uint64_t want) {
   }
 }
 
+void expectNoPixelFor(VBitmapRendererCheck &top, const char *name, int cycles) {
+  for (int i = 0; i < cycles; ++i) {
+    if (top.io_pixel_we != 0) {
+      std::cerr << name << ": unexpected pixel write at cycle " << i << "\n";
+      ++failures;
+      return;
+    }
+    tick(top);
+  }
+}
+
 template <typename Predicate>
 void waitUntil(VBitmapRendererCheck &top, const char *name, Predicate pred) {
   for (int i = 0; i < 128; ++i) {
@@ -200,6 +211,18 @@ int main(int argc, char **argv) {
   expectEq("mode0 pixel x", top.io_pixel_x, 0);
   expectEq("mode0 pixel y", top.io_pixel_y, 0);
   expectEq("mode0 pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 8);
+  top.io_display_bg0cnt = (2u << 8); // screen block 2, char block 0, 4bpp, 256x256.
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  waitUntil(top, "mode0 transparent map address", [&] { return top.io_vramScanAddr == 0x400; });
+  top.io_vramScanReadData = 0x00000001; // tile 1, palette bank 0.
+  waitUntil(top, "mode0 transparent tile address", [&] { return top.io_vramScanAddr == 8; });
+  top.io_vramScanReadData = 0x00000000; // color index 0 is transparent.
+  expectNoPixelFor(top, "mode0 transparent index suppresses output", 40);
 
   top.io_display_dispcnt = 0;
   top.eval();
