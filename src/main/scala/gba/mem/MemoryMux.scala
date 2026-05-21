@@ -49,6 +49,9 @@ final class MemoryMuxIo extends Bundle {
   val cartMaxAddr = Input(UInt(25.W))
   val dmaEepromCount = Input(UInt(17.W))
   val cartGpioEnable = Input(Bool())
+  val tiltEnable = Input(Bool())
+  val analogTiltX = Input(SInt(8.W))
+  val analogTiltY = Input(SInt(8.W))
   val gpio = Flipped(new GpioPeripheralBus)
   val biosLoad = new BiosLoadPort
   val irqLineFlags = Input(UInt(16.W))
@@ -124,6 +127,10 @@ final class MemoryMux extends Module {
   val isGpio = io.cartGpioEnable && region === "h8".U &&
     io.req.addr(27, 0) >= "h80000c4".U(28.W) && io.req.addr(27, 0) <= "h80000c8".U(28.W)
   val isRead = io.req.enable && io.req.readNotWrite
+  val isTiltRead = isRead && io.tiltEnable && (
+    io.req.addr(27, 0) === "he008200".U(28.W) || io.req.addr(27, 0) === "he008300".U(28.W) ||
+      io.req.addr(27, 0) === "he008400".U(28.W) || io.req.addr(27, 0) === "he008500".U(28.W)
+  )
   val romAfterPak = isRead && isGamePakRom && !isGpio && io.cartMaxAddr =/= 0.U &&
     Cat(0.U(2.W), io.req.addr(24, 2)) >= io.cartMaxAddr
   val isUnmapped =
@@ -194,7 +201,7 @@ final class MemoryMux extends Module {
   val flashEraseStart = saveWrite && flashMode && flashState === flashCmd5 && (saveWrite30 || saveWrite10)
   val flashEraseDone = flashEraseActive && io.saveMemory.done && flashEraseRemaining === 1.U
   val flashImmediateWrite = saveWrite && flashMode && !flashProgramWrite && !flashEraseStart && !flashEraseActive
-  val saveMemAccess = flashEraseActive || (io.req.enable && isSram && !flashAutoselectRead && !flashImmediateWrite && !flashEraseStart)
+  val saveMemAccess = flashEraseActive || (io.req.enable && isSram && !isTiltRead && !flashAutoselectRead && !flashImmediateWrite && !flashEraseStart)
   val openBusReg = RegInit(0.U(32.W))
   val pendingOpenBusUpdateReg = RegInit(false.B)
   val bios = Module(new Bios)
@@ -427,6 +434,16 @@ final class MemoryMux extends Module {
       AccessSize.word -> Fill(4, selectedSaveReadByte)
     )
   )
+  val tiltX = ((0x3a0.S(13.W) + io.analogTiltX.pad(13)).asUInt)(11, 0)
+  val tiltY = ((0x3a0.S(13.W) + io.analogTiltY.pad(13)).asUInt)(11, 0)
+  val tiltReadData = MuxLookup(io.req.addr(27, 0), 0.U(32.W))(
+    Seq(
+      "he008200".U(28.W) -> Cat(0.U(24.W), tiltX(7, 0)),
+      "he008300".U(28.W) -> Cat(0.U(24.W), 1.U(1.W), 0.U(3.W), tiltX(11, 8)),
+      "he008400".U(28.W) -> Cat(0.U(24.W), tiltY(7, 0)),
+      "he008500".U(28.W) -> Cat(0.U(28.W), tiltY(11, 8))
+    )
+  )
 
   val mappedReadData =
     Mux(
@@ -443,7 +460,7 @@ final class MemoryMux extends Module {
           eepromReadResponse,
           Mux(
           isSram,
-          saveReadData,
+          Mux(isTiltRead, tiltReadData, saveReadData),
           Mux(
             isIo,
             Mux(
@@ -489,7 +506,7 @@ final class MemoryMux extends Module {
         eepromDone,
         Mux(
         isSram,
-        Mux(flashAutoselectRead || flashImmediateWrite || flashEraseDone, true.B, saveMemAccess && io.saveMemory.done && !flashEraseActive),
+        Mux(isTiltRead || flashAutoselectRead || flashImmediateWrite || flashEraseDone, true.B, saveMemAccess && io.saveMemory.done && !flashEraseActive),
         Mux(
           isReservedIo,
           io.req.enable,

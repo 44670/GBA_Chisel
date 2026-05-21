@@ -41,6 +41,9 @@ void initialize(VMemoryMux &top) {
   top.io_cartMaxAddr = 0;
   top.io_dmaEepromCount = 0;
   top.io_cartGpioEnable = 0;
+  top.io_tiltEnable = 0;
+  top.io_analogTiltX = 0;
+  top.io_analogTiltY = 0;
   top.io_gpio_done = 0;
   top.io_gpio_din = 0;
   top.io_biosLoad_addr = 0;
@@ -352,6 +355,21 @@ int main(int argc, char **argv) {
   evalRead(top, 0x040000e0, 2);
   expectEq("reserved dma gap completes as unread", top.io_resp_done, 1);
   expectEq("reserved dma gap unread", top.io_resp_unread, 1);
+
+  top.io_tiltEnable = 1;
+  top.io_analogTiltX = 16;
+  top.io_analogTiltY = static_cast<uint8_t>(-32);
+  evalRead(top, 0x0e008200, 0);
+  expectEq("tilt x low byte", top.io_resp_readData, 0xb0);
+  expectEq("tilt read bypasses save memory", top.io_saveMemory_enable, 0);
+  expectEq("tilt read not sram save", top.io_saveSram, 0);
+  evalRead(top, 0x0e008300, 0);
+  expectEq("tilt x high nibble done", top.io_resp_readData, 0x83);
+  evalRead(top, 0x0e008400, 0);
+  expectEq("tilt y low byte", top.io_resp_readData, 0x80);
+  evalRead(top, 0x0e008500, 0);
+  expectEq("tilt y high nibble", top.io_resp_readData, 0x03);
+  top.io_tiltEnable = 0;
 
   top.io_saveMemory_writeData = 0x0000005a;
   evalRead(top, 0x0e001234, 0);

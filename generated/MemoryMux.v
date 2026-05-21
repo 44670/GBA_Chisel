@@ -4625,6 +4625,9 @@ module MemoryMux(
   input  [24:0] io_cartMaxAddr,
   input  [16:0] io_dmaEepromCount,
   input         io_cartGpioEnable,
+  input         io_tiltEnable,
+  input  [7:0]  io_analogTiltX,
+  input  [7:0]  io_analogTiltY,
   output        io_gpio_readEna,
   input         io_gpio_done,
   input  [3:0]  io_gpio_din,
@@ -4889,6 +4892,10 @@ module MemoryMux(
   wire        isGpio =
     io_cartGpioEnable & _isGpio_T & io_req_addr > 28'h80000C3 & io_req_addr < 28'h80000C9;
   wire        isRead = io_req_enable & io_req_readNotWrite;
+  wire        isTiltRead =
+    isRead & io_tiltEnable
+    & (io_req_addr == 28'hE008200 | io_req_addr == 28'hE008300
+       | io_req_addr == 28'hE008400 | io_req_addr == 28'hE008500);
   wire        _romRead_T = isRead & isGamePakRom;
   wire        romAfterPak =
     _romRead_T & ~isGpio & (|io_cartMaxAddr)
@@ -4952,8 +4959,8 @@ module MemoryMux(
   wire        flashImmediateWrite =
     _flashImmediateWrite_T & ~flashProgramWrite & ~flashEraseStart & ~flashEraseActive;
   wire        saveMemAccess =
-    flashEraseActive | _saveMemAccess_T & ~flashAutoselectRead & ~flashImmediateWrite
-    & ~flashEraseStart;
+    flashEraseActive | _saveMemAccess_T & ~isTiltRead & ~flashAutoselectRead
+    & ~flashImmediateWrite & ~flashEraseStart;
   reg  [31:0] openBusReg;
   reg         pendingOpenBusUpdateReg;
   reg  [9:0]  psgCycleSum;
@@ -5005,6 +5012,8 @@ module MemoryMux(
         casez_tmp_1 = {4{io_saveMemory_writeData[7:0]}};
     endcase
   end // always_comb
+  wire [11:0] _tiltX_T_1 = {{4{io_analogTiltX[7]}}, io_analogTiltX} + 12'h3A0;
+  wire [11:0] _tiltY_T_1 = {{4{io_analogTiltY[7]}}, io_analogTiltY} + 12'h3A0;
   wire [31:0] mappedReadData =
     isBios
       ? _bios_io_resp_readData
@@ -5019,7 +5028,17 @@ module MemoryMux(
                             : {31'h0, _eepromReadBit_T_3[0]})
                        : {31'h0, ~_eepromReadResponse_T})
                   : isSram
-                      ? casez_tmp_1
+                      ? (isTiltRead
+                           ? (io_req_addr == 28'hE008500
+                                ? {28'h0, _tiltY_T_1[11:8]}
+                                : io_req_addr == 28'hE008400
+                                    ? {24'h0, _tiltY_T_1[7:0]}
+                                    : io_req_addr == 28'hE008300
+                                        ? {28'h8, _tiltX_T_1[11:8]}
+                                        : io_req_addr == 28'hE008200
+                                            ? {24'h0, _tiltX_T_1[7:0]}
+                                            : 32'h0)
+                           : casez_tmp_1)
                       : isIo
                           ? (isDisplayIo
                                ? _displayRegs_io_resp_readData
@@ -5050,9 +5069,9 @@ module MemoryMux(
               : isEeprom
                   ? eepromDone
                   : isSram
-                      ? flashAutoselectRead | flashImmediateWrite | _flashEraseDone_T
-                        & _flashEraseDone_T_1 | saveMemAccess & io_saveMemory_done
-                        & ~flashEraseActive
+                      ? isTiltRead | flashAutoselectRead | flashImmediateWrite
+                        | _flashEraseDone_T & _flashEraseDone_T_1 | saveMemAccess
+                        & io_saveMemory_done & ~flashEraseActive
                       : isReservedIo
                           ? io_req_enable
                           : isIo
