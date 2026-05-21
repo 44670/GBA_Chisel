@@ -2157,7 +2157,14 @@ module MemoryMux(
   wire        isPalette = io_req_addr[27:24] == 4'h5;
   wire        isVram = io_req_addr[27:24] == 4'h6;
   wire        isOam = io_req_addr[27:24] == 4'h7;
-  wire        romRead = io_req_enable & io_req_readNotWrite & isGamePakRom;
+  wire        isRead = io_req_enable & io_req_readNotWrite;
+  wire        isUnmapped =
+    io_req_enable & ~isBios & ~isGamePakRom & io_req_addr[27:24] != 4'h4
+    & io_req_addr[27:24] != 4'h5 & io_req_addr[27:24] != 4'h6 & io_req_addr[27:24] != 4'h7
+    & ~isWorkRam;
+  wire        romRead = isRead & isGamePakRom;
+  reg  [31:0] openBusReg;
+  reg         pendingOpenBusUpdateReg;
   reg  [7:0]  casez_tmp;
   always_comb begin
     casez (io_req_addr[1:0])
@@ -2184,6 +2191,48 @@ module MemoryMux(
         casez_tmp_0 = io_rom_data;
     endcase
   end // always_comb
+  wire [31:0] mappedReadData =
+    isBios
+      ? _bios_io_resp_readData
+      : isGamePakRom
+          ? casez_tmp_0
+          : isIo
+              ? (isDisplayIo
+                   ? _displayRegs_io_resp_readData
+                   : _systemRegs_io_resp_readData)
+              : isPalette
+                  ? _paletteRam_io_resp_readData
+                  : isVram
+                      ? _vram_io_resp_readData
+                      : isOam ? _oam_io_resp_readData : _workRam_io_resp_readData;
+  wire        io_resp_done_0 =
+    isBios
+      ? _bios_io_resp_done
+      : isGamePakRom
+          ? romRead & io_rom_done
+          : isIo
+              ? (isDisplayIo ? _displayRegs_io_resp_done : _systemRegs_io_resp_done)
+              : isPalette
+                  ? _paletteRam_io_resp_done
+                  : isVram
+                      ? _vram_io_resp_done
+                      : isOam
+                          ? _oam_io_resp_done
+                          : isWorkRam ? _workRam_io_resp_done : io_req_enable;
+  always @(posedge clock) begin
+    if (reset) begin
+      openBusReg <= 32'h0;
+      pendingOpenBusUpdateReg <= 1'h0;
+    end
+    else begin
+      if (isRead & io_resp_done_0 & ~isUnmapped | pendingOpenBusUpdateReg
+          & io_resp_done_0)
+        openBusReg <= mappedReadData;
+      pendingOpenBusUpdateReg <=
+        isRead & ~io_resp_done_0 & ~isUnmapped | pendingOpenBusUpdateReg
+        & ~io_resp_done_0;
+    end
+  end // always @(posedge)
   Bios bios (
     .clock               (clock),
     .io_load_addr        (io_biosLoad_addr),
@@ -2288,38 +2337,9 @@ module MemoryMux(
     .io_waitCnt          (io_waitCnt),
     .io_halt             (io_halt)
   );
-  assign io_resp_readData =
-    isBios
-      ? _bios_io_resp_readData
-      : isGamePakRom
-          ? casez_tmp_0
-          : isIo
-              ? (isDisplayIo
-                   ? _displayRegs_io_resp_readData
-                   : _systemRegs_io_resp_readData)
-              : isPalette
-                  ? _paletteRam_io_resp_readData
-                  : isVram
-                      ? _vram_io_resp_readData
-                      : isOam ? _oam_io_resp_readData : _workRam_io_resp_readData;
-  assign io_resp_done =
-    isBios
-      ? _bios_io_resp_done
-      : isGamePakRom
-          ? romRead & io_rom_done
-          : isIo
-              ? (isDisplayIo ? _displayRegs_io_resp_done : _systemRegs_io_resp_done)
-              : isPalette
-                  ? _paletteRam_io_resp_done
-                  : isVram
-                      ? _vram_io_resp_done
-                      : isOam
-                          ? _oam_io_resp_done
-                          : isWorkRam ? _workRam_io_resp_done : io_req_enable;
-  assign io_resp_unread =
-    io_req_enable & ~isBios & ~isGamePakRom & io_req_addr[27:24] != 4'h4
-    & io_req_addr[27:24] != 4'h5 & io_req_addr[27:24] != 4'h6 & io_req_addr[27:24] != 4'h7
-    & ~isWorkRam;
+  assign io_resp_readData = isUnmapped ? openBusReg : mappedReadData;
+  assign io_resp_done = io_resp_done_0;
+  assign io_resp_unread = isUnmapped;
   assign io_rom_enable = romRead;
   assign io_rom_addr = {io_req_addr[24:2], 2'h0};
 endmodule

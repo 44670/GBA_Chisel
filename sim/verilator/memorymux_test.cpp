@@ -156,6 +156,10 @@ int main(int argc, char **argv) {
   writeRam(top, 0x03000000, 0x55667788, 2);
   expectEq("iwram word read", readRam(top, 0x03000000, 2), 0x55667788);
   expectEq("iwram mirror read", readRam(top, 0x03008000, 2), 0x55667788);
+  evalRead(top, 0x01000000, 2);
+  expectEq("unmapped open bus read", top.io_resp_readData, 0x55667788);
+  expectEq("unmapped done", top.io_resp_done, 1);
+  expectEq("unmapped unread", top.io_resp_unread, 1);
 
   evalRead(top, 0x04000208, 2);
   expectEq("io rom disabled", top.io_rom_enable, 0);

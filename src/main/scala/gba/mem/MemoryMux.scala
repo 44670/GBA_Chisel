@@ -55,7 +55,10 @@ final class MemoryMux extends Module {
   val isVram = region === "h6".U
   val isOam = region === "h7".U
   val isRead = io.req.enable && io.req.readNotWrite
+  val isUnmapped = io.req.enable && !isBios && !isGamePakRom && !isIo && !isPalette && !isVram && !isOam && !isWorkRam
   val romRead = isRead && isGamePakRom
+  val openBusReg = RegInit(0.U(32.W))
+  val pendingOpenBusUpdateReg = RegInit(false.B)
   val bios = Module(new Bios)
   bios.io.req := io.req
   bios.io.load.addr := io.biosLoad.addr
@@ -101,7 +104,7 @@ final class MemoryMux extends Module {
     )
   )
 
-  io.resp.readData :=
+  val mappedReadData =
     Mux(
       isBios,
       bios.io.resp.readData,
@@ -119,6 +122,7 @@ final class MemoryMux extends Module {
         )
       )
     )
+  io.resp.readData := Mux(isUnmapped, openBusReg, mappedReadData)
   io.resp.done := Mux(
     isBios,
     bios.io.resp.done,
@@ -136,8 +140,13 @@ final class MemoryMux extends Module {
         )
       )
     )
-  io.resp.unread :=
-    io.req.enable && !isBios && !isGamePakRom && !isIo && !isPalette && !isVram && !isOam && !isWorkRam
+  io.resp.unread := isUnmapped
+  val mappedReadDone = io.req.enable && io.req.readNotWrite && io.resp.done && !isUnmapped
+  when(mappedReadDone || (pendingOpenBusUpdateReg && io.resp.done)) {
+    openBusReg := mappedReadData
+  }
+  pendingOpenBusUpdateReg := (io.req.enable && io.req.readNotWrite && !io.resp.done && !isUnmapped) ||
+    (pendingOpenBusUpdateReg && !io.resp.done)
   io.irqFlags := systemRegs.io.irqFlags
   io.irqPending := systemRegs.io.irqPending
   io.irqEnable := systemRegs.io.irqEnable
