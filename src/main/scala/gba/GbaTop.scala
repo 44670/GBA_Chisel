@@ -123,6 +123,8 @@ final class GbaTop extends Module {
 
   memoryMux.io.req := cpu.io.busReq
   memoryMux.io.irqLineFlags := 0.U
+  memoryMux.io.vramScanAddr := 0.U
+  memoryMux.io.paletteScanAddr := 0.U
   cpu.io.busResp := memoryMux.io.resp
 
   io.rom.readEna := memoryMux.io.rom.enable

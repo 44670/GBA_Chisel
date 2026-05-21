@@ -36,6 +36,7 @@ void initialize(VVramCheck &top) {
   top.io_req_access = 2;
   top.io_req_byteEnable = 0xf;
   top.io_req_reset = 0;
+  top.io_scanAddr = 0;
   tick(top);
   top.reset = 0;
   tick(top);
@@ -89,6 +90,11 @@ int main(int argc, char **argv) {
 
   write(top, 0x06010000, 0xaabbccdd, 2);
   expectEq("mirror high block", read(top, 0x06018000, 2), 0xaabbccdd);
+
+  top.io_scanAddr = 0;
+  tick(top);
+  expectEq("scan read first word", top.io_scanReadData, 0x11223344);
+  expectEq("scan read valid", top.io_scanReadValid, 1);
 
   if (failures != 0) {
     std::cerr << failures << " VRAM checks failed\n";

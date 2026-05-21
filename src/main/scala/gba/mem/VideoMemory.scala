@@ -6,6 +6,9 @@ import gba.common._
 final class VramIo extends Bundle {
   val req = Input(new ProcBusRequest)
   val resp = Output(new ProcBusResponse)
+  val scanAddr = Input(UInt(15.W))
+  val scanReadData = Output(UInt(32.W))
+  val scanReadValid = Output(Bool())
 }
 
 final class Vram extends Module {
@@ -14,22 +17,25 @@ final class Vram extends Module {
   val hit = io.req.enable && io.req.addr(27, 24) === "h6".U
   val offset = io.req.addr(16, 0)
   val mirroredOffset = Mux(offset >= "h18000".U, offset - "h8000".U, offset)
-  val ram = Module(new MaskedRam(words = 24576, addressWidth = 15))
-  ram.io.enable := hit
-  ram.io.write := !io.req.readNotWrite
-  ram.io.addr := mirroredOffset(16, 2)
-  ram.io.writeData := WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
-  ram.io.byteEnable := AccessSize.byteEnable(io.req.addr(1, 0), io.req.access)
+  val ram = Module(new ScannableMaskedRam(words = 24576, addressWidth = 15))
+  ram.io.cpu.enable := hit
+  ram.io.cpu.write := !io.req.readNotWrite
+  ram.io.cpu.addr := mirroredOffset(16, 2)
+  ram.io.cpu.writeData := WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
+  ram.io.cpu.byteEnable := AccessSize.byteEnable(io.req.addr(1, 0), io.req.access)
+  ram.io.scanAddr := io.scanAddr
 
   val accessReg = RegNext(io.req.access, AccessSize.word)
   val addrLowReg = RegNext(io.req.addr(1, 0), 0.U)
   val accessReg2 = RegNext(accessReg, AccessSize.word)
   val addrLowReg2 = RegNext(addrLowReg, 0.U)
-  val doneReg = RegNext(ram.io.done, false.B)
+  val doneReg = RegNext(ram.io.cpu.done, false.B)
 
-  io.resp.readData := WorkRamReadData.rotate(ram.io.readData, addrLowReg2, accessReg2)
+  io.resp.readData := WorkRamReadData.rotate(ram.io.cpu.readData, addrLowReg2, accessReg2)
   io.resp.done := doneReg
   io.resp.unread := io.req.enable && !hit
+  io.scanReadData := ram.io.scanReadData
+  io.scanReadValid := ram.io.scanReadValid
 }
 
 final class OamRamIo extends Bundle {
