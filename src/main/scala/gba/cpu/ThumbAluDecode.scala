@@ -44,7 +44,7 @@ object ThumbAluDecode {
       rdest,
       shiftOp2
     )
-    val multiply = "h01000090".U | (rd << 16) | (rd << 8) | rs
+    val multiply = "h00100090".U | (rd << 16) | (rs << 8) | rd
     val arm = Mux(opcode === "hD".U, multiply, dataProcessing)
 
     val result = Wire(new ThumbAluControl)

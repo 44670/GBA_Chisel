@@ -103,6 +103,8 @@ THUMB_IMM_TOP := ThumbImmediateDecodeCheck
 THUMB_IMM_OBJ_DIR := obj_dir_thumb_immediate_decode
 THUMB_IMM_VERILOG := ../../generated/ThumbImmediateDecodeCheck.v
 THUMB_IMM_TEST := thumb_immediate_decode_test.cpp
+THUMB_CPU_ALU_OBJ_DIR := obj_dir_thumb_alu
+THUMB_CPU_ALU_TEST := cpu_thumb_alu_test.cpp
 THUMB_BLOCK_OBJ_DIR := obj_dir_thumb_block
 THUMB_BLOCK_TEST := cpu_thumb_block_test.cpp
 THUMB_STACK_OBJ_DIR := obj_dir_thumb_stack
@@ -148,7 +150,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-masked-ram test-memorymux test-oam-ram test-palette-ram test-system-regs test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-stack test-vram test-workram
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-masked-ram test-memorymux test-oam-ram test-palette-ram test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-stack test-vram test-workram
 
 all: $(BIN)
 
@@ -315,6 +317,12 @@ test-thumb-immediate-decode: $(THUMB_IMM_VERILOG) $(THUMB_IMM_TEST)
 	$(MAKE) -C $(THUMB_IMM_OBJ_DIR) -f V$(THUMB_IMM_TOP).mk
 	$(THUMB_IMM_OBJ_DIR)/V$(THUMB_IMM_TOP)
 
+test-thumb-alu: $(CPU_VERILOG) $(THUMB_CPU_ALU_TEST)
+	verilator --cc $(CPU_VERILOG) --exe $(THUMB_CPU_ALU_TEST) --top-module $(CPU_TOP) \
+		--Mdir $(THUMB_CPU_ALU_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(THUMB_CPU_ALU_OBJ_DIR) -f V$(CPU_TOP).mk
+	$(THUMB_CPU_ALU_OBJ_DIR)/V$(CPU_TOP)
+
 test-thumb-block: $(CPU_VERILOG) $(THUMB_BLOCK_TEST)
 	verilator --cc $(CPU_VERILOG) --exe $(THUMB_BLOCK_TEST) --top-module $(CPU_TOP) \
 		--Mdir $(THUMB_BLOCK_OBJ_DIR) -CFLAGS "-std=c++17"
@@ -376,4 +384,4 @@ test-arm-shifter: $(SHIFTER_VERILOG) $(SHIFTER_TEST)
 	$(SHIFTER_OBJ_DIR)/V$(SHIFTER_TOP)
 
 clean:
-	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(WORKRAM_OBJ_DIR) $(PALETTE_OBJ_DIR) $(VRAM_OBJ_DIR) $(OAM_OBJ_DIR) $(BIOS_OBJ_DIR) $(SYS_OBJ_DIR) $(DISPLAY_OBJ_DIR) $(BITMAP_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_ARM_HALF_OBJ_DIR) $(CPU_ARM_BLOCK_OBJ_DIR) $(CPU_ARM_MUL_OBJ_DIR) $(CPU_ARM_PSR_OBJ_DIR) $(CPU_ARM_WB_OBJ_DIR) $(CPU_SWI_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_BL_OBJ_DIR) $(THUMB_BLOCK_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(WORKRAM_OBJ_DIR) $(PALETTE_OBJ_DIR) $(VRAM_OBJ_DIR) $(OAM_OBJ_DIR) $(BIOS_OBJ_DIR) $(SYS_OBJ_DIR) $(DISPLAY_OBJ_DIR) $(BITMAP_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_ARM_HALF_OBJ_DIR) $(CPU_ARM_BLOCK_OBJ_DIR) $(CPU_ARM_MUL_OBJ_DIR) $(CPU_ARM_PSR_OBJ_DIR) $(CPU_ARM_WB_OBJ_DIR) $(CPU_SWI_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_CPU_ALU_OBJ_DIR) $(THUMB_BL_OBJ_DIR) $(THUMB_BLOCK_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)

@@ -63,7 +63,7 @@ int main(int argc, char **argv) {
   check(top, "cmp", 0xa, 3, 2, armDataProc(0xa, 2, 2, regOp2(3)), false);
   check(top, "cmn", 0xb, 3, 2, armDataProc(0xb, 2, 2, regOp2(3)), false);
   check(top, "orr", 0xc, 3, 2, armDataProc(0xc, 2, 2, regOp2(3)), false);
-  check(top, "mul flag", 0xd, 3, 2, 0x01020293, true);
+  check(top, "mul flag", 0xd, 3, 2, 0x00120392, true);
   check(top, "bic", 0xe, 3, 2, armDataProc(0xe, 2, 2, regOp2(3)), false);
   check(top, "mvn", 0xf, 3, 2, armDataProc(0xf, 2, 2, regOp2(3)), false);
 

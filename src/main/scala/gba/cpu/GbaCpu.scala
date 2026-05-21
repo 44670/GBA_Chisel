@@ -136,13 +136,14 @@ final class GbaCpu extends Module {
   val thumbFormat0Control = ThumbFormat0Decode.decode(fetchedThumbInstruction)
   val thumbImmediateControl = ThumbImmediateDecode.decode(fetchedThumbInstruction)
   val thumbAluControl = ThumbAluDecode.decode(fetchedThumbInstruction)
+  val thumbMultiply = thumbAlu && thumbAluControl.isMultiply
   val thumbDataProcessing = thumbFormat0 || thumbImmediate || (thumbAlu && !thumbAluControl.isMultiply)
   val thumbExecuteInstruction = Mux(
     thumbFormat0,
     thumbFormat0Control.armInstruction,
     Mux(thumbImmediate, thumbImmediateControl.armInstruction, thumbAluControl.armInstruction)
   )
-  val executeInstruction = Mux(thumbDataProcessing, thumbExecuteInstruction, fetchedInstruction)
+  val executeInstruction = Mux(thumbDataProcessing || thumbMultiply, thumbExecuteInstruction, fetchedInstruction)
   val thumbBranchControl = ThumbBranchDecode.decode(fetchedThumbInstruction)
   val thumbConditionalBranch =
     thumbReg && fetchedThumbInstruction(15, 12) === "b1101".U && fetchedThumbInstruction(11, 8) =/= "hF".U
@@ -185,7 +186,7 @@ final class GbaCpu extends Module {
   val armLongMultiply =
     !thumbReg && executeInstruction(27, 23) === "b00001".U && executeInstruction(7, 4) === "b1001".U
   val armMultiply =
-    !thumbReg && executeInstruction(27, 22) === 0.U && executeInstruction(7, 4) === "b1001".U
+    (!thumbReg || thumbMultiply) && executeInstruction(27, 22) === 0.U && executeInstruction(7, 4) === "b1001".U
   val armHalfwordTransfer =
     !thumbReg &&
       executeInstruction(27, 25) === 0.U &&
@@ -573,6 +574,12 @@ final class GbaCpu extends Module {
               blockWritebackReg := true.B
               blockBaseIndexReg := fetchedThumbInstruction(10, 8)
               state := sBlock
+            }.elsewhen(thumbMultiply) {
+              regs.io.writeEnable := true.B
+              regs.io.writeIndex := executeInstruction(19, 16)
+              regs.io.writeData := multiplyResult
+              zeroReg := multiplyResult === 0.U
+              negativeReg := multiplyResult(31)
             }.elsewhen(thumbDataProcessing) {
               when(dataProcessingResult.writeBack) {
                 regs.io.writeEnable := true.B

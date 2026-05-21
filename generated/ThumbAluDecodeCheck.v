@@ -15,12 +15,12 @@ module ThumbAluDecodeCheck(
   wire io_control_isMultiply_0 = io_instruction[9:6] == 4'hD;
   assign io_control_armInstruction =
     io_control_isMultiply_0
-      ? {13'h20,
+      ? {13'h2,
          io_instruction[2:0],
          5'h0,
-         io_instruction[2:0],
+         io_instruction[5:3],
          5'h12,
-         io_instruction[5:3]}
+         io_instruction[2:0]}
       : {6'h0,
          _io_control_dataProcessing_T,
          _io_control_dataProcessing_T
