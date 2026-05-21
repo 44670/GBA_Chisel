@@ -161,15 +161,47 @@ int main(int argc, char **argv) {
   tick(top);
   completeStore(top, "empty stm writeback", 0x02000018, 0xc0);
 
-  fetch(top, 0xe3a0d080, 60);  // MOV sp,#0x80
-  fetch(top, 0xe3a04012, 64);  // MOV r4,#0x12
-  fetch(top, 0xe3a0e044, 68);  // MOV lr,#0x44
+  fetch(top, 0xe3a0105f, 60);  // MOV r1,#0x5f
+  fetch(top, 0xe129f001, 64);  // MSR CPSR_fc,r1 -> system mode
+  fetch(top, 0xe3a0e066, 68);  // MOV lr,#0x66 in user/system bank
+  fetch(top, 0xe3a01053, 72);  // MOV r1,#0x53
+  fetch(top, 0xe129f001, 76);  // MSR CPSR_fc,r1 -> supervisor mode
+  fetch(top, 0xe3a0e044, 80);  // MOV lr,#0x44 in supervisor bank
+  top.io_busResp_readData = 0xe8c04000;  // STMIA r0,{lr}^
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, "user-bank stm lr", 0x000000c0, 0x66);
+  expectEq("post user-bank stm fetch", top.io_busReq_addr, 84);
+
+  top.io_busResp_readData = 0xe8d04000;  // LDMIA r0,{lr}^
+  top.io_busResp_done = 1;
+  tick(top);
+  completeLoad(top, "user-bank ldm lr", 0x000000c0, 0x77);
+  expectEq("post user-bank ldm fetch", top.io_busReq_addr, 88);
+
+  top.io_busResp_readData = 0xe584e01c;  // STR lr,[r4,#28]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, "supervisor lr after user ldm", 0x0200001c, 0x44);
+
+  fetch(top, 0xe3a0105f, 96);  // MOV r1,#0x5f
+  fetch(top, 0xe129f001, 100); // MSR CPSR_fc,r1 -> system mode
+  top.io_busResp_readData = 0xe584e020;  // STR lr,[r4,#32]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, "user lr after user ldm", 0x02000020, 0x77);
+
+  fetch(top, 0xe3a01053, 108); // MOV r1,#0x53
+  fetch(top, 0xe129f001, 112); // MSR CPSR_fc,r1 -> supervisor mode
+  fetch(top, 0xe3a0d080, 116); // MOV sp,#0x80
+  fetch(top, 0xe3a04012, 120); // MOV r4,#0x12
+  fetch(top, 0xe3a0e044, 124); // MOV lr,#0x44
   top.io_busResp_readData = 0xe92d4010;  // STMDB sp!,{r4,lr}
   top.io_busResp_done = 1;
   tick(top);
   completeStore(top, "push r4", 0x00000078, 0x12);
   completeStore(top, "push lr", 0x0000007c, 0x44);
-  expectEq("post push fetch", top.io_busReq_addr, 72);
+  expectEq("post push fetch", top.io_busReq_addr, 128);
 
   top.io_busResp_readData = 0xe8bd4010;  // LDMIA sp!,{r4,lr}
   top.io_busResp_done = 1;
@@ -179,7 +211,7 @@ int main(int argc, char **argv) {
   expectEq("pop writeback bubble enable", top.io_busReq_enable, 0);
   top.io_busResp_done = 0;
   tick(top);
-  expectEq("post pop fetch", top.io_busReq_addr, 76);
+  expectEq("post pop fetch", top.io_busReq_addr, 132);
 
   fetch(top, 0xe12fff1e, 0x44);  // BX lr
 
