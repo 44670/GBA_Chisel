@@ -145,6 +145,7 @@ final class BitmapRenderer extends Module {
   val tilePixelLayer = RegInit(0.U(3.W))
   val tilePixelFirstTarget = RegInit(false.B)
   val tilePixelSecondTarget = RegInit(false.B)
+  val tileBgAffine = RegInit(false.B)
 
   val regularBgMode = mode === 0.U || mode === 1.U
   val bg0Enabled = io.display.dispcnt(8)
@@ -166,7 +167,6 @@ final class BitmapRenderer extends Module {
       (!bg1Enabled || bg3Priority < bg1Priority) &&
       (!bg2RegularEnabled || bg3Priority < bg2Priority)
   val topRegularBg = Mux(useBg3, 3.U, Mux(useBg2, 2.U, Mux(useBg1, 1.U, 0.U)))
-  val currentRegularBg = Mux(tileState === tileIdle, topRegularBg, tileBg)
   def regularBgCnt(index: UInt): UInt =
     MuxLookup(index, io.display.bg0cnt)(Seq(1.U -> io.display.bg1cnt, 2.U -> io.display.bg2cnt, 3.U -> io.display.bg3cnt))
   def regularBgHofs(index: UInt): UInt =
@@ -188,32 +188,31 @@ final class BitmapRenderer extends Module {
       (mode === 1.U && bg2AffineCandidate && bg2AffineBeatsRegular)
   val bg3AffineEnabled =
     mode === 2.U && bg3AffineCandidate && (!bg2AffineCandidate || bg3Priority < bg2Priority)
+  val topBg = Mux(bg3AffineEnabled, 3.U, Mux(bg2AffineEnabled, 2.U, topRegularBg))
+  val topBgAffine = bg2AffineEnabled || bg3AffineEnabled
+  val currentBg = Mux(tileState === tileIdle, topBg, tileBg)
+  val currentBgAffine = Mux(tileState === tileIdle, topBgAffine, tileBgAffine)
   val selectedBgFirstTarget =
     Mux(
-      bg2AffineEnabled,
+      currentBg === 2.U,
       io.display.bldcnt(2),
-      Mux(bg3AffineEnabled, io.display.bldcnt(3), regularBgFirstTarget(currentRegularBg))
+      Mux(currentBg === 3.U, io.display.bldcnt(3), regularBgFirstTarget(currentBg))
     )
   val selectedBgSecondTarget =
     Mux(
-      bg2AffineEnabled,
+      currentBg === 2.U,
       io.display.bldcnt(10),
-      Mux(bg3AffineEnabled, io.display.bldcnt(11), regularBgSecondTarget(currentRegularBg))
+      Mux(currentBg === 3.U, io.display.bldcnt(11), regularBgSecondTarget(currentBg))
     )
-  val selectedBgCnt =
-    Mux(
-      bg2AffineEnabled,
-      io.display.bg2cnt,
-      Mux(bg3AffineEnabled, io.display.bg3cnt, regularBgCnt(currentRegularBg))
-    )
+  val selectedBgCnt = regularBgCnt(currentBg)
   val tileMosaic = selectedBgCnt(6)
   val selectedBgHofs =
-    regularBgHofs(currentRegularBg)
+    regularBgHofs(currentBg)
   val selectedBgVofs =
-    regularBgVofs(currentRegularBg)
+    regularBgVofs(currentBg)
   val tileMode0Active =
     regularBgMode && (bg0Enabled || bg1Enabled || bg2RegularEnabled || bg3RegularEnabled) && !forcedBlank
-  val tileAffineActive = (bg2AffineEnabled || bg3AffineEnabled) && !forcedBlank
+  val tileAffineActive = currentBgAffine && !forcedBlank
   val selectedBgFourBpp = !selectedBgCnt(7) && !tileAffineActive
   val selectedBgSize = selectedBgCnt(15, 14)
   val tileCanRun = tileMode0Active || tileAffineActive
@@ -232,12 +231,12 @@ final class BitmapRenderer extends Module {
   val screenBlockWordBase = Cat(selectedBgCnt(12, 8), 0.U(9.W))
   val regularMapWordAddr = screenBlockWordBase + screenBlockOffset + screenTileIndex(9, 1)
   val charBlockWordBase = Cat(selectedBgCnt(3, 2), 0.U(12.W))
-  val selectedAffineX = Mux(bg3AffineEnabled, io.display.bg3x, io.display.bg2x)
-  val selectedAffineY = Mux(bg3AffineEnabled, io.display.bg3y, io.display.bg2y)
-  val selectedAffinePa = Mux(bg3AffineEnabled, io.display.bg3pa, io.display.bg2pa)
-  val selectedAffinePb = Mux(bg3AffineEnabled, io.display.bg3pb, io.display.bg2pb)
-  val selectedAffinePc = Mux(bg3AffineEnabled, io.display.bg3pc, io.display.bg2pc)
-  val selectedAffinePd = Mux(bg3AffineEnabled, io.display.bg3pd, io.display.bg2pd)
+  val selectedAffineX = Mux(currentBg === 3.U, io.display.bg3x, io.display.bg2x)
+  val selectedAffineY = Mux(currentBg === 3.U, io.display.bg3y, io.display.bg2y)
+  val selectedAffinePa = Mux(currentBg === 3.U, io.display.bg3pa, io.display.bg2pa)
+  val selectedAffinePb = Mux(currentBg === 3.U, io.display.bg3pb, io.display.bg2pb)
+  val selectedAffinePc = Mux(currentBg === 3.U, io.display.bg3pc, io.display.bg2pc)
+  val selectedAffinePd = Mux(currentBg === 3.U, io.display.bg3pd, io.display.bg2pd)
   val affineSourceX = Mux(tileMosaic && io.display.mosaic(3, 0) =/= 0.U, tileX - (tileX % mosaicHPeriod), tileX)
   val affineSourceY = Mux(tileMosaic && io.display.mosaic(7, 4) =/= 0.U, tileY - (tileY % mosaicVPeriod), tileY)
   val affineTileXRaw = (selectedAffineX.asSInt + (selectedAffinePa.asSInt * affineSourceX.zext) +
@@ -288,19 +287,19 @@ final class BitmapRenderer extends Module {
   val tileNibble = Mux(tileNibbleHigh, tileByte(7, 4), tileByte(3, 0))
   val tilePaletteIndex = Cat(tilePaletteBank, tileColorIndex)
   val tilePaletteColor = Mux(tilePaletteHalf, io.paletteScanReadData(30, 16), io.paletteScanReadData(14, 0))
-  val currentRegularPriority = regularBgPriority(tileBg)
+  val currentPriority = regularBgPriority(currentBg)
   val fallbackBg0 =
-    bg0Enabled && tileBg =/= 0.U &&
-      (bg0Priority > currentRegularPriority || (bg0Priority === currentRegularPriority && 0.U > tileBg))
+    regularBgMode && bg0Enabled && currentBg =/= 0.U &&
+      (bg0Priority > currentPriority || (bg0Priority === currentPriority && 0.U > currentBg))
   val fallbackBg1 =
-    bg1Enabled && tileBg =/= 1.U &&
-      (bg1Priority > currentRegularPriority || (bg1Priority === currentRegularPriority && 1.U > tileBg))
+    regularBgMode && bg1Enabled && currentBg =/= 1.U &&
+      (bg1Priority > currentPriority || (bg1Priority === currentPriority && 1.U > currentBg))
   val fallbackBg2 =
-    bg2RegularEnabled && tileBg =/= 2.U &&
-      (bg2Priority > currentRegularPriority || (bg2Priority === currentRegularPriority && 2.U > tileBg))
+    (bg2RegularEnabled || bg2AffineCandidate) && currentBg =/= 2.U &&
+      (bg2Priority > currentPriority || (bg2Priority === currentPriority && 2.U > currentBg))
   val fallbackBg3 =
-    bg3RegularEnabled && tileBg =/= 3.U &&
-      (bg3Priority > currentRegularPriority || (bg3Priority === currentRegularPriority && 3.U > tileBg))
+    (bg3RegularEnabled || bg3AffineCandidate) && currentBg =/= 3.U &&
+      (bg3Priority > currentPriority || (bg3Priority === currentPriority && 3.U > currentBg))
   val fallbackUseBg1 = fallbackBg1 && (!fallbackBg0 || bg1Priority < bg0Priority)
   val fallbackUseBg2 =
     fallbackBg2 &&
@@ -313,6 +312,8 @@ final class BitmapRenderer extends Module {
       (!fallbackBg2 || bg3Priority < bg2Priority)
   val fallbackRegularBgValid = fallbackBg0 || fallbackBg1 || fallbackBg2 || fallbackBg3
   val fallbackRegularBg = Mux(fallbackUseBg3, 3.U, Mux(fallbackUseBg2, 2.U, Mux(fallbackUseBg1, 1.U, 0.U)))
+  val fallbackBgAffine =
+    Mux(fallbackRegularBg === 2.U, bg2AffineCandidate && !bg2RegularEnabled, bg3AffineCandidate && !bg3RegularEnabled)
 
   def advanceTilePixel(): Unit = {
     when(tileX === 239.U) {
@@ -331,19 +332,36 @@ final class BitmapRenderer extends Module {
   }.otherwise {
     switch(tileState) {
       is(tileIdle) {
-        tileBg := topRegularBg
+        tileBg := topBg
+        tileBgAffine := topBgAffine
         tilePixelX := tileX
         tilePixelY := tileY
         when(tileAffineActive && !affineInBounds) {
-          advanceTilePixel()
+          when(fallbackRegularBgValid) {
+            tileBg := fallbackRegularBg
+            tileBgAffine := fallbackBgAffine
+            tileState := tileRetry
+          }.otherwise {
+            advanceTilePixel()
+          }
         }.otherwise {
           tileVramAddr := mapWordAddr
           tileState := tileMapReq
         }
       }
       is(tileRetry) {
-        tileVramAddr := mapWordAddr
-        tileState := tileMapReq
+        when(tileAffineActive && !affineInBounds) {
+          when(fallbackRegularBgValid) {
+            tileBg := fallbackRegularBg
+            tileBgAffine := fallbackBgAffine
+          }.otherwise {
+            advanceTilePixel()
+            tileState := tileIdle
+          }
+        }.otherwise {
+          tileVramAddr := mapWordAddr
+          tileState := tileMapReq
+        }
       }
       is(tileMapReq) {
         tileState := tileMapWait0
@@ -375,8 +393,9 @@ final class BitmapRenderer extends Module {
           tilePaletteHalf := nextPaletteIndex(0)
           tilePaletteAddr := nextPaletteIndex(7, 1)
           when(nextColorIndex === 0.U) {
-            when(!tileAffineActive && fallbackRegularBgValid) {
+            when(fallbackRegularBgValid) {
               tileBg := fallbackRegularBg
+              tileBgAffine := fallbackBgAffine
               tileState := tileRetry
             }.otherwise {
               advanceTilePixel()

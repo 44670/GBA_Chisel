@@ -11320,8 +11320,10 @@ module BitmapRenderer(
   reg  [2:0]  tilePixelLayer;
   reg         tilePixelFirstTarget;
   reg         tilePixelSecondTarget;
+  reg         tileBgAffine;
   wire        _bg3RegularEnabled_T = io_display_dispcnt[2:0] == 3'h0;
   wire        _bg2AffineEnabled_T_6 = io_display_dispcnt[2:0] == 3'h1;
+  wire        regularBgMode = _bg3RegularEnabled_T | _bg2AffineEnabled_T_6;
   wire        bg2RegularEnabled = _bg3RegularEnabled_T & io_display_dispcnt[10];
   wire        bg3RegularEnabled = _bg3RegularEnabled_T & io_display_dispcnt[11];
   wire        _fallbackUseBg1_T_1 = io_display_bg1cnt[1:0] < io_display_bg0cnt[1:0];
@@ -11330,18 +11332,6 @@ module BitmapRenderer(
   wire        _fallbackUseBg3_T_1 = io_display_bg3cnt[1:0] < io_display_bg0cnt[1:0];
   wire        _fallbackUseBg3_T_5 = io_display_bg3cnt[1:0] < io_display_bg1cnt[1:0];
   wire        _fallbackUseBg3_T_9 = io_display_bg3cnt[1:0] < io_display_bg2cnt[1:0];
-  wire [1:0]  topRegularBg =
-    bg3RegularEnabled & (~(io_display_dispcnt[8]) | _fallbackUseBg3_T_1)
-    & (~(io_display_dispcnt[9]) | _fallbackUseBg3_T_5)
-    & (~bg2RegularEnabled | _fallbackUseBg3_T_9)
-      ? 2'h3
-      : bg2RegularEnabled & (~(io_display_dispcnt[8]) | _fallbackUseBg2_T_1)
-        & (~(io_display_dispcnt[9]) | _fallbackUseBg2_T_5)
-          ? 2'h2
-          : {1'h0,
-             io_display_dispcnt[9] & (~(io_display_dispcnt[8]) | _fallbackUseBg1_T_1)};
-  wire        _currentRegularBg_T = tileState == 4'h0;
-  wire [1:0]  currentRegularBg = _currentRegularBg_T ? topRegularBg : tileBg;
   wire        _bg3AffineEnabled_T = io_display_dispcnt[2:0] == 3'h2;
   wire        bg2AffineCandidate =
     (_bg3AffineEnabled_T | _bg2AffineEnabled_T_6) & io_display_dispcnt[10];
@@ -11354,355 +11344,415 @@ module BitmapRenderer(
     & (~(io_display_dispcnt[9]) | _fallbackUseBg2_T_5);
   wire        bg3AffineEnabled =
     bg3AffineCandidate & (~bg2AffineCandidate | _fallbackUseBg3_T_9);
-  wire        _selectedBgVofs_T = currentRegularBg == 2'h1;
-  wire        _selectedBgVofs_T_2 = currentRegularBg == 2'h2;
-  wire        _GEN_2 = bg3AffineEnabled | (&currentRegularBg);
-  wire [15:0] selectedBgCnt =
-    bg2AffineEnabled
-      ? io_display_bg2cnt
-      : _GEN_2
-          ? io_display_bg3cnt
-          : _selectedBgVofs_T_2
-              ? io_display_bg2cnt
-              : _selectedBgVofs_T ? io_display_bg1cnt : io_display_bg0cnt;
-  reg  [8:0]  casez_tmp_0;
+  wire [1:0]  topBg =
+    bg3AffineEnabled
+      ? 2'h3
+      : bg2AffineEnabled
+          ? 2'h2
+          : bg3RegularEnabled & (~(io_display_dispcnt[8]) | _fallbackUseBg3_T_1)
+            & (~(io_display_dispcnt[9]) | _fallbackUseBg3_T_5)
+            & (~bg2RegularEnabled | _fallbackUseBg3_T_9)
+              ? 2'h3
+              : bg2RegularEnabled & (~(io_display_dispcnt[8]) | _fallbackUseBg2_T_1)
+                & (~(io_display_dispcnt[9]) | _fallbackUseBg2_T_5)
+                  ? 2'h2
+                  : {1'h0,
+                     io_display_dispcnt[9]
+                       & (~(io_display_dispcnt[8]) | _fallbackUseBg1_T_1)};
+  wire        topBgAffine = bg2AffineEnabled | bg3AffineEnabled;
+  wire        _currentBgAffine_T = tileState == 4'h0;
+  wire [1:0]  currentBg = _currentBgAffine_T ? topBg : tileBg;
+  reg         casez_tmp_0;
   always_comb begin
-    casez (currentRegularBg)
+    casez (currentBg)
       2'b00:
-        casez_tmp_0 = io_display_bg0hofs;
+        casez_tmp_0 = io_display_bldcnt[0];
       2'b01:
-        casez_tmp_0 = io_display_bg1hofs;
+        casez_tmp_0 = io_display_bldcnt[1];
       2'b10:
-        casez_tmp_0 = io_display_bg2hofs;
+        casez_tmp_0 = io_display_bldcnt[2];
       default:
-        casez_tmp_0 = io_display_bg3hofs;
+        casez_tmp_0 = io_display_bldcnt[3];
     endcase
   end // always_comb
-  reg  [8:0]  casez_tmp_1;
+  reg         casez_tmp_1;
   always_comb begin
-    casez (currentRegularBg)
+    casez (currentBg)
       2'b00:
-        casez_tmp_1 = io_display_bg0vofs;
+        casez_tmp_1 = io_display_bldcnt[8];
       2'b01:
-        casez_tmp_1 = io_display_bg1vofs;
+        casez_tmp_1 = io_display_bldcnt[9];
       2'b10:
-        casez_tmp_1 = io_display_bg2vofs;
+        casez_tmp_1 = io_display_bldcnt[10];
       default:
-        casez_tmp_1 = io_display_bg3vofs;
+        casez_tmp_1 = io_display_bldcnt[11];
+    endcase
+  end // always_comb
+  reg  [15:0] casez_tmp_2;
+  always_comb begin
+    casez (currentBg)
+      2'b00:
+        casez_tmp_2 = io_display_bg0cnt;
+      2'b01:
+        casez_tmp_2 = io_display_bg1cnt;
+      2'b10:
+        casez_tmp_2 = io_display_bg2cnt;
+      default:
+        casez_tmp_2 = io_display_bg3cnt;
+    endcase
+  end // always_comb
+  reg  [8:0]  casez_tmp_3;
+  always_comb begin
+    casez (currentBg)
+      2'b00:
+        casez_tmp_3 = io_display_bg0hofs;
+      2'b01:
+        casez_tmp_3 = io_display_bg1hofs;
+      2'b10:
+        casez_tmp_3 = io_display_bg2hofs;
+      default:
+        casez_tmp_3 = io_display_bg3hofs;
+    endcase
+  end // always_comb
+  reg  [8:0]  casez_tmp_4;
+  always_comb begin
+    casez (currentBg)
+      2'b00:
+        casez_tmp_4 = io_display_bg0vofs;
+      2'b01:
+        casez_tmp_4 = io_display_bg1vofs;
+      2'b10:
+        casez_tmp_4 = io_display_bg2vofs;
+      default:
+        casez_tmp_4 = io_display_bg3vofs;
     endcase
   end // always_comb
   wire        tileAffineActive =
-    (bg2AffineEnabled | bg3AffineEnabled) & ~(io_display_dispcnt[7]);
-  wire        selectedBgFourBpp = ~(selectedBgCnt[7]) & ~tileAffineActive;
+    (_currentBgAffine_T ? topBgAffine : tileBgAffine) & ~(io_display_dispcnt[7]);
+  wire        selectedBgFourBpp = ~(casez_tmp_2[7]) & ~tileAffineActive;
   wire        tileCanRun =
-    (_bg3RegularEnabled_T | _bg2AffineEnabled_T_6)
+    regularBgMode
     & (io_display_dispcnt[8] | io_display_dispcnt[9] | bg2RegularEnabled
        | bg3RegularEnabled) & ~(io_display_dispcnt[7]) | tileAffineActive;
   wire [7:0]  _affineSourceX_T_3 = tileX % _mosaicHPeriod_T_2;
   wire [7:0]  _affineSourceY_T_3 = tileY % _mosaicVPeriod_T_2;
   wire [8:0]  _screenX_T =
     {1'h0,
-     ~tileAffineActive & selectedBgCnt[6] & (|(io_display_mosaic[3:0]))
+     ~tileAffineActive & casez_tmp_2[6] & (|(io_display_mosaic[3:0]))
        ? tileX - _affineSourceX_T_3
-       : tileX} + casez_tmp_0;
+       : tileX} + casez_tmp_3;
   wire [8:0]  _screenY_T =
     {1'h0,
-     ~tileAffineActive & selectedBgCnt[6] & (|(io_display_mosaic[7:4]))
+     ~tileAffineActive & casez_tmp_2[6] & (|(io_display_mosaic[7:4]))
        ? tileY - _affineSourceY_T_3
-       : tileY} + casez_tmp_1;
-  reg  [10:0] casez_tmp_2;
+       : tileY} + casez_tmp_4;
+  reg  [10:0] casez_tmp_5;
   always_comb begin
-    casez (selectedBgCnt[15:14])
+    casez (casez_tmp_2[15:14])
       2'b00:
-        casez_tmp_2 = 11'h0;
+        casez_tmp_5 = 11'h0;
       2'b01:
-        casez_tmp_2 = {1'h0, _screenX_T[8], 9'h0};
+        casez_tmp_5 = {1'h0, _screenX_T[8], 9'h0};
       2'b10:
-        casez_tmp_2 = {1'h0, _screenY_T[8], 9'h0};
+        casez_tmp_5 = {1'h0, _screenY_T[8], 9'h0};
       default:
-        casez_tmp_2 = {_screenY_T[8], _screenX_T[8], 9'h0};
+        casez_tmp_5 = {_screenY_T[8], _screenX_T[8], 9'h0};
     endcase
   end // always_comb
-  wire [15:0] selectedAffinePa = bg3AffineEnabled ? io_display_bg3pa : io_display_bg2pa;
-  wire [15:0] selectedAffinePb = bg3AffineEnabled ? io_display_bg3pb : io_display_bg2pb;
-  wire [15:0] selectedAffinePc = bg3AffineEnabled ? io_display_bg3pc : io_display_bg2pc;
-  wire [15:0] selectedAffinePd = bg3AffineEnabled ? io_display_bg3pd : io_display_bg2pd;
+  wire [15:0] selectedAffinePa = (&currentBg) ? io_display_bg3pa : io_display_bg2pa;
+  wire [15:0] selectedAffinePb = (&currentBg) ? io_display_bg3pb : io_display_bg2pb;
+  wire [15:0] selectedAffinePc = (&currentBg) ? io_display_bg3pc : io_display_bg2pc;
+  wire [15:0] selectedAffinePd = (&currentBg) ? io_display_bg3pd : io_display_bg2pd;
+  wire [24:0] _GEN_2 =
+    {17'h0,
+     casez_tmp_2[6] & (|(io_display_mosaic[3:0])) ? tileX - _affineSourceX_T_3 : tileX};
+  wire [24:0] _affineTileXRaw_T_3 =
+    {{9{selectedAffinePa[15]}}, selectedAffinePa} * _GEN_2;
   wire [24:0] _GEN_3 =
     {17'h0,
-     selectedBgCnt[6] & (|(io_display_mosaic[3:0])) ? tileX - _affineSourceX_T_3 : tileX};
-  wire [24:0] _affineTileXRaw_T_3 =
-    {{9{selectedAffinePa[15]}}, selectedAffinePa} * _GEN_3;
-  wire [24:0] _GEN_4 =
-    {17'h0,
-     selectedBgCnt[6] & (|(io_display_mosaic[7:4])) ? tileY - _affineSourceY_T_3 : tileY};
+     casez_tmp_2[6] & (|(io_display_mosaic[7:4])) ? tileY - _affineSourceY_T_3 : tileY};
   wire [24:0] _affineTileXRaw_T_9 =
-    {{9{selectedAffinePb[15]}}, selectedAffinePb} * _GEN_4;
+    {{9{selectedAffinePb[15]}}, selectedAffinePb} * _GEN_3;
   wire [27:0] _affineTileXRaw_T_10 =
-    (bg3AffineEnabled ? io_display_bg3x : io_display_bg2x)
+    ((&currentBg) ? io_display_bg3x : io_display_bg2x)
     + {{3{_affineTileXRaw_T_3[24]}}, _affineTileXRaw_T_3}
     + {{3{_affineTileXRaw_T_9[24]}}, _affineTileXRaw_T_9};
   wire [24:0] _affineTileYRaw_T_3 =
-    {{9{selectedAffinePc[15]}}, selectedAffinePc} * _GEN_3;
+    {{9{selectedAffinePc[15]}}, selectedAffinePc} * _GEN_2;
   wire [24:0] _affineTileYRaw_T_9 =
-    {{9{selectedAffinePd[15]}}, selectedAffinePd} * _GEN_4;
+    {{9{selectedAffinePd[15]}}, selectedAffinePd} * _GEN_3;
   wire [27:0] _affineTileYRaw_T_10 =
-    (bg3AffineEnabled ? io_display_bg3y : io_display_bg2y)
+    ((&currentBg) ? io_display_bg3y : io_display_bg2y)
     + {{3{_affineTileYRaw_T_3[24]}}, _affineTileYRaw_T_3}
     + {{3{_affineTileYRaw_T_9[24]}}, _affineTileYRaw_T_9};
-  reg  [10:0] casez_tmp_3;
+  reg  [10:0] casez_tmp_6;
   always_comb begin
-    casez (selectedBgCnt[15:14])
+    casez (casez_tmp_2[15:14])
       2'b00:
-        casez_tmp_3 = 11'h80;
+        casez_tmp_6 = 11'h80;
       2'b01:
-        casez_tmp_3 = 11'h100;
+        casez_tmp_6 = 11'h100;
       2'b10:
-        casez_tmp_3 = 11'h200;
+        casez_tmp_6 = 11'h200;
       default:
-        casez_tmp_3 = 11'h400;
+        casez_tmp_6 = 11'h400;
     endcase
   end // always_comb
-  wire [10:0] _affineWrapMask_T = casez_tmp_3 - 11'h1;
-  wire [19:0] _GEN_5 = {9'h0, casez_tmp_3};
-  wire [10:0] _GEN_6 = _affineTileXRaw_T_10[18:8] & _affineWrapMask_T;
-  wire [10:0] _GEN_7 = _affineTileYRaw_T_10[18:8] & _affineWrapMask_T;
+  wire [10:0] _affineWrapMask_T = casez_tmp_6 - 11'h1;
+  wire [19:0] _GEN_4 = {9'h0, casez_tmp_6};
+  wire [10:0] _GEN_5 = _affineTileXRaw_T_10[18:8] & _affineWrapMask_T;
+  wire [10:0] _GEN_6 = _affineTileYRaw_T_10[18:8] & _affineWrapMask_T;
   wire [15:0] _affineMapByteAddr_T_7 =
-    {selectedBgCnt[12:8], 11'h0} + {8'h0, _GEN_7[10:3]} * {8'h0, casez_tmp_3[10:3]}
-    + {8'h0, _GEN_6[10:3]};
-  reg  [7:0]  casez_tmp_4;
+    {casez_tmp_2[12:8], 11'h0} + {8'h0, _GEN_6[10:3]} * {8'h0, casez_tmp_6[10:3]}
+    + {8'h0, _GEN_5[10:3]};
+  reg  [7:0]  casez_tmp_7;
   always_comb begin
     casez (_affineMapByteAddr_T_7[1:0])
       2'b00:
-        casez_tmp_4 = io_vramScanReadData[7:0];
+        casez_tmp_7 = io_vramScanReadData[7:0];
       2'b01:
-        casez_tmp_4 = io_vramScanReadData[15:8];
+        casez_tmp_7 = io_vramScanReadData[15:8];
       2'b10:
-        casez_tmp_4 = io_vramScanReadData[23:16];
+        casez_tmp_7 = io_vramScanReadData[23:16];
       default:
-        casez_tmp_4 = io_vramScanReadData[31:24];
+        casez_tmp_7 = io_vramScanReadData[31:24];
     endcase
   end // always_comb
-  reg  [7:0]  casez_tmp_5;
+  reg  [7:0]  casez_tmp_8;
   always_comb begin
     casez (tileByteLane)
       2'b00:
-        casez_tmp_5 = io_vramScanReadData[7:0];
+        casez_tmp_8 = io_vramScanReadData[7:0];
       2'b01:
-        casez_tmp_5 = io_vramScanReadData[15:8];
+        casez_tmp_8 = io_vramScanReadData[15:8];
       2'b10:
-        casez_tmp_5 = io_vramScanReadData[23:16];
+        casez_tmp_8 = io_vramScanReadData[23:16];
       default:
-        casez_tmp_5 = io_vramScanReadData[31:24];
+        casez_tmp_8 = io_vramScanReadData[31:24];
     endcase
   end // always_comb
-  wire [3:0]  tileNibble = tileNibbleHigh ? casez_tmp_5[7:4] : casez_tmp_5[3:0];
-  reg  [15:0] casez_tmp_6;
+  wire [3:0]  tileNibble = tileNibbleHigh ? casez_tmp_8[7:4] : casez_tmp_8[3:0];
+  reg  [15:0] casez_tmp_9;
   always_comb begin
-    casez (tileBg)
+    casez (currentBg)
       2'b00:
-        casez_tmp_6 = io_display_bg0cnt;
+        casez_tmp_9 = io_display_bg0cnt;
       2'b01:
-        casez_tmp_6 = io_display_bg1cnt;
+        casez_tmp_9 = io_display_bg1cnt;
       2'b10:
-        casez_tmp_6 = io_display_bg2cnt;
+        casez_tmp_9 = io_display_bg2cnt;
       default:
-        casez_tmp_6 = io_display_bg3cnt;
+        casez_tmp_9 = io_display_bg3cnt;
     endcase
   end // always_comb
   wire        fallbackBg0 =
-    io_display_dispcnt[8] & (|tileBg) & io_display_bg0cnt[1:0] > casez_tmp_6[1:0];
+    regularBgMode & io_display_dispcnt[8] & (|currentBg)
+    & io_display_bg0cnt[1:0] > casez_tmp_9[1:0];
   wire        fallbackBg1 =
-    io_display_dispcnt[9] & tileBg != 2'h1
-    & (io_display_bg1cnt[1:0] > casez_tmp_6[1:0]
-       | io_display_bg1cnt[1:0] == casez_tmp_6[1:0] & tileBg == 2'h0);
+    regularBgMode & io_display_dispcnt[9] & currentBg != 2'h1
+    & (io_display_bg1cnt[1:0] > casez_tmp_9[1:0]
+       | io_display_bg1cnt[1:0] == casez_tmp_9[1:0] & currentBg == 2'h0);
   wire        fallbackBg2 =
-    bg2RegularEnabled & tileBg != 2'h2
-    & (io_display_bg2cnt[1:0] > casez_tmp_6[1:0]
-       | io_display_bg2cnt[1:0] == casez_tmp_6[1:0] & ~(tileBg[1]));
+    (bg2RegularEnabled | bg2AffineCandidate) & currentBg != 2'h2
+    & (io_display_bg2cnt[1:0] > casez_tmp_9[1:0]
+       | io_display_bg2cnt[1:0] == casez_tmp_9[1:0] & ~(currentBg[1]));
   wire        fallbackBg3 =
-    bg3RegularEnabled & tileBg != 2'h3
-    & (io_display_bg3cnt[1:0] > casez_tmp_6[1:0]
-       | io_display_bg3cnt[1:0] == casez_tmp_6[1:0] & tileBg != 2'h3);
-  wire        _GEN_8 =
+    (bg3RegularEnabled | bg3AffineCandidate) & currentBg != 2'h3
+    & (io_display_bg3cnt[1:0] > casez_tmp_9[1:0]
+       | io_display_bg3cnt[1:0] == casez_tmp_9[1:0] & currentBg != 2'h3);
+  wire        fallbackRegularBgValid =
+    fallbackBg0 | fallbackBg1 | fallbackBg2 | fallbackBg3;
+  wire        _GEN_7 =
     tileAffineActive
-    & ~(selectedBgCnt[13] | $signed(_affineTileXRaw_T_10[27:8]) > -20'sh1
+    & ~(casez_tmp_2[13] | $signed(_affineTileXRaw_T_10[27:8]) > -20'sh1
         & $signed(_affineTileYRaw_T_10[27:8]) > -20'sh1
-        & $signed(_affineTileXRaw_T_10[27:8]) < $signed(_GEN_5)
-        & $signed(_affineTileYRaw_T_10[27:8]) < $signed(_GEN_5));
-  wire        _GEN_9 = tileX == 8'hEF;
+        & $signed(_affineTileXRaw_T_10[27:8]) < $signed(_GEN_4)
+        & $signed(_affineTileYRaw_T_10[27:8]) < $signed(_GEN_4));
+  wire        _GEN_8 = tileX == 8'hEF;
   wire        _nextPaletteIndex_T =
-    (selectedBgFourBpp ? {4'h0, tileNibble} : casez_tmp_5) == 8'h0;
-  wire        _GEN_10 =
-    ~tileAffineActive & (fallbackBg0 | fallbackBg1 | fallbackBg2 | fallbackBg3);
-  wire        _GEN_11 = io_vramScanReadValid & _nextPaletteIndex_T;
-  wire        _GEN_12 = tileState == 4'hA;
-  wire        _GEN_13 = _GEN_12 & io_paletteScanReadValid;
-  wire        _GEN_14 = tileState == 4'h8 | tileState == 4'h9;
-  reg  [7:0]  casez_tmp_7;
-  wire [7:0]  _GEN_15 =
-    _GEN_14 | ~(_GEN_12 & io_paletteScanReadValid & _GEN_9)
+    (selectedBgFourBpp ? {4'h0, tileNibble} : casez_tmp_8) == 8'h0;
+  wire        _GEN_9 = io_vramScanReadValid & _nextPaletteIndex_T;
+  wire        _GEN_10 = tileState == 4'hA;
+  wire        _GEN_11 = _GEN_10 & io_paletteScanReadValid;
+  wire        _GEN_12 = tileState == 4'h8 | tileState == 4'h9;
+  reg  [7:0]  casez_tmp_10;
+  wire        _GEN_13 = ~_GEN_7 | fallbackRegularBgValid | ~_GEN_8;
+  wire [7:0]  _GEN_14 =
+    _GEN_12 | ~(_GEN_10 & io_paletteScanReadValid & _GEN_8)
       ? tileY
       : tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
   always_comb begin
     casez (tileState)
       4'b0000:
-        casez_tmp_7 = _GEN_8 & _GEN_9 ? (tileY == 8'h9F ? 8'h0 : tileY + 8'h1) : tileY;
+        casez_tmp_10 = _GEN_13 ? tileY : tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
       4'b0001:
-        casez_tmp_7 = tileY;
+        casez_tmp_10 = _GEN_13 ? tileY : tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
       4'b0010:
-        casez_tmp_7 = tileY;
+        casez_tmp_10 = tileY;
       4'b0011:
-        casez_tmp_7 = tileY;
+        casez_tmp_10 = tileY;
       4'b0100:
-        casez_tmp_7 = tileY;
+        casez_tmp_10 = tileY;
       4'b0101:
-        casez_tmp_7 = tileY;
+        casez_tmp_10 = tileY;
       4'b0110:
-        casez_tmp_7 = tileY;
+        casez_tmp_10 = tileY;
       4'b0111:
-        casez_tmp_7 =
-          ~_GEN_11 | _GEN_10 | ~_GEN_9 ? tileY : tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
+        casez_tmp_10 =
+          ~_GEN_9 | fallbackRegularBgValid | ~_GEN_8
+            ? tileY
+            : tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
       4'b1000:
-        casez_tmp_7 = tileY;
+        casez_tmp_10 = tileY;
       4'b1001:
-        casez_tmp_7 = tileY;
+        casez_tmp_10 = tileY;
       4'b1010:
-        casez_tmp_7 = _GEN_15;
+        casez_tmp_10 = _GEN_14;
       4'b1011:
-        casez_tmp_7 = _GEN_15;
+        casez_tmp_10 = _GEN_14;
       4'b1100:
-        casez_tmp_7 = _GEN_15;
+        casez_tmp_10 = _GEN_14;
       4'b1101:
-        casez_tmp_7 = _GEN_15;
+        casez_tmp_10 = _GEN_14;
       4'b1110:
-        casez_tmp_7 = _GEN_15;
+        casez_tmp_10 = _GEN_14;
       default:
-        casez_tmp_7 = _GEN_15;
+        casez_tmp_10 = _GEN_14;
     endcase
   end // always_comb
-  reg  [7:0]  casez_tmp_8;
-  wire [7:0]  _GEN_16 = _GEN_14 | ~_GEN_13 ? tileX : _GEN_9 ? 8'h0 : tileX + 8'h1;
+  reg  [7:0]  casez_tmp_11;
+  wire        _GEN_15 = ~_GEN_7 | fallbackRegularBgValid;
+  wire [7:0]  _GEN_16 = _GEN_12 | ~_GEN_11 ? tileX : _GEN_8 ? 8'h0 : tileX + 8'h1;
   always_comb begin
     casez (tileState)
       4'b0000:
-        casez_tmp_8 = _GEN_8 ? (_GEN_9 ? 8'h0 : tileX + 8'h1) : tileX;
+        casez_tmp_11 = _GEN_15 ? tileX : _GEN_8 ? 8'h0 : tileX + 8'h1;
       4'b0001:
-        casez_tmp_8 = tileX;
+        casez_tmp_11 = _GEN_15 ? tileX : _GEN_8 ? 8'h0 : tileX + 8'h1;
       4'b0010:
-        casez_tmp_8 = tileX;
+        casez_tmp_11 = tileX;
       4'b0011:
-        casez_tmp_8 = tileX;
+        casez_tmp_11 = tileX;
       4'b0100:
-        casez_tmp_8 = tileX;
+        casez_tmp_11 = tileX;
       4'b0101:
-        casez_tmp_8 = tileX;
+        casez_tmp_11 = tileX;
       4'b0110:
-        casez_tmp_8 = tileX;
+        casez_tmp_11 = tileX;
       4'b0111:
-        casez_tmp_8 = ~_GEN_11 | _GEN_10 ? tileX : _GEN_9 ? 8'h0 : tileX + 8'h1;
+        casez_tmp_11 =
+          ~_GEN_9 | fallbackRegularBgValid ? tileX : _GEN_8 ? 8'h0 : tileX + 8'h1;
       4'b1000:
-        casez_tmp_8 = tileX;
+        casez_tmp_11 = tileX;
       4'b1001:
-        casez_tmp_8 = tileX;
+        casez_tmp_11 = tileX;
       4'b1010:
-        casez_tmp_8 = _GEN_16;
+        casez_tmp_11 = _GEN_16;
       4'b1011:
-        casez_tmp_8 = _GEN_16;
+        casez_tmp_11 = _GEN_16;
       4'b1100:
-        casez_tmp_8 = _GEN_16;
+        casez_tmp_11 = _GEN_16;
       4'b1101:
-        casez_tmp_8 = _GEN_16;
+        casez_tmp_11 = _GEN_16;
       4'b1110:
-        casez_tmp_8 = _GEN_16;
+        casez_tmp_11 = _GEN_16;
       default:
-        casez_tmp_8 = _GEN_16;
+        casez_tmp_11 = _GEN_16;
     endcase
   end // always_comb
-  reg  [3:0]  casez_tmp_9;
-  wire [3:0]  _GEN_17 = _GEN_13 ? 4'h0 : tileState;
+  reg  [3:0]  casez_tmp_12;
+  wire [3:0]  _GEN_17 = _GEN_11 ? 4'h0 : tileState;
   always_comb begin
     casez (tileState)
       4'b0000:
-        casez_tmp_9 = _GEN_8 ? tileState : 4'h2;
+        casez_tmp_12 = _GEN_7 ? (fallbackRegularBgValid ? 4'h1 : tileState) : 4'h2;
       4'b0001:
-        casez_tmp_9 = 4'h2;
+        casez_tmp_12 = _GEN_7 ? (fallbackRegularBgValid ? tileState : 4'h0) : 4'h2;
       4'b0010:
-        casez_tmp_9 = 4'h3;
+        casez_tmp_12 = 4'h3;
       4'b0011:
-        casez_tmp_9 = 4'h4;
+        casez_tmp_12 = 4'h4;
       4'b0100:
-        casez_tmp_9 = io_vramScanReadValid ? 4'h5 : tileState;
+        casez_tmp_12 = io_vramScanReadValid ? 4'h5 : tileState;
       4'b0101:
-        casez_tmp_9 = 4'h6;
+        casez_tmp_12 = 4'h6;
       4'b0110:
-        casez_tmp_9 = 4'h7;
+        casez_tmp_12 = 4'h7;
       4'b0111:
-        casez_tmp_9 =
+        casez_tmp_12 =
           io_vramScanReadValid
-            ? (_nextPaletteIndex_T ? {3'h0, _GEN_10} : 4'h8)
+            ? (_nextPaletteIndex_T ? {3'h0, fallbackRegularBgValid} : 4'h8)
             : tileState;
       4'b1000:
-        casez_tmp_9 = 4'h9;
+        casez_tmp_12 = 4'h9;
       4'b1001:
-        casez_tmp_9 = 4'hA;
+        casez_tmp_12 = 4'hA;
       4'b1010:
-        casez_tmp_9 = _GEN_17;
+        casez_tmp_12 = _GEN_17;
       4'b1011:
-        casez_tmp_9 = _GEN_17;
+        casez_tmp_12 = _GEN_17;
       4'b1100:
-        casez_tmp_9 = _GEN_17;
+        casez_tmp_12 = _GEN_17;
       4'b1101:
-        casez_tmp_9 = _GEN_17;
+        casez_tmp_12 = _GEN_17;
       4'b1110:
-        casez_tmp_9 = _GEN_17;
+        casez_tmp_12 = _GEN_17;
       default:
-        casez_tmp_9 = _GEN_17;
+        casez_tmp_12 = _GEN_17;
     endcase
   end // always_comb
   wire        _GEN_18 = forcedBlankReg2 | ~tilePixelValid;
+  wire [1:0]  fallbackRegularBg =
+    fallbackBg3 & (~fallbackBg0 | _fallbackUseBg3_T_1)
+    & (~fallbackBg1 | _fallbackUseBg3_T_5) & (~fallbackBg2 | _fallbackUseBg3_T_9)
+      ? 2'h3
+      : fallbackBg2 & (~fallbackBg0 | _fallbackUseBg2_T_1)
+        & (~fallbackBg1 | _fallbackUseBg2_T_5)
+          ? 2'h2
+          : {1'h0, fallbackBg1 & (~fallbackBg0 | _fallbackUseBg1_T_1)};
+  wire        fallbackBgAffine =
+    fallbackRegularBg == 2'h2
+      ? bg2AffineCandidate & ~bg2RegularEnabled
+      : bg3AffineCandidate & ~bg3RegularEnabled;
+  wire        _GEN_19 = _GEN_7 & fallbackRegularBgValid;
   wire        visible = io_display_dot < 11'hF0 & io_display_vcount < 8'hA0;
   wire [9:0]  _screenTileIndex_T_3 = {_screenY_T[7:3], 5'h0} + {5'h0, _screenX_T[7:3]};
   wire [15:0] regularMapEntry =
     _screenTileIndex_T_3[0] ? io_vramScanReadData[31:16] : io_vramScanReadData[15:0];
-  wire [9:0]  tileNumber = tileAffineActive ? {2'h0, casez_tmp_4} : regularMapEntry[9:0];
+  wire [9:0]  tileNumber = tileAffineActive ? {2'h0, casez_tmp_7} : regularMapEntry[9:0];
   wire [2:0]  tileLocalX =
     tileAffineActive
-      ? _GEN_6[2:0]
+      ? _GEN_5[2:0]
       : regularMapEntry[10] ? 3'h7 - _screenX_T[2:0] : _screenX_T[2:0];
   wire [2:0]  tileLocalY =
     tileAffineActive
-      ? _GEN_7[2:0]
+      ? _GEN_6[2:0]
       : regularMapEntry[11] ? 3'h7 - _screenY_T[2:0] : _screenY_T[2:0];
   wire [14:0] tileByteOffset =
     selectedBgFourBpp
       ? {tileNumber, 5'h0} + {10'h0, tileLocalY, 2'h0} + {13'h0, tileLocalX[2:1]}
       : {tileNumber[8:0], 6'h0} + {9'h0, tileLocalY, 3'h0} + {12'h0, tileLocalX};
-  wire        _GEN_19 = tileState == 4'h1;
-  wire        _GEN_20 = tileState == 4'h2;
-  wire        _GEN_21 = tileState == 4'h3;
-  wire        _GEN_22 = tileState == 4'h4;
-  wire        _GEN_23 = _GEN_22 & io_vramScanReadValid;
-  wire        _GEN_24 = _GEN_20 | _GEN_21;
-  wire        _GEN_25 = ~tileCanRun | _currentRegularBg_T | _GEN_19 | _GEN_24 | ~_GEN_23;
-  wire        _GEN_26 = tileState == 4'h5;
-  wire        _GEN_27 = tileState == 4'h6;
-  wire        _GEN_28 = tileState == 4'h7;
+  wire        _GEN_20 = tileState == 4'h1;
+  wire        _GEN_21 = tileState == 4'h2;
+  wire        _GEN_22 = tileState == 4'h3;
+  wire        _GEN_23 = tileState == 4'h4;
+  wire        _GEN_24 = _GEN_23 & io_vramScanReadValid;
+  wire        _GEN_25 = _GEN_21 | _GEN_22;
+  wire        _GEN_26 = ~tileCanRun | _currentBgAffine_T | _GEN_20 | _GEN_25 | ~_GEN_24;
+  wire        _GEN_27 = tileState == 4'h5;
+  wire        _GEN_28 = tileState == 4'h6;
+  wire        _GEN_29 = tileState == 4'h7;
   wire [7:0]  nextPaletteIndex =
     _nextPaletteIndex_T
       ? 8'h0
-      : selectedBgFourBpp ? {tilePaletteBank, tileNibble} : casez_tmp_5;
-  wire        _GEN_29 = _GEN_19 | _GEN_20 | _GEN_21 | _GEN_22 | _GEN_26 | _GEN_27;
-  wire        _GEN_30 =
-    ~tileCanRun | _currentRegularBg_T | _GEN_29 | ~(_GEN_28 & io_vramScanReadValid);
+      : selectedBgFourBpp ? {tilePaletteBank, tileNibble} : casez_tmp_8;
+  wire        _GEN_30 = _GEN_21 | _GEN_22 | _GEN_23 | _GEN_27 | _GEN_28;
   wire        _GEN_31 =
-    ~tileCanRun | _currentRegularBg_T | _GEN_19 | _GEN_20 | _GEN_21 | _GEN_22 | _GEN_26
-    | _GEN_27 | _GEN_28 | _GEN_14;
-  wire [14:0] _GEN_32 =
-    {1'h0,
-     tileAffineActive
-       ? _affineMapByteAddr_T_7[15:2]
-       : {selectedBgCnt[12:8], 9'h0} + {3'h0, casez_tmp_2}
-         + {5'h0, _screenTileIndex_T_3[9:1]}};
+    ~tileCanRun | _currentBgAffine_T | _GEN_20 | _GEN_30
+    | ~(_GEN_29 & io_vramScanReadValid);
+  wire        _GEN_32 =
+    ~tileCanRun | _currentBgAffine_T | _GEN_20 | _GEN_21 | _GEN_22 | _GEN_23 | _GEN_27
+    | _GEN_28 | _GEN_29 | _GEN_12;
   always @(posedge clock) begin
     if (reset) begin
       xReg <= 8'h0;
@@ -11744,6 +11794,7 @@ module BitmapRenderer(
       tilePixelLayer <= 3'h0;
       tilePixelFirstTarget <= 1'h0;
       tilePixelSecondTarget <= 1'h0;
+      tileBgAffine <= 1'h0;
     end
     else begin
       xReg <= io_display_dot[7:0];
@@ -11776,88 +11827,79 @@ module BitmapRenderer(
       paletteWordReg <= io_paletteScanReadData;
       paletteValidReg <= io_paletteScanReadValid;
       if (tileCanRun) begin
-        tileState <= casez_tmp_9;
-        if (_currentRegularBg_T) begin
-          tileBg <= topRegularBg;
-          if (~_GEN_8)
-            tileVramAddr <= _GEN_32;
+        tileState <= casez_tmp_12;
+        if (_currentBgAffine_T) begin
+          tileBg <= _GEN_19 ? fallbackRegularBg : topBg;
+          tileBgAffine <= _GEN_19 ? fallbackBgAffine : topBgAffine;
+        end
+        else if (_GEN_20) begin
+          if (_GEN_19) begin
+            tileBg <= fallbackRegularBg;
+            tileBgAffine <= fallbackBgAffine;
+          end
+        end
+        else if (_GEN_30
+                 | ~(_GEN_29 & io_vramScanReadValid & _nextPaletteIndex_T
+                     & fallbackRegularBgValid)) begin
         end
         else begin
-          if (_GEN_29
-              | ~(_GEN_28 & io_vramScanReadValid & _nextPaletteIndex_T & _GEN_10)) begin
-          end
-          else
-            tileBg <=
-              fallbackBg3 & (~fallbackBg0 | _fallbackUseBg3_T_1)
-              & (~fallbackBg1 | _fallbackUseBg3_T_5)
-              & (~fallbackBg2 | _fallbackUseBg3_T_9)
-                ? 2'h3
-                : fallbackBg2 & (~fallbackBg0 | _fallbackUseBg2_T_1)
-                  & (~fallbackBg1 | _fallbackUseBg2_T_5)
-                    ? 2'h2
-                    : {1'h0, fallbackBg1 & (~fallbackBg0 | _fallbackUseBg1_T_1)};
-          if (_GEN_19)
-            tileVramAddr <= _GEN_32;
-          else if (_GEN_24 | ~_GEN_23) begin
-          end
-          else
-            tileVramAddr <=
-              {1'h0, {selectedBgCnt[3:2], 12'h0} + {1'h0, tileByteOffset[14:2]}};
+          tileBg <= fallbackRegularBg;
+          tileBgAffine <= fallbackBgAffine;
         end
-        tileX <= casez_tmp_8;
-        tileY <= casez_tmp_7;
+        tileX <= casez_tmp_11;
+        tileY <= casez_tmp_10;
+        if (_currentBgAffine_T | _GEN_20) begin
+          if (~_GEN_7)
+            tileVramAddr <=
+              {1'h0,
+               tileAffineActive
+                 ? _affineMapByteAddr_T_7[15:2]
+                 : {casez_tmp_2[12:8], 9'h0} + {3'h0, casez_tmp_5}
+                   + {5'h0, _screenTileIndex_T_3[9:1]}};
+        end
+        else if (_GEN_25 | ~_GEN_24) begin
+        end
+        else
+          tileVramAddr <=
+            {1'h0, {casez_tmp_2[3:2], 12'h0} + {1'h0, tileByteOffset[14:2]}};
       end
       else begin
         tileState <= 4'h0;
         tileX <= 8'h0;
         tileY <= 8'h0;
       end
-      if (tileCanRun & _currentRegularBg_T) begin
+      if (tileCanRun & _currentBgAffine_T) begin
         tilePixelX <= tileX;
         tilePixelY <= tileY;
       end
-      if (_GEN_30) begin
+      if (_GEN_31) begin
       end
       else
         tilePaletteAddr <= {1'h0, nextPaletteIndex[7:1]};
-      if (_GEN_25) begin
+      if (_GEN_26) begin
       end
       else
         tilePaletteBank <= regularMapEntry[15:12];
-      if (_GEN_30) begin
+      if (_GEN_31) begin
       end
       else
         tilePaletteHalf <= nextPaletteIndex[0];
-      if (_GEN_25) begin
+      if (_GEN_26) begin
       end
       else begin
         tileByteLane <= tileByteOffset[1:0];
         tileNibbleHigh <= tileLocalX[0];
       end
-      tilePixelValid <= ~_GEN_31 & _GEN_12 & io_paletteScanReadValid;
-      if (_GEN_31 | ~_GEN_13) begin
+      tilePixelValid <= ~_GEN_32 & _GEN_10 & io_paletteScanReadValid;
+      if (_GEN_32 | ~_GEN_11) begin
       end
       else begin
         tilePixelColor <=
           tilePaletteHalf ? io_paletteScanReadData[30:16] : io_paletteScanReadData[14:0];
-        tilePixelPriority <= selectedBgCnt[1:0];
+        tilePixelPriority <= casez_tmp_2[1:0];
         tilePixelLayer <= {1'h0, tileBg};
-        tilePixelFirstTarget <=
-          bg2AffineEnabled
-            ? io_display_bldcnt[2]
-            : _GEN_2
-                ? io_display_bldcnt[3]
-                : _selectedBgVofs_T_2
-                    ? io_display_bldcnt[2]
-                    : _selectedBgVofs_T ? io_display_bldcnt[1] : io_display_bldcnt[0];
-        tilePixelSecondTarget <=
-          bg2AffineEnabled
-            ? io_display_bldcnt[10]
-            : _GEN_2
-                ? io_display_bldcnt[11]
-                : _selectedBgVofs_T_2
-                    ? io_display_bldcnt[10]
-                    : _selectedBgVofs_T ? io_display_bldcnt[9] : io_display_bldcnt[8];
+        tilePixelFirstTarget <= casez_tmp_0;
+        tilePixelSecondTarget <= casez_tmp_1;
       end
     end
   end // always @(posedge)
