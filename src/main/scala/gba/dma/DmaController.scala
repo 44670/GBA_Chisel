@@ -6,10 +6,12 @@ import chisel3.util.MuxLookup
 import chisel3.util.is
 import chisel3.util.switch
 import gba.common._
+import gba.mem.WorkRamReadData
 import gba.mem.WorkRamWriteData
 
 final class DmaControllerIo extends Bundle {
   val cpuReq = Input(new ProcBusRequest)
+  val cpuResp = Output(new ProcBusResponse)
   val busReq = Output(new ProcBusRequest)
   val busResp = Input(new ProcBusResponse)
   val active = Output(Bool())
@@ -48,6 +50,7 @@ final class DmaController extends Module {
     Mux(dmaRelativeOffset < 24.U, 1.U(2.W), Mux(dmaRelativeOffset < 36.U, 2.U(2.W), 3.U(2.W)))
   )
   val dmaRegOffset = dmaRelativeOffset - MuxLookup(dmaChannel, 36.U)(Seq(0.U -> 0.U, 1.U -> 12.U, 2.U -> 24.U, 3.U -> 36.U))
+  val dmaCountControlHit = dmaHit && dmaRegOffset >= 8.U
   val dmaWrite = dmaHit && !io.cpuReq.readNotWrite
   val alignedWriteData = WorkRamWriteData.align(io.cpuReq.writeData, io.cpuReq.addr(1, 0), io.cpuReq.access)
   val writeBytes = Wire(Vec(4, UInt(8.W)))
@@ -154,6 +157,11 @@ final class DmaController extends Module {
   io.busReq.access := accessReg
   io.busReq.byteEnable := AccessSize.byteEnable(Mux(readPhaseReg, srcAddrReg(1, 0), dstAddrReg(1, 0)), accessReg)
   io.busReq.reset := false.B
+  val readableControlMask = Mux(dmaChannel === 3.U, "hffe0".U(16.W), "hf7e0".U(16.W))
+  val cpuReadWord = Cat(controlRegs(dmaChannel) & readableControlMask, 0.U(16.W))
+  io.cpuResp.readData := WorkRamReadData.rotate(cpuReadWord, io.cpuReq.addr(1, 0), io.cpuReq.access)
+  io.cpuResp.done := dmaCountControlHit
+  io.cpuResp.unread := false.B
   io.active := activeReg
   io.irqFlags := irqPulse
   io.debug := Cat(channelReg, activeReg, readPhaseReg, remainingReg(11, 0), controlRegs(channelReg)(15, 0))

@@ -165,9 +165,10 @@ final class GbaTop extends Module {
   memoryMux.io.paletteScanAddr := bitmapRenderer.io.paletteScanAddr
   memoryMux.io.paletteObjScanAddr := objRenderer.io.paletteScanAddr
   memoryMux.io.oamScanAddr := objRenderer.io.oamScanAddr
-  cpu.io.busResp.readData := memoryMux.io.resp.readData
-  cpu.io.busResp.done := memoryMux.io.resp.done && !dma.io.active
-  cpu.io.busResp.unread := memoryMux.io.resp.unread && !dma.io.active
+  val cpuVisibleResp = Mux(dma.io.cpuResp.done, dma.io.cpuResp, memoryMux.io.resp)
+  cpu.io.busResp.readData := cpuVisibleResp.readData
+  cpu.io.busResp.done := cpuVisibleResp.done && !dma.io.active
+  cpu.io.busResp.unread := cpuVisibleResp.unread && !dma.io.active
 
   io.rom.readEna := memoryMux.io.rom.enable
   io.rom.readAddr := memoryMux.io.rom.addr

@@ -59,6 +59,17 @@ void writeReg(VDmaControllerCheck &top, uint32_t addr, uint32_t data,
   top.eval();
 }
 
+uint32_t readReg(VDmaControllerCheck &top, uint32_t addr, uint8_t access) {
+  top.io_cpuReq_addr = addr;
+  top.io_cpuReq_writeData = 0;
+  top.io_cpuReq_readNotWrite = 1;
+  top.io_cpuReq_enable = 1;
+  top.io_cpuReq_access = access;
+  top.io_cpuReq_byteEnable = 0xf;
+  top.eval();
+  return top.io_cpuResp_readData;
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -92,6 +103,13 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("dma inactive after one word", top.io_active, 0);
   expectEq("irq pulse clears", top.io_irqFlags, 0x0000);
+
+  (void)readReg(top, 0x040000b0, 2);
+  expectEq("source register does not complete reads", top.io_cpuResp_done, 0);
+  expectEq("control halfword read completes", readReg(top, 0x040000ba, 1), 0x4400);
+  expectEq("control read done", top.io_cpuResp_done, 1);
+  expectEq("count/control word read returns masked control", readReg(top, 0x040000b8, 2), 0x44000000);
+  expectEq("count/control word read done", top.io_cpuResp_done, 1);
 
   if (failures != 0) {
     std::cerr << failures << " DMA controller checks failed\n";

@@ -8,6 +8,8 @@ module DmaController(
   input         io_cpuReq_enable,
   input  [1:0]  io_cpuReq_access,
   input  [3:0]  io_cpuReq_byteEnable,
+  output [31:0] io_cpuResp_readData,
+  output        io_cpuResp_done,
   output [27:0] io_busReq_addr,
   output [31:0] io_busReq_writeData,
   output        io_busReq_readNotWrite,
@@ -48,11 +50,20 @@ module DmaController(
   reg  [31:0] readDataReg;
   reg  [3:0]  srcStepReg;
   reg  [3:0]  dstStepReg;
+  wire        dmaHit =
+    io_cpuReq_enable & io_cpuReq_addr[27:24] == 4'h4 & io_cpuReq_addr[11:0] > 12'hAF
+    & io_cpuReq_addr[11:0] < 12'hE0;
   wire [11:0] _dmaRelativeOffset_T = io_cpuReq_addr[11:0] - 12'hB0;
   wire [1:0]  dmaChannel =
     _dmaRelativeOffset_T < 12'hC
       ? 2'h0
       : _dmaRelativeOffset_T < 12'h18 ? 2'h1 : {1'h1, _dmaRelativeOffset_T > 12'h23};
+  wire [11:0] _dmaRegOffset_T_6 =
+    _dmaRelativeOffset_T
+    - {6'h0,
+       (&dmaChannel)
+         ? 6'h24
+         : {1'h0, dmaChannel == 2'h2 ? 5'h18 : {1'h0, dmaChannel == 2'h1 ? 4'hC : 4'h0}}};
   reg  [31:0] casez_tmp;
   always_comb begin
     casez (io_cpuReq_addr[1:0])
@@ -197,15 +208,50 @@ module DmaController(
         casez_tmp_8 = 7'hF;
     endcase
   end // always_comb
-  wire [11:0] _dmaRegOffset_T_6 =
-    _dmaRelativeOffset_T
-    - {6'h0,
-       (&dmaChannel)
-         ? 6'h24
-         : {1'h0, dmaChannel == 2'h2 ? 5'h18 : {1'h0, dmaChannel == 2'h1 ? 4'hC : 4'h0}}};
-  wire        dmaWrite =
-    io_cpuReq_enable & io_cpuReq_addr[27:24] == 4'h4 & io_cpuReq_addr[11:0] > 12'hAF
-    & io_cpuReq_addr[11:0] < 12'hE0 & ~io_cpuReq_readNotWrite;
+  wire [15:0] _io_cpuResp_readData_selectedWord_T_4 =
+    casez_tmp_4 & {4'hF, &dmaChannel, 11'h7E0};
+  wire [7:0]  _io_cpuResp_readData_selectedWord_T_7 =
+    casez_tmp_4[15:8] & {4'hF, &dmaChannel, 3'h7};
+  reg  [31:0] casez_tmp_9;
+  always_comb begin
+    casez (io_cpuReq_addr[1:0])
+      2'b00:
+        casez_tmp_9 = {_io_cpuResp_readData_selectedWord_T_4, 16'h0};
+      2'b01:
+        casez_tmp_9 = {8'h0, _io_cpuResp_readData_selectedWord_T_4, 8'h0};
+      2'b10:
+        casez_tmp_9 = {16'h0, _io_cpuResp_readData_selectedWord_T_4};
+      default:
+        casez_tmp_9 =
+          {_io_cpuResp_readData_selectedWord_T_4[7:0],
+           16'h0,
+           _io_cpuResp_readData_selectedWord_T_7};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_10;
+  wire        _io_cpuResp_readData_selectedWord_T_11 = io_cpuReq_addr[1:0] == 2'h2;
+  always_comb begin
+    casez (io_cpuReq_access)
+      2'b00:
+        casez_tmp_10 =
+          {24'h0,
+           (&(io_cpuReq_addr[1:0]))
+             ? _io_cpuResp_readData_selectedWord_T_7
+             : _io_cpuResp_readData_selectedWord_T_11 ? {casez_tmp_4[7:5], 5'h0} : 8'h0};
+      2'b01:
+        casez_tmp_10 =
+          (&(io_cpuReq_addr[1:0]))
+            ? {casez_tmp_4[7:5], 21'h0, _io_cpuResp_readData_selectedWord_T_7}
+            : _io_cpuResp_readData_selectedWord_T_11
+                ? {16'h0, _io_cpuResp_readData_selectedWord_T_4}
+                : 32'h0;
+      2'b10:
+        casez_tmp_10 = casez_tmp_9;
+      default:
+        casez_tmp_10 = casez_tmp_9;
+    endcase
+  end // always_comb
+  wire        dmaWrite = dmaHit & ~io_cpuReq_readNotWrite;
   wire [1:0]  _GEN_1 =
     _dmaRegOffset_T_6 < 12'h4 ? 2'h0 : _dmaRegOffset_T_6 < 12'h8 ? 2'h1 : 2'h2;
   wire        _GEN_2 = _GEN_1 == 2'h0;
@@ -377,6 +423,8 @@ module DmaController(
       end
     end
   end // always @(posedge)
+  assign io_cpuResp_readData = casez_tmp_10;
+  assign io_cpuResp_done = dmaHit & (|(_dmaRegOffset_T_6[11:3]));
   assign io_busReq_addr = readPhaseReg ? srcAddrReg : dstAddrReg;
   assign io_busReq_writeData = readDataReg;
   assign io_busReq_readNotWrite = readPhaseReg;
@@ -400,6 +448,9 @@ module DmaControllerCheck(
   input  [1:0]  io_cpuReq_access,
   input  [3:0]  io_cpuReq_byteEnable,
   input         io_cpuReq_reset,
+  output [31:0] io_cpuResp_readData,
+  output        io_cpuResp_done,
+  output        io_cpuResp_unread,
   output [27:0] io_busReq_addr,
   output [31:0] io_busReq_writeData,
   output        io_busReq_readNotWrite,
@@ -424,6 +475,8 @@ module DmaControllerCheck(
     .io_cpuReq_enable       (io_cpuReq_enable),
     .io_cpuReq_access       (io_cpuReq_access),
     .io_cpuReq_byteEnable   (io_cpuReq_byteEnable),
+    .io_cpuResp_readData    (io_cpuResp_readData),
+    .io_cpuResp_done        (io_cpuResp_done),
     .io_busReq_addr         (io_busReq_addr),
     .io_busReq_writeData    (io_busReq_writeData),
     .io_busReq_readNotWrite (io_busReq_readNotWrite),
@@ -436,6 +489,7 @@ module DmaControllerCheck(
     .io_irqFlags            (io_irqFlags),
     .io_debug               (io_debug)
   );
+  assign io_cpuResp_unread = 1'h0;
   assign io_busReq_reset = 1'h0;
 endmodule
 
