@@ -2,6 +2,7 @@
 module DrawerMerge(
   input         io_bg_valid,
   input  [14:0] io_bg_color,
+  input  [2:0]  io_bg_layer,
   input  [1:0]  io_bg_priority,
   input         io_bg_firstTarget,
   input         io_bg_secondTarget,
@@ -15,26 +16,77 @@ module DrawerMerge(
   input  [15:0] io_bldcnt,
   input  [15:0] io_bldalpha,
   input  [4:0]  io_bldy,
+  input  [7:0]  io_x,
+  input  [7:0]  io_y,
+  input  [15:0] io_dispcnt,
+  input  [15:0] io_win0h,
+  input  [15:0] io_win1h,
+  input  [15:0] io_win0v,
+  input  [15:0] io_win1v,
+  input  [15:0] io_winin,
+  input  [15:0] io_winout,
   output [14:0] io_outColor,
   output [17:0] io_outRgb18,
   output [1:0]  io_outLayer
 );
 
-  wire        objWins = io_obj_valid & (~io_bg_valid | io_obj_priority <= io_bg_priority);
-  wire        bgWins = io_bg_valid & ~objWins;
+  wire        _inWin0_T_6 = io_x >= io_win0h[15:8];
+  wire        _inWin0_T_7 = io_x < io_win0h[7:0];
+  wire        _inWin0_T_17 = io_y >= io_win0v[15:8];
+  wire        _inWin0_T_18 = io_y < io_win0v[7:0];
+  wire        _inWin1_T_6 = io_x >= io_win1h[15:8];
+  wire        _inWin1_T_7 = io_x < io_win1h[7:0];
+  wire        _inWin1_T_17 = io_y >= io_win1v[15:8];
+  wire        _inWin1_T_18 = io_y < io_win1v[7:0];
+  wire [5:0]  windowEnables =
+    io_dispcnt[13] | io_dispcnt[14] | io_dispcnt[15]
+      ? (io_dispcnt[13]
+         & (io_win0h[15:8] <= io_win0h[7:0]
+              ? _inWin0_T_6 & _inWin0_T_7
+              : _inWin0_T_6 | _inWin0_T_7)
+         & (io_win0v[15:8] <= io_win0v[7:0]
+              ? _inWin0_T_17 & _inWin0_T_18
+              : _inWin0_T_17 | _inWin0_T_18)
+           ? io_winin[5:0]
+           : io_dispcnt[14]
+             & (io_win1h[15:8] <= io_win1h[7:0]
+                  ? _inWin1_T_6 & _inWin1_T_7
+                  : _inWin1_T_6 | _inWin1_T_7)
+             & (io_win1v[15:8] <= io_win1v[7:0]
+                  ? _inWin1_T_17 & _inWin1_T_18
+                  : _inWin1_T_17 | _inWin1_T_18)
+               ? io_winin[13:8]
+               : io_winout[5:0])
+      : 6'h3F;
+  wire        bgVisible =
+    io_bg_valid
+    & (io_bg_layer == 3'h3
+         ? windowEnables[3]
+         : io_bg_layer == 3'h2
+             ? windowEnables[2]
+             : io_bg_layer == 3'h1
+                 ? windowEnables[1]
+                 : io_bg_layer == 3'h0 & windowEnables[0]);
+  wire        objVisible = io_obj_valid & windowEnables[4];
+  wire        objWins = objVisible & (~bgVisible | io_obj_priority <= io_bg_priority);
+  wire        bgWins = bgVisible & ~objWins;
+  wire        backdropSecondTarget = io_bldcnt[13] & windowEnables[5];
   wire [14:0] topColor = objWins ? io_obj_color : bgWins ? io_bg_color : io_backdrop;
   wire        topFirstTarget =
-    objWins ? io_obj_firstTarget : bgWins ? io_bg_firstTarget : io_bldcnt[5];
-  wire        bgSecondCandidate = io_bg_valid & io_bg_secondTarget;
-  wire        objSecondCandidate = io_obj_valid & io_obj_secondTarget;
+    windowEnables[5]
+    & (objWins
+         ? io_obj_firstTarget
+         : bgWins ? io_bg_firstTarget : io_bldcnt[5] & windowEnables[5]);
+  wire        bgSecondCandidate = bgVisible & io_bg_secondTarget & windowEnables[5];
+  wire        objSecondCandidate = objVisible & io_obj_secondTarget & windowEnables[5];
   wire [14:0] secondColor =
     objWins
       ? (bgSecondCandidate ? io_bg_color : io_backdrop)
       : bgWins & objSecondCandidate ? io_obj_color : io_backdrop;
   wire        secondTarget =
     objWins
-      ? bgSecondCandidate | io_bldcnt[13]
-      : bgWins & objSecondCandidate | io_bldcnt[13];
+      ? bgSecondCandidate | backdropSecondTarget
+      : bgWins & objSecondCandidate | backdropSecondTarget;
   wire [9:0]  _GEN = {5'h0, io_bldalpha[4:0] > 5'h10 ? 5'h10 : io_bldalpha[4:0]};
   wire [9:0]  _GEN_0 = {5'h0, io_bldalpha[12:8] > 5'h10 ? 5'h10 : io_bldalpha[12:8]};
   wire [10:0] _alphaColor_mixed_T_2 =
@@ -60,8 +112,8 @@ module DrawerMerge(
   wire [8:0]  _brightnessColor_darker_delta_T_2 = {4'h0, topColor[9:5]} * _GEN_1;
   wire [8:0]  _brightnessColor_darker_delta_T_4 = {4'h0, topColor[4:0]} * _GEN_1;
   wire [14:0] finalColor =
-    objWins & io_obj_semiTransparent & secondTarget | topFirstTarget & secondTarget
-    & io_bldcnt[7:6] == 2'h1
+    objWins & io_obj_semiTransparent & secondTarget & windowEnables[5] | topFirstTarget
+    & secondTarget & io_bldcnt[7:6] == 2'h1
       ? {(|(_alphaColor_mixed_T_2[10:9])) ? 5'h1F : _alphaColor_mixed_T_2[8:4],
          (|(_alphaColor_mixed_T_5[10:9])) ? 5'h1F : _alphaColor_mixed_T_5[8:4],
          (|(_alphaColor_mixed_T_8[10:9])) ? 5'h1F : _alphaColor_mixed_T_8[8:4]}
@@ -98,11 +150,13 @@ module DrawerMerge(
      finalColor[4]};
   assign io_outLayer = objWins ? 2'h1 : {~bgWins, 1'h0};
 endmodule
+
 module DrawerMergeCheck(
   input         clock,
   input         reset,
   input         io_bgValid,
   input  [14:0] io_bgColor,
+  input  [2:0]  io_bgLayer,
   input  [1:0]  io_bgPriority,
   input         io_bgFirstTarget,
   input         io_bgSecondTarget,
@@ -117,6 +171,15 @@ module DrawerMergeCheck(
   input  [15:0] io_bldcnt,
   input  [15:0] io_bldalpha,
   input  [4:0]  io_bldy,
+  input  [7:0]  io_x,
+  input  [7:0]  io_y,
+  input  [15:0] io_dispcnt,
+  input  [15:0] io_win0h,
+  input  [15:0] io_win1h,
+  input  [15:0] io_win0v,
+  input  [15:0] io_win1v,
+  input  [15:0] io_winin,
+  input  [15:0] io_winout,
   output [14:0] io_outColor,
   output [17:0] io_outRgb18,
   output [1:0]  io_outLayer
@@ -125,6 +188,7 @@ module DrawerMergeCheck(
   DrawerMerge merge (
     .io_bg_valid            (io_bgValid),
     .io_bg_color            (io_bgColor),
+    .io_bg_layer            (io_bgLayer),
     .io_bg_priority         (io_bgPriority),
     .io_bg_firstTarget      (io_bgFirstTarget),
     .io_bg_secondTarget     (io_bgSecondTarget),
@@ -138,6 +202,15 @@ module DrawerMergeCheck(
     .io_bldcnt              (io_bldcnt),
     .io_bldalpha            (io_bldalpha),
     .io_bldy                (io_bldy),
+    .io_x                   (io_x),
+    .io_y                   (io_y),
+    .io_dispcnt             (io_dispcnt),
+    .io_win0h               (io_win0h),
+    .io_win1h               (io_win1h),
+    .io_win0v               (io_win0v),
+    .io_win1v               (io_win1v),
+    .io_winin               (io_winin),
+    .io_winout              (io_winout),
     .io_outColor            (io_outColor),
     .io_outRgb18            (io_outRgb18),
     .io_outLayer            (io_outLayer)

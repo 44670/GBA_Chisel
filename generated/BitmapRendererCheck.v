@@ -41,6 +41,7 @@ module BitmapRenderer(
   output [7:0]  io_pixel_y,
   output [15:0] io_pixel_addr,
   output [14:0] io_pixel_color15,
+  output [2:0]  io_pixel_layer,
   output [1:0]  io_pixel_priority,
   output        io_pixel_firstTarget,
   output        io_pixel_secondTarget,
@@ -132,6 +133,7 @@ module BitmapRenderer(
   reg         tilePixelValid;
   reg  [14:0] tilePixelColor;
   reg  [1:0]  tilePixelPriority;
+  reg  [2:0]  tilePixelLayer;
   reg         tilePixelFirstTarget;
   reg         tilePixelSecondTarget;
   wire        _bg3RegularEnabled_T = io_display_dispcnt[2:0] == 3'h0;
@@ -555,6 +557,7 @@ module BitmapRenderer(
       tilePixelValid <= 1'h0;
       tilePixelColor <= 15'h0;
       tilePixelPriority <= 2'h0;
+      tilePixelLayer <= 3'h0;
       tilePixelFirstTarget <= 1'h0;
       tilePixelSecondTarget <= 1'h0;
     end
@@ -654,6 +657,7 @@ module BitmapRenderer(
         tilePixelColor <=
           tilePaletteHalf ? io_paletteScanReadData[30:16] : io_paletteScanReadData[14:0];
         tilePixelPriority <= selectedBgCnt[1:0];
+        tilePixelLayer <= {1'h0, tileBg};
         tilePixelFirstTarget <=
           bg2AffineEnabled
             ? io_display_bldcnt[2]
@@ -692,6 +696,7 @@ module BitmapRenderer(
           : pixelIndexReg2[15:0];
   assign io_pixel_color15 =
     forcedBlankReg2 ? 15'h7FFF : tilePixelValid ? tilePixelColor : color15;
+  assign io_pixel_layer = _GEN_18 ? 3'h2 : tilePixelLayer;
   assign io_pixel_priority =
     forcedBlankReg2 ? 2'h0 : tilePixelValid ? tilePixelPriority : io_display_bg2cnt[1:0];
   assign io_pixel_firstTarget =
@@ -775,6 +780,7 @@ module BitmapRendererCheck(
   output [7:0]  io_pixel_y,
   output [15:0] io_pixel_addr,
   output [14:0] io_pixel_color15,
+  output [2:0]  io_pixel_layer,
   output [1:0]  io_pixel_priority,
   output        io_pixel_firstTarget,
   output        io_pixel_secondTarget,
@@ -825,6 +831,7 @@ module BitmapRendererCheck(
     .io_pixel_y              (io_pixel_y),
     .io_pixel_addr           (io_pixel_addr),
     .io_pixel_color15        (io_pixel_color15),
+    .io_pixel_layer          (io_pixel_layer),
     .io_pixel_priority       (io_pixel_priority),
     .io_pixel_firstTarget    (io_pixel_firstTarget),
     .io_pixel_secondTarget   (io_pixel_secondTarget),

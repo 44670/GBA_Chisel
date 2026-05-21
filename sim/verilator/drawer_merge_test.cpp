@@ -45,6 +45,7 @@ uint16_t brightenRef(uint16_t color, uint8_t coeff) {
 void setDefaults(VDrawerMergeCheck &top) {
   top.io_bgValid = 0;
   top.io_bgColor = 0;
+  top.io_bgLayer = 0;
   top.io_bgPriority = 0;
   top.io_bgFirstTarget = 0;
   top.io_bgSecondTarget = 0;
@@ -59,6 +60,15 @@ void setDefaults(VDrawerMergeCheck &top) {
   top.io_bldcnt = 0;
   top.io_bldalpha = 0;
   top.io_bldy = 0;
+  top.io_x = 0;
+  top.io_y = 0;
+  top.io_dispcnt = 0;
+  top.io_win0h = 0;
+  top.io_win1h = 0;
+  top.io_win0v = 0;
+  top.io_win1v = 0;
+  top.io_winin = 0;
+  top.io_winout = 0;
 }
 
 }  // namespace
@@ -181,6 +191,51 @@ int main(int argc, char **argv) {
   top.io_bldy = 16;
   top.eval();
   expectEq("brightness selected", top.io_outColor, brightenRef(0x4210, 16));
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x03e0;
+  top.io_bgLayer = 1;
+  top.io_bgPriority = 0;
+  top.io_dispcnt = 1u << 13;
+  top.io_win0h = 0x000a;
+  top.io_win0v = 0x000a;
+  top.io_winin = 0x003d;
+  top.io_x = 4;
+  top.io_y = 4;
+  top.eval();
+  expectEq("win0 disables selected bg layer", top.io_outLayer, 2);
+  expectEq("win0 disabled bg falls to backdrop", top.io_outColor, 0x001f);
+
+  setDefaults(top);
+  top.io_objValid = 1;
+  top.io_objColor = 0x7c00;
+  top.io_objPriority = 0;
+  top.io_dispcnt = 1u << 13;
+  top.io_win0h = 0x000a;
+  top.io_win0v = 0x000a;
+  top.io_winin = 0x002f;
+  top.io_x = 4;
+  top.io_y = 4;
+  top.eval();
+  expectEq("win0 disables obj layer", top.io_outLayer, 2);
+  expectEq("win0 disabled obj falls to backdrop", top.io_outColor, 0x001f);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x4210;
+  top.io_bgPriority = 0;
+  top.io_bgFirstTarget = 1;
+  top.io_bldcnt = 0x0080;
+  top.io_bldy = 16;
+  top.io_dispcnt = 1u << 13;
+  top.io_win0h = 0x000a;
+  top.io_win0v = 0x000a;
+  top.io_winout = 0x000f;
+  top.io_x = 20;
+  top.io_y = 4;
+  top.eval();
+  expectEq("winout disables special effects", top.io_outColor, 0x4210);
 
   if (failures != 0) {
     std::cerr << failures << " drawer merge checks failed\n";

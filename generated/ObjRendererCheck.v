@@ -569,6 +569,7 @@ module ObjRendererCheck(
   output [7:0]  io_pixel_y,
   output [15:0] io_pixel_addr,
   output [14:0] io_pixel_color15,
+  output [2:0]  io_pixel_layer,
   output [1:0]  io_pixel_priority,
   output        io_pixel_firstTarget,
   output        io_pixel_secondTarget,
@@ -605,5 +606,6 @@ module ObjRendererCheck(
     .io_pixel_we              (io_pixel_we),
     .io_debug                 (io_debug)
   );
+  assign io_pixel_layer = 3'h4;
 endmodule
 

@@ -13,6 +13,7 @@ final class PixelOut extends Bundle {
   val y = UInt(8.W)
   val addr = UInt(16.W)
   val color15 = UInt(15.W)
+  val layer = UInt(3.W)
   val priority = UInt(2.W)
   val firstTarget = Bool()
   val secondTarget = Bool()
@@ -140,6 +141,7 @@ final class BitmapRenderer extends Module {
   val tilePixelValid = RegInit(false.B)
   val tilePixelColor = RegInit(0.U(15.W))
   val tilePixelPriority = RegInit(0.U(2.W))
+  val tilePixelLayer = RegInit(0.U(3.W))
   val tilePixelFirstTarget = RegInit(false.B)
   val tilePixelSecondTarget = RegInit(false.B)
 
@@ -394,6 +396,7 @@ final class BitmapRenderer extends Module {
         when(io.paletteScanReadValid) {
           tilePixelColor := tilePaletteColor
           tilePixelPriority := selectedBgCnt(1, 0)
+          tilePixelLayer := tileBg
           tilePixelFirstTarget := selectedBgFirstTarget
           tilePixelSecondTarget := selectedBgSecondTarget
           tilePixelValid := true.B
@@ -410,6 +413,7 @@ final class BitmapRenderer extends Module {
   tilePixel.y := tilePixelY
   tilePixel.addr := tilePixelAddr
   tilePixel.color15 := tilePixelColor
+  tilePixel.layer := tilePixelLayer
   tilePixel.priority := tilePixelPriority
   tilePixel.firstTarget := tilePixelFirstTarget
   tilePixel.secondTarget := tilePixelSecondTarget
@@ -422,6 +426,7 @@ final class BitmapRenderer extends Module {
   bitmapPixel.y := yReg2
   bitmapPixel.addr := pixelIndexReg2
   bitmapPixel.color15 := color15
+  bitmapPixel.layer := 2.U
   bitmapPixel.priority := io.display.bg2cnt(1, 0)
   bitmapPixel.firstTarget := io.display.bldcnt(2)
   bitmapPixel.secondTarget := io.display.bldcnt(10)
@@ -434,6 +439,7 @@ final class BitmapRenderer extends Module {
   forcedBlankPixel.y := yReg2
   forcedBlankPixel.addr := pixelIndexReg2
   forcedBlankPixel.color15 := "h7fff".U
+  forcedBlankPixel.layer := 2.U
   forcedBlankPixel.priority := 0.U
   forcedBlankPixel.firstTarget := false.B
   forcedBlankPixel.secondTarget := false.B

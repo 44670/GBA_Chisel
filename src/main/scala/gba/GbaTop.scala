@@ -267,12 +267,14 @@ final class GbaTop extends Module {
 
   drawerMerge.io.bg.valid := bitmapPixelReg.we
   drawerMerge.io.bg.color := bitmapPixelReg.color15
+  drawerMerge.io.bg.layer := bitmapPixelReg.layer
   drawerMerge.io.bg.priority := bitmapPixelReg.priority
   drawerMerge.io.bg.firstTarget := bitmapPixelReg.firstTarget
   drawerMerge.io.bg.secondTarget := bitmapPixelReg.secondTarget
   drawerMerge.io.bg.semiTransparent := false.B
   drawerMerge.io.obj.valid := overlayReadData(20)
   drawerMerge.io.obj.color := overlayReadData(14, 0)
+  drawerMerge.io.obj.layer := 4.U
   drawerMerge.io.obj.priority := overlayReadData(16, 15)
   drawerMerge.io.obj.firstTarget := overlayReadData(18)
   drawerMerge.io.obj.secondTarget := overlayReadData(17)
@@ -281,6 +283,15 @@ final class GbaTop extends Module {
   drawerMerge.io.bldcnt := memoryMux.io.displayState.bldcnt
   drawerMerge.io.bldalpha := memoryMux.io.displayState.bldalpha
   drawerMerge.io.bldy := memoryMux.io.displayState.bldy
+  drawerMerge.io.x := bitmapPixelReg.x
+  drawerMerge.io.y := bitmapPixelReg.y
+  drawerMerge.io.dispcnt := memoryMux.io.displayState.dispcnt
+  drawerMerge.io.win0h := memoryMux.io.displayState.win0h
+  drawerMerge.io.win1h := memoryMux.io.displayState.win1h
+  drawerMerge.io.win0v := memoryMux.io.displayState.win0v
+  drawerMerge.io.win1v := memoryMux.io.displayState.win1v
+  drawerMerge.io.winin := memoryMux.io.displayState.winin
+  drawerMerge.io.winout := memoryMux.io.displayState.winout
 
   io.pixel_out_x := bitmapPixelReg.x
   io.pixel_out_y := bitmapPixelReg.y
