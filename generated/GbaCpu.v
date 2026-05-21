@@ -849,8 +849,8 @@ module GbaCpu(
   wire         armBlockTransfer = ~thumbReg & executeInstruction[27:25] == 3'h4;
   wire         armSoftwareInterrupt = ~thumbReg & (&(executeInstruction[27:24]));
   wire         armDataProcessing =
-    ~thumbReg & executeInstruction[27:26] == 2'h0 & executeInstruction[7:4] != 4'h9
-    & ~armMrs & ~armMsr;
+    ~thumbReg & executeInstruction[27:26] == 2'h0
+    & (executeInstruction[25] | executeInstruction[7:4] != 4'h9) & ~armMrs & ~armMsr;
   wire         armSingleDataTransfer = ~thumbReg & executeInstruction[27:26] == 2'h1;
   reg          casez_tmp_1;
   wire         _conditionPass_T_17 = executeInstruction[31:28] == 4'h0 & zeroReg;

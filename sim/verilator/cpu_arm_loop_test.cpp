@@ -74,6 +74,20 @@ void storeInstruction(VGbaCpu &top, uint32_t instruction, uint32_t storeAddress)
   tick(top);
 }
 
+void loadInstruction(VGbaCpu &top, uint32_t instruction, uint32_t loadAddress,
+                     uint32_t loadData, uint32_t nextAddress) {
+  top.io_busResp_readData = instruction;
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("load address", top.io_busReq_addr, loadAddress);
+  top.io_busResp_readData = loadData;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("next fetch after load", top.io_busReq_addr, nextAddress);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -104,6 +118,11 @@ int main(int argc, char **argv) {
   storeInstruction(top, 0xe7830001, 0x3fffffc); // STR r0,[r3,r1]
   fetch(top, 0xe2911004, 20);                   // ADDS r1,r1,#4 reaches zero
   fetch(top, 0xbafffffc, 24);                   // BLT not taken
+
+  fetch(top, 0xe3a03301, 28);  // MOV r3,#0x04000000
+  loadInstruction(top, 0xe1d320b6, 0x04000006, 160, 32); // LDRH r2,[r3,#6]
+  fetch(top, 0xe352009f, 36);   // CMP r2,#159 sets C=1,Z=0
+  fetch(top, 0x9afffffc, 40);   // BLS not taken
 
   if (failures != 0) {
     std::cerr << failures << " ARM loop checks failed\n";

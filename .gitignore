@@ -23,6 +23,7 @@
 /sim/verilator/obj_dir_cpu_irq/
 /sim/verilator/obj_dir_cpu_arm_writeback/
 /sim/verilator/obj_dir_cpu_register_file/
+/sim/verilator/obj_dir_display_regs/
 /sim/verilator/obj_dir_masked_ram/
 /sim/verilator/obj_dir_memorymux/
 /sim/verilator/obj_dir_oam_ram/

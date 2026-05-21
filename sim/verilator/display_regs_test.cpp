@@ -1,0 +1,109 @@
+#include "VDisplayRegsCheck.h"
+#include "verilated.h"
+
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void tick(VDisplayRegsCheck &top) {
+  top.clock = 0;
+  top.eval();
+  top.clock = 1;
+  top.eval();
+  top.clock = 0;
+  top.eval();
+}
+
+void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
+  if (actual != expected) {
+    std::cerr << name << ": expected 0x" << std::hex << expected
+              << ", got 0x" << actual << std::dec << "\n";
+    ++failures;
+  }
+}
+
+void initialize(VDisplayRegsCheck &top) {
+  top.clock = 0;
+  top.reset = 1;
+  top.io_req_addr = 0;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 0;
+  top.io_req_access = 2;
+  top.io_req_byteEnable = 0xf;
+  top.io_req_reset = 0;
+  tick(top);
+  top.reset = 0;
+  tick(top);
+}
+
+uint32_t read(VDisplayRegsCheck &top, uint32_t addr, uint8_t access) {
+  top.io_req_addr = addr;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = access;
+  top.io_req_byteEnable = 0xf;
+  top.eval();
+  expectEq("read done", top.io_resp_done, 1);
+  const uint32_t value = top.io_resp_readData;
+  top.io_req_enable = 0;
+  top.eval();
+  return value;
+}
+
+void write(VDisplayRegsCheck &top, uint32_t addr, uint32_t data, uint8_t access, uint8_t byteEnable) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = data;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = access;
+  top.io_req_byteEnable = byteEnable;
+  top.eval();
+  expectEq("write done", top.io_resp_done, 1);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  VerilatedContext context;
+  context.commandArgs(argc, argv);
+  VDisplayRegsCheck top{&context};
+  initialize(top);
+
+  write(top, 0x04000000, 0x00000100, 1, 0x3);
+  expectEq("dispcnt read", read(top, 0x04000000, 1), 0x0100);
+
+  write(top, 0x04000004, 0x00003f08, 1, 0x3);
+  expectEq("dispstat writable bits", read(top, 0x04000004, 1) & 0xfff8, 0x3f08);
+
+  bool sawVisible = false;
+  bool sawVblank = false;
+  for (int i = 0; i < 230000; ++i) {
+    const uint32_t vcount = read(top, 0x04000006, 1) & 0xffff;
+    if (vcount <= 159) {
+      sawVisible = true;
+    }
+    if (vcount > 159) {
+      sawVblank = true;
+      break;
+    }
+    tick(top);
+  }
+  expectEq("visible lines observed", sawVisible ? 1 : 0, 1);
+  expectEq("vblank line observed", sawVblank ? 1 : 0, 1);
+
+  if (failures != 0) {
+    std::cerr << failures << " display register checks failed\n";
+    return 1;
+  }
+
+  std::cout << "Display register checks passed\n";
+  return 0;
+}

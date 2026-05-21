@@ -4,6 +4,7 @@ import chisel3._
 import chisel3.util.Fill
 import chisel3.util.MuxLookup
 import gba.common._
+import gba.reg.DisplayRegs
 import gba.reg.SystemRegs
 
 final class RomReadBus extends Bundle {
@@ -24,6 +25,7 @@ final class MemoryMuxIo extends Bundle {
   val irqPending = Output(Bool())
   val waitCnt = Output(UInt(15.W))
   val halt = Output(Bool())
+  val displayDebug = Output(UInt(32.W))
 }
 
 final class MemoryMux extends Module {
@@ -37,6 +39,7 @@ final class MemoryMux extends Module {
   val isWorkRam = region === "h2".U || region === "h3".U
   val isBios = region === "h0".U && io.req.addr(27, 14) === 0.U
   val isIo = region === "h4".U
+  val isDisplayIo = isIo && io.req.addr(11, 8) === 0.U && io.req.addr(7, 0) < "h60".U
   val isPalette = region === "h5".U
   val isVram = region === "h6".U
   val isOam = region === "h7".U
@@ -51,16 +54,17 @@ final class MemoryMux extends Module {
   val workRam = Module(new WorkRam)
   workRam.io.req := io.req
 
-  val systemRegs = Module(new SystemRegs)
-  systemRegs.io.req := io.req
-  systemRegs.io.irqLineFlags := io.irqLineFlags
-
   val paletteRam = Module(new PaletteRam)
   paletteRam.io.req := io.req
   val vram = Module(new Vram)
   vram.io.req := io.req
   val oam = Module(new OamRam)
   oam.io.req := io.req
+  val displayRegs = Module(new DisplayRegs)
+  displayRegs.io.req := io.req
+  val systemRegs = Module(new SystemRegs)
+  systemRegs.io.req := io.req
+  systemRegs.io.irqLineFlags := io.irqLineFlags | displayRegs.io.irqFlags
 
   io.rom.enable := romRead
   io.rom.addr := io.req.addr(24, 0)
@@ -93,7 +97,7 @@ final class MemoryMux extends Module {
         readData,
         Mux(
           isIo,
-          systemRegs.io.resp.readData,
+          Mux(isDisplayIo, displayRegs.io.resp.readData, systemRegs.io.resp.readData),
           Mux(
             isPalette,
             paletteRam.io.resp.readData,
@@ -110,7 +114,7 @@ final class MemoryMux extends Module {
       romRead && io.rom.done,
       Mux(
         isIo,
-        systemRegs.io.resp.done,
+        Mux(isDisplayIo, displayRegs.io.resp.done, systemRegs.io.resp.done),
         Mux(
           isPalette,
           paletteRam.io.resp.done,
@@ -125,4 +129,5 @@ final class MemoryMux extends Module {
   io.irqPending := systemRegs.io.irqPending
   io.waitCnt := systemRegs.io.waitCnt
   io.halt := systemRegs.io.halt
+  io.displayDebug := displayRegs.io.debug
 }

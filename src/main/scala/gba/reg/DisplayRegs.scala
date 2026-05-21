@@ -1,0 +1,93 @@
+package gba.reg
+
+import chisel3._
+import chisel3.util.Cat
+import chisel3.util.MuxLookup
+import gba.common._
+import gba.mem.WorkRamReadData
+
+final class DisplayRegsIo extends Bundle {
+  val req = Input(new ProcBusRequest)
+  val resp = Output(new ProcBusResponse)
+  val irqFlags = Output(UInt(16.W))
+  val debug = Output(UInt(32.W))
+}
+
+final class DisplayRegs extends Module {
+  val io = IO(new DisplayRegsIo)
+
+  val halfRegs = RegInit(VecInit(Seq.fill(48)(0.U(16.W))))
+  val lineCounter = RegInit(0.U(8.W))
+  val dotCounter = RegInit(0.U(11.W))
+  val vblankReg = RegInit(false.B)
+  val hblankReg = RegInit(false.B)
+  val vcounterReg = RegInit(false.B)
+
+  val nextDotWrap = dotCounter === 1231.U
+  val nextDot = Mux(nextDotWrap, 0.U, dotCounter + 1.U)
+  val nextLine = Mux(nextDotWrap, Mux(lineCounter === 227.U, 0.U, lineCounter + 1.U), lineCounter)
+  dotCounter := nextDot
+  lineCounter := nextLine
+
+  val vcountSetting = halfRegs(2)(15, 8)
+  val nextHblank = nextDot >= 1008.U
+  val nextVblank = nextLine >= 160.U && nextLine <= 226.U
+  val nextVcounter = nextLine === vcountSetting
+  val hblankEnter = !hblankReg && nextHblank
+  val vblankEnter = !vblankReg && nextVblank
+  val vcounterEnter = !vcounterReg && nextVcounter
+  hblankReg := nextHblank
+  vblankReg := nextVblank
+  vcounterReg := nextVcounter
+
+  val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && io.req.addr(11, 8) === 0.U && io.req.addr(7, 0) < "h60".U
+  val write = hit && !io.req.readNotWrite
+  val offset = io.req.addr(7, 0)
+  val wordOffset = Cat(offset(7, 2), 0.U(2.W))
+  val writeBytes = Wire(Vec(4, UInt(8.W)))
+  writeBytes(0) := io.req.writeData(7, 0)
+  writeBytes(1) := io.req.writeData(15, 8)
+  writeBytes(2) := io.req.writeData(23, 16)
+  writeBytes(3) := io.req.writeData(31, 24)
+
+  for (i <- 0 until 48) {
+    val halfBase = i * 2
+    val wordBase = halfBase & ~3
+    val lane = halfBase & 3
+    val canWrite = i != 3
+    when(write && wordOffset === wordBase.U && canWrite.B) {
+      val oldValue = halfRegs(i)
+      val lowByte = Mux(io.req.byteEnable(lane), writeBytes(lane), oldValue(7, 0))
+      val highByte = Mux(io.req.byteEnable(lane + 1), writeBytes(lane + 1), oldValue(15, 8))
+      val merged = Cat(highByte, lowByte)
+      if (i == 2) {
+        halfRegs(i) := Cat(merged(15, 8), 0.U(2.W), merged(5, 3), vcounterReg, hblankReg, vblankReg)
+      } else {
+        halfRegs(i) := merged
+      }
+    }
+  }
+
+  val dispstat = Cat(vcountSetting, 0.U(2.W), halfRegs(2)(5, 3), vcounterReg, hblankReg, vblankReg)
+  val lowIndex = wordOffset(6, 1)
+  val highIndex = lowIndex + 1.U
+  val storedWord = Cat(halfRegs(highIndex), halfRegs(lowIndex))
+  val readWord = Mux(wordOffset === "h004".U, Cat(0.U(8.W), lineCounter, dispstat), storedWord)
+
+  io.resp.readData := WorkRamReadData.rotate(readWord, io.req.addr(1, 0), io.req.access)
+  io.resp.done := hit
+  io.resp.unread := io.req.enable && !hit
+  io.irqFlags := Cat(
+    0.U(13.W),
+    vcounterEnter && halfRegs(2)(5),
+    hblankEnter && halfRegs(2)(4),
+    vblankEnter && halfRegs(2)(3)
+  )
+  io.debug := Cat(0.U(8.W), lineCounter, dispstat)
+}
+
+final class DisplayRegsCheck extends Module {
+  val io = IO(new DisplayRegsIo)
+  val regs = Module(new DisplayRegs)
+  regs.io <> io
+}

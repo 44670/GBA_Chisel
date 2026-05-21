@@ -191,7 +191,8 @@ final class GbaCpu extends Module {
   val armBlockTransfer = !thumbReg && executeInstruction(27, 25) === "b100".U
   val armSoftwareInterrupt = !thumbReg && executeInstruction(27, 24) === "b1111".U
   val armDataProcessing =
-    !thumbReg && executeInstruction(27, 26) === "b00".U && executeInstruction(7, 4) =/= "b1001".U &&
+    !thumbReg && executeInstruction(27, 26) === "b00".U &&
+      (executeInstruction(25) || executeInstruction(7, 4) =/= "b1001".U) &&
       !armMrs && !armMsr
   val armSingleDataTransfer = !thumbReg && executeInstruction(27, 26) === "b01".U
   val conditionPass = ArmCondition.shouldExecute(executeInstruction(31, 28), status)
