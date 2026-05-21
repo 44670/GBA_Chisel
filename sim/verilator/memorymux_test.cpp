@@ -90,6 +90,8 @@ void loadBiosWord(VMemoryMux &top, uint16_t addr, uint32_t data) {
   tick(top);
 }
 
+uint8_t byteEnable(uint32_t addr, uint8_t access);
+
 void writeRam(VMemoryMux &top, uint32_t addr, uint32_t data, uint8_t access) {
   waitIdle(top);
   top.io_req_addr = addr;
@@ -97,7 +99,7 @@ void writeRam(VMemoryMux &top, uint32_t addr, uint32_t data, uint8_t access) {
   top.io_req_readNotWrite = 0;
   top.io_req_enable = 1;
   top.io_req_access = access;
-  top.io_req_byteEnable = 0;
+  top.io_req_byteEnable = byteEnable(addr, access);
   waitDone(top);
   top.io_req_enable = 0;
   tick(top);
@@ -114,6 +116,17 @@ uint32_t readRam(VMemoryMux &top, uint32_t addr, uint8_t access) {
   top.io_req_enable = 0;
   tick(top);
   return top.io_resp_readData;
+}
+
+uint8_t byteEnable(uint32_t addr, uint8_t access) {
+  const uint8_t lane = addr & 0x3;
+  if (access == 0) {
+    return 1u << lane;
+  }
+  if (access == 1) {
+    return lane & 0x2 ? 0xc : 0x3;
+  }
+  return 0xf;
 }
 
 }  // namespace
@@ -166,6 +179,21 @@ int main(int argc, char **argv) {
   expectEq("io done", top.io_resp_done, 1);
   expectEq("io unread", top.io_resp_unread, 0);
   expectEq("io ime reset", top.io_resp_readData, 0);
+
+  writeRam(top, 0x04000004, 0x00000008, 1);
+  writeRam(top, 0x04000200, 0x00000001, 1);
+  writeRam(top, 0x04000208, 0x00000001, 1);
+  bool sawVblankIrq = false;
+  for (int i = 0; i < 400000; ++i) {
+    top.io_req_enable = 0;
+    tick(top);
+    if ((top.io_irqFlags & 0x1) != 0) {
+      sawVblankIrq = true;
+      break;
+    }
+  }
+  expectEq("memory mux vblank irq latched", sawVblankIrq ? 1 : 0, 1);
+  expectEq("memory mux irq pending", top.io_irqPending, 1);
 
   top.io_req_enable = 0;
   top.eval();

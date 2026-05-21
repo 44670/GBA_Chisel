@@ -401,6 +401,7 @@ int main(int argc, char **argv) {
         << "  \"debug_irq\": " << top.io_debug_irq << ",\n"
         << "  \"debug_system\": " << top.io_debug_system << ",\n"
         << "  \"debug_dma\": " << top.io_debug_dma << ",\n"
+        << "  \"debug_display\": " << top.io_debug_display << ",\n"
         << "  \"debug_mem\": " << top.io_debug_mem << ",\n"
         << "  \"debug_cpu_pc\": " << top.io_debug_cpu_pc << ",\n"
         << "  \"debug_cpu_r7\": " << top.io_debug_cpu_r7 << ",\n"

@@ -85,10 +85,14 @@ int main(int argc, char **argv) {
 
   bool sawVisible = false;
   bool sawVblank = false;
+  bool sawVblankIrq = false;
   for (int i = 0; i < 230000; ++i) {
     const uint32_t vcount = read(top, 0x04000006, 1) & 0xffff;
     if (vcount <= 159) {
       sawVisible = true;
+    }
+    if (top.io_irqFlags & 0x1) {
+      sawVblankIrq = true;
     }
     if (vcount > 159) {
       sawVblank = true;
@@ -98,6 +102,7 @@ int main(int argc, char **argv) {
   }
   expectEq("visible lines observed", sawVisible ? 1 : 0, 1);
   expectEq("vblank line observed", sawVblank ? 1 : 0, 1);
+  expectEq("vblank irq observed", sawVblankIrq ? 1 : 0, 1);
 
   if (failures != 0) {
     std::cerr << failures << " display register checks failed\n";

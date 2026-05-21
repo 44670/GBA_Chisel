@@ -4138,6 +4138,7 @@ module DisplayRegs(
   output [31:0] io_resp_readData,
   output        io_resp_done,
   output [15:0] io_irqFlags,
+  output [31:0] io_debug,
   output [15:0] io_state_dispcnt,
   output [7:0]  io_state_vcount,
   output [10:0] io_state_dot,
@@ -4504,17 +4505,16 @@ module DisplayRegs(
         casez_tmp_2 = halfRegs_0;
     endcase
   end // always_comb
-  wire [31:0] readWord =
-    _readWord_T
-      ? {8'h0,
-         lineCounter,
-         halfRegs_2[15:8],
-         2'h0,
-         halfRegs_2[5:3],
-         vcounterReg,
-         hblankReg,
-         vblankReg}
-      : {casez_tmp_1, casez_tmp_2};
+  wire [31:0] io_debug_0 =
+    {8'h0,
+     lineCounter,
+     halfRegs_2[15:8],
+     2'h0,
+     halfRegs_2[5:3],
+     vcounterReg,
+     hblankReg,
+     vblankReg};
+  wire [31:0] readWord = _readWord_T ? io_debug_0 : {casez_tmp_1, casez_tmp_2};
   reg  [7:0]  casez_tmp_3;
   always_comb begin
     casez (io_req_addr[1:0])
@@ -4831,6 +4831,7 @@ module DisplayRegs(
      ~vcounterReg & nextVcounter & halfRegs_2[5],
      ~hblankReg & nextHblank & halfRegs_2[4],
      ~vblankReg & nextVblank & halfRegs_2[3] & ~(halfRegs_0[7])};
+  assign io_debug = io_debug_0;
   assign io_state_dispcnt = halfRegs_0;
   assign io_state_vcount = lineCounter;
   assign io_state_dot = dotCounter;
@@ -5029,6 +5030,7 @@ module MemoryMux(
   output        io_irqPending,
   output [15:0] io_irqEnable,
   output        io_irqMasterEnable,
+  output [31:0] io_displayDebug,
   output [15:0] io_displayState_dispcnt,
   output [7:0]  io_displayState_vcount,
   output [10:0] io_displayState_dot,
@@ -5219,6 +5221,7 @@ module MemoryMux(
     .io_resp_readData    (_displayRegs_io_resp_readData),
     .io_resp_done        (_displayRegs_io_resp_done),
     .io_irqFlags         (_displayRegs_io_irqFlags),
+    .io_debug            (io_displayDebug),
     .io_state_dispcnt    (io_displayState_dispcnt),
     .io_state_vcount     (io_displayState_vcount),
     .io_state_dot        (io_displayState_dot),
@@ -5595,6 +5598,7 @@ module GbaTop(
   output [31:0] io_debug_irq,
   output [31:0] io_debug_system,
   output [31:0] io_debug_dma,
+  output [31:0] io_debug_display,
   output [31:0] io_debug_mem,
   output [27:0] io_debug_bus_addr,
   output        io_debug_bus_write,
@@ -5715,6 +5719,7 @@ module GbaTop(
     .io_irqPending           (_memoryMux_io_irqPending),
     .io_irqEnable            (_memoryMux_io_irqEnable),
     .io_irqMasterEnable      (_memoryMux_io_irqMasterEnable),
+    .io_displayDebug         (io_debug_display),
     .io_displayState_dispcnt (_memoryMux_io_displayState_dispcnt),
     .io_displayState_vcount  (_memoryMux_io_displayState_vcount),
     .io_displayState_dot     (_memoryMux_io_displayState_dot),
