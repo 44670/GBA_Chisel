@@ -38,6 +38,8 @@ final class MemoryMux extends Module {
   val isBios = region === "h0".U && io.req.addr(27, 14) === 0.U
   val isIo = region === "h4".U
   val isPalette = region === "h5".U
+  val isVram = region === "h6".U
+  val isOam = region === "h7".U
   val isRead = io.req.enable && io.req.readNotWrite
   val romRead = isRead && isGamePakRom
   val bios = Module(new Bios)
@@ -55,6 +57,10 @@ final class MemoryMux extends Module {
 
   val paletteRam = Module(new PaletteRam)
   paletteRam.io.req := io.req
+  val vram = Module(new Vram)
+  vram.io.req := io.req
+  val oam = Module(new OamRam)
+  oam.io.req := io.req
 
   io.rom.enable := romRead
   io.rom.addr := io.req.addr(24, 0)
@@ -85,7 +91,15 @@ final class MemoryMux extends Module {
       Mux(
         isGamePakRom,
         readData,
-        Mux(isIo, systemRegs.io.resp.readData, Mux(isPalette, paletteRam.io.resp.readData, workRam.io.resp.readData))
+        Mux(
+          isIo,
+          systemRegs.io.resp.readData,
+          Mux(
+            isPalette,
+            paletteRam.io.resp.readData,
+            Mux(isVram, vram.io.resp.readData, Mux(isOam, oam.io.resp.readData, workRam.io.resp.readData))
+          )
+        )
       )
     )
   io.resp.done := Mux(
@@ -94,10 +108,19 @@ final class MemoryMux extends Module {
     Mux(
       isGamePakRom,
       romRead && io.rom.done,
-      Mux(isIo, systemRegs.io.resp.done, Mux(isPalette, paletteRam.io.resp.done, Mux(isWorkRam, workRam.io.resp.done, false.B)))
+      Mux(
+        isIo,
+        systemRegs.io.resp.done,
+        Mux(
+          isPalette,
+          paletteRam.io.resp.done,
+          Mux(isVram, vram.io.resp.done, Mux(isOam, oam.io.resp.done, Mux(isWorkRam, workRam.io.resp.done, false.B)))
+        )
+      )
     )
   )
-  io.resp.unread := io.req.enable && !isBios && !isGamePakRom && !isIo && !isPalette && !isWorkRam
+  io.resp.unread :=
+    io.req.enable && !isBios && !isGamePakRom && !isIo && !isPalette && !isVram && !isOam && !isWorkRam
   io.irqFlags := systemRegs.io.irqFlags
   io.irqPending := systemRegs.io.irqPending
   io.waitCnt := systemRegs.io.waitCnt

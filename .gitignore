@@ -25,7 +25,9 @@
 /sim/verilator/obj_dir_cpu_register_file/
 /sim/verilator/obj_dir_masked_ram/
 /sim/verilator/obj_dir_memorymux/
+/sim/verilator/obj_dir_oam_ram/
 /sim/verilator/obj_dir_palette_ram/
+/sim/verilator/obj_dir_vram/
 /sim/verilator/obj_dir_workram/
 /sim/verilator/obj_dir_thumb_alu_decode/
 /sim/verilator/obj_dir_thumb_branch_decode/

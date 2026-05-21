@@ -16,6 +16,8 @@ import gba.cpu.CpuRegisterFileCheck
 import gba.mem.MemoryMux
 import gba.mem.MaskedRamCheck
 import gba.mem.PaletteRamCheck
+import gba.mem.OamRamCheck
+import gba.mem.VramCheck
 import gba.mem.WorkRamCheck
 import gba.cpu.ThumbAluDecodeCheck
 import gba.cpu.ThumbBranchDecodeCheck
@@ -41,6 +43,10 @@ object Elaborate extends App {
   val workRamVerilogPath = generatedDir.resolve("WorkRamCheck.v")
   val paletteRamFirrtlPath = intermediateDir.resolve("PaletteRamCheck.fir")
   val paletteRamVerilogPath = generatedDir.resolve("PaletteRamCheck.v")
+  val vramFirrtlPath = intermediateDir.resolve("VramCheck.fir")
+  val vramVerilogPath = generatedDir.resolve("VramCheck.v")
+  val oamRamFirrtlPath = intermediateDir.resolve("OamRamCheck.fir")
+  val oamRamVerilogPath = generatedDir.resolve("OamRamCheck.v")
   val biosFirrtlPath = intermediateDir.resolve("BiosCheck.fir")
   val biosVerilogPath = generatedDir.resolve("BiosCheck.v")
   val cpuFirrtlPath = intermediateDir.resolve("GbaCpu.fir")
@@ -78,6 +84,8 @@ object Elaborate extends App {
   Files.writeString(maskedRamFirrtlPath, ChiselStage.emitCHIRRTL(new MaskedRamCheck), StandardCharsets.UTF_8)
   Files.writeString(workRamFirrtlPath, ChiselStage.emitCHIRRTL(new WorkRamCheck), StandardCharsets.UTF_8)
   Files.writeString(paletteRamFirrtlPath, ChiselStage.emitCHIRRTL(new PaletteRamCheck), StandardCharsets.UTF_8)
+  Files.writeString(vramFirrtlPath, ChiselStage.emitCHIRRTL(new VramCheck), StandardCharsets.UTF_8)
+  Files.writeString(oamRamFirrtlPath, ChiselStage.emitCHIRRTL(new OamRamCheck), StandardCharsets.UTF_8)
   Files.writeString(biosFirrtlPath, ChiselStage.emitCHIRRTL(new BiosCheck), StandardCharsets.UTF_8)
   Files.writeString(cpuFirrtlPath, ChiselStage.emitCHIRRTL(new GbaCpu), StandardCharsets.UTF_8)
   Files.writeString(cpuRegisterFileFirrtlPath, ChiselStage.emitCHIRRTL(new CpuRegisterFileCheck), StandardCharsets.UTF_8)
@@ -134,6 +142,8 @@ object Elaborate extends App {
   runFirtool(maskedRamFirrtlPath, maskedRamVerilogPath)
   runFirtool(workRamFirrtlPath, workRamVerilogPath)
   runFirtool(paletteRamFirrtlPath, paletteRamVerilogPath)
+  runFirtool(vramFirrtlPath, vramVerilogPath)
+  runFirtool(oamRamFirrtlPath, oamRamVerilogPath)
   runFirtool(biosFirrtlPath, biosVerilogPath)
   runFirtool(cpuFirrtlPath, cpuVerilogPath)
   runFirtool(cpuRegisterFileFirrtlPath, cpuRegisterFileVerilogPath)

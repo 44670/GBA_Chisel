@@ -1,0 +1,98 @@
+#include "VOamRamCheck.h"
+#include "verilated.h"
+
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void tick(VOamRamCheck &top) {
+  top.clock = 0;
+  top.eval();
+  top.clock = 1;
+  top.eval();
+  top.clock = 0;
+  top.eval();
+}
+
+void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
+  if (actual != expected) {
+    std::cerr << name << ": expected 0x" << std::hex << expected
+              << ", got 0x" << actual << std::dec << "\n";
+    ++failures;
+  }
+}
+
+void initialize(VOamRamCheck &top) {
+  top.clock = 0;
+  top.reset = 1;
+  top.io_req_addr = 0;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 0;
+  top.io_req_access = 2;
+  top.io_req_byteEnable = 0xf;
+  top.io_req_reset = 0;
+  tick(top);
+  top.reset = 0;
+  tick(top);
+}
+
+void waitDone(VOamRamCheck &top) {
+  tick(top);
+  for (int i = 0; i < 8 && !top.io_resp_done; ++i) {
+    tick(top);
+  }
+  expectEq("done", top.io_resp_done, 1);
+}
+
+void write(VOamRamCheck &top, uint32_t addr, uint32_t data, uint8_t access) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = data;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = access;
+  top.io_req_byteEnable = access == 1 ? (addr & 2 ? 0xc : 0x3) : 0xf;
+  waitDone(top);
+  top.io_req_enable = 0;
+  tick(top);
+}
+
+uint32_t read(VOamRamCheck &top, uint32_t addr, uint8_t access) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = access;
+  top.io_req_byteEnable = 0xf;
+  waitDone(top);
+  const uint32_t value = top.io_resp_readData;
+  top.io_req_enable = 0;
+  tick(top);
+  return value;
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  VerilatedContext context;
+  context.commandArgs(argc, argv);
+  VOamRamCheck top{&context};
+  initialize(top);
+
+  write(top, 0x07000000, 0x55667788, 2);
+  expectEq("word read", read(top, 0x07000000, 2), 0x55667788);
+  write(top, 0x07000002, 0x00001234, 1);
+  expectEq("half write", read(top, 0x07000000, 2), 0x12347788);
+
+  if (failures != 0) {
+    std::cerr << failures << " OAM RAM checks failed\n";
+    return 1;
+  }
+
+  std::cout << "OAM RAM checks passed\n";
+  return 0;
+}

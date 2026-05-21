@@ -24,6 +24,16 @@ PALETTE_OBJ_DIR := obj_dir_palette_ram
 PALETTE_VERILOG := ../../generated/PaletteRamCheck.v
 PALETTE_TEST := palette_ram_test.cpp
 
+VRAM_TOP := VramCheck
+VRAM_OBJ_DIR := obj_dir_vram
+VRAM_VERILOG := ../../generated/VramCheck.v
+VRAM_TEST := vram_test.cpp
+
+OAM_TOP := OamRamCheck
+OAM_OBJ_DIR := obj_dir_oam_ram
+OAM_VERILOG := ../../generated/OamRamCheck.v
+OAM_TEST := oam_ram_test.cpp
+
 BIOS_TOP := BiosCheck
 BIOS_OBJ_DIR := obj_dir_bios
 BIOS_VERILOG := ../../generated/BiosCheck.v
@@ -128,7 +138,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-masked-ram test-memorymux test-palette-ram test-system-regs test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-stack test-workram
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-masked-ram test-memorymux test-oam-ram test-palette-ram test-system-regs test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-stack test-vram test-workram
 
 all: $(BIN)
 
@@ -162,6 +172,18 @@ test-palette-ram: $(PALETTE_VERILOG) $(PALETTE_TEST)
 		--Mdir $(PALETTE_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(PALETTE_OBJ_DIR) -f V$(PALETTE_TOP).mk
 	$(PALETTE_OBJ_DIR)/V$(PALETTE_TOP)
+
+test-vram: $(VRAM_VERILOG) $(VRAM_TEST)
+	verilator --cc $(VRAM_VERILOG) --exe $(VRAM_TEST) --top-module $(VRAM_TOP) \
+		--Mdir $(VRAM_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(VRAM_OBJ_DIR) -f V$(VRAM_TOP).mk
+	$(VRAM_OBJ_DIR)/V$(VRAM_TOP)
+
+test-oam-ram: $(OAM_VERILOG) $(OAM_TEST)
+	verilator --cc $(OAM_VERILOG) --exe $(OAM_TEST) --top-module $(OAM_TOP) \
+		--Mdir $(OAM_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(OAM_OBJ_DIR) -f V$(OAM_TOP).mk
+	$(OAM_OBJ_DIR)/V$(OAM_TOP)
 
 test-bios: $(BIOS_VERILOG) $(BIOS_TEST)
 	verilator --cc $(BIOS_VERILOG) --exe $(BIOS_TEST) --top-module $(BIOS_TOP) \
@@ -332,4 +354,4 @@ test-arm-shifter: $(SHIFTER_VERILOG) $(SHIFTER_TEST)
 	$(SHIFTER_OBJ_DIR)/V$(SHIFTER_TOP)
 
 clean:
-	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(WORKRAM_OBJ_DIR) $(BIOS_OBJ_DIR) $(SYS_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_ARM_HALF_OBJ_DIR) $(CPU_ARM_BLOCK_OBJ_DIR) $(CPU_ARM_MUL_OBJ_DIR) $(CPU_ARM_PSR_OBJ_DIR) $(CPU_ARM_WB_OBJ_DIR) $(CPU_SWI_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_BL_OBJ_DIR) $(THUMB_BLOCK_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(WORKRAM_OBJ_DIR) $(PALETTE_OBJ_DIR) $(VRAM_OBJ_DIR) $(OAM_OBJ_DIR) $(BIOS_OBJ_DIR) $(SYS_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_ARM_HALF_OBJ_DIR) $(CPU_ARM_BLOCK_OBJ_DIR) $(CPU_ARM_MUL_OBJ_DIR) $(CPU_ARM_PSR_OBJ_DIR) $(CPU_ARM_WB_OBJ_DIR) $(CPU_SWI_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_BL_OBJ_DIR) $(THUMB_BLOCK_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
