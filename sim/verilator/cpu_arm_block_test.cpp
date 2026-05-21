@@ -149,15 +149,27 @@ int main(int argc, char **argv) {
   tick(top);
   completeStore(top, "store loaded r7", 0x02000014, 0x33);
 
-  fetch(top, 0xe3a0d080, 48);  // MOV sp,#0x80
-  fetch(top, 0xe3a04012, 52);  // MOV r4,#0x12
-  fetch(top, 0xe3a0e044, 56);  // MOV lr,#0x44
+  fetch(top, 0xe3a00080, 48);  // MOV r0,#0x80
+  top.io_busResp_readData = 0xe8a00000;  // STMIA r0!,{}
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, "empty stm pc", 0x00000080, 0x3c);
+  expectEq("post empty stm fetch", top.io_busReq_addr, 52);
+
+  top.io_busResp_readData = 0xe5840018;  // STR r0,[r4,#24]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, "empty stm writeback", 0x02000018, 0xc0);
+
+  fetch(top, 0xe3a0d080, 60);  // MOV sp,#0x80
+  fetch(top, 0xe3a04012, 64);  // MOV r4,#0x12
+  fetch(top, 0xe3a0e044, 68);  // MOV lr,#0x44
   top.io_busResp_readData = 0xe92d4010;  // STMDB sp!,{r4,lr}
   top.io_busResp_done = 1;
   tick(top);
   completeStore(top, "push r4", 0x00000078, 0x12);
   completeStore(top, "push lr", 0x0000007c, 0x44);
-  expectEq("post push fetch", top.io_busReq_addr, 60);
+  expectEq("post push fetch", top.io_busReq_addr, 72);
 
   top.io_busResp_readData = 0xe8bd4010;  // LDMIA sp!,{r4,lr}
   top.io_busResp_done = 1;
@@ -167,7 +179,7 @@ int main(int argc, char **argv) {
   expectEq("pop writeback bubble enable", top.io_busReq_enable, 0);
   top.io_busResp_done = 0;
   tick(top);
-  expectEq("post pop fetch", top.io_busReq_addr, 64);
+  expectEq("post pop fetch", top.io_busReq_addr, 76);
 
   fetch(top, 0xe12fff1e, 0x44);  // BX lr
 

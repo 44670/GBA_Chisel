@@ -735,8 +735,10 @@ final class GbaCpu extends Module {
               memWritebackDataReg := offsetAddress
               state := sMem
             }.elsewhen(armBlockTransfer) {
+              val emptyRegList = fetchedInstruction(15, 0) === 0.U
+              val actualRegList = Mux(emptyRegList, "h8000".U(16.W), fetchedInstruction(15, 0))
               val regCount = PopCount(fetchedInstruction(15, 0))
-              val byteCount = Cat(regCount, 0.U(2.W))
+              val byteCount = Mux(emptyRegList, 64.U, Cat(regCount, 0.U(2.W)))
               val decrementStart = rnValue - byteCount
               val decrementAfterStart = rnValue - byteCount + 4.U
               val incrementBeforeStart = rnValue + 4.U
@@ -748,8 +750,8 @@ final class GbaCpu extends Module {
               val endAddress = Mux(fetchedInstruction(23), rnValue + byteCount, rnValue - byteCount)
               blockAddrReg := startAddress(27, 0)
               blockEndAddrReg := endAddress
-              blockRegListReg := fetchedInstruction(15, 0)
-              blockRegIndexReg := PriorityEncoder(fetchedInstruction(15, 0))
+              blockRegListReg := actualRegList
+              blockRegIndexReg := PriorityEncoder(actualRegList)
               blockLoadReg := fetchedInstruction(20)
               blockWritebackReg := fetchedInstruction(21)
               blockBaseIndexReg := fetchedInstruction(19, 16)

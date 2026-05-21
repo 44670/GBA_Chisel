@@ -1677,24 +1677,31 @@ module GbaCpu(
       : _regs_io_readDataC;
   wire [31:0]  offsetAddress =
     io_busResp_readData[23] ? rnValue + offset_5 : rnValue - offset_5;
+  wire         emptyRegList = io_busResp_readData[15:0] == 16'h0;
   wire [31:0]  _GEN_55 =
     {25'h0,
-     {1'h0,
-      {1'h0,
-       {1'h0, {1'h0, io_busResp_readData[0]} + {1'h0, io_busResp_readData[1]}}
-         + {1'h0, {1'h0, io_busResp_readData[2]} + {1'h0, io_busResp_readData[3]}}}
-        + {1'h0,
-           {1'h0, {1'h0, io_busResp_readData[4]} + {1'h0, io_busResp_readData[5]}}
-             + {1'h0, {1'h0, io_busResp_readData[6]} + {1'h0, io_busResp_readData[7]}}}}
-       + {1'h0,
-          {1'h0,
-           {1'h0, {1'h0, io_busResp_readData[8]} + {1'h0, io_busResp_readData[9]}}
-             + {1'h0, {1'h0, io_busResp_readData[10]} + {1'h0, io_busResp_readData[11]}}}
+     emptyRegList
+       ? 7'h40
+       : {{1'h0,
+           {1'h0,
+            {1'h0, {1'h0, io_busResp_readData[0]} + {1'h0, io_busResp_readData[1]}}
+              + {1'h0, {1'h0, io_busResp_readData[2]} + {1'h0, io_busResp_readData[3]}}}
+             + {1'h0,
+                {1'h0, {1'h0, io_busResp_readData[4]} + {1'h0, io_busResp_readData[5]}}
+                  + {1'h0,
+                     {1'h0, io_busResp_readData[6]} + {1'h0, io_busResp_readData[7]}}}}
             + {1'h0,
-               {1'h0, {1'h0, io_busResp_readData[12]} + {1'h0, io_busResp_readData[13]}}
+               {1'h0,
+                {1'h0, {1'h0, io_busResp_readData[8]} + {1'h0, io_busResp_readData[9]}}
+                  + {1'h0,
+                     {1'h0, io_busResp_readData[10]} + {1'h0, io_busResp_readData[11]}}}
                  + {1'h0,
-                    {1'h0, io_busResp_readData[14]} + {1'h0, io_busResp_readData[15]}}}},
-     2'h0};
+                    {1'h0,
+                     {1'h0, io_busResp_readData[12]} + {1'h0, io_busResp_readData[13]}}
+                      + {1'h0,
+                         {1'h0, io_busResp_readData[14]}
+                           + {1'h0, io_busResp_readData[15]}}}},
+          2'h0}};
   wire [31:0]  _endAddress_T_3 = rnValue - _GEN_55;
   wire [31:0]  offset_6 =
     io_busResp_readData[25]
@@ -1705,6 +1712,7 @@ module GbaCpu(
   wire [31:0]  offsetAddress_1 =
     io_busResp_readData[23] ? rnValue + offset_6 : rnValue - offset_6;
   wire         _GEN_56 = _io_busReq_byteEnable_T & io_busResp_done;
+  wire [15:0]  actualRegList = emptyRegList ? 16'h8000 : io_busResp_readData[15:0];
   wire [31:0]  _thumbHighCmp_subValue_T_1 = _regs_io_readDataA - _regs_io_readDataB;
   wire         dataProcessingResult_zero = dataProcessingResult_value == 32'h0;
   wire [31:0]  _dataProcessingResult_immediate_result_carry_T_2 =
@@ -2420,38 +2428,38 @@ module GbaCpu(
           else if (_GEN_70) begin
           end
           else begin
-            blockRegListReg <= io_busResp_readData[15:0];
+            blockRegListReg <= actualRegList;
             blockRegIndexReg <=
-              io_busResp_readData[0]
+              actualRegList[0]
                 ? 4'h0
-                : io_busResp_readData[1]
+                : actualRegList[1]
                     ? 4'h1
-                    : io_busResp_readData[2]
+                    : actualRegList[2]
                         ? 4'h2
-                        : io_busResp_readData[3]
+                        : actualRegList[3]
                             ? 4'h3
-                            : io_busResp_readData[4]
+                            : actualRegList[4]
                                 ? 4'h4
-                                : io_busResp_readData[5]
+                                : actualRegList[5]
                                     ? 4'h5
-                                    : io_busResp_readData[6]
+                                    : actualRegList[6]
                                         ? 4'h6
-                                        : io_busResp_readData[7]
+                                        : actualRegList[7]
                                             ? 4'h7
-                                            : io_busResp_readData[8]
+                                            : actualRegList[8]
                                                 ? 4'h8
-                                                : io_busResp_readData[9]
+                                                : actualRegList[9]
                                                     ? 4'h9
-                                                    : io_busResp_readData[10]
+                                                    : actualRegList[10]
                                                         ? 4'hA
-                                                        : io_busResp_readData[11]
+                                                        : actualRegList[11]
                                                             ? 4'hB
-                                                            : io_busResp_readData[12]
+                                                            : actualRegList[12]
                                                                 ? 4'hC
-                                                                : io_busResp_readData[13]
+                                                                : actualRegList[13]
                                                                     ? 4'hD
                                                                     : {3'h7,
-                                                                       ~(io_busResp_readData[14])};
+                                                                       ~(actualRegList[14])};
           end
         end
         else begin
