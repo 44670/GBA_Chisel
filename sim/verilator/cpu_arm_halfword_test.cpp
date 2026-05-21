@@ -179,6 +179,17 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 0;
   top.eval();
   expectEq("ldrh register storeback value", top.io_busReq_writeData, 0x77);
+  finishRequest(top, 52);
+
+  top.io_busResp_readData = 0xe1c1f0b4; // STRH pc,[r1,#4]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("strh pc immediate address", top.io_busReq_addr, 0x84);
+  expectEq("strh pc immediate access", top.io_busReq_access, 1);
+  expectEq("strh pc immediate direction", top.io_busReq_readNotWrite, 0);
+  expectEq("strh pc immediate value", top.io_busReq_writeData, 0x40);
 
   if (failures != 0) {
     std::cerr << failures << " ARM halfword checks failed\n";

@@ -761,7 +761,7 @@ final class GbaCpu extends Module {
               val signedByte = fetchedInstruction(6) && !fetchedInstruction(5)
               val load = fetchedInstruction(20)
               memAddrReg := transferAddress(27, 0)
-              memWriteDataReg := regs.io.readDataB
+              memWriteDataReg := rdStoreValue
               memWriteReg := !load
               memLoadReg := load
               memLoadSignedReg := fetchedInstruction(6)

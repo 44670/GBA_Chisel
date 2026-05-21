@@ -2288,15 +2288,11 @@ module GbaCpu(
               memAddrReg <=
                 io_busResp_readData[24] ? offsetAddress_1[27:0] : rnValue[27:0];
           end
-          if (~armMultiply) begin
-            if (armHalfwordTransfer)
-              memWriteDataReg <= _regs_io_readDataB;
-            else if (_GEN_86) begin
-            end
-            else
-              memWriteDataReg <=
-                (&(executeInstruction[15:12])) ? pc + 32'hC : _regs_io_readDataB;
+          if (armMultiply | ~(armHalfwordTransfer | ~_GEN_86)) begin
           end
+          else
+            memWriteDataReg <=
+              (&(executeInstruction[15:12])) ? pc + 32'hC : _regs_io_readDataB;
           if (~armMultiply) begin
             if (armHalfwordTransfer)
               memLoadRdReg <= io_busResp_readData[15:12];
