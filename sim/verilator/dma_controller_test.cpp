@@ -71,6 +71,35 @@ uint32_t readReg(VDmaControllerCheck &top, uint32_t addr, uint8_t access) {
   return top.io_cpuResp_readData;
 }
 
+void triggerSoundDma(VDmaControllerCheck &top, uint8_t requestMask) {
+  top.io_cpuReq_enable = 0;
+  top.io_busResp_done = 0;
+  top.io_soundDmaReq = requestMask;
+  tick(top);
+  top.io_soundDmaReq = 0;
+}
+
+void serviceFourWordDma(VDmaControllerCheck &top, uint32_t src, uint32_t dst,
+                        uint32_t dataBase) {
+  top.io_busResp_done = 1;
+  for (uint32_t i = 0; i < 4; ++i) {
+    top.io_busResp_readData = dataBase | i;
+    top.eval();
+    expectEq("sound dma read request", top.io_busReq_readNotWrite, 1);
+    expectEq("sound dma read address", top.io_busReq_addr, src + i * 4);
+    expectEq("sound dma word access", top.io_busReq_access, 2);
+    tick(top);
+    top.io_busResp_readData = 0;
+    top.eval();
+    expectEq("sound dma write request", top.io_busReq_readNotWrite, 0);
+    expectEq("sound dma fixed fifo address", top.io_busReq_addr, dst);
+    expectEq("sound dma write data", top.io_busReq_writeData, dataBase | i);
+    tick(top);
+  }
+  top.io_busResp_done = 0;
+  top.eval();
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -118,27 +147,18 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000c0, 0x040000a0);
   writeReg(top, 0x040000c4, 0xb4000000);
   expectEq("sound dma waits for request", top.io_active, 0);
-  top.io_soundDmaReq = 1;
-  tick(top);
-  top.io_soundDmaReq = 0;
-  top.io_busResp_done = 1;
-  for (uint32_t i = 0; i < 4; ++i) {
-    top.io_busResp_readData = 0xa0000000 | i;
-    top.eval();
-    expectEq("sound dma read request", top.io_busReq_readNotWrite, 1);
-    expectEq("sound dma read address", top.io_busReq_addr, 0x02000100 + i * 4);
-    expectEq("sound dma word access", top.io_busReq_access, 2);
-    tick(top);
-    top.io_busResp_readData = 0;
-    top.eval();
-    expectEq("sound dma write request", top.io_busReq_readNotWrite, 0);
-    expectEq("sound dma fixed fifo address", top.io_busReq_addr, 0x040000a0);
-    expectEq("sound dma write data", top.io_busReq_writeData, 0xa0000000 | i);
-    tick(top);
-  }
-  top.io_busResp_done = 0;
-  top.eval();
+  triggerSoundDma(top, 1);
+  serviceFourWordDma(top, 0x02000100, 0x040000a0, 0xa0000000);
   expectEq("sound dma clears enable without repeat", readReg(top, 0x040000c6, 1), 0x3400);
+
+  writeReg(top, 0x040000c8, 0x02000200);
+  writeReg(top, 0x040000cc, 0x040000a4);
+  writeReg(top, 0x040000d0, 0xb6000000);
+  triggerSoundDma(top, 2);
+  serviceFourWordDma(top, 0x02000200, 0x040000a4, 0xb0000000);
+  expectEq("sound dma repeat keeps enable", readReg(top, 0x040000d2, 1), 0xb600);
+  triggerSoundDma(top, 2);
+  serviceFourWordDma(top, 0x02000210, 0x040000a4, 0xb1000000);
 
   if (failures != 0) {
     std::cerr << failures << " DMA controller checks failed\n";
