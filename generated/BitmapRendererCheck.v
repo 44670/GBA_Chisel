@@ -48,20 +48,21 @@ module BitmapRenderer(
   output        io_pixel_we
 );
 
+  wire [7:0]  _mosaicHPeriod_T_2 = {4'h0, io_display_mosaic[3:0]} + 8'h1;
+  wire [7:0]  _mosaicVPeriod_T_2 = {4'h0, io_display_mosaic[7:4]} + 8'h1;
   wire        mode3 = io_display_dispcnt[2:0] == 3'h3;
   wire        mode4 = io_display_dispcnt[2:0] == 3'h4;
   wire        mode5 = io_display_dispcnt[2:0] == 3'h5;
   wire [24:0] _GEN =
     {17'h0,
      io_display_bg2cnt[6] & (|(io_display_mosaic[3:0]))
-       ? io_display_dot[7:0] - io_display_dot[7:0]
-         % ({4'h0, io_display_mosaic[3:0]} + 8'h1)
+       ? io_display_dot[7:0] - io_display_dot[7:0] % _mosaicHPeriod_T_2
        : io_display_dot[7:0]};
   wire [24:0] _affineX_T_3 = {{9{io_display_bg2pa[15]}}, io_display_bg2pa} * _GEN;
   wire [24:0] _GEN_0 =
     {17'h0,
      io_display_bg2cnt[6] & (|(io_display_mosaic[7:4]))
-       ? io_display_vcount - io_display_vcount % ({4'h0, io_display_mosaic[7:4]} + 8'h1)
+       ? io_display_vcount - io_display_vcount % _mosaicVPeriod_T_2
        : io_display_vcount};
   wire [24:0] _affineX_T_9 = {{9{io_display_bg2pb[15]}}, io_display_bg2pb} * _GEN_0;
   wire [27:0] _affineX_T_10 =
@@ -187,10 +188,18 @@ module BitmapRenderer(
   wire [15:0] selectedAffinePb = bg3AffineEnabled ? io_display_bg3pb : io_display_bg2pb;
   wire [15:0] selectedAffinePc = bg3AffineEnabled ? io_display_bg3pc : io_display_bg2pc;
   wire [15:0] selectedAffinePd = bg3AffineEnabled ? io_display_bg3pd : io_display_bg2pd;
-  wire [24:0] _GEN_2 = {17'h0, tileX};
+  wire [24:0] _GEN_2 =
+    {17'h0,
+     selectedBgCnt[6] & (|(io_display_mosaic[3:0]))
+       ? tileX - tileX % _mosaicHPeriod_T_2
+       : tileX};
   wire [24:0] _affineTileXRaw_T_3 =
     {{9{selectedAffinePa[15]}}, selectedAffinePa} * _GEN_2;
-  wire [24:0] _GEN_3 = {17'h0, tileY};
+  wire [24:0] _GEN_3 =
+    {17'h0,
+     selectedBgCnt[6] & (|(io_display_mosaic[7:4]))
+       ? tileY - tileY % _mosaicVPeriod_T_2
+       : tileY};
   wire [24:0] _affineTileXRaw_T_9 =
     {{9{selectedAffinePb[15]}}, selectedAffinePb} * _GEN_3;
   wire [27:0] _affineTileXRaw_T_10 =
