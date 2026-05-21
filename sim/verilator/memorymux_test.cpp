@@ -369,6 +369,11 @@ int main(int argc, char **argv) {
   expectEq("tilt y low byte", top.io_resp_readData, 0x80);
   evalRead(top, 0x0e008500, 0);
   expectEq("tilt y high nibble", top.io_resp_readData, 0x03);
+  top.io_saveMemory_writeData = 0x0000005a;
+  evalRead(top, 0x0e001234, 0);
+  expectEq("tilt mode other save read returns zero", top.io_resp_readData, 0x00);
+  expectEq("tilt mode other save read bypasses save memory", top.io_saveMemory_enable, 0);
+  expectEq("tilt mode other save read done", top.io_resp_done, 1);
   top.io_tiltEnable = 0;
 
   top.io_saveMemory_writeData = 0x0000005a;

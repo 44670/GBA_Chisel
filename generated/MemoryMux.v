@@ -4892,10 +4892,7 @@ module MemoryMux(
   wire        isGpio =
     io_cartGpioEnable & _isGpio_T & io_req_addr > 28'h80000C3 & io_req_addr < 28'h80000C9;
   wire        isRead = io_req_enable & io_req_readNotWrite;
-  wire        isTiltRead =
-    isRead & io_tiltEnable
-    & (io_req_addr == 28'hE008200 | io_req_addr == 28'hE008300
-       | io_req_addr == 28'hE008400 | io_req_addr == 28'hE008500);
+  wire        isTiltRegionRead = isRead & io_tiltEnable & isSram;
   wire        _romRead_T = isRead & isGamePakRom;
   wire        romAfterPak =
     _romRead_T & ~isGpio & (|io_cartMaxAddr)
@@ -4959,7 +4956,7 @@ module MemoryMux(
   wire        flashImmediateWrite =
     _flashImmediateWrite_T & ~flashProgramWrite & ~flashEraseStart & ~flashEraseActive;
   wire        saveMemAccess =
-    flashEraseActive | _saveMemAccess_T & ~isTiltRead & ~flashAutoselectRead
+    flashEraseActive | _saveMemAccess_T & ~isTiltRegionRead & ~flashAutoselectRead
     & ~flashImmediateWrite & ~flashEraseStart;
   reg  [31:0] openBusReg;
   reg         pendingOpenBusUpdateReg;
@@ -5028,7 +5025,7 @@ module MemoryMux(
                             : {31'h0, _eepromReadBit_T_3[0]})
                        : {31'h0, ~_eepromReadResponse_T})
                   : isSram
-                      ? (isTiltRead
+                      ? (isTiltRegionRead
                            ? (io_req_addr == 28'hE008500
                                 ? {28'h0, _tiltY_T_1[11:8]}
                                 : io_req_addr == 28'hE008400
@@ -5069,7 +5066,7 @@ module MemoryMux(
               : isEeprom
                   ? eepromDone
                   : isSram
-                      ? isTiltRead | flashAutoselectRead | flashImmediateWrite
+                      ? isTiltRegionRead | flashAutoselectRead | flashImmediateWrite
                         | _flashEraseDone_T & _flashEraseDone_T_1 | saveMemAccess
                         & io_saveMemory_done & ~flashEraseActive
                       : isReservedIo

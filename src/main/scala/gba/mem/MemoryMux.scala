@@ -127,7 +127,8 @@ final class MemoryMux extends Module {
   val isGpio = io.cartGpioEnable && region === "h8".U &&
     io.req.addr(27, 0) >= "h80000c4".U(28.W) && io.req.addr(27, 0) <= "h80000c8".U(28.W)
   val isRead = io.req.enable && io.req.readNotWrite
-  val isTiltRead = isRead && io.tiltEnable && (
+  val isTiltRegionRead = isRead && io.tiltEnable && isSram
+  val isTiltRead = isTiltRegionRead && (
     io.req.addr(27, 0) === "he008200".U(28.W) || io.req.addr(27, 0) === "he008300".U(28.W) ||
       io.req.addr(27, 0) === "he008400".U(28.W) || io.req.addr(27, 0) === "he008500".U(28.W)
   )
@@ -201,7 +202,7 @@ final class MemoryMux extends Module {
   val flashEraseStart = saveWrite && flashMode && flashState === flashCmd5 && (saveWrite30 || saveWrite10)
   val flashEraseDone = flashEraseActive && io.saveMemory.done && flashEraseRemaining === 1.U
   val flashImmediateWrite = saveWrite && flashMode && !flashProgramWrite && !flashEraseStart && !flashEraseActive
-  val saveMemAccess = flashEraseActive || (io.req.enable && isSram && !isTiltRead && !flashAutoselectRead && !flashImmediateWrite && !flashEraseStart)
+  val saveMemAccess = flashEraseActive || (io.req.enable && isSram && !isTiltRegionRead && !flashAutoselectRead && !flashImmediateWrite && !flashEraseStart)
   val openBusReg = RegInit(0.U(32.W))
   val pendingOpenBusUpdateReg = RegInit(false.B)
   val bios = Module(new Bios)
@@ -460,7 +461,7 @@ final class MemoryMux extends Module {
           eepromReadResponse,
           Mux(
           isSram,
-          Mux(isTiltRead, tiltReadData, saveReadData),
+          Mux(isTiltRegionRead, tiltReadData, saveReadData),
           Mux(
             isIo,
             Mux(
@@ -506,7 +507,7 @@ final class MemoryMux extends Module {
         eepromDone,
         Mux(
         isSram,
-        Mux(isTiltRead || flashAutoselectRead || flashImmediateWrite || flashEraseDone, true.B, saveMemAccess && io.saveMemory.done && !flashEraseActive),
+        Mux(isTiltRegionRead || flashAutoselectRead || flashImmediateWrite || flashEraseDone, true.B, saveMemAccess && io.saveMemory.done && !flashEraseActive),
         Mux(
           isReservedIo,
           io.req.enable,
