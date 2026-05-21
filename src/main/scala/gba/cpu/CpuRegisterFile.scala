@@ -10,10 +10,12 @@ final class CpuRegisterFileIo extends Bundle {
   val readIndexA = Input(UInt(5.W))
   val readIndexB = Input(UInt(5.W))
   val readIndexC = Input(UInt(5.W))
+  val readIndexD = Input(UInt(5.W))
   val readUserBank = Input(Bool())
   val readDataA = Output(UInt(32.W))
   val readDataB = Output(UInt(32.W))
   val readDataC = Output(UInt(32.W))
+  val readDataD = Output(UInt(32.W))
   val debugR7 = Output(UInt(32.W))
   val debugR12 = Output(UInt(32.W))
 
@@ -140,6 +142,7 @@ final class CpuRegisterFile extends Module {
   io.readDataA := read(io.readIndexA)
   io.readDataB := read(io.readIndexB)
   io.readDataC := read(io.readIndexC)
+  io.readDataD := read(io.readIndexD)
   io.debugR7 := sharedR0ToR7(7)
   io.debugR12 := Mux(io.mode === CpuMode.fiq, fiqR8ToR14(4), userR8ToR14(4))
 

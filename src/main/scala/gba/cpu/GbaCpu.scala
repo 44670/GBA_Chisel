@@ -285,6 +285,7 @@ final class GbaCpu extends Module {
       )
     )
   )
+  regs.io.readIndexD := Mux(armLongMultiply, executeInstruction(15, 12), 0.U)
   regs.io.readUserBank := false.B
   regs.io.writeEnable := false.B
   regs.io.writeMode := status.mode
@@ -332,6 +333,8 @@ final class GbaCpu extends Module {
   val unsignedLongMultiplyProduct = regs.io.readDataB * regs.io.readDataC
   val signedLongMultiplyProduct = (regs.io.readDataB.asSInt * regs.io.readDataC.asSInt).asUInt
   val longMultiplyProduct = Mux(executeInstruction(22), signedLongMultiplyProduct, unsignedLongMultiplyProduct)
+  val longMultiplyAccumulator = Cat(regs.io.readDataA, regs.io.readDataD)
+  val longMultiplyResult = Mux(executeInstruction(21), longMultiplyProduct + longMultiplyAccumulator, longMultiplyProduct)
   val msrImmediate = ArmImmediate.expand(executeInstruction(11, 0)).value
   val msrSource = Mux(armMsrImmediate, msrImmediate, rmValue)
   val msrPrivileged = modeReg =/= CpuMode.user
@@ -675,17 +678,15 @@ final class GbaCpu extends Module {
                 }
               }
             }.elsewhen(armLongMultiply) {
-              when(!executeInstruction(21)) {
-                regs.io.writeEnable := true.B
-                regs.io.writeIndex := executeInstruction(15, 12)
-                regs.io.writeData := longMultiplyProduct(31, 0)
-                longMultiplyHighIndexReg := executeInstruction(19, 16)
-                longMultiplyHighDataReg := longMultiplyProduct(63, 32)
-                state := sLongMultiplyWriteback
-                when(executeInstruction(20)) {
-                  zeroReg := longMultiplyProduct === 0.U
-                  negativeReg := longMultiplyProduct(63)
-                }
+              regs.io.writeEnable := true.B
+              regs.io.writeIndex := executeInstruction(15, 12)
+              regs.io.writeData := longMultiplyResult(31, 0)
+              longMultiplyHighIndexReg := executeInstruction(19, 16)
+              longMultiplyHighDataReg := longMultiplyResult(63, 32)
+              state := sLongMultiplyWriteback
+              when(executeInstruction(20)) {
+                zeroReg := longMultiplyResult === 0.U
+                negativeReg := longMultiplyResult(63)
               }
             }.elsewhen(armSwap) {
               memAddrReg := rnValue(27, 0)

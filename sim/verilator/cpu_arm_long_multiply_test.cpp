@@ -105,15 +105,29 @@ int main(int argc, char **argv) {
   expectEq("post low store fetch", top.io_busReq_addr, 20);
   store(top, 0xe5843004, 0x84, 0);  // STR r3,[r4,#4]
 
-  fetch(top, 0xe3e00001, 28); // MVN r0,#1 -> -2
-  fetch(top, 0xe3a01007, 32); // MOV r1,#7
-  fetch(top, 0xe0c65190, 36); // SMULL r5,r6,r0,r1
+  fetch(top, 0xe0a32190, 28); // UMLAL r2,r3,r0,r1
   tick(top);                  // High-word writeback cycle.
-  expectEq("post smull fetch", top.io_busReq_addr, 36);
+  expectEq("post umlal fetch", top.io_busReq_addr, 28);
+  store(top, 0xe5842008, 0x88, 42); // STR r2,[r4,#8]
+  expectEq("post umlal low store fetch", top.io_busReq_addr, 32);
+  store(top, 0xe584300c, 0x8c, 0);  // STR r3,[r4,#12]
 
-  store(top, 0xe5845008, 0x88, 0xfffffff2); // STR r5,[r4,#8]
-  expectEq("post signed low store fetch", top.io_busReq_addr, 40);
-  store(top, 0xe584600c, 0x8c, 0xffffffff); // STR r6,[r4,#12]
+  fetch(top, 0xe3e00001, 40); // MVN r0,#1 -> -2
+  fetch(top, 0xe3a01007, 44); // MOV r1,#7
+  fetch(top, 0xe0c65190, 48); // SMULL r5,r6,r0,r1
+  tick(top);                  // High-word writeback cycle.
+  expectEq("post smull fetch", top.io_busReq_addr, 48);
+
+  store(top, 0xe5845010, 0x90, 0xfffffff2); // STR r5,[r4,#16]
+  expectEq("post signed low store fetch", top.io_busReq_addr, 52);
+  store(top, 0xe5846014, 0x94, 0xffffffff); // STR r6,[r4,#20]
+
+  fetch(top, 0xe0e65190, 60); // SMLAL r5,r6,r0,r1
+  tick(top);                  // High-word writeback cycle.
+  expectEq("post smlal fetch", top.io_busReq_addr, 60);
+  store(top, 0xe5845018, 0x98, 0xffffffe4); // STR r5,[r4,#24]
+  expectEq("post smlal low store fetch", top.io_busReq_addr, 64);
+  store(top, 0xe584601c, 0x9c, 0xffffffff); // STR r6,[r4,#28]
 
   if (failures != 0) {
     std::cerr << failures << " ARM long multiply checks failed\n";
