@@ -36,6 +36,7 @@ void initialize(VMemoryMux &top) {
   top.io_rom_done = 1;
   top.io_saveMemory_writeData = 0;
   top.io_saveMemory_done = 1;
+  top.io_cartFlash1m = 0;
   top.io_biosLoad_addr = 0;
   top.io_biosLoad_data = 0;
   top.io_biosLoad_write = 0;
@@ -234,6 +235,22 @@ int main(int argc, char **argv) {
   expectEq("sram write done", top.io_resp_done, 1);
   expectEq("sram write flag", top.io_saveSram, 1);
 
+  VMemoryMux flashTop{&context};
+  initialize(flashTop);
+  writeRam(flashTop, 0x0e005555, 0x000000aa, 0);
+  writeRam(flashTop, 0x0e002aaa, 0x00000055, 0);
+  writeRam(flashTop, 0x0e005555, 0x00000090, 0);
+  evalRead(flashTop, 0x0e000000, 0);
+  expectEq("flash autoselect manufacturer id", flashTop.io_resp_readData, 0x32);
+  evalRead(flashTop, 0x0e000001, 0);
+  expectEq("flash autoselect device id", flashTop.io_resp_readData, 0x1b);
+  writeRam(flashTop, 0x0e000000, 0x000000f0, 0);
+  flashTop.io_saveMemory_writeData = 0x0000005c;
+  evalRead(flashTop, 0x0e000000, 0);
+  expectEq("flash reset returns to array read", flashTop.io_saveMemory_enable, 1);
+  expectEq("flash array read after reset", flashTop.io_resp_readData, 0x5c);
+
+  initialize(top);
   expectEq("soundbias through memory mux", readRam(top, 0x04000088, 1), 0x0200);
   writeRam(top, 0x04000090, 0x11223344, 2);
   expectEq("wave ram through memory mux", readRam(top, 0x04000090, 2), 0x11223344);

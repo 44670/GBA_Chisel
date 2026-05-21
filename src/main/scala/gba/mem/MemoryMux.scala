@@ -2,8 +2,11 @@ package gba.mem
 
 import chisel3._
 import chisel3.util.Cat
+import chisel3.util.Enum
 import chisel3.util.Fill
 import chisel3.util.MuxLookup
+import chisel3.util.is
+import chisel3.util.switch
 import gba.apu.SoundDma
 import gba.common._
 import gba.reg.DisplayRegs
@@ -38,6 +41,7 @@ final class MemoryMuxIo extends Bundle {
   val resp = Output(new ProcBusResponse)
   val rom = new RomReadBus
   val saveMemory = new SaveMemoryBus
+  val cartFlash1m = Input(Bool())
   val biosLoad = new BiosLoadPort
   val irqLineFlags = Input(UInt(16.W))
   val irqFlags = Output(UInt(16.W))
@@ -111,7 +115,23 @@ final class MemoryMux extends Module {
   val isUnmapped =
     io.req.enable && !isBios && !isGamePakRom && !isIo && !isPalette && !isVram && !isOam && !isWorkRam && !isSram
   val romRead = isRead && isGamePakRom
-  val saveMemAccess = io.req.enable && isSram
+  val saveWrite = io.req.enable && isSram && !io.req.readNotWrite
+  val flashReadArray :: flashCmd1 :: flashCmd2 :: flashAutoselect :: Nil = Enum(4)
+  val flashState = RegInit(flashReadArray)
+  val flashReadState = RegInit(flashReadArray)
+  val flashNotSram = RegInit(false.B)
+  val flashSramDecided = RegInit(false.B)
+  val saveAddr5555 = dontTouch(WireDefault(io.req.addr(15, 0) === "h5555".U))
+  val saveAddr2aaa = dontTouch(WireDefault(io.req.addr(15, 0) === "h2aaa".U))
+  val saveWriteByte = io.req.writeData(7, 0)
+  val saveWriteAa = dontTouch(WireDefault(saveWriteByte === "haa".U))
+  val saveWrite55 = dontTouch(WireDefault(saveWriteByte === "h55".U))
+  val saveWrite90 = dontTouch(WireDefault(saveWriteByte === "h90".U))
+  val saveWriteF0 = dontTouch(WireDefault(saveWriteByte === "hf0".U))
+  val firstFlashDetect = saveWrite && !flashSramDecided && region === "hE".U && saveAddr5555
+  val flashMode = flashNotSram || firstFlashDetect
+  val flashAutoselectRead = isRead && isSram && flashMode && flashReadState === flashAutoselect
+  val saveMemAccess = io.req.enable && isSram && !flashAutoselectRead && !(saveWrite && flashMode)
   val openBusReg = RegInit(0.U(32.W))
   val pendingOpenBusUpdateReg = RegInit(false.B)
   val bios = Module(new Bios)
@@ -211,11 +231,20 @@ final class MemoryMux extends Module {
     )
   )
   val saveReadByte = io.saveMemory.writeData(7, 0)
+  val flashManufacturerId = Mux(io.cartFlash1m, "h62".U(8.W), "h32".U(8.W))
+  val flashDeviceId = Mux(io.cartFlash1m, "h13".U(8.W), "h1b".U(8.W))
+  val flashAutoselectByte = MuxLookup(io.req.addr(7, 0), 0.U(8.W))(
+    Seq(
+      0.U -> flashManufacturerId,
+      1.U -> flashDeviceId
+    )
+  )
+  val selectedSaveReadByte = Mux(flashAutoselectRead, flashAutoselectByte, saveReadByte)
   val saveReadData = MuxLookup(io.req.access, Fill(4, saveReadByte))(
     Seq(
-      AccessSize.byte -> Cat(0.U(24.W), saveReadByte),
-      AccessSize.halfword -> Cat(0.U(16.W), saveReadByte, saveReadByte),
-      AccessSize.word -> Fill(4, saveReadByte)
+      AccessSize.byte -> Cat(0.U(24.W), selectedSaveReadByte),
+      AccessSize.halfword -> Cat(0.U(16.W), selectedSaveReadByte, selectedSaveReadByte),
+      AccessSize.word -> Fill(4, selectedSaveReadByte)
     )
   )
 
@@ -266,7 +295,7 @@ final class MemoryMux extends Module {
       romRead && io.rom.done,
       Mux(
         isSram,
-        saveMemAccess && io.saveMemory.done,
+        Mux(flashAutoselectRead || (saveWrite && flashMode), true.B, saveMemAccess && io.saveMemory.done),
         Mux(
           isReservedIo,
           io.req.enable,
@@ -300,6 +329,58 @@ final class MemoryMux extends Module {
     )
   )
   io.resp.unread := isUnmapped || isReservedIo
+  when(saveWrite) {
+    when(!flashSramDecided) {
+      flashSramDecided := true.B
+      when(firstFlashDetect) {
+        flashNotSram := true.B
+      }
+    }
+    when(flashMode) {
+      switch(flashState) {
+        is(flashReadArray) {
+          when(saveAddr5555 && saveWriteAa) {
+            flashState := flashCmd1
+          }
+        }
+        is(flashCmd1) {
+          when(saveAddr2aaa && saveWrite55) {
+            flashState := flashCmd2
+          }.otherwise {
+            flashState := flashReadArray
+          }
+        }
+        is(flashCmd2) {
+          when(saveAddr5555) {
+            when(saveWrite90) {
+              flashState := flashAutoselect
+              flashReadState := flashAutoselect
+            }.elsewhen(saveWriteF0) {
+              flashState := flashReadArray
+              flashReadState := flashReadArray
+            }.otherwise {
+              flashState := flashReadArray
+              flashReadState := flashReadArray
+            }
+          }.otherwise {
+            flashState := flashReadArray
+            flashReadState := flashReadArray
+          }
+        }
+        is(flashAutoselect) {
+          when(saveWriteF0) {
+            flashState := flashReadArray
+            flashReadState := flashReadArray
+          }.elsewhen(saveAddr5555 && saveWriteAa) {
+            flashState := flashCmd1
+          }.otherwise {
+            flashState := flashReadArray
+            flashReadState := flashReadArray
+          }
+        }
+      }
+    }
+  }
   val mappedReadDone = io.req.enable && io.req.readNotWrite && io.resp.done && !isUnmapped && !isReservedIo
   when(mappedReadDone || (pendingOpenBusUpdateReg && io.resp.done)) {
     openBusReg := mappedReadData
