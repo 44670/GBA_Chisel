@@ -44,6 +44,26 @@ SYNC_FIFO_OBJ_DIR := obj_dir_sync_fifo
 SYNC_FIFO_VERILOG := ../../generated/SyncFifoCheck.v
 SYNC_FIFO_TEST := sync_fifo_test.cpp
 
+SYNC_RAM_TOP := SyncRamCheck
+SYNC_RAM_OBJ_DIR := obj_dir_sync_ram
+SYNC_RAM_VERILOG := ../../generated/SyncRamCheck.v
+SYNC_RAM_TEST := sync_ram_test.cpp
+
+SYNC_RAM_DUAL_TOP := SyncRamDualCheck
+SYNC_RAM_DUAL_OBJ_DIR := obj_dir_sync_ram_dual
+SYNC_RAM_DUAL_VERILOG := ../../generated/SyncRamDualCheck.v
+SYNC_RAM_DUAL_TEST := sync_ram_dual_test.cpp
+
+SYNC_RAM_DUAL_NOTPOW2_TOP := SyncRamDualNotPow2Check
+SYNC_RAM_DUAL_NOTPOW2_OBJ_DIR := obj_dir_sync_ram_dual_notpow2
+SYNC_RAM_DUAL_NOTPOW2_VERILOG := ../../generated/SyncRamDualNotPow2Check.v
+SYNC_RAM_DUAL_NOTPOW2_TEST := sync_ram_dual_notpow2_test.cpp
+
+SYNC_RAM_DUAL_BYTEENABLE_TOP := SyncRamDualByteEnableCheck
+SYNC_RAM_DUAL_BYTEENABLE_OBJ_DIR := obj_dir_sync_ram_dual_byteenable
+SYNC_RAM_DUAL_BYTEENABLE_VERILOG := ../../generated/SyncRamDualByteEnableCheck.v
+SYNC_RAM_DUAL_BYTEENABLE_TEST := sync_ram_dual_byteenable_test.cpp
+
 SYS_TOP := SystemRegsCheck
 SYS_OBJ_DIR := obj_dir_system_regs
 SYS_VERILOG := ../../generated/SystemRegsCheck.v
@@ -185,7 +205,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-serial-block test-sound-dma test-sound-regs test-sync-fifo test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-stack test-timer-block test-vram test-workram
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-serial-block test-sound-dma test-sound-regs test-sync-fifo test-sync-ram test-sync-ram-dual test-sync-ram-dual-byteenable test-sync-ram-dual-notpow2 test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-stack test-timer-block test-vram test-workram
 
 all: $(BIN)
 
@@ -243,6 +263,30 @@ test-sync-fifo: $(SYNC_FIFO_VERILOG) $(SYNC_FIFO_TEST)
 		--Mdir $(SYNC_FIFO_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(SYNC_FIFO_OBJ_DIR) -f V$(SYNC_FIFO_TOP).mk
 	$(SYNC_FIFO_OBJ_DIR)/V$(SYNC_FIFO_TOP)
+
+test-sync-ram: $(SYNC_RAM_VERILOG) $(SYNC_RAM_TEST)
+	verilator --cc $(SYNC_RAM_VERILOG) --exe $(SYNC_RAM_TEST) --top-module $(SYNC_RAM_TOP) \
+		--Mdir $(SYNC_RAM_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(SYNC_RAM_OBJ_DIR) -f V$(SYNC_RAM_TOP).mk
+	$(SYNC_RAM_OBJ_DIR)/V$(SYNC_RAM_TOP)
+
+test-sync-ram-dual: $(SYNC_RAM_DUAL_VERILOG) $(SYNC_RAM_DUAL_TEST)
+	verilator --cc $(SYNC_RAM_DUAL_VERILOG) --exe $(SYNC_RAM_DUAL_TEST) --top-module $(SYNC_RAM_DUAL_TOP) \
+		--Mdir $(SYNC_RAM_DUAL_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(SYNC_RAM_DUAL_OBJ_DIR) -f V$(SYNC_RAM_DUAL_TOP).mk
+	$(SYNC_RAM_DUAL_OBJ_DIR)/V$(SYNC_RAM_DUAL_TOP)
+
+test-sync-ram-dual-notpow2: $(SYNC_RAM_DUAL_NOTPOW2_VERILOG) $(SYNC_RAM_DUAL_NOTPOW2_TEST)
+	verilator --cc $(SYNC_RAM_DUAL_NOTPOW2_VERILOG) --exe $(SYNC_RAM_DUAL_NOTPOW2_TEST) --top-module $(SYNC_RAM_DUAL_NOTPOW2_TOP) \
+		--Mdir $(SYNC_RAM_DUAL_NOTPOW2_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(SYNC_RAM_DUAL_NOTPOW2_OBJ_DIR) -f V$(SYNC_RAM_DUAL_NOTPOW2_TOP).mk
+	$(SYNC_RAM_DUAL_NOTPOW2_OBJ_DIR)/V$(SYNC_RAM_DUAL_NOTPOW2_TOP)
+
+test-sync-ram-dual-byteenable: $(SYNC_RAM_DUAL_BYTEENABLE_VERILOG) $(SYNC_RAM_DUAL_BYTEENABLE_TEST)
+	verilator --cc $(SYNC_RAM_DUAL_BYTEENABLE_VERILOG) --exe $(SYNC_RAM_DUAL_BYTEENABLE_TEST) --top-module $(SYNC_RAM_DUAL_BYTEENABLE_TOP) \
+		--Mdir $(SYNC_RAM_DUAL_BYTEENABLE_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(SYNC_RAM_DUAL_BYTEENABLE_OBJ_DIR) -f V$(SYNC_RAM_DUAL_BYTEENABLE_TOP).mk
+	$(SYNC_RAM_DUAL_BYTEENABLE_OBJ_DIR)/V$(SYNC_RAM_DUAL_BYTEENABLE_TOP)
 
 test-system-regs: $(SYS_VERILOG) $(SYS_TEST)
 	verilator --cc $(SYS_VERILOG) --exe $(SYS_TEST) --top-module $(SYS_TOP) \
@@ -461,4 +505,4 @@ test-arm-shifter: $(SHIFTER_VERILOG) $(SHIFTER_TEST)
 	$(SHIFTER_OBJ_DIR)/V$(SHIFTER_TOP)
 
 clean:
-	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(WORKRAM_OBJ_DIR) $(PALETTE_OBJ_DIR) $(VRAM_OBJ_DIR) $(OAM_OBJ_DIR) $(BIOS_OBJ_DIR) $(SYNC_FIFO_OBJ_DIR) $(SYS_OBJ_DIR) $(DISPLAY_OBJ_DIR) $(KEYPAD_OBJ_DIR) $(TIMER_OBJ_DIR) $(SERIAL_OBJ_DIR) $(SOUND_REGS_OBJ_DIR) $(SOUND_DMA_OBJ_DIR) $(BITMAP_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_ARM_HALF_OBJ_DIR) $(CPU_ARM_BLOCK_OBJ_DIR) $(CPU_ARM_MUL_OBJ_DIR) $(CPU_ARM_PSR_OBJ_DIR) $(CPU_ARM_WB_OBJ_DIR) $(CPU_SWI_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_CPU_ALU_OBJ_DIR) $(THUMB_BL_OBJ_DIR) $(THUMB_BLOCK_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(WORKRAM_OBJ_DIR) $(PALETTE_OBJ_DIR) $(VRAM_OBJ_DIR) $(OAM_OBJ_DIR) $(BIOS_OBJ_DIR) $(SYNC_FIFO_OBJ_DIR) $(SYNC_RAM_OBJ_DIR) $(SYNC_RAM_DUAL_OBJ_DIR) $(SYNC_RAM_DUAL_NOTPOW2_OBJ_DIR) $(SYNC_RAM_DUAL_BYTEENABLE_OBJ_DIR) $(SYS_OBJ_DIR) $(DISPLAY_OBJ_DIR) $(KEYPAD_OBJ_DIR) $(TIMER_OBJ_DIR) $(SERIAL_OBJ_DIR) $(SOUND_REGS_OBJ_DIR) $(SOUND_DMA_OBJ_DIR) $(BITMAP_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_ARM_HALF_OBJ_DIR) $(CPU_ARM_BLOCK_OBJ_DIR) $(CPU_ARM_MUL_OBJ_DIR) $(CPU_ARM_PSR_OBJ_DIR) $(CPU_ARM_WB_OBJ_DIR) $(CPU_SWI_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_CPU_ALU_OBJ_DIR) $(THUMB_BL_OBJ_DIR) $(THUMB_BLOCK_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)

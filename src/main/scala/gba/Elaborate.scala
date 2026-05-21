@@ -21,6 +21,10 @@ import gba.mem.OamRamCheck
 import gba.mem.VramCheck
 import gba.mem.WorkRamCheck
 import gba.mem.SyncFifoCheck
+import gba.mem.SyncRamCheck
+import gba.mem.SyncRamDualByteEnableCheck
+import gba.mem.SyncRamDualCheck
+import gba.mem.SyncRamDualNotPow2Check
 import gba.cpu.ThumbAluDecodeCheck
 import gba.cpu.ThumbBranchDecodeCheck
 import gba.cpu.ThumbFormat0DecodeCheck
@@ -60,6 +64,14 @@ object Elaborate extends App {
   val biosVerilogPath = generatedDir.resolve("BiosCheck.v")
   val syncFifoFirrtlPath = intermediateDir.resolve("SyncFifoCheck.fir")
   val syncFifoVerilogPath = generatedDir.resolve("SyncFifoCheck.v")
+  val syncRamFirrtlPath = intermediateDir.resolve("SyncRamCheck.fir")
+  val syncRamVerilogPath = generatedDir.resolve("SyncRamCheck.v")
+  val syncRamDualFirrtlPath = intermediateDir.resolve("SyncRamDualCheck.fir")
+  val syncRamDualVerilogPath = generatedDir.resolve("SyncRamDualCheck.v")
+  val syncRamDualNotPow2FirrtlPath = intermediateDir.resolve("SyncRamDualNotPow2Check.fir")
+  val syncRamDualNotPow2VerilogPath = generatedDir.resolve("SyncRamDualNotPow2Check.v")
+  val syncRamDualByteEnableFirrtlPath = intermediateDir.resolve("SyncRamDualByteEnableCheck.fir")
+  val syncRamDualByteEnableVerilogPath = generatedDir.resolve("SyncRamDualByteEnableCheck.v")
   val cpuFirrtlPath = intermediateDir.resolve("GbaCpu.fir")
   val cpuVerilogPath = generatedDir.resolve("GbaCpu.v")
   val cpuRegisterFileFirrtlPath = intermediateDir.resolve("CpuRegisterFileCheck.fir")
@@ -115,6 +127,18 @@ object Elaborate extends App {
   Files.writeString(oamRamFirrtlPath, ChiselStage.emitCHIRRTL(new OamRamCheck), StandardCharsets.UTF_8)
   Files.writeString(biosFirrtlPath, ChiselStage.emitCHIRRTL(new BiosCheck), StandardCharsets.UTF_8)
   Files.writeString(syncFifoFirrtlPath, ChiselStage.emitCHIRRTL(new SyncFifoCheck), StandardCharsets.UTF_8)
+  Files.writeString(syncRamFirrtlPath, ChiselStage.emitCHIRRTL(new SyncRamCheck), StandardCharsets.UTF_8)
+  Files.writeString(syncRamDualFirrtlPath, ChiselStage.emitCHIRRTL(new SyncRamDualCheck), StandardCharsets.UTF_8)
+  Files.writeString(
+    syncRamDualNotPow2FirrtlPath,
+    ChiselStage.emitCHIRRTL(new SyncRamDualNotPow2Check),
+    StandardCharsets.UTF_8
+  )
+  Files.writeString(
+    syncRamDualByteEnableFirrtlPath,
+    ChiselStage.emitCHIRRTL(new SyncRamDualByteEnableCheck),
+    StandardCharsets.UTF_8
+  )
   Files.writeString(cpuFirrtlPath, ChiselStage.emitCHIRRTL(new GbaCpu), StandardCharsets.UTF_8)
   Files.writeString(cpuRegisterFileFirrtlPath, ChiselStage.emitCHIRRTL(new CpuRegisterFileCheck), StandardCharsets.UTF_8)
   Files.writeString(thumbAluDecodeFirrtlPath, ChiselStage.emitCHIRRTL(new ThumbAluDecodeCheck), StandardCharsets.UTF_8)
@@ -182,6 +206,10 @@ object Elaborate extends App {
   runFirtool(oamRamFirrtlPath, oamRamVerilogPath)
   runFirtool(biosFirrtlPath, biosVerilogPath)
   runFirtool(syncFifoFirrtlPath, syncFifoVerilogPath)
+  runFirtool(syncRamFirrtlPath, syncRamVerilogPath)
+  runFirtool(syncRamDualFirrtlPath, syncRamDualVerilogPath)
+  runFirtool(syncRamDualNotPow2FirrtlPath, syncRamDualNotPow2VerilogPath)
+  runFirtool(syncRamDualByteEnableFirrtlPath, syncRamDualByteEnableVerilogPath)
   runFirtool(cpuFirrtlPath, cpuVerilogPath)
   runFirtool(cpuRegisterFileFirrtlPath, cpuRegisterFileVerilogPath)
   runFirtool(thumbAluDecodeFirrtlPath, thumbAluDecodeVerilogPath)

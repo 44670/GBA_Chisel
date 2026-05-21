@@ -81,10 +81,10 @@ Status values:
 | Reference file | Role | Planned Chisel module(s) | Status | Validation | Notes |
 |---|---|---|---|---|---|
 | `rtl/SyncFifo.vhd` | Synchronous FIFO helper | `gba.mem.SyncFifo` | `partial` | `sbt 'runMain gba.Elaborate'`; `make -C sim/verilator test-sync-fifo` | Initial synchronous FIFO helper implements reset, one-slot-empty full/empty behavior, ordered readout, ignored writes when full, and near-full threshold coverage for the Direct Sound FIFO path. |
-| `rtl/SyncRam.vhd` | Single-port synchronous RAM helper | `gba.mem.SyncRam` | `planned` | Not started | Translate with Chisel memories. |
-| `rtl/SyncRamDual.vhd` | Dual-port synchronous RAM helper | `gba.mem.SyncRamDual` | `planned` | Not started | Translate with Chisel memories. |
-| `rtl/SyncRamDualNotPow2.vhd` | Dual-port RAM helper for non-power-of-two depth | `gba.mem.SyncRamDualNotPow2` | `planned` | Not started | Translate with explicit bounds behavior. |
-| `rtl/SyncRamDualByteEnable.vhd` | Dual-port RAM helper with byte enables | `gba.mem.SyncRamDualByteEnable` | `planned` | Not started | Required for byte-addressed memories. |
+| `rtl/SyncRam.vhd` | Single-port synchronous RAM helper | `gba.mem.SyncRam` | `partial` | `sbt 'runMain gba.Elaborate'`; `make -C sim/verilator test-sync-ram` | Initial helper covers synchronous write/read behavior and the reference write-first same-address output case. |
+| `rtl/SyncRamDual.vhd` | Dual-port synchronous RAM helper | `gba.mem.SyncRamDual` | `partial` | `sbt 'runMain gba.Elaborate'`; `make -C sim/verilator test-sync-ram-dual` | Initial helper covers synchronous dual-port reads/writes, read-enable output hold, old-data read-during-write behavior, and same-address write ordering. |
+| `rtl/SyncRamDualNotPow2.vhd` | Dual-port RAM helper for non-power-of-two depth | `gba.mem.SyncRamDualNotPow2` | `partial` | `sbt 'runMain gba.Elaborate'`; `make -C sim/verilator test-sync-ram-dual-notpow2` | Initial helper covers synchronous dual-port access for non-power-of-two depths with explicit out-of-range read zeroing and write ignore guards for Chisel hardware bounds. |
+| `rtl/SyncRamDualByteEnable.vhd` | Dual-port RAM helper with byte enables | `gba.mem.SyncRamDualByteEnable` | `partial` | `sbt 'runMain gba.Elaborate'`; `make -C sim/verilator test-sync-ram-dual-byteenable` | Initial helper covers four-byte word storage, per-byte write enables, old-data read-during-write behavior, and dual-port readback. Cyclone V vendor-specific `altsyncram` instantiation is intentionally replaced by portable Chisel behavior. |
 
 ## Excluded Non-GBA Features
 
