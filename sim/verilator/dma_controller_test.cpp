@@ -160,6 +160,26 @@ int main(int argc, char **argv) {
   triggerSoundDma(top, 2);
   serviceFourWordDma(top, 0x02000210, 0x040000a4, 0xb1000000);
 
+  writeReg(top, 0x040000d4, 0x08000000);
+  writeReg(top, 0x040000d8, 0x03000020);
+  writeReg(top, 0x040000dc, 0x85000002);
+  top.io_busResp_done = 1;
+  for (uint32_t i = 0; i < 2; ++i) {
+    top.io_busResp_readData = 0xc0000000 | i;
+    top.eval();
+    expectEq("rom fixed-source dma read increments", top.io_busReq_addr, 0x08000000 + i * 4);
+    expectEq("rom fixed-source dma read phase", top.io_busReq_readNotWrite, 1);
+    tick(top);
+    top.io_busResp_readData = 0;
+    top.eval();
+    expectEq("rom fixed-source dma write address", top.io_busReq_addr, 0x03000020 + i * 4);
+    expectEq("rom fixed-source dma write data", top.io_busReq_writeData, 0xc0000000 | i);
+    tick(top);
+  }
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("rom fixed-source dma completes", top.io_active, 0);
+
   if (failures != 0) {
     std::cerr << failures << " DMA controller checks failed\n";
     return 1;

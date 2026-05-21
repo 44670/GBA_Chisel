@@ -78,6 +78,12 @@ final class DmaController extends Module {
     MuxLookup(ctrl, amount)(Seq(0.U -> amount, 1.U -> (-amount), 2.U -> 0.S(4.W), 3.U -> amount))
   }
 
+  def sourceStepFor(ctrl: UInt, isWord: Bool, sourceAddr: UInt): SInt = {
+    val amount = Mux(isWord, 4.S(4.W), 2.S(4.W))
+    val sourceIsRom = sourceAddr >= "h8000000".U && sourceAddr < "he000000".U
+    Mux(sourceIsRom, amount, stepFor(ctrl, isWord))
+  }
+
   def maskedSourceAddr(channel: UInt, addr: UInt): UInt = {
     Mux(channel === 0.U, Cat(0.U(1.W), addr(26, 0)), addr)
   }
@@ -126,7 +132,7 @@ final class DmaController extends Module {
             dstAddrReg := maskedDestAddr(dmaChannel, dstRegs(dmaChannel)(27, 0))
             remainingReg := fullCount
             accessReg := Mux(isWord, AccessSize.word, AccessSize.halfword)
-            srcStepReg := stepFor(nextControl(8, 7), isWord)
+            srcStepReg := sourceStepFor(nextControl(8, 7), isWord, maskedSourceAddr(dmaChannel, srcRegs(dmaChannel)(27, 0)))
             dstStepReg := stepFor(nextControl(6, 5), isWord)
           }
         }
@@ -144,7 +150,7 @@ final class DmaController extends Module {
       dstAddrReg := maskedDestAddr(1.U, dstRegs(1)(27, 0))
       remainingReg := 4.U
       accessReg := AccessSize.word
-      srcStepReg := stepFor(controlRegs(1)(8, 7), true.B)
+      srcStepReg := sourceStepFor(controlRegs(1)(8, 7), true.B, maskedSourceAddr(1.U, srcRegs(1)(27, 0)))
       dstStepReg := 0.S
     }.elsewhen(controlRegs(2)(15) && controlRegs(2)(13, 12) === 3.U && io.soundDmaReq(1)) {
       activeReg := true.B
@@ -155,7 +161,7 @@ final class DmaController extends Module {
       dstAddrReg := maskedDestAddr(2.U, dstRegs(2)(27, 0))
       remainingReg := 4.U
       accessReg := AccessSize.word
-      srcStepReg := stepFor(controlRegs(2)(8, 7), true.B)
+      srcStepReg := sourceStepFor(controlRegs(2)(8, 7), true.B, maskedSourceAddr(2.U, srcRegs(2)(27, 0)))
       dstStepReg := 0.S
     }
   }
