@@ -260,6 +260,31 @@ int main(int argc, char **argv) {
   expectEq("arm pc store request direction", top.io_busReq_readNotWrite, 0);
   expectEq("arm pc store request value", top.io_busReq_writeData, 0x50);
 
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("after pc store fetch", top.io_busReq_addr, 72);
+
+  top.io_busResp_readData = 0xe4911004; // LDR r1,[r1],#4
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("load base-dest writeback suppress request address", top.io_busReq_addr, 0x8c);
+  expectEq("load base-dest writeback suppress direction", top.io_busReq_readNotWrite, 1);
+
+  top.io_busResp_readData = 0x12345678;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("load base-dest writeback suppress next fetch", top.io_busReq_addr, 76);
+
+  top.io_busResp_readData = 0xe58d1010; // STR r1,[sp,#16]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("load base-dest retained loaded store address", top.io_busReq_addr, 0x8c);
+  expectEq("load base-dest retained loaded store value", top.io_busReq_writeData, 0x12345678);
+
   if (failures != 0) {
     std::cerr << failures << " ARM writeback checks failed\n";
     return 1;

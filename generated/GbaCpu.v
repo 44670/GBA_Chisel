@@ -2740,11 +2740,15 @@ module GbaCpu(
                         & (armMultiply
                              ? memWritebackReg
                              : armHalfwordTransfer
-                                 ? ~(io_busResp_readData[24]) | io_busResp_readData[21]
+                                 ? (~(io_busResp_readData[24]) | io_busResp_readData[21])
+                                   & ~(io_busResp_readData[20]
+                                       & io_busResp_readData[19:16] == io_busResp_readData[15:12])
                                  : _GEN_86
                                      ? memWritebackReg
-                                     : ~(io_busResp_readData[24])
-                                       | io_busResp_readData[21]))
+                                     : (~(io_busResp_readData[24])
+                                        | io_busResp_readData[21])
+                                       & ~(io_busResp_readData[20]
+                                           & io_busResp_readData[19:16] == io_busResp_readData[15:12])))
                  : _requestState_T_1
                      ? (~io_busResp_done | swapPendingReg | _GEN_36) & memWritebackReg
                      : ~_GEN_37 & (_GEN_91 | memWritebackReg));

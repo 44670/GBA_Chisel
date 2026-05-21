@@ -190,6 +190,25 @@ int main(int argc, char **argv) {
   expectEq("strh pc immediate access", top.io_busReq_access, 1);
   expectEq("strh pc immediate direction", top.io_busReq_readNotWrite, 0);
   expectEq("strh pc immediate value", top.io_busReq_writeData, 0x40);
+  finishRequest(top, 56);
+
+  top.io_busResp_readData = 0xe0d110b2; // LDRH r1,[r1],#2
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("ldrh base-dest writeback suppress address", top.io_busReq_addr, 0x80);
+  expectEq("ldrh base-dest writeback suppress access", top.io_busReq_access, 1);
+  top.io_busResp_readData = 0x0000abcd;
+  finishRequest(top, 60);
+
+  top.io_busResp_readData = 0xe5821000; // STR r1,[r2]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("ldrh base-dest retained loaded store address", top.io_busReq_addr, 4);
+  expectEq("ldrh base-dest retained loaded store value", top.io_busReq_writeData, 0xabcd);
 
   if (failures != 0) {
     std::cerr << failures << " ARM halfword checks failed\n";

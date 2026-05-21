@@ -760,6 +760,7 @@ final class GbaCpu extends Module {
               val transferAddress = Mux(preIndexed, offsetAddress, rnValue)
               val signedByte = fetchedInstruction(6) && !fetchedInstruction(5)
               val load = fetchedInstruction(20)
+              val suppressWriteback = load && fetchedInstruction(19, 16) === fetchedInstruction(15, 12)
               memAddrReg := transferAddress(27, 0)
               memWriteDataReg := rdStoreValue
               memWriteReg := !load
@@ -767,7 +768,7 @@ final class GbaCpu extends Module {
               memLoadSignedReg := fetchedInstruction(6)
               memLoadRdReg := fetchedInstruction(15, 12)
               memAccessReg := Mux(signedByte, AccessSize.byte, AccessSize.halfword)
-              memWritebackReg := !preIndexed || fetchedInstruction(21)
+              memWritebackReg := (!preIndexed || fetchedInstruction(21)) && !suppressWriteback
               memWritebackIndexReg := fetchedInstruction(19, 16)
               memWritebackDataReg := offsetAddress
               state := sMem
@@ -839,6 +840,8 @@ final class GbaCpu extends Module {
               val preIndexed = fetchedInstruction(24)
               val transferAddress = Mux(preIndexed, offsetAddress, rnValue)
               val writeback = !preIndexed || fetchedInstruction(21)
+              val suppressWriteback =
+                fetchedInstruction(20) && fetchedInstruction(19, 16) === fetchedInstruction(15, 12)
               memAddrReg := transferAddress(27, 0)
               memWriteDataReg := rdStoreValue
               memWriteReg := !fetchedInstruction(20)
@@ -846,7 +849,7 @@ final class GbaCpu extends Module {
               memLoadSignedReg := false.B
               memLoadRdReg := fetchedInstruction(15, 12)
               memAccessReg := Mux(fetchedInstruction(22), AccessSize.byte, AccessSize.word)
-              memWritebackReg := writeback
+              memWritebackReg := writeback && !suppressWriteback
               memWritebackIndexReg := fetchedInstruction(19, 16)
               memWritebackDataReg := offsetAddress
               state := sMem
