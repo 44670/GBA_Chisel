@@ -3905,83 +3905,6 @@ module Vram(
   assign io_resp_done = doneReg;
 endmodule
 
-// VCS coverage exclude_file
-module mem_256x32_0(
-  input  [7:0]  RW0_addr,
-  input         RW0_en,
-  input         RW0_clk,
-  input         RW0_wmode,
-  input  [31:0] RW0_wdata,
-  output [31:0] RW0_rdata,
-  input  [3:0]  RW0_wmask
-);
-
-  reg [31:0] Memory[0:255];
-  reg [7:0]  _RW0_raddr_d0;
-  reg        _RW0_ren_d0;
-  reg        _RW0_rmode_d0;
-  always @(posedge RW0_clk) begin
-    _RW0_raddr_d0 <= RW0_addr;
-    _RW0_ren_d0 <= RW0_en;
-    _RW0_rmode_d0 <= RW0_wmode;
-    if (RW0_en & RW0_wmask[0] & RW0_wmode)
-      Memory[RW0_addr][32'h0 +: 8] <= RW0_wdata[7:0];
-    if (RW0_en & RW0_wmask[1] & RW0_wmode)
-      Memory[RW0_addr][32'h8 +: 8] <= RW0_wdata[15:8];
-    if (RW0_en & RW0_wmask[2] & RW0_wmode)
-      Memory[RW0_addr][32'h10 +: 8] <= RW0_wdata[23:16];
-    if (RW0_en & RW0_wmask[3] & RW0_wmode)
-      Memory[RW0_addr][32'h18 +: 8] <= RW0_wdata[31:24];
-  end // always @(posedge)
-  assign RW0_rdata = _RW0_ren_d0 & ~_RW0_rmode_d0 ? Memory[_RW0_raddr_d0] : 32'bx;
-endmodule
-
-module MaskedRam_2(
-  input         clock,
-  input         reset,
-  input         io_enable,
-  input         io_write,
-  input  [7:0]  io_addr,
-  input  [31:0] io_writeData,
-  input  [3:0]  io_byteEnable,
-  output [31:0] io_readData,
-  output        io_done
-);
-
-  wire        mem_MPORT_en;
-  wire        mem_readBytes_en;
-  wire [31:0] _mem_ext_RW0_rdata;
-  assign mem_readBytes_en = io_enable & ~io_write;
-  assign mem_MPORT_en = io_enable & io_write;
-  reg  [31:0] readReg;
-  reg         REG;
-  reg         io_done_REG;
-  always @(posedge clock) begin
-    if (reset) begin
-      readReg <= 32'h0;
-      REG <= 1'h0;
-      io_done_REG <= 1'h0;
-    end
-    else begin
-      if (REG)
-        readReg <= _mem_ext_RW0_rdata;
-      REG <= io_enable & ~io_write;
-      io_done_REG <= io_enable;
-    end
-  end // always @(posedge)
-  mem_256x32_0 mem_ext (
-    .RW0_addr  (io_addr),
-    .RW0_en    (mem_readBytes_en | mem_MPORT_en),
-    .RW0_clk   (clock),
-    .RW0_wmode (io_write),
-    .RW0_wdata (io_writeData),
-    .RW0_rdata (_mem_ext_RW0_rdata),
-    .RW0_wmask (io_byteEnable)
-  );
-  assign io_readData = readReg;
-  assign io_done = io_done_REG;
-endmodule
-
 module OamRam(
   input         clock,
   input         reset,
@@ -3994,8 +3917,8 @@ module OamRam(
   output        io_resp_done
 );
 
-  wire [31:0] _ram_io_readData;
-  wire        _ram_io_done;
+  wire [31:0] _ram_io_cpu_readData;
+  wire        _ram_io_cpu_done;
   reg  [31:0] casez_tmp;
   always_comb begin
     casez (io_req_addr[1:0])
@@ -4047,39 +3970,39 @@ module OamRam(
   always_comb begin
     casez (addrLowReg2)
       2'b00:
-        casez_tmp_2 = _ram_io_readData[7:0];
+        casez_tmp_2 = _ram_io_cpu_readData[7:0];
       2'b01:
-        casez_tmp_2 = _ram_io_readData[15:8];
+        casez_tmp_2 = _ram_io_cpu_readData[15:8];
       2'b10:
-        casez_tmp_2 = _ram_io_readData[23:16];
+        casez_tmp_2 = _ram_io_cpu_readData[23:16];
       default:
-        casez_tmp_2 = _ram_io_readData[31:24];
+        casez_tmp_2 = _ram_io_cpu_readData[31:24];
     endcase
   end // always_comb
   reg  [31:0] casez_tmp_3;
   always_comb begin
     casez (addrLowReg2)
       2'b00:
-        casez_tmp_3 = {16'h0, _ram_io_readData[15:0]};
+        casez_tmp_3 = {16'h0, _ram_io_cpu_readData[15:0]};
       2'b01:
-        casez_tmp_3 = {_ram_io_readData[7:0], 16'h0, _ram_io_readData[15:8]};
+        casez_tmp_3 = {_ram_io_cpu_readData[7:0], 16'h0, _ram_io_cpu_readData[15:8]};
       2'b10:
-        casez_tmp_3 = {16'h0, _ram_io_readData[31:16]};
+        casez_tmp_3 = {16'h0, _ram_io_cpu_readData[31:16]};
       default:
-        casez_tmp_3 = {_ram_io_readData[23:16], 16'h0, _ram_io_readData[31:24]};
+        casez_tmp_3 = {_ram_io_cpu_readData[23:16], 16'h0, _ram_io_cpu_readData[31:24]};
     endcase
   end // always_comb
   reg  [31:0] casez_tmp_4;
   always_comb begin
     casez (addrLowReg2)
       2'b00:
-        casez_tmp_4 = _ram_io_readData;
+        casez_tmp_4 = _ram_io_cpu_readData;
       2'b01:
-        casez_tmp_4 = {_ram_io_readData[7:0], _ram_io_readData[31:8]};
+        casez_tmp_4 = {_ram_io_cpu_readData[7:0], _ram_io_cpu_readData[31:8]};
       2'b10:
-        casez_tmp_4 = {_ram_io_readData[15:0], _ram_io_readData[31:16]};
+        casez_tmp_4 = {_ram_io_cpu_readData[15:0], _ram_io_cpu_readData[31:16]};
       default:
-        casez_tmp_4 = {_ram_io_readData[23:0], _ram_io_readData[31:24]};
+        casez_tmp_4 = {_ram_io_cpu_readData[23:0], _ram_io_cpu_readData[31:24]};
     endcase
   end // always_comb
   reg  [31:0] casez_tmp_5;
@@ -4108,19 +4031,22 @@ module OamRam(
       addrLowReg <= io_req_addr[1:0];
       accessReg2 <= accessReg;
       addrLowReg2 <= addrLowReg;
-      doneReg <= _ram_io_done;
+      doneReg <= _ram_io_cpu_done;
     end
   end // always @(posedge)
-  MaskedRam_2 ram (
-    .clock         (clock),
-    .reset         (reset),
-    .io_enable     (io_req_enable & io_req_addr[27:24] == 4'h7),
-    .io_write      (~io_req_readNotWrite),
-    .io_addr       (io_req_addr[9:2]),
-    .io_writeData  (casez_tmp_0),
-    .io_byteEnable (casez_tmp_1[3:0]),
-    .io_readData   (_ram_io_readData),
-    .io_done       (_ram_io_done)
+  ScannableMaskedRam ram (
+    .clock             (clock),
+    .reset             (reset),
+    .io_cpu_enable     (io_req_enable & io_req_addr[27:24] == 4'h7),
+    .io_cpu_write      (~io_req_readNotWrite),
+    .io_cpu_addr       (io_req_addr[9:2]),
+    .io_cpu_writeData  (casez_tmp_0),
+    .io_cpu_byteEnable (casez_tmp_1[3:0]),
+    .io_cpu_readData   (_ram_io_cpu_readData),
+    .io_cpu_done       (_ram_io_cpu_done),
+    .io_scanAddr       (8'h0),
+    .io_scanReadData   (/* unused */),
+    .io_scanReadValid  (/* unused */)
   );
   assign io_resp_readData = casez_tmp_5;
   assign io_resp_done = doneReg;

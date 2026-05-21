@@ -144,6 +144,7 @@ final class GbaTop extends Module {
   bitmapRenderer.io.paletteScanReadValid := memoryMux.io.paletteScanReadValid
   memoryMux.io.vramScanAddr := bitmapRenderer.io.vramScanAddr
   memoryMux.io.paletteScanAddr := bitmapRenderer.io.paletteScanAddr
+  memoryMux.io.oamScanAddr := 0.U
   cpu.io.busResp.readData := memoryMux.io.resp.readData
   cpu.io.busResp.done := memoryMux.io.resp.done && !dma.io.active
   cpu.io.busResp.unread := memoryMux.io.resp.unread && !dma.io.active

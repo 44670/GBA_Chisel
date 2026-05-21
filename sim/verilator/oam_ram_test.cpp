@@ -36,6 +36,7 @@ void initialize(VOamRamCheck &top) {
   top.io_req_access = 2;
   top.io_req_byteEnable = 0xf;
   top.io_req_reset = 0;
+  top.io_scanAddr = 0;
   tick(top);
   top.reset = 0;
   tick(top);
@@ -87,6 +88,11 @@ int main(int argc, char **argv) {
   expectEq("word read", read(top, 0x07000000, 2), 0x55667788);
   write(top, 0x07000002, 0x00001234, 1);
   expectEq("half write", read(top, 0x07000000, 2), 0x12347788);
+
+  top.io_scanAddr = 0;
+  tick(top);
+  expectEq("scan read first word", top.io_scanReadData, 0x12347788);
+  expectEq("scan read valid", top.io_scanReadValid, 1);
 
   if (failures != 0) {
     std::cerr << failures << " OAM RAM checks failed\n";

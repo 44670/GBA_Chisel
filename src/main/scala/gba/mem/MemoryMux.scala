@@ -37,6 +37,9 @@ final class MemoryMuxIo extends Bundle {
   val paletteScanAddr = Input(UInt(8.W))
   val paletteScanReadData = Output(UInt(32.W))
   val paletteScanReadValid = Output(Bool())
+  val oamScanAddr = Input(UInt(8.W))
+  val oamScanReadData = Output(UInt(32.W))
+  val oamScanReadValid = Output(Bool())
 }
 
 final class MemoryMux extends Module {
@@ -76,6 +79,7 @@ final class MemoryMux extends Module {
   vram.io.scanAddr := io.vramScanAddr
   val oam = Module(new OamRam)
   oam.io.req := io.req
+  oam.io.scanAddr := io.oamScanAddr
   val displayRegs = Module(new DisplayRegs)
   displayRegs.io.req := io.req
   val systemRegs = Module(new SystemRegs)
@@ -159,4 +163,6 @@ final class MemoryMux extends Module {
   io.vramScanReadValid := vram.io.scanReadValid
   io.paletteScanReadData := paletteRam.io.scanReadData
   io.paletteScanReadValid := paletteRam.io.scanReadValid
+  io.oamScanReadData := oam.io.scanReadData
+  io.oamScanReadValid := oam.io.scanReadValid
 }
