@@ -106,6 +106,18 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("serial irq pulse clears", top.io_irqFlags, 0);
 
+  write(top, 0x04000128, 0x00005080, 1, 0x3);
+  expectEq("siocnt 32-bit slow start readback", read(top, 0x04000128, 1), 0x5080);
+  for (int i = 0; i < 31; ++i) {
+    advance(top, 64);
+    expectEq("serial 32-bit irq before final bit", top.io_irqFlags, 0);
+  }
+  advance(top, 64);
+  expectEq("serial 32-bit irq pulse", top.io_irqFlags, 0x0080);
+  expectEq("siocnt 32-bit start clears", read(top, 0x04000128, 1), 0x5000);
+  tick(top);
+  expectEq("serial 32-bit irq pulse clears", top.io_irqFlags, 0);
+
   write(top, 0x04000150, 0xaabbccdd, 2, 0xf);
   write(top, 0x04000154, 0x55667788, 2, 0xf);
   write(top, 0x04000158, 0x00000009, 1, 0x3);
