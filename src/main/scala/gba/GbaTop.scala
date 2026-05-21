@@ -8,6 +8,7 @@ import gba.common.ProcBusHold
 import gba.cpu.GbaCpu
 import gba.dma.DmaController
 import gba.gpu.BitmapRenderer
+import gba.gpu.DrawerMerge
 import gba.gpu.ObjRenderer
 import gba.gpu.PixelOut
 import gba.mem.Cache
@@ -122,6 +123,7 @@ final class GbaTop extends Module {
   val romCache = Module(new Cache(entries = 16))
   val gpio = Module(new GpioDummy)
   val bitmapRenderer = Module(new BitmapRenderer)
+  val drawerMerge = Module(new DrawerMerge)
   val objRenderer = Module(new ObjRenderer)
 
   cpu.io.gbaOn := io.gbaOn
@@ -223,7 +225,7 @@ final class GbaTop extends Module {
   io.debugBus.readData := 0.U
 
   val overlayWords = 240 * 160
-  val objOverlay = SyncReadMem(overlayWords, UInt(19.W))
+  val objOverlay = SyncReadMem(overlayWords, UInt(20.W))
   val overlayClearAddr = RegInit(0.U(16.W))
   val overlayClearing = RegInit(true.B)
   val displayVblankPrev = RegNext(memoryMux.io.displayState.vblank, false.B)
@@ -232,7 +234,7 @@ final class GbaTop extends Module {
   val objOverlayReadData = objOverlay.read(objRenderer.io.pixel.addr, objRenderer.io.pixel.we && !overlayClearing)
   val bitmapPixelReg = RegNext(bitmapRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
   val objPixelWriteReg = RegNext(objRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
-  val objOverlayReadDataReg = RegNext(objOverlayReadData, 0.U(19.W))
+  val objOverlayReadDataReg = RegNext(objOverlayReadData, 0.U(20.W))
 
   when(displayVblankEnter) {
     overlayClearing := true.B
@@ -244,22 +246,39 @@ final class GbaTop extends Module {
     }.otherwise {
       overlayClearAddr := overlayClearAddr + 1.U
     }
-  }.elsewhen(objPixelWriteReg.we && !objOverlayReadDataReg(18)) {
-    objOverlay.write(objPixelWriteReg.addr, Cat(1.U(1.W), objPixelWriteReg.data))
+  }.elsewhen(objPixelWriteReg.we && !objOverlayReadDataReg(19)) {
+    objOverlay.write(
+      objPixelWriteReg.addr,
+      Cat(
+        1.U(1.W),
+        objPixelWriteReg.firstTarget,
+        objPixelWriteReg.secondTarget,
+        objPixelWriteReg.priority,
+        objPixelWriteReg.color15
+      )
+    )
   }
 
-  val composedPixel = Wire(new PixelOut)
-  composedPixel := bitmapPixelReg
-  when(overlayReadData(18)) {
-    composedPixel.data := overlayReadData(17, 0)
-  }
+  drawerMerge.io.bg.valid := bitmapPixelReg.we
+  drawerMerge.io.bg.color := bitmapPixelReg.color15
+  drawerMerge.io.bg.priority := bitmapPixelReg.priority
+  drawerMerge.io.bg.firstTarget := bitmapPixelReg.firstTarget
+  drawerMerge.io.bg.secondTarget := bitmapPixelReg.secondTarget
+  drawerMerge.io.obj.valid := overlayReadData(19)
+  drawerMerge.io.obj.color := overlayReadData(14, 0)
+  drawerMerge.io.obj.priority := overlayReadData(16, 15)
+  drawerMerge.io.obj.firstTarget := overlayReadData(18)
+  drawerMerge.io.obj.secondTarget := overlayReadData(17)
+  drawerMerge.io.backdrop := 0.U
+  drawerMerge.io.bldcnt := memoryMux.io.displayState.bldcnt
+  drawerMerge.io.bldalpha := memoryMux.io.displayState.bldalpha
+  drawerMerge.io.bldy := memoryMux.io.displayState.bldy
 
-  val selectedPixel = composedPixel
-  io.pixel_out_x := selectedPixel.x
-  io.pixel_out_y := selectedPixel.y
-  io.pixel_out_addr := selectedPixel.addr
-  io.pixel_out_data := selectedPixel.data
-  io.pixel_out_we := selectedPixel.we && !overlayClearing
+  io.pixel_out_x := bitmapPixelReg.x
+  io.pixel_out_y := bitmapPixelReg.y
+  io.pixel_out_addr := bitmapPixelReg.addr
+  io.pixel_out_data := drawerMerge.io.outRgb18
+  io.pixel_out_we := bitmapPixelReg.we && !overlayClearing
 
   io.audio_left := memoryMux.io.audioLeft
   io.audio_right := memoryMux.io.audioRight

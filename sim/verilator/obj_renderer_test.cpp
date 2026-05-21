@@ -208,7 +208,9 @@ int main(int argc, char **argv) {
   waitUntil(top, "bright object palette address", [&] { return top.io_paletteScanAddr == 0x92; });
   top.io_paletteScanReadData = 0x00000000u;
   waitUntil(top, "bright object pixel we", [&] { return top.io_pixel_we == 1; });
-  expectEq("object brightness increase", top.io_pixel_data, expandRgb15(0x7fff));
+  expectEq("object raw color before merge", top.io_pixel_color15, 0x0000);
+  expectEq("object first target metadata", top.io_pixel_firstTarget, 1);
+  expectEq("object raw pixel data", top.io_pixel_data, expandRgb15(0x0000));
 
   if (failures != 0) {
     std::cerr << failures << " OBJ renderer checks failed\n";

@@ -12,6 +12,10 @@ final class PixelOut extends Bundle {
   val x = UInt(8.W)
   val y = UInt(8.W)
   val addr = UInt(16.W)
+  val color15 = UInt(15.W)
+  val priority = UInt(2.W)
+  val firstTarget = Bool()
+  val secondTarget = Bool()
   val data = UInt(18.W)
   val we = Bool()
 }
@@ -142,6 +146,12 @@ final class BitmapRenderer extends Module {
       bg2AffineEnabled,
       io.display.bldcnt(2),
       Mux(bg3AffineEnabled, io.display.bldcnt(3), Mux(useBg1, io.display.bldcnt(1), Mux(useBg2, io.display.bldcnt(2), Mux(useBg3, io.display.bldcnt(3), io.display.bldcnt(0)))))
+    )
+  val selectedBgSecondTarget =
+    Mux(
+      bg2AffineEnabled,
+      io.display.bldcnt(10),
+      Mux(bg3AffineEnabled, io.display.bldcnt(11), Mux(useBg1, io.display.bldcnt(9), Mux(useBg2, io.display.bldcnt(10), Mux(useBg3, io.display.bldcnt(11), io.display.bldcnt(8)))))
     )
   val selectedBgCnt =
     Mux(
@@ -307,15 +317,22 @@ final class BitmapRenderer extends Module {
   tilePixel.x := tilePixelX
   tilePixel.y := tilePixelY
   tilePixel.addr := tilePixelAddr
-  tilePixel.data := rgb15ToRgb18(ColorEffects.applyBrightness(tilePixelColor, io.display.bldcnt, io.display.bldy, selectedBgFirstTarget))
+  tilePixel.color15 := tilePixelColor
+  tilePixel.priority := selectedBgCnt(1, 0)
+  tilePixel.firstTarget := selectedBgFirstTarget
+  tilePixel.secondTarget := selectedBgSecondTarget
+  tilePixel.data := rgb15ToRgb18(tilePixelColor)
   tilePixel.we := tilePixelValid
 
   val bitmapPixel = Wire(new PixelOut)
-  val bitmapColor15 = ColorEffects.applyBrightness(color15, io.display.bldcnt, io.display.bldy, io.display.bldcnt(2))
   bitmapPixel.x := xReg2
   bitmapPixel.y := yReg2
   bitmapPixel.addr := pixelIndexReg2
-  bitmapPixel.data := rgb15ToRgb18(bitmapColor15)
+  bitmapPixel.color15 := color15
+  bitmapPixel.priority := io.display.bg2cnt(1, 0)
+  bitmapPixel.firstTarget := io.display.bldcnt(2)
+  bitmapPixel.secondTarget := io.display.bldcnt(10)
+  bitmapPixel.data := rgb15ToRgb18(color15)
   bitmapPixel.we := activeReg2 && vramValidReg2 && Mux(modeReg2 === 4.U, paletteValidReg, true.B)
 
   io.vramScanAddr := Mux(tileCanRun, tileVramAddr, bitmapVramScanAddr)
