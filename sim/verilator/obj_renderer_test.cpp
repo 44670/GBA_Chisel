@@ -141,6 +141,40 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  tick(top);
+  top.io_oamScanReadData = ((0x1000u | 0x0007u) << 16) | 0x0005u; // H-flip 8x8 OBJ at x=7, y=5.
+  waitUntil(top, "hflip object attr2 address", [&] { return top.io_oamScanAddr == 1; });
+  top.io_oamScanReadData = 0x2003u;
+  waitUntil(top, "hflip object tile address", [&] { return top.io_vramScanAddr == 0x4018; });
+  top.io_vramScanReadData = 0x50000000u; // local x=7 uses byte lane 3 high nibble.
+  waitUntil(top, "hflip object palette address", [&] { return top.io_paletteScanAddr == 0x92; });
+  top.io_paletteScanReadData = 0x7c00001fu;
+  waitUntil(top, "hflip object pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("hflip object pixel x", top.io_pixel_x, 7);
+  expectEq("hflip object pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  tick(top);
+  top.io_oamScanReadData = ((0x2000u | 0x0007u) << 16) | 0x0005u; // V-flip 8x8 OBJ at x=7, y=5.
+  waitUntil(top, "vflip object attr2 address", [&] { return top.io_oamScanAddr == 1; });
+  top.io_oamScanReadData = 0x2003u;
+  waitUntil(top, "vflip object tile address", [&] { return top.io_vramScanAddr == 0x401f; });
+  top.io_vramScanReadData = 0x00000005u; // local y=7, x=0 uses the last 4bpp row.
+  waitUntil(top, "vflip object palette address", [&] { return top.io_paletteScanAddr == 0x92; });
+  top.io_paletteScanReadData = 0x7c00001fu;
+  waitUntil(top, "vflip object pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("vflip object pixel y", top.io_pixel_y, 5);
+  expectEq("vflip object pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6);
   top.io_display_bldcnt = (2u << 6) | (1u << 4);
   top.io_display_bldy = 16;
   top.io_oamScanReadValid = 1;
