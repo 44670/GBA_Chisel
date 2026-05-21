@@ -1,6 +1,7 @@
 package gba.mem
 
 import chisel3._
+import chisel3.util.Cat
 import chisel3.util.Fill
 import chisel3.util.MuxLookup
 import gba.common._
@@ -67,7 +68,7 @@ final class MemoryMux extends Module {
   systemRegs.io.irqLineFlags := io.irqLineFlags | displayRegs.io.irqFlags
 
   io.rom.enable := romRead
-  io.rom.addr := io.req.addr(24, 0)
+  io.rom.addr := Cat(io.req.addr(24, 2), 0.U(2.W))
 
   val byteLane = io.req.addr(1, 0)
   val halfLane = io.req.addr(1)

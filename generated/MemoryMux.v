@@ -2061,6 +2061,6 @@ module MemoryMux(
     & io_req_addr[27:24] != 4'h5 & io_req_addr[27:24] != 4'h6 & io_req_addr[27:24] != 4'h7
     & ~isWorkRam;
   assign io_rom_enable = romRead;
-  assign io_rom_addr = io_req_addr[24:0];
+  assign io_rom_addr = {io_req_addr[24:2], 2'h0};
 endmodule
 

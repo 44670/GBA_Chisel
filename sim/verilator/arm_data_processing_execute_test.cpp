@@ -13,6 +13,7 @@ constexpr uint8_t kAdd = 4;
 constexpr uint8_t kAdc = 5;
 constexpr uint8_t kTst = 8;
 constexpr uint8_t kMov = 13;
+constexpr uint8_t kBic = 14;
 
 struct Expected {
   uint8_t rd;
@@ -108,6 +109,16 @@ int main(int argc, char **argv) {
         dataProc(kTst, true, false, 1, 7, shiftedRegister(3, 0, 0)),
         0x0f0f0000, 0x00ff0000, 0, false,
         Expected{7, 0x000f0000, false, true, false, false, false, false});
+
+  check(top, "bic immediate clears high byte",
+        dataProc(kBic, false, true, 2, 4, 0x4ff),
+        0x01001f80, 0, 0, false,
+        Expected{4, 0x00001f80, true, false, false, true, false, false});
+
+  check(top, "bic immediate keeps cpu set count",
+        dataProc(kBic, false, true, 4, 4, 0x60e),
+        0x00001f80, 0, 0, false,
+        Expected{4, 0x00001f80, true, false, false, false, false, false});
 
   if (failures != 0) {
     std::cerr << failures << " ARM data-processing execute checks failed\n";

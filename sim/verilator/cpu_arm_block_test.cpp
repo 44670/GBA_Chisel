@@ -67,6 +67,11 @@ void completeStore(VGbaCpu &top, const std::string &name, uint32_t address,
                    uint32_t value) {
   top.io_busResp_done = 0;
   top.eval();
+  for (int i = 0; i < 4 && !top.io_busReq_enable; ++i) {
+    tick(top);
+    top.io_busResp_done = 0;
+    top.eval();
+  }
   expectEq(name + " address", top.io_busReq_addr, address);
   expectEq(name + " direction", top.io_busReq_readNotWrite, 0);
   expectEq(name + " value", top.io_busReq_writeData, value);
@@ -78,6 +83,11 @@ void completeLoad(VGbaCpu &top, const std::string &name, uint32_t address,
                   uint32_t value) {
   top.io_busResp_done = 0;
   top.eval();
+  for (int i = 0; i < 4 && !top.io_busReq_enable; ++i) {
+    tick(top);
+    top.io_busResp_done = 0;
+    top.eval();
+  }
   expectEq(name + " address", top.io_busReq_addr, address);
   expectEq(name + " direction", top.io_busReq_readNotWrite, 1);
   top.io_busResp_readData = value;
@@ -138,6 +148,28 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 1;
   tick(top);
   completeStore(top, "store loaded r7", 0x02000014, 0x33);
+
+  fetch(top, 0xe3a0d080, 48);  // MOV sp,#0x80
+  fetch(top, 0xe3a04012, 52);  // MOV r4,#0x12
+  fetch(top, 0xe3a0e044, 56);  // MOV lr,#0x44
+  top.io_busResp_readData = 0xe92d4010;  // STMDB sp!,{r4,lr}
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, "push r4", 0x00000078, 0x12);
+  completeStore(top, "push lr", 0x0000007c, 0x44);
+  expectEq("post push fetch", top.io_busReq_addr, 60);
+
+  top.io_busResp_readData = 0xe8bd4010;  // LDMIA sp!,{r4,lr}
+  top.io_busResp_done = 1;
+  tick(top);
+  completeLoad(top, "pop r4", 0x00000078, 0x12);
+  completeLoad(top, "pop lr", 0x0000007c, 0x44);
+  expectEq("pop writeback bubble enable", top.io_busReq_enable, 0);
+  top.io_busResp_done = 0;
+  tick(top);
+  expectEq("post pop fetch", top.io_busReq_addr, 64);
+
+  fetch(top, 0xe12fff1e, 0x44);  // BX lr
 
   if (failures != 0) {
     std::cerr << failures << " ARM block transfer checks failed\n";

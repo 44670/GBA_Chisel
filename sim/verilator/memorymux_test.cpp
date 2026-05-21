@@ -131,11 +131,11 @@ int main(int argc, char **argv) {
 
   evalRead(top, 0x08000001, 0);
   expectEq("byte lane 1 replicated", top.io_resp_readData, 0x22222222);
-  expectEq("byte lane 1 rom addr", top.io_rom_addr, 1);
+  expectEq("byte lane 1 rom addr", top.io_rom_addr, 0);
 
   evalRead(top, 0x08000002, 1);
   expectEq("half lane 1 replicated", top.io_resp_readData, 0x44334433);
-  expectEq("half lane 1 rom addr", top.io_rom_addr, 2);
+  expectEq("half lane 1 rom addr", top.io_rom_addr, 0);
 
   evalRead(top, 0x0D000004, 2);
   expectEq("waitstate 2 rom enable", top.io_rom_enable, 1);

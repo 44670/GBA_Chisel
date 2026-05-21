@@ -172,6 +172,39 @@ int main(int argc, char **argv) {
   expectEq("load post-index updated base store address", top.io_busReq_addr, 0x8c);
   expectEq("load post-index updated base store value", top.io_busReq_writeData, 0x20);
 
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("after updated base store fetch", top.io_busReq_addr, 40);
+
+  top.io_busResp_readData = 0xe3a0d080;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("stack mov sp fetch", top.io_busReq_addr, 44);
+
+  top.io_busResp_readData = 0xe3a0405a;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("stack mov r4 fetch", top.io_busReq_addr, 48);
+
+  top.io_busResp_readData = 0xe52d4004; // STR r4,[sp,#-4]!
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("pre-index stack store address", top.io_busReq_addr, 0x7c);
+  expectEq("pre-index stack store value", top.io_busReq_writeData, 0x5a);
+
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("pre-index stack store next fetch", top.io_busReq_addr, 52);
+
+  top.io_busResp_readData = 0xe59d5000; // LDR r5,[sp]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("pre-index updated sp load address", top.io_busReq_addr, 0x7c);
+
   if (failures != 0) {
     std::cerr << failures << " ARM writeback checks failed\n";
     return 1;

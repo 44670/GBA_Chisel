@@ -81,7 +81,7 @@ final class GbaCpu extends Module {
   status.irqDisable := irqDisableReg
   status.fiqDisable := fiqDisableReg
 
-  val sIdle :: sFetch :: sMem :: sWriteback :: sBlock :: sLongMultiplyWriteback :: Nil = Enum(6)
+  val sIdle :: sFetch :: sMem :: sWriteback :: sBlock :: sBlockGap :: sLongMultiplyWriteback :: Nil = Enum(7)
   val state = RegInit(sIdle)
   val pc = RegInit(0.U(32.W))
   val memAddrReg = RegInit(0.U(28.W))
@@ -108,6 +108,7 @@ final class GbaCpu extends Module {
   val traceValidReg = RegInit(false.B)
   val tracePcReg = RegInit(0.U(32.W))
   val traceInstrReg = RegInit(0.U(32.W))
+  val requestIssuedReg = RegInit(false.B)
   val fetchedInstruction = io.busResp.readData
   val fetchedThumbInstruction = io.busResp.readData(15, 0)
   val thumbFormat0 = thumbReg && fetchedThumbInstruction(15, 13) === "b000".U
@@ -376,7 +377,15 @@ final class GbaCpu extends Module {
     modeReg := CpuMode.supervisor
     irqDisableReg := true.B
     fiqDisableReg := true.B
+    requestIssuedReg := false.B
   }.otherwise {
+    val requestState = state === sFetch || state === sMem || state === sBlock
+    when(requestState && !requestIssuedReg) {
+      requestIssuedReg := true.B
+    }
+    when(io.busResp.done || !requestState) {
+      requestIssuedReg := false.B
+    }
     switch(state) {
       is(sIdle) {
         state := sFetch
@@ -830,8 +839,12 @@ final class GbaCpu extends Module {
             blockRegListReg := nextList
             blockRegIndexReg := PriorityEncoder(nextList)
             blockAddrReg := blockAddrReg + 4.U
+            state := sBlockGap
           }
         }
+      }
+      is(sBlockGap) {
+        state := sBlock
       }
       is(sLongMultiplyWriteback) {
         regs.io.writeEnable := true.B
@@ -846,7 +859,8 @@ final class GbaCpu extends Module {
   io.busReq.addr := Mux(state === sBlock, blockAddrReg, Mux(state === sMem, memAddrReg, pc(27, 0)))
   io.busReq.writeData := Mux(state === sBlock, blockWriteData, Mux(state === sMem, memWriteDataReg, 0.U))
   io.busReq.readNotWrite := Mux(state === sBlock, blockLoadReg, Mux(state === sMem, !memWriteReg, true.B))
-  io.busReq.enable := (state === sFetch || state === sMem || state === sBlock) && io.gbaOn && !io.coreReset
+  val requestState = state === sFetch || state === sMem || state === sBlock
+  io.busReq.enable := requestState && !requestIssuedReg && io.gbaOn && !io.coreReset
   val fetchAccess = Mux(thumbReg, AccessSize.halfword, AccessSize.word)
   io.busReq.access := Mux(state === sBlock, AccessSize.word, Mux(state === sMem, memAccessReg, fetchAccess))
   io.busReq.byteEnable := Mux(
