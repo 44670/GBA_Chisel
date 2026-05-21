@@ -110,9 +110,14 @@ int main(int argc, char **argv) {
   expectEq("waitcnt read", read(top, 0x04000204, 1), 0x4317);
   expectEq("waitcnt output", top.io_waitCnt, 0x4317 & 0x7fff);
 
-  write(top, 0x04000300, 0x00008001, 2, 0xf);
+  write(top, 0x04000300, 0x00000001, 2, 0xf);
   expectEq("postflg read", read(top, 0x04000300, 0), 1);
-  expectEq("halt output", top.io_halt, 1);
+  expectEq("halt pulse", top.io_halt, 1);
+  tick(top);
+  expectEq("halt pulse clears", top.io_halt, 0);
+
+  write(top, 0x04000300, 0x00008001, 2, 0xf);
+  expectEq("stop write does not halt", top.io_halt, 0);
 
   if (failures != 0) {
     std::cerr << failures << " system register checks failed\n";

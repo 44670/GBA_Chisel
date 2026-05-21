@@ -129,7 +129,7 @@ final class GbaTop extends Module {
   cpu.io.dmaCycles.addrUp := 0.U
   cpu.io.irqFlags := memoryMux.io.irqFlags
   cpu.io.irqPending := memoryMux.io.irqPending
-  cpu.io.newHalt := false.B
+  cpu.io.newHalt := memoryMux.io.halt
   cpu.io.debugIn.dispstat := memoryMux.io.displayDebug
   cpu.io.debugIn.fifoCount := 0.U
   cpu.io.debugIn.timer0 := 0.U

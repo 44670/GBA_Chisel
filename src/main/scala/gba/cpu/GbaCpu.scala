@@ -73,8 +73,9 @@ final class GbaCpu extends Module {
   val modeReg = RegInit(CpuMode.supervisor)
   val irqDisableReg = RegInit(true.B)
   val fiqDisableReg = RegInit(true.B)
+  val haltReg = RegInit(false.B)
   val status = Wire(new CpuStatus)
-  status.halt := false.B
+  status.halt := haltReg
   status.zero := zeroReg
   status.carry := carryReg
   status.negative := negativeReg
@@ -381,20 +382,29 @@ final class GbaCpu extends Module {
     modeReg := CpuMode.supervisor
     irqDisableReg := true.B
     fiqDisableReg := true.B
+    haltReg := false.B
     requestIssuedReg := false.B
   }.otherwise {
+    when(io.newHalt) {
+      haltReg := true.B
+      requestIssuedReg := false.B
+    }
+    when(haltReg && io.irqPending) {
+      haltReg := false.B
+    }
     val requestState = state === sFetch || state === sMem || state === sBlock
-    when(requestState && !requestIssuedReg && !io.dmaOn) {
+    when(requestState && !requestIssuedReg && !io.dmaOn && !haltReg) {
       requestIssuedReg := true.B
     }
     when(io.busResp.done || !requestState) {
       requestIssuedReg := false.B
     }
-    switch(state) {
-      is(sIdle) {
-        state := sFetch
-      }
-      is(sFetch) {
+    when(!haltReg) {
+      switch(state) {
+        is(sIdle) {
+          state := sFetch
+        }
+        is(sFetch) {
         when(io.busResp.done) {
           val cpsrBeforeInstruction = status.asCpsr
           val takeIrq = io.irqPending && !irqDisableReg
@@ -856,11 +866,12 @@ final class GbaCpu extends Module {
       is(sBlockGap) {
         state := sBlock
       }
-      is(sLongMultiplyWriteback) {
-        regs.io.writeEnable := true.B
-        regs.io.writeIndex := longMultiplyHighIndexReg
-        regs.io.writeData := longMultiplyHighDataReg
-        state := sFetch
+        is(sLongMultiplyWriteback) {
+          regs.io.writeEnable := true.B
+          regs.io.writeIndex := longMultiplyHighIndexReg
+          regs.io.writeData := longMultiplyHighDataReg
+          state := sFetch
+        }
       }
     }
   }
@@ -870,7 +881,7 @@ final class GbaCpu extends Module {
   io.busReq.writeData := Mux(state === sBlock, blockWriteData, Mux(state === sMem, memWriteDataReg, 0.U))
   io.busReq.readNotWrite := Mux(state === sBlock, blockLoadReg, Mux(state === sMem, !memWriteReg, true.B))
   val requestState = state === sFetch || state === sMem || state === sBlock
-  io.busReq.enable := requestState && !requestIssuedReg && !io.dmaOn && io.gbaOn && !io.coreReset
+  io.busReq.enable := requestState && !requestIssuedReg && !io.dmaOn && !haltReg && io.gbaOn && !io.coreReset
   val fetchAccess = Mux(thumbReg, AccessSize.halfword, AccessSize.word)
   io.busReq.access := Mux(state === sBlock, AccessSize.word, Mux(state === sMem, memAccessReg, fetchAccess))
   io.busReq.byteEnable := Mux(

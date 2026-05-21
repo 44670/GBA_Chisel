@@ -29,9 +29,10 @@ final class SystemRegs extends Module {
   val waitCntReg = RegInit(0.U(16.W))
   val imeReg = RegInit(false.B)
   val postFlagReg = RegInit(false.B)
-  val haltReg = RegInit(false.B)
+  val haltPulseReg = RegInit(false.B)
 
   ifReg := ifReg | io.irqLineFlags
+  haltPulseReg := false.B
 
   val hit = io.req.enable && io.req.addr(27, 24) === "h4".U
   val write = hit && !io.req.readNotWrite
@@ -68,7 +69,7 @@ final class SystemRegs extends Module {
           postFlagReg := writeBytes(0)(0)
         }
         when(io.req.byteEnable(1)) {
-          haltReg := writeBytes(1)(7)
+          haltPulseReg := !writeBytes(1)(7)
         }
       }
     }
@@ -79,7 +80,7 @@ final class SystemRegs extends Module {
       "h200".U -> Cat(ifReg, ieReg),
       "h204".U -> Cat(0.U(16.W), waitCntReg),
       "h208".U -> Cat(0.U(31.W), imeReg),
-      "h300".U -> Cat(0.U(16.W), haltReg, 0.U(7.W), postFlagReg)
+      "h300".U -> Cat(0.U(16.W), 0.U(8.W), postFlagReg)
     )
   )
 
@@ -91,7 +92,7 @@ final class SystemRegs extends Module {
   io.irqEnable := ieReg
   io.irqMasterEnable := imeReg
   io.waitCnt := waitCntReg(14, 0)
-  io.halt := haltReg
+  io.halt := haltPulseReg
 }
 
 final class SystemRegsCheck extends Module {
