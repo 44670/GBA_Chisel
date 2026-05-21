@@ -115,6 +115,8 @@ final class GbaCpu extends Module {
   val thumbBlBaseReg = RegInit(0.U(32.W))
   val lastReadReg = RegInit(0.U(32.W))
   val traceValidReg = RegInit(false.B)
+  val haltCycleReg = RegInit(false.B)
+  val haltCountReg = RegInit(0.U(3.W))
   val tracePcReg = RegInit(0.U(32.W))
   val traceInstrReg = RegInit(0.U(32.W))
   val requestIssuedReg = RegInit(false.B)
@@ -370,6 +372,7 @@ final class GbaCpu extends Module {
     armDataProcessing && dataProcessingResult.updateFlags && dataProcessingResult.rd === 15.U
 
   traceValidReg := false.B
+  haltCycleReg := false.B
   when(io.coreReset || !io.gbaOn) {
     state := sIdle
     pc := 0.U
@@ -408,14 +411,25 @@ final class GbaCpu extends Module {
     irqDisableReg := true.B
     fiqDisableReg := true.B
     haltReg := false.B
+    haltCycleReg := false.B
+    haltCountReg := 0.U
     requestIssuedReg := false.B
   }.otherwise {
     when(io.newHalt) {
       haltReg := true.B
+      haltCountReg := 0.U
       requestIssuedReg := false.B
     }
     when(haltReg && io.irqPending) {
       haltReg := false.B
+      haltCountReg := 0.U
+    }.elsewhen(haltReg && !io.dmaOn && !io.settle && io.doStep) {
+      when(haltCountReg < 5.U) {
+        haltCountReg := haltCountReg + 1.U
+      }.otherwise {
+        haltCountReg := 0.U
+        haltCycleReg := true.B
+      }
     }
     val requestState = state === sFetch || state === sMem || state === sBlock
     when(requestState && !requestIssuedReg && !io.dmaOn && !haltReg) {
@@ -1024,8 +1038,8 @@ final class GbaCpu extends Module {
   io.jump := false.B
 
   val completedCpuBeat = io.busResp.done && io.gbaOn && !io.coreReset
-  io.newCycles := Mux(completedCpuBeat, 1.U, 0.U)
-  io.newCyclesValid := completedCpuBeat
+  io.newCycles := Mux(haltCycleReg, 6.U, Mux(completedCpuBeat, 1.U, 0.U))
+  io.newCyclesValid := haltCycleReg || completedCpuBeat
 
   io.trace.valid := traceValidReg
   io.trace.pc := tracePcReg

@@ -595,6 +595,28 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("post thumb register-offset signed halfword storeback fetch address", top.io_busReq_addr, 0xde);
 
+  top.io_busResp_done = 0;
+  top.io_newHalt = 1;
+  tick(top);
+  top.io_newHalt = 0;
+  top.io_doStep = 1;
+  top.eval();
+  expectEq("halt suppresses bus request", top.io_busReq_enable, 0);
+  for (int i = 0; i < 5; ++i) {
+    tick(top);
+    expectEq("halt waits before cycle pulse", top.io_newCyclesValid, 0);
+  }
+  tick(top);
+  expectEq("halt emits cycle pulse", top.io_newCyclesValid, 1);
+  expectEq("halt emits six cycles", top.io_newCycles, 6);
+  tick(top);
+  expectEq("halt cycle pulse clears", top.io_newCyclesValid, 0);
+  top.io_irqPending = 1;
+  tick(top);
+  top.io_irqPending = 0;
+  top.eval();
+  expectEq("irq releases halt", top.io_trace_mixed & 0x1, 0);
+
   if (failures != 0) {
     std::cerr << failures << " CPU boundary checks failed\n";
     return 1;
