@@ -2431,7 +2431,7 @@ module GbaCpu(
       end
       requestIssuedReg <=
         ~(_GEN_6 | io_busResp_done | ~requestState)
-        & (requestState & ~requestIssuedReg | requestIssuedReg);
+        & (requestState & ~requestIssuedReg & ~io_dmaOn | requestIssuedReg);
     end
   end // always @(posedge)
   CpuRegisterFile regs (
@@ -2541,7 +2541,7 @@ module GbaCpu(
     _io_busReq_byteEnable_T ? blockLoadReg : ~_io_busReq_byteEnable_T_8 | ~memWriteReg;
   assign io_busReq_enable =
     (state == 3'h1 | _io_busReq_byteEnable_T_8 | _io_busReq_byteEnable_T)
-    & ~requestIssuedReg & io_gbaOn & ~io_coreReset;
+    & ~requestIssuedReg & ~io_dmaOn & io_gbaOn & ~io_coreReset;
   assign io_busReq_access =
     _io_busReq_byteEnable_T
       ? 2'h2

@@ -384,7 +384,7 @@ final class GbaCpu extends Module {
     requestIssuedReg := false.B
   }.otherwise {
     val requestState = state === sFetch || state === sMem || state === sBlock
-    when(requestState && !requestIssuedReg) {
+    when(requestState && !requestIssuedReg && !io.dmaOn) {
       requestIssuedReg := true.B
     }
     when(io.busResp.done || !requestState) {
@@ -870,7 +870,7 @@ final class GbaCpu extends Module {
   io.busReq.writeData := Mux(state === sBlock, blockWriteData, Mux(state === sMem, memWriteDataReg, 0.U))
   io.busReq.readNotWrite := Mux(state === sBlock, blockLoadReg, Mux(state === sMem, !memWriteReg, true.B))
   val requestState = state === sFetch || state === sMem || state === sBlock
-  io.busReq.enable := requestState && !requestIssuedReg && io.gbaOn && !io.coreReset
+  io.busReq.enable := requestState && !requestIssuedReg && !io.dmaOn && io.gbaOn && !io.coreReset
   val fetchAccess = Mux(thumbReg, AccessSize.halfword, AccessSize.word)
   io.busReq.access := Mux(state === sBlock, AccessSize.word, Mux(state === sMem, memAccessReg, fetchAccess))
   io.busReq.byteEnable := Mux(

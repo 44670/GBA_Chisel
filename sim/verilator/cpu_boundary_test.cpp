@@ -80,7 +80,11 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("bus reset follows core reset", top.io_busReq_reset, 1);
   top.io_coreReset = 0;
+  top.io_dmaOn = 1;
   tick(top);
+  expectEq("dma suppresses fetch request", top.io_busReq_enable, 0);
+  top.io_dmaOn = 0;
+  top.eval();
   expectEq("fetch request enabled", top.io_busReq_enable, 1);
   expectEq("fetch request address", top.io_busReq_addr, 0);
   expectEq("fetch pc in bios", top.io_pcInBios, 1);

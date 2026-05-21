@@ -600,6 +600,7 @@ module GbaCpu(
   output [3:0]  io_busReq_byteEnable,
   input  [31:0] io_busResp_readData,
   input         io_busResp_done,
+  input         io_dmaOn,
   output [31:0] io_lastRead,
   output [31:0] io_debugPc,
   output [31:0] io_debugR7,
@@ -2402,7 +2403,7 @@ module GbaCpu(
       end
       requestIssuedReg <=
         ~(_GEN_6 | io_busResp_done | ~requestState)
-        & (requestState & ~requestIssuedReg | requestIssuedReg);
+        & (requestState & ~requestIssuedReg & ~io_dmaOn | requestIssuedReg);
     end
   end // always @(posedge)
   CpuRegisterFile regs (
@@ -2512,7 +2513,7 @@ module GbaCpu(
     _io_busReq_byteEnable_T ? blockLoadReg : ~_io_busReq_byteEnable_T_8 | ~memWriteReg;
   assign io_busReq_enable =
     (state == 3'h1 | _io_busReq_byteEnable_T_8 | _io_busReq_byteEnable_T)
-    & ~requestIssuedReg & io_gbaOn & ~io_coreReset;
+    & ~requestIssuedReg & ~io_dmaOn & io_gbaOn & ~io_coreReset;
   assign io_busReq_access =
     _io_busReq_byteEnable_T
       ? 2'h2
@@ -5641,6 +5642,7 @@ module GbaTop(
     .io_busReq_byteEnable   (_cpu_io_busReq_byteEnable),
     .io_busResp_readData    (_memoryMux_io_resp_readData),
     .io_busResp_done        (_memoryMux_io_resp_done & ~_dma_io_active),
+    .io_dmaOn               (_dma_io_active),
     .io_lastRead            (io_debug_mem),
     .io_debugPc             (io_debug_cpu_pc),
     .io_debugR7             (io_debug_cpu_r7),
