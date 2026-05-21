@@ -1204,7 +1204,13 @@ module DisplayRegs(
   output [31:0] io_resp_readData,
   output        io_resp_done,
   output [15:0] io_irqFlags,
-  output [31:0] io_debug
+  output [31:0] io_debug,
+  output [15:0] io_state_dispcnt,
+  output [15:0] io_state_dispstat,
+  output [7:0]  io_state_vcount,
+  output [10:0] io_state_dot,
+  output        io_state_hblank,
+  output        io_state_vblank
 );
 
   reg  [15:0] halfRegs_0;
@@ -1863,6 +1869,13 @@ module DisplayRegs(
      ~hblankReg & nextHblank & halfRegs_2[4],
      ~vblankReg & nextVblank & halfRegs_2[3]};
   assign io_debug = io_debug_0;
+  assign io_state_dispcnt = halfRegs_0;
+  assign io_state_dispstat =
+    {halfRegs_2[15:8], 2'h0, halfRegs_2[5:3], vcounterReg, hblankReg, vblankReg};
+  assign io_state_vcount = lineCounter;
+  assign io_state_dot = dotCounter;
+  assign io_state_hblank = hblankReg;
+  assign io_state_vblank = vblankReg;
 endmodule
 
 module SystemRegs(
@@ -2031,6 +2044,12 @@ module MemoryMux(
   output [14:0] io_waitCnt,
   output        io_halt,
   output [31:0] io_displayDebug,
+  output [15:0] io_displayState_dispcnt,
+  output [15:0] io_displayState_dispstat,
+  output [7:0]  io_displayState_vcount,
+  output [10:0] io_displayState_dot,
+  output        io_displayState_hblank,
+  output        io_displayState_vblank,
   input  [14:0] io_vramScanAddr,
   output [31:0] io_vramScanReadData,
   output        io_vramScanReadValid,
@@ -2166,7 +2185,13 @@ module MemoryMux(
     .io_resp_readData    (_displayRegs_io_resp_readData),
     .io_resp_done        (_displayRegs_io_resp_done),
     .io_irqFlags         (_displayRegs_io_irqFlags),
-    .io_debug            (io_displayDebug)
+    .io_debug            (io_displayDebug),
+    .io_state_dispcnt    (io_displayState_dispcnt),
+    .io_state_dispstat   (io_displayState_dispstat),
+    .io_state_vcount     (io_displayState_vcount),
+    .io_state_dot        (io_displayState_dot),
+    .io_state_hblank     (io_displayState_hblank),
+    .io_state_vblank     (io_displayState_vblank)
   );
   SystemRegs systemRegs (
     .clock               (clock),

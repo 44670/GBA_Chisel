@@ -1,0 +1,112 @@
+#include "VBitmapRendererCheck.h"
+#include "verilated.h"
+
+#include <cstdint>
+#include <iostream>
+
+namespace {
+
+int failures = 0;
+
+void tick(VBitmapRendererCheck &top) {
+  top.clock = 0;
+  top.eval();
+  top.clock = 1;
+  top.eval();
+}
+
+void initialize(VBitmapRendererCheck &top) {
+  top.clock = 0;
+  top.reset = 1;
+  top.io_display_dispcnt = 0;
+  top.io_display_dispstat = 0;
+  top.io_display_vcount = 0;
+  top.io_display_dot = 0;
+  top.io_display_hblank = 0;
+  top.io_display_vblank = 0;
+  top.io_vramScanReadData = 0;
+  top.io_vramScanReadValid = 0;
+  top.io_paletteScanReadData = 0;
+  top.io_paletteScanReadValid = 0;
+  tick(top);
+  top.reset = 0;
+  tick(top);
+}
+
+void expectEq(const char *name, uint64_t got, uint64_t want) {
+  if (got != want) {
+    std::cerr << name << ": got 0x" << std::hex << got << " want 0x" << want << std::dec << "\n";
+    ++failures;
+  }
+}
+
+constexpr uint32_t expandRgb15(uint16_t color) {
+  const uint32_t r = ((color >> 10) & 0x1f) << 1 | ((color >> 14) & 1);
+  const uint32_t g = ((color >> 5) & 0x1f) << 1 | ((color >> 9) & 1);
+  const uint32_t b = (color & 0x1f) << 1 | ((color >> 4) & 1);
+  return (r << 12) | (g << 6) | b;
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  VerilatedContext context;
+  context.commandArgs(argc, argv);
+  VBitmapRendererCheck top{&context};
+  initialize(top);
+
+  top.io_display_dispcnt = (1u << 10) | 3u;
+  top.io_display_vcount = 1;
+  top.io_display_dot = 2;
+  top.io_vramScanReadData = 0x7c1f03e0;
+  top.io_vramScanReadValid = 1;
+  top.eval();
+  expectEq("mode3 vram address", top.io_vramScanAddr, 121);
+  tick(top);
+
+  top.io_display_dot = 3;
+  top.io_vramScanReadData = 0x001f7c00;
+  tick(top);
+  expectEq("mode3 pixel we", top.io_pixel_we, 1);
+  expectEq("mode3 pixel x", top.io_pixel_x, 2);
+  expectEq("mode3 pixel y", top.io_pixel_y, 1);
+  expectEq("mode3 pixel addr", top.io_pixel_addr, 242);
+  expectEq("mode3 pixel data", top.io_pixel_data, expandRgb15(0x03e0));
+
+  top.io_display_dispcnt = (1u << 10) | 4u;
+  top.io_display_vcount = 0;
+  top.io_display_dot = 3;
+  top.io_vramScanReadData = 0x05000000;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadData = 0x7c00001f;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  expectEq("mode4 vram address", top.io_vramScanAddr, 0);
+  tick(top);
+  expectEq("mode4 palette address", top.io_paletteScanAddr, 2);
+  tick(top);
+  expectEq("mode4 pixel we", top.io_pixel_we, 1);
+  expectEq("mode4 pixel x", top.io_pixel_x, 3);
+  expectEq("mode4 pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  top.io_display_dispcnt = (1u << 10) | (1u << 4) | 5u;
+  top.io_display_vcount = 10;
+  top.io_display_dot = 4;
+  top.io_vramScanReadData = 0x0000001f;
+  top.io_vramScanReadValid = 1;
+  top.eval();
+  expectEq("mode5 second-frame vram address", top.io_vramScanAddr, 0x2800 + 802);
+  tick(top);
+  tick(top);
+  expectEq("mode5 pixel we", top.io_pixel_we, 1);
+  expectEq("mode5 pixel x", top.io_pixel_x, 4);
+  expectEq("mode5 pixel data", top.io_pixel_data, expandRgb15(0x001f));
+
+  if (failures != 0) {
+    std::cerr << failures << " bitmap renderer checks failed\n";
+    return 1;
+  }
+
+  std::cout << "Bitmap renderer checks passed\n";
+  return 0;
+}

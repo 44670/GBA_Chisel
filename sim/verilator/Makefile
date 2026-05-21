@@ -49,6 +49,11 @@ DISPLAY_OBJ_DIR := obj_dir_display_regs
 DISPLAY_VERILOG := ../../generated/DisplayRegsCheck.v
 DISPLAY_TEST := display_regs_test.cpp
 
+BITMAP_TOP := BitmapRendererCheck
+BITMAP_OBJ_DIR := obj_dir_bitmap_renderer
+BITMAP_VERILOG := ../../generated/BitmapRendererCheck.v
+BITMAP_TEST := bitmap_renderer_test.cpp
+
 CPU_TOP := GbaCpu
 CPU_OBJ_DIR := obj_dir_cpu
 CPU_VERILOG := ../../generated/GbaCpu.v
@@ -143,7 +148,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-masked-ram test-memorymux test-oam-ram test-palette-ram test-system-regs test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-stack test-vram test-workram
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-masked-ram test-memorymux test-oam-ram test-palette-ram test-system-regs test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-stack test-vram test-workram
 
 all: $(BIN)
 
@@ -207,6 +212,12 @@ test-display-regs: $(DISPLAY_VERILOG) $(DISPLAY_TEST)
 		--Mdir $(DISPLAY_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(DISPLAY_OBJ_DIR) -f V$(DISPLAY_TOP).mk
 	$(DISPLAY_OBJ_DIR)/V$(DISPLAY_TOP)
+
+test-bitmap-renderer: $(BITMAP_VERILOG) $(BITMAP_TEST)
+	verilator --cc $(BITMAP_VERILOG) --exe $(BITMAP_TEST) --top-module $(BITMAP_TOP) \
+		--Mdir $(BITMAP_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(BITMAP_OBJ_DIR) -f V$(BITMAP_TOP).mk
+	$(BITMAP_OBJ_DIR)/V$(BITMAP_TOP)
 
 test-cpu-boundary: $(CPU_VERILOG) $(CPU_TEST)
 	verilator --cc $(CPU_VERILOG) --exe $(CPU_TEST) --top-module $(CPU_TOP) \
@@ -365,4 +376,4 @@ test-arm-shifter: $(SHIFTER_VERILOG) $(SHIFTER_TEST)
 	$(SHIFTER_OBJ_DIR)/V$(SHIFTER_TOP)
 
 clean:
-	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(WORKRAM_OBJ_DIR) $(PALETTE_OBJ_DIR) $(VRAM_OBJ_DIR) $(OAM_OBJ_DIR) $(BIOS_OBJ_DIR) $(SYS_OBJ_DIR) $(DISPLAY_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_ARM_HALF_OBJ_DIR) $(CPU_ARM_BLOCK_OBJ_DIR) $(CPU_ARM_MUL_OBJ_DIR) $(CPU_ARM_PSR_OBJ_DIR) $(CPU_ARM_WB_OBJ_DIR) $(CPU_SWI_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_BL_OBJ_DIR) $(THUMB_BLOCK_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(WORKRAM_OBJ_DIR) $(PALETTE_OBJ_DIR) $(VRAM_OBJ_DIR) $(OAM_OBJ_DIR) $(BIOS_OBJ_DIR) $(SYS_OBJ_DIR) $(DISPLAY_OBJ_DIR) $(BITMAP_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_ARM_HALF_OBJ_DIR) $(CPU_ARM_BLOCK_OBJ_DIR) $(CPU_ARM_MUL_OBJ_DIR) $(CPU_ARM_PSR_OBJ_DIR) $(CPU_ARM_WB_OBJ_DIR) $(CPU_SWI_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_BL_OBJ_DIR) $(THUMB_BLOCK_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)

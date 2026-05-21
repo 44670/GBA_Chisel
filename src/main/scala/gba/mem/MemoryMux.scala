@@ -6,6 +6,7 @@ import chisel3.util.Fill
 import chisel3.util.MuxLookup
 import gba.common._
 import gba.reg.DisplayRegs
+import gba.reg.DisplayState
 import gba.reg.SystemRegs
 
 final class RomReadBus extends Bundle {
@@ -27,6 +28,7 @@ final class MemoryMuxIo extends Bundle {
   val waitCnt = Output(UInt(15.W))
   val halt = Output(Bool())
   val displayDebug = Output(UInt(32.W))
+  val displayState = Output(new DisplayState)
   val vramScanAddr = Input(UInt(15.W))
   val vramScanReadData = Output(UInt(32.W))
   val vramScanReadValid = Output(Bool())
@@ -139,6 +141,7 @@ final class MemoryMux extends Module {
   io.waitCnt := systemRegs.io.waitCnt
   io.halt := systemRegs.io.halt
   io.displayDebug := displayRegs.io.debug
+  io.displayState := displayRegs.io.state
   io.vramScanReadData := vram.io.scanReadData
   io.vramScanReadValid := vram.io.scanReadValid
   io.paletteScanReadData := paletteRam.io.scanReadData

@@ -4,6 +4,7 @@ import chisel3._
 import chisel3.util.Cat
 import gba.common.CpuTracePort
 import gba.cpu.GbaCpu
+import gba.gpu.BitmapRenderer
 import gba.mem.MemoryMux
 
 final class RomReadPort extends Bundle {
@@ -97,6 +98,7 @@ final class GbaTop extends Module {
   val coreReset = !io.resetN || !io.gbaOn
   val cpu = Module(new GbaCpu)
   val memoryMux = Module(new MemoryMux)
+  val bitmapRenderer = Module(new BitmapRenderer)
 
   cpu.io.gbaOn := io.gbaOn
   cpu.io.coreReset := coreReset
@@ -123,8 +125,13 @@ final class GbaTop extends Module {
 
   memoryMux.io.req := cpu.io.busReq
   memoryMux.io.irqLineFlags := 0.U
-  memoryMux.io.vramScanAddr := 0.U
-  memoryMux.io.paletteScanAddr := 0.U
+  bitmapRenderer.io.display := memoryMux.io.displayState
+  bitmapRenderer.io.vramScanReadData := memoryMux.io.vramScanReadData
+  bitmapRenderer.io.vramScanReadValid := memoryMux.io.vramScanReadValid
+  bitmapRenderer.io.paletteScanReadData := memoryMux.io.paletteScanReadData
+  bitmapRenderer.io.paletteScanReadValid := memoryMux.io.paletteScanReadValid
+  memoryMux.io.vramScanAddr := bitmapRenderer.io.vramScanAddr
+  memoryMux.io.paletteScanAddr := bitmapRenderer.io.paletteScanAddr
   cpu.io.busResp := memoryMux.io.resp
 
   io.rom.readEna := memoryMux.io.rom.enable
@@ -153,11 +160,11 @@ final class GbaTop extends Module {
 
   io.debugBus.readData := 0.U
 
-  io.pixel_out_x := 0.U
-  io.pixel_out_y := 0.U
-  io.pixel_out_addr := 0.U
-  io.pixel_out_data := 0.U
-  io.pixel_out_we := false.B
+  io.pixel_out_x := bitmapRenderer.io.pixel.x
+  io.pixel_out_y := bitmapRenderer.io.pixel.y
+  io.pixel_out_addr := bitmapRenderer.io.pixel.addr
+  io.pixel_out_data := bitmapRenderer.io.pixel.data
+  io.pixel_out_we := bitmapRenderer.io.pixel.we
 
   io.audio_left := 0.U
   io.audio_right := 0.U

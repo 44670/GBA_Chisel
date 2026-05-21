@@ -6,11 +6,21 @@ import chisel3.util.MuxLookup
 import gba.common._
 import gba.mem.WorkRamReadData
 
+final class DisplayState extends Bundle {
+  val dispcnt = UInt(16.W)
+  val dispstat = UInt(16.W)
+  val vcount = UInt(8.W)
+  val dot = UInt(11.W)
+  val hblank = Bool()
+  val vblank = Bool()
+}
+
 final class DisplayRegsIo extends Bundle {
   val req = Input(new ProcBusRequest)
   val resp = Output(new ProcBusResponse)
   val irqFlags = Output(UInt(16.W))
   val debug = Output(UInt(32.W))
+  val state = Output(new DisplayState)
 }
 
 final class DisplayRegs extends Module {
@@ -84,6 +94,12 @@ final class DisplayRegs extends Module {
     vblankEnter && halfRegs(2)(3)
   )
   io.debug := Cat(0.U(8.W), lineCounter, dispstat)
+  io.state.dispcnt := halfRegs(0)
+  io.state.dispstat := dispstat
+  io.state.vcount := lineCounter
+  io.state.dot := dotCounter
+  io.state.hblank := hblankReg
+  io.state.vblank := vblankReg
 }
 
 final class DisplayRegsCheck extends Module {

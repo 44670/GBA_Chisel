@@ -23,6 +23,7 @@ import gba.cpu.ThumbAluDecodeCheck
 import gba.cpu.ThumbBranchDecodeCheck
 import gba.cpu.ThumbFormat0DecodeCheck
 import gba.cpu.ThumbImmediateDecodeCheck
+import gba.gpu.BitmapRendererCheck
 import gba.mem.BiosCheck
 import gba.reg.DisplayRegsCheck
 import gba.reg.SystemRegsCheck
@@ -80,6 +81,8 @@ object Elaborate extends App {
   val systemRegsVerilogPath = generatedDir.resolve("SystemRegsCheck.v")
   val displayRegsFirrtlPath = intermediateDir.resolve("DisplayRegsCheck.fir")
   val displayRegsVerilogPath = generatedDir.resolve("DisplayRegsCheck.v")
+  val bitmapRendererFirrtlPath = intermediateDir.resolve("BitmapRendererCheck.fir")
+  val bitmapRendererVerilogPath = generatedDir.resolve("BitmapRendererCheck.v")
 
   val firrtl = ChiselStage.emitCHIRRTL(new GbaTop)
   Files.writeString(firrtlPath, firrtl, StandardCharsets.UTF_8)
@@ -121,6 +124,7 @@ object Elaborate extends App {
   Files.writeString(armShifterFirrtlPath, ChiselStage.emitCHIRRTL(new ArmShifterCheck), StandardCharsets.UTF_8)
   Files.writeString(systemRegsFirrtlPath, ChiselStage.emitCHIRRTL(new SystemRegsCheck), StandardCharsets.UTF_8)
   Files.writeString(displayRegsFirrtlPath, ChiselStage.emitCHIRRTL(new DisplayRegsCheck), StandardCharsets.UTF_8)
+  Files.writeString(bitmapRendererFirrtlPath, ChiselStage.emitCHIRRTL(new BitmapRendererCheck), StandardCharsets.UTF_8)
 
   def runFirtool(input: Path, output: Path): Unit = {
     val firtoolCommand = Seq(
@@ -164,4 +168,5 @@ object Elaborate extends App {
   runFirtool(armShifterFirrtlPath, armShifterVerilogPath)
   runFirtool(systemRegsFirrtlPath, systemRegsVerilogPath)
   runFirtool(displayRegsFirrtlPath, displayRegsVerilogPath)
+  runFirtool(bitmapRendererFirrtlPath, bitmapRendererVerilogPath)
 }
