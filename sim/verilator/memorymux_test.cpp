@@ -565,6 +565,19 @@ int main(int argc, char **argv) {
   writeRam(top, 0x04000202, 0x00000080, 1);
   expectEq("serial irq cleared", readRam(top, 0x04000202, 1), 0);
 
+  writeRam(top, 0x04000132, 0x00004001, 1);
+  writeRam(top, 0x04000200, 0x00001000, 1);
+  writeRam(top, 0x04000208, 0x00000001, 1);
+  top.io_keypad = 0;
+  tick(top);
+  top.io_keypad = 1;
+  tick(top);
+  expectEq("keypad irq flag latched", readRam(top, 0x04000202, 1), 0x1000);
+  expectEq("keypad irq pending", top.io_irqPending, 1);
+  writeRam(top, 0x04000202, 0x00001000, 1);
+  expectEq("keypad irq cleared", readRam(top, 0x04000202, 1), 0);
+  top.io_keypad = 0;
+
   writeRam(top, 0x04000100, 0x0000fffe, 1);
   writeRam(top, 0x04000102, 0x000000c0, 1);
   writeRam(top, 0x04000200, 0x00000008, 1);
