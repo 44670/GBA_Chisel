@@ -44,16 +44,28 @@ final class BitmapRenderer extends Module {
   val mode4 = mode === 4.U
   val mode5 = mode === 5.U
   val bitmapMode = mode3 || mode4 || mode5
-  val mode5InBounds = io.display.dot < 160.U && io.display.vcount < 128.U
-  val active = bg2Enable && !forcedBlank && visible && bitmapMode && (!mode5 || mode5InBounds)
+  val affineX = io.display.bg2x.asSInt + (io.display.bg2pa.asSInt * io.display.dot.zext) +
+    (io.display.bg2pb.asSInt * io.display.vcount.zext)
+  val affineY = io.display.bg2y.asSInt + (io.display.bg2pc.asSInt * io.display.dot.zext) +
+    (io.display.bg2pd.asSInt * io.display.vcount.zext)
+  val sourceXInt = affineX >> 8
+  val sourceYInt = affineY >> 8
+  val bitmapInBounds =
+    sourceXInt >= 0.S && sourceYInt >= 0.S &&
+      Mux(mode5, sourceXInt < 160.S && sourceYInt < 128.S, sourceXInt < 240.S && sourceYInt < 160.S)
+  val active = bg2Enable && !forcedBlank && visible && bitmapMode && bitmapInBounds
 
-  val pixelIndex = io.display.vcount * 240.U(16.W) + io.display.dot
-  val mode3WordAddr = pixelIndex(15, 1)
+  val screenPixelIndex = io.display.vcount * 240.U(16.W) + io.display.dot
+  val sourceX = sourceXInt.asUInt
+  val sourceY = sourceYInt.asUInt
+  val mode3ByteAddr = sourceY * 480.U(18.W) + sourceX * 2.U(18.W)
+  val mode4ByteAddr = sourceY * 240.U(17.W) + sourceX
+  val mode5ByteAddr = sourceY * 320.U(17.W) + sourceX * 2.U(17.W)
+  val mode3WordAddr = mode3ByteAddr(16, 2)
   val mode4PageWord = Mux(secondFrame, "h2800".U(15.W), 0.U(15.W))
-  val mode4WordAddr = mode4PageWord + pixelIndex(15, 2)
-  val mode5PixelIndex = io.display.vcount * 160.U(16.W) + io.display.dot
+  val mode4WordAddr = mode4PageWord + mode4ByteAddr(16, 2)
   val mode5PageWord = Mux(secondFrame, "h2800".U(15.W), 0.U(15.W))
-  val mode5WordAddr = mode5PageWord + mode5PixelIndex(15, 1)
+  val mode5WordAddr = mode5PageWord + mode5ByteAddr(16, 2)
 
   val bitmapVramScanAddr = MuxLookup(mode, 0.U(15.W))(
     Seq(
@@ -67,9 +79,9 @@ final class BitmapRenderer extends Module {
   val yReg = RegNext(y, 0.U)
   val modeReg = RegNext(mode, 0.U)
   val activeReg = RegNext(active, false.B)
-  val pixelIndexReg = RegNext(pixelIndex, 0.U)
-  val halfSelectReg = RegNext(Mux(mode5, io.display.dot(0), io.display.dot(0)), false.B)
-  val byteSelectReg = RegNext(io.display.dot(1, 0), 0.U)
+  val pixelIndexReg = RegNext(screenPixelIndex, 0.U)
+  val halfSelectReg = RegNext(Mux(mode3, mode3ByteAddr(1), Mux(mode5, mode5ByteAddr(1), false.B)), false.B)
+  val byteSelectReg = RegNext(mode4ByteAddr(1, 0), 0.U)
   val vramWordReg = RegNext(io.vramScanReadData, 0.U)
   val vramValidReg = RegNext(io.vramScanReadValid, false.B)
 

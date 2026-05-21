@@ -33,9 +33,21 @@ void initialize(VBitmapRendererCheck &top) {
   top.io_display_bg2cnt = 0;
   top.io_display_bg2hofs = 0;
   top.io_display_bg2vofs = 0;
+  top.io_display_bg2pa = 0x0100;
+  top.io_display_bg2pb = 0;
+  top.io_display_bg2pc = 0;
+  top.io_display_bg2pd = 0x0100;
+  top.io_display_bg2x = 0;
+  top.io_display_bg2y = 0;
   top.io_display_bg3cnt = 0;
   top.io_display_bg3hofs = 0;
   top.io_display_bg3vofs = 0;
+  top.io_display_bg3pa = 0x0100;
+  top.io_display_bg3pb = 0;
+  top.io_display_bg3pc = 0;
+  top.io_display_bg3pd = 0x0100;
+  top.io_display_bg3x = 0;
+  top.io_display_bg3y = 0;
   top.io_display_bldcnt = 0;
   top.io_display_bldalpha = 0;
   top.io_display_bldy = 0;
@@ -128,6 +140,23 @@ int main(int argc, char **argv) {
   expectEq("mode5 pixel we", top.io_pixel_we, 1);
   expectEq("mode5 pixel x", top.io_pixel_x, 4);
   expectEq("mode5 pixel data", top.io_pixel_data, expandRgb15(0x001f));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 3u;
+  top.io_display_vcount = 0;
+  top.io_display_dot = 0;
+  top.io_display_bg2x = 5u << 8;
+  top.io_display_bg2y = 1u << 8;
+  top.io_vramScanReadData = 0x001f7c00;
+  top.io_vramScanReadValid = 1;
+  top.eval();
+  expectEq("mode3 affine vram address", top.io_vramScanAddr, 122);
+  tick(top);
+  tick(top);
+  expectEq("mode3 affine pixel we", top.io_pixel_we, 1);
+  expectEq("mode3 affine screen x", top.io_pixel_x, 0);
+  expectEq("mode3 affine screen y", top.io_pixel_y, 0);
+  expectEq("mode3 affine pixel data", top.io_pixel_data, expandRgb15(0x001f));
 
   initialize(top);
   top.io_display_dispcnt = (1u << 10) | 3u;
