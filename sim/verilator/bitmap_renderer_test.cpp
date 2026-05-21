@@ -243,6 +243,24 @@ int main(int argc, char **argv) {
   expectEq("mode0 pixel data", top.io_pixel_data, expandRgb15(0x7c00));
 
   initialize(top);
+  top.io_display_dispcnt = (1u << 8) | (1u << 9);
+  top.io_display_bg0cnt = 3u | (2u << 8); // BG0 enabled but lower display priority.
+  top.io_display_bg1cnt = 0u | (3u << 8); // BG1 has the highest display priority.
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  waitUntil(top, "mode0 bg priority map address", [&] { return top.io_vramScanAddr == 0x600; });
+  expectEq("mode0 bg priority map address", top.io_vramScanAddr, 0x600);
+  top.io_vramScanReadData = 0x00000001; // BG1 tile 1, palette bank 0.
+  waitUntil(top, "mode0 bg priority tile address", [&] { return top.io_vramScanAddr == 8; });
+  top.io_vramScanReadData = 0x00000003;
+  waitUntil(top, "mode0 bg priority palette address", [&] { return top.io_paletteScanAddr == 1; });
+  top.io_paletteScanReadData = 0x03e0001f;
+  waitUntil(top, "mode0 bg priority pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("mode0 bg priority pixel priority", top.io_pixel_priority, 0);
+  expectEq("mode0 bg priority pixel data", top.io_pixel_data, expandRgb15(0x03e0));
+
+  initialize(top);
   top.io_display_dispcnt = (1u << 8);
   top.io_display_bg0cnt = (1u << 6) | (2u << 8); // BG0 mosaic, screen block 2, char block 0, 4bpp.
   top.io_display_mosaic = 1;

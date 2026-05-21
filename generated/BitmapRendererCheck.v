@@ -132,12 +132,18 @@ module BitmapRenderer(
   wire        _bg2AffineEnabled_T_3 = io_display_dispcnt[2:0] == 3'h1;
   wire        bg2RegularEnabled = _bg3RegularEnabled_T & io_display_dispcnt[10];
   wire        bg3RegularEnabled = _bg3RegularEnabled_T & io_display_dispcnt[11];
-  wire        useBg1 = ~(io_display_dispcnt[8]) & io_display_dispcnt[9];
+  wire        useBg1 =
+    io_display_dispcnt[9]
+    & (~(io_display_dispcnt[8]) | io_display_bg1cnt[1:0] < io_display_bg0cnt[1:0]);
   wire        useBg2 =
-    ~(io_display_dispcnt[8]) & ~(io_display_dispcnt[9]) & bg2RegularEnabled;
+    bg2RegularEnabled
+    & (~(io_display_dispcnt[8]) | io_display_bg2cnt[1:0] < io_display_bg0cnt[1:0])
+    & (~(io_display_dispcnt[9]) | io_display_bg2cnt[1:0] < io_display_bg1cnt[1:0]);
   wire        useBg3 =
-    ~(io_display_dispcnt[8]) & ~(io_display_dispcnt[9]) & ~bg2RegularEnabled
-    & bg3RegularEnabled;
+    bg3RegularEnabled
+    & (~(io_display_dispcnt[8]) | io_display_bg3cnt[1:0] < io_display_bg0cnt[1:0])
+    & (~(io_display_dispcnt[9]) | io_display_bg3cnt[1:0] < io_display_bg1cnt[1:0])
+    & (~bg2RegularEnabled | io_display_bg3cnt[1:0] < io_display_bg2cnt[1:0]);
   wire        _bg3AffineEnabled_T = io_display_dispcnt[2:0] == 3'h2;
   wire        bg2AffineEnabled =
     _bg3AffineEnabled_T & io_display_dispcnt[10] | _bg2AffineEnabled_T_3

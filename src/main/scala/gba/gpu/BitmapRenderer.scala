@@ -143,9 +143,20 @@ final class BitmapRenderer extends Module {
   val bg1Enabled = io.display.dispcnt(9)
   val bg2RegularEnabled = mode === 0.U && io.display.dispcnt(10)
   val bg3RegularEnabled = mode === 0.U && io.display.dispcnt(11)
-  val useBg1 = !bg0Enabled && bg1Enabled
-  val useBg2 = !bg0Enabled && !bg1Enabled && bg2RegularEnabled
-  val useBg3 = !bg0Enabled && !bg1Enabled && !bg2RegularEnabled && bg3RegularEnabled
+  val bg0Priority = io.display.bg0cnt(1, 0)
+  val bg1Priority = io.display.bg1cnt(1, 0)
+  val bg2Priority = io.display.bg2cnt(1, 0)
+  val bg3Priority = io.display.bg3cnt(1, 0)
+  val useBg1 = bg1Enabled && (!bg0Enabled || bg1Priority < bg0Priority)
+  val useBg2 =
+    bg2RegularEnabled &&
+      (!bg0Enabled || bg2Priority < bg0Priority) &&
+      (!bg1Enabled || bg2Priority < bg1Priority)
+  val useBg3 =
+    bg3RegularEnabled &&
+      (!bg0Enabled || bg3Priority < bg0Priority) &&
+      (!bg1Enabled || bg3Priority < bg1Priority) &&
+      (!bg2RegularEnabled || bg3Priority < bg2Priority)
   val bg2AffineEnabled =
     (mode === 2.U && io.display.dispcnt(10)) ||
       (mode === 1.U && !bg0Enabled && !bg1Enabled && io.display.dispcnt(10))
