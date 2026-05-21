@@ -109,6 +109,11 @@ SOUND_NOISE_OBJ_DIR := obj_dir_sound_noise
 SOUND_NOISE_VERILOG := ../../generated/SoundNoiseChannelCheck.v
 SOUND_NOISE_TEST := sound_noise_test.cpp
 
+SOUND_WAVE_TOP := SoundWaveChannelCheck
+SOUND_WAVE_OBJ_DIR := obj_dir_sound_wave
+SOUND_WAVE_VERILOG := ../../generated/SoundWaveChannelCheck.v
+SOUND_WAVE_TEST := sound_wave_test.cpp
+
 COLOR_EFFECTS_TOP := ColorEffectsCheck
 COLOR_EFFECTS_OBJ_DIR := obj_dir_color_effects
 COLOR_EFFECTS_VERILOG := ../../generated/ColorEffectsCheck.v
@@ -227,7 +232,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-color-effects test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-swap test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-dma-controller test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-serial-block test-sound-dma test-sound-noise test-sound-regs test-sound-square test-sync-fifo test-sync-ram test-sync-ram-dual test-sync-ram-dual-byteenable test-sync-ram-dual-notpow2 test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-stack test-timer-block test-vram test-workram
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-color-effects test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-swap test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-dma-controller test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-serial-block test-sound-dma test-sound-noise test-sound-regs test-sound-square test-sound-wave test-sync-fifo test-sync-ram test-sync-ram-dual test-sync-ram-dual-byteenable test-sync-ram-dual-notpow2 test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-stack test-timer-block test-vram test-workram
 
 all: $(BIN)
 
@@ -363,6 +368,12 @@ test-sound-noise: $(SOUND_NOISE_VERILOG) $(SOUND_NOISE_TEST)
 		--Mdir $(SOUND_NOISE_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(SOUND_NOISE_OBJ_DIR) -f V$(SOUND_NOISE_TOP).mk
 	$(SOUND_NOISE_OBJ_DIR)/V$(SOUND_NOISE_TOP)
+
+test-sound-wave: $(SOUND_WAVE_VERILOG) $(SOUND_WAVE_TEST)
+	verilator --cc $(SOUND_WAVE_VERILOG) --exe $(SOUND_WAVE_TEST) --top-module $(SOUND_WAVE_TOP) \
+		--Mdir $(SOUND_WAVE_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(SOUND_WAVE_OBJ_DIR) -f V$(SOUND_WAVE_TOP).mk
+	$(SOUND_WAVE_OBJ_DIR)/V$(SOUND_WAVE_TOP)
 
 test-color-effects: $(COLOR_EFFECTS_VERILOG) $(COLOR_EFFECTS_TEST)
 	verilator --cc $(COLOR_EFFECTS_VERILOG) --exe $(COLOR_EFFECTS_TEST) --top-module $(COLOR_EFFECTS_TOP) \
@@ -557,4 +568,4 @@ test-arm-shifter: $(SHIFTER_VERILOG) $(SHIFTER_TEST)
 	$(SHIFTER_OBJ_DIR)/V$(SHIFTER_TOP)
 
 clean:
-	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(WORKRAM_OBJ_DIR) $(PALETTE_OBJ_DIR) $(VRAM_OBJ_DIR) $(OAM_OBJ_DIR) $(BIOS_OBJ_DIR) $(SYNC_FIFO_OBJ_DIR) $(SYNC_RAM_OBJ_DIR) $(SYNC_RAM_DUAL_OBJ_DIR) $(SYNC_RAM_DUAL_NOTPOW2_OBJ_DIR) $(SYNC_RAM_DUAL_BYTEENABLE_OBJ_DIR) $(SYS_OBJ_DIR) $(DISPLAY_OBJ_DIR) $(KEYPAD_OBJ_DIR) $(TIMER_OBJ_DIR) $(SERIAL_OBJ_DIR) $(SOUND_REGS_OBJ_DIR) $(SOUND_DMA_OBJ_DIR) $(SOUND_SQUARE_OBJ_DIR) $(SOUND_NOISE_OBJ_DIR) $(COLOR_EFFECTS_OBJ_DIR) $(DMA_OBJ_DIR) $(BITMAP_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_ARM_HALF_OBJ_DIR) $(CPU_ARM_BLOCK_OBJ_DIR) $(CPU_ARM_MUL_OBJ_DIR) $(CPU_ARM_PSR_OBJ_DIR) $(CPU_ARM_SWAP_OBJ_DIR) $(CPU_ARM_WB_OBJ_DIR) $(CPU_SWI_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_CPU_ALU_OBJ_DIR) $(THUMB_BL_OBJ_DIR) $(THUMB_BLOCK_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(WORKRAM_OBJ_DIR) $(PALETTE_OBJ_DIR) $(VRAM_OBJ_DIR) $(OAM_OBJ_DIR) $(BIOS_OBJ_DIR) $(SYNC_FIFO_OBJ_DIR) $(SYNC_RAM_OBJ_DIR) $(SYNC_RAM_DUAL_OBJ_DIR) $(SYNC_RAM_DUAL_NOTPOW2_OBJ_DIR) $(SYNC_RAM_DUAL_BYTEENABLE_OBJ_DIR) $(SYS_OBJ_DIR) $(DISPLAY_OBJ_DIR) $(KEYPAD_OBJ_DIR) $(TIMER_OBJ_DIR) $(SERIAL_OBJ_DIR) $(SOUND_REGS_OBJ_DIR) $(SOUND_DMA_OBJ_DIR) $(SOUND_SQUARE_OBJ_DIR) $(SOUND_NOISE_OBJ_DIR) $(SOUND_WAVE_OBJ_DIR) $(COLOR_EFFECTS_OBJ_DIR) $(DMA_OBJ_DIR) $(BITMAP_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_ARM_HALF_OBJ_DIR) $(CPU_ARM_BLOCK_OBJ_DIR) $(CPU_ARM_MUL_OBJ_DIR) $(CPU_ARM_PSR_OBJ_DIR) $(CPU_ARM_SWAP_OBJ_DIR) $(CPU_ARM_WB_OBJ_DIR) $(CPU_SWI_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_CPU_ALU_OBJ_DIR) $(THUMB_BL_OBJ_DIR) $(THUMB_BLOCK_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
