@@ -19,6 +19,7 @@ import gba.mem.PaletteRamCheck
 import gba.mem.OamRamCheck
 import gba.mem.VramCheck
 import gba.mem.WorkRamCheck
+import gba.mem.SyncFifoCheck
 import gba.cpu.ThumbAluDecodeCheck
 import gba.cpu.ThumbBranchDecodeCheck
 import gba.cpu.ThumbFormat0DecodeCheck
@@ -56,6 +57,8 @@ object Elaborate extends App {
   val oamRamVerilogPath = generatedDir.resolve("OamRamCheck.v")
   val biosFirrtlPath = intermediateDir.resolve("BiosCheck.fir")
   val biosVerilogPath = generatedDir.resolve("BiosCheck.v")
+  val syncFifoFirrtlPath = intermediateDir.resolve("SyncFifoCheck.fir")
+  val syncFifoVerilogPath = generatedDir.resolve("SyncFifoCheck.v")
   val cpuFirrtlPath = intermediateDir.resolve("GbaCpu.fir")
   val cpuVerilogPath = generatedDir.resolve("GbaCpu.v")
   val cpuRegisterFileFirrtlPath = intermediateDir.resolve("CpuRegisterFileCheck.fir")
@@ -108,6 +111,7 @@ object Elaborate extends App {
   Files.writeString(vramFirrtlPath, ChiselStage.emitCHIRRTL(new VramCheck), StandardCharsets.UTF_8)
   Files.writeString(oamRamFirrtlPath, ChiselStage.emitCHIRRTL(new OamRamCheck), StandardCharsets.UTF_8)
   Files.writeString(biosFirrtlPath, ChiselStage.emitCHIRRTL(new BiosCheck), StandardCharsets.UTF_8)
+  Files.writeString(syncFifoFirrtlPath, ChiselStage.emitCHIRRTL(new SyncFifoCheck), StandardCharsets.UTF_8)
   Files.writeString(cpuFirrtlPath, ChiselStage.emitCHIRRTL(new GbaCpu), StandardCharsets.UTF_8)
   Files.writeString(cpuRegisterFileFirrtlPath, ChiselStage.emitCHIRRTL(new CpuRegisterFileCheck), StandardCharsets.UTF_8)
   Files.writeString(thumbAluDecodeFirrtlPath, ChiselStage.emitCHIRRTL(new ThumbAluDecodeCheck), StandardCharsets.UTF_8)
@@ -173,6 +177,7 @@ object Elaborate extends App {
   runFirtool(vramFirrtlPath, vramVerilogPath)
   runFirtool(oamRamFirrtlPath, oamRamVerilogPath)
   runFirtool(biosFirrtlPath, biosVerilogPath)
+  runFirtool(syncFifoFirrtlPath, syncFifoVerilogPath)
   runFirtool(cpuFirrtlPath, cpuVerilogPath)
   runFirtool(cpuRegisterFileFirrtlPath, cpuRegisterFileVerilogPath)
   runFirtool(thumbAluDecodeFirrtlPath, thumbAluDecodeVerilogPath)

@@ -80,7 +80,7 @@ Status values:
 
 | Reference file | Role | Planned Chisel module(s) | Status | Validation | Notes |
 |---|---|---|---|---|---|
-| `rtl/SyncFifo.vhd` | Synchronous FIFO helper | `gba.mem.SyncFifo` or Chisel Queue wrapper | `planned` | Not started | Required where used by translated core behavior. |
+| `rtl/SyncFifo.vhd` | Synchronous FIFO helper | `gba.mem.SyncFifo` | `partial` | `sbt 'runMain gba.Elaborate'`; `make -C sim/verilator test-sync-fifo` | Initial synchronous FIFO helper implements reset, one-slot-empty full/empty behavior, ordered readout, ignored writes when full, and near-full threshold coverage for the Direct Sound FIFO path. |
 | `rtl/SyncRam.vhd` | Single-port synchronous RAM helper | `gba.mem.SyncRam` | `planned` | Not started | Translate with Chisel memories. |
 | `rtl/SyncRamDual.vhd` | Dual-port synchronous RAM helper | `gba.mem.SyncRamDual` | `planned` | Not started | Translate with Chisel memories. |
 | `rtl/SyncRamDualNotPow2.vhd` | Dual-port RAM helper for non-power-of-two depth | `gba.mem.SyncRamDualNotPow2` | `planned` | Not started | Translate with explicit bounds behavior. |
