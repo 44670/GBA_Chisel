@@ -124,6 +124,17 @@ uint32_t readRam(VMemoryMux &top, uint32_t addr, uint8_t access) {
   return top.io_resp_readData;
 }
 
+void advanceTimer(VMemoryMux &top, uint8_t cycles) {
+  top.io_req_enable = 0;
+  top.io_timerNewCycles = cycles;
+  top.io_timerNewCyclesValid = 1;
+  top.eval();
+  tick(top);
+  top.io_timerNewCyclesValid = 0;
+  top.io_timerNewCycles = 0;
+  top.eval();
+}
+
 uint8_t byteEnable(uint32_t addr, uint8_t access) {
   const uint8_t lane = addr & 0x3;
   if (access == 0) {
@@ -185,6 +196,20 @@ int main(int argc, char **argv) {
   expectEq("io done", top.io_resp_done, 1);
   expectEq("io unread", top.io_resp_unread, 0);
   expectEq("io ime reset", top.io_resp_readData, 0);
+
+  writeRam(top, 0x04000100, 0x0000fffe, 1);
+  writeRam(top, 0x04000102, 0x000000c0, 1);
+  writeRam(top, 0x04000200, 0x00000008, 1);
+  writeRam(top, 0x04000208, 0x00000001, 1);
+  advanceTimer(top, 1);
+  expectEq("timer0 before overflow", readRam(top, 0x04000100, 1), 0xffff);
+  expectEq("timer0 no pending irq", top.io_irqPending, 0);
+  advanceTimer(top, 1);
+  expectEq("timer0 reload through memory mux", readRam(top, 0x04000100, 1), 0xfffe);
+  expectEq("timer0 irq flag latched", readRam(top, 0x04000202, 1), 0x0008);
+  expectEq("timer0 irq pending", top.io_irqPending, 1);
+  writeRam(top, 0x04000202, 0x00080000, 2);
+  expectEq("timer0 irq cleared", readRam(top, 0x04000202, 1), 0);
 
   writeRam(top, 0x04000004, 0x00000008, 1);
   writeRam(top, 0x04000200, 0x00000001, 1);
