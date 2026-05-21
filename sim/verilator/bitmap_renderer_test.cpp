@@ -307,6 +307,31 @@ int main(int argc, char **argv) {
   top.io_vramScanReadData = 0x00000000; // color index 0 is transparent.
   expectNoPixelFor(top, "mode0 transparent index suppresses output", 40);
 
+  initialize(top);
+  top.io_display_dispcnt = (1u << 8) | (1u << 9);
+  top.io_display_bg0cnt = 0u | (2u << 8); // Top BG0 uses transparent color index 0.
+  top.io_display_bg1cnt = 1u | (3u << 8); // BG1 is the next priority layer.
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  auto driveMode0TransparentFallback = [&] {
+    if (top.io_vramScanAddr == 0x400) {
+      top.io_vramScanReadData = 0x00000001; // BG0 tile 1.
+    } else if (top.io_vramScanAddr == 0x600) {
+      top.io_vramScanReadData = 0x00000002; // BG1 tile 2.
+    } else if (top.io_vramScanAddr == 8) {
+      top.io_vramScanReadData = 0x00000000; // BG0 transparent pixel.
+    } else if (top.io_vramScanAddr == 16) {
+      top.io_vramScanReadData = 0x00000003; // BG1 visible pixel, palette index 3.
+    } else {
+      top.io_vramScanReadData = 0;
+    }
+    top.io_paletteScanReadData = 0x03e0001f;
+  };
+  waitUntilDriven(top, "mode0 transparent fallback pixel", driveMode0TransparentFallback, [&] { return top.io_pixel_we == 1; });
+  expectEq("mode0 transparent fallback priority", top.io_pixel_priority, 1);
+  expectEq("mode0 transparent fallback data", top.io_pixel_data, expandRgb15(0x03e0));
+
   top.io_display_dispcnt = 0;
   top.eval();
   tick(top);

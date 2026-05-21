@@ -122,9 +122,10 @@ final class BitmapRenderer extends Module {
   val palettedColor = Mux(paletteHalfSelectReg, paletteWordReg(30, 16), paletteWordReg(14, 0))
   val color15 = Mux(modeReg2 === 4.U, palettedColor, directColorReg(14, 0))
 
-  val tileIdle :: tileMapReq :: tileMapWait0 :: tileMapWait1 :: tileTileReq :: tileTileWait0 :: tileTileWait1 :: tilePaletteReq :: tilePaletteWait0 :: tilePaletteWait1 :: Nil =
-    Enum(10)
+  val tileIdle :: tileRetry :: tileMapReq :: tileMapWait0 :: tileMapWait1 :: tileTileReq :: tileTileWait0 :: tileTileWait1 :: tilePaletteReq :: tilePaletteWait0 :: tilePaletteWait1 :: Nil =
+    Enum(11)
   val tileState = RegInit(tileIdle)
+  val tileBg = RegInit(0.U(2.W))
   val tileX = RegInit(0.U(8.W))
   val tileY = RegInit(0.U(8.W))
   val tilePixelX = RegInit(0.U(8.W))
@@ -138,6 +139,9 @@ final class BitmapRenderer extends Module {
   val tileNibbleHigh = RegInit(false.B)
   val tilePixelValid = RegInit(false.B)
   val tilePixelColor = RegInit(0.U(15.W))
+  val tilePixelPriority = RegInit(0.U(2.W))
+  val tilePixelFirstTarget = RegInit(false.B)
+  val tilePixelSecondTarget = RegInit(false.B)
 
   val regularBgMode = mode === 0.U || mode === 1.U
   val bg0Enabled = io.display.dispcnt(8)
@@ -158,6 +162,19 @@ final class BitmapRenderer extends Module {
       (!bg0Enabled || bg3Priority < bg0Priority) &&
       (!bg1Enabled || bg3Priority < bg1Priority) &&
       (!bg2RegularEnabled || bg3Priority < bg2Priority)
+  val topRegularBg = Mux(useBg3, 3.U, Mux(useBg2, 2.U, Mux(useBg1, 1.U, 0.U)))
+  val currentRegularBg = Mux(tileState === tileIdle, topRegularBg, tileBg)
+  def regularBgCnt(index: UInt): UInt =
+    MuxLookup(index, io.display.bg0cnt)(Seq(1.U -> io.display.bg1cnt, 2.U -> io.display.bg2cnt, 3.U -> io.display.bg3cnt))
+  def regularBgHofs(index: UInt): UInt =
+    MuxLookup(index, io.display.bg0hofs)(Seq(1.U -> io.display.bg1hofs, 2.U -> io.display.bg2hofs, 3.U -> io.display.bg3hofs))
+  def regularBgVofs(index: UInt): UInt =
+    MuxLookup(index, io.display.bg0vofs)(Seq(1.U -> io.display.bg1vofs, 2.U -> io.display.bg2vofs, 3.U -> io.display.bg3vofs))
+  def regularBgFirstTarget(index: UInt): Bool =
+    MuxLookup(index, io.display.bldcnt(0))(Seq(1.U -> io.display.bldcnt(1), 2.U -> io.display.bldcnt(2), 3.U -> io.display.bldcnt(3)))
+  def regularBgSecondTarget(index: UInt): Bool =
+    MuxLookup(index, io.display.bldcnt(8))(Seq(1.U -> io.display.bldcnt(9), 2.U -> io.display.bldcnt(10), 3.U -> io.display.bldcnt(11)))
+  def regularBgPriority(index: UInt): UInt = regularBgCnt(index)(1, 0)
   val bg2AffineCandidate = (mode === 2.U || mode === 1.U) && io.display.dispcnt(10)
   val bg3AffineCandidate = mode === 2.U && io.display.dispcnt(11)
   val bg2AffineBeatsRegular =
@@ -172,25 +189,25 @@ final class BitmapRenderer extends Module {
     Mux(
       bg2AffineEnabled,
       io.display.bldcnt(2),
-      Mux(bg3AffineEnabled, io.display.bldcnt(3), Mux(useBg1, io.display.bldcnt(1), Mux(useBg2, io.display.bldcnt(2), Mux(useBg3, io.display.bldcnt(3), io.display.bldcnt(0)))))
+      Mux(bg3AffineEnabled, io.display.bldcnt(3), regularBgFirstTarget(currentRegularBg))
     )
   val selectedBgSecondTarget =
     Mux(
       bg2AffineEnabled,
       io.display.bldcnt(10),
-      Mux(bg3AffineEnabled, io.display.bldcnt(11), Mux(useBg1, io.display.bldcnt(9), Mux(useBg2, io.display.bldcnt(10), Mux(useBg3, io.display.bldcnt(11), io.display.bldcnt(8)))))
+      Mux(bg3AffineEnabled, io.display.bldcnt(11), regularBgSecondTarget(currentRegularBg))
     )
   val selectedBgCnt =
     Mux(
       bg2AffineEnabled,
       io.display.bg2cnt,
-      Mux(bg3AffineEnabled, io.display.bg3cnt, Mux(useBg1, io.display.bg1cnt, Mux(useBg2, io.display.bg2cnt, Mux(useBg3, io.display.bg3cnt, io.display.bg0cnt))))
+      Mux(bg3AffineEnabled, io.display.bg3cnt, regularBgCnt(currentRegularBg))
     )
   val tileMosaic = selectedBgCnt(6)
   val selectedBgHofs =
-    Mux(useBg1, io.display.bg1hofs, Mux(useBg2, io.display.bg2hofs, Mux(useBg3, io.display.bg3hofs, io.display.bg0hofs)))
+    regularBgHofs(currentRegularBg)
   val selectedBgVofs =
-    Mux(useBg1, io.display.bg1vofs, Mux(useBg2, io.display.bg2vofs, Mux(useBg3, io.display.bg3vofs, io.display.bg0vofs)))
+    regularBgVofs(currentRegularBg)
   val tileMode0Active =
     regularBgMode && (bg0Enabled || bg1Enabled || bg2RegularEnabled || bg3RegularEnabled) && !forcedBlank
   val tileAffineActive = (bg2AffineEnabled || bg3AffineEnabled) && !forcedBlank
@@ -268,6 +285,31 @@ final class BitmapRenderer extends Module {
   val tileNibble = Mux(tileNibbleHigh, tileByte(7, 4), tileByte(3, 0))
   val tilePaletteIndex = Cat(tilePaletteBank, tileColorIndex)
   val tilePaletteColor = Mux(tilePaletteHalf, io.paletteScanReadData(30, 16), io.paletteScanReadData(14, 0))
+  val currentRegularPriority = regularBgPriority(tileBg)
+  val fallbackBg0 =
+    bg0Enabled && tileBg =/= 0.U &&
+      (bg0Priority > currentRegularPriority || (bg0Priority === currentRegularPriority && 0.U > tileBg))
+  val fallbackBg1 =
+    bg1Enabled && tileBg =/= 1.U &&
+      (bg1Priority > currentRegularPriority || (bg1Priority === currentRegularPriority && 1.U > tileBg))
+  val fallbackBg2 =
+    bg2RegularEnabled && tileBg =/= 2.U &&
+      (bg2Priority > currentRegularPriority || (bg2Priority === currentRegularPriority && 2.U > tileBg))
+  val fallbackBg3 =
+    bg3RegularEnabled && tileBg =/= 3.U &&
+      (bg3Priority > currentRegularPriority || (bg3Priority === currentRegularPriority && 3.U > tileBg))
+  val fallbackUseBg1 = fallbackBg1 && (!fallbackBg0 || bg1Priority < bg0Priority)
+  val fallbackUseBg2 =
+    fallbackBg2 &&
+      (!fallbackBg0 || bg2Priority < bg0Priority) &&
+      (!fallbackBg1 || bg2Priority < bg1Priority)
+  val fallbackUseBg3 =
+    fallbackBg3 &&
+      (!fallbackBg0 || bg3Priority < bg0Priority) &&
+      (!fallbackBg1 || bg3Priority < bg1Priority) &&
+      (!fallbackBg2 || bg3Priority < bg2Priority)
+  val fallbackRegularBgValid = fallbackBg0 || fallbackBg1 || fallbackBg2 || fallbackBg3
+  val fallbackRegularBg = Mux(fallbackUseBg3, 3.U, Mux(fallbackUseBg2, 2.U, Mux(fallbackUseBg1, 1.U, 0.U)))
 
   def advanceTilePixel(): Unit = {
     when(tileX === 239.U) {
@@ -286,6 +328,7 @@ final class BitmapRenderer extends Module {
   }.otherwise {
     switch(tileState) {
       is(tileIdle) {
+        tileBg := topRegularBg
         tilePixelX := tileX
         tilePixelY := tileY
         when(tileAffineActive && !affineInBounds) {
@@ -294,6 +337,10 @@ final class BitmapRenderer extends Module {
           tileVramAddr := mapWordAddr
           tileState := tileMapReq
         }
+      }
+      is(tileRetry) {
+        tileVramAddr := mapWordAddr
+        tileState := tileMapReq
       }
       is(tileMapReq) {
         tileState := tileMapWait0
@@ -325,8 +372,13 @@ final class BitmapRenderer extends Module {
           tilePaletteHalf := nextPaletteIndex(0)
           tilePaletteAddr := nextPaletteIndex(7, 1)
           when(nextColorIndex === 0.U) {
-            advanceTilePixel()
-            tileState := tileIdle
+            when(!tileAffineActive && fallbackRegularBgValid) {
+              tileBg := fallbackRegularBg
+              tileState := tileRetry
+            }.otherwise {
+              advanceTilePixel()
+              tileState := tileIdle
+            }
           }.otherwise {
             tileState := tilePaletteReq
           }
@@ -341,6 +393,9 @@ final class BitmapRenderer extends Module {
       is(tilePaletteWait1) {
         when(io.paletteScanReadValid) {
           tilePixelColor := tilePaletteColor
+          tilePixelPriority := selectedBgCnt(1, 0)
+          tilePixelFirstTarget := selectedBgFirstTarget
+          tilePixelSecondTarget := selectedBgSecondTarget
           tilePixelValid := true.B
           advanceTilePixel()
           tileState := tileIdle
@@ -355,9 +410,9 @@ final class BitmapRenderer extends Module {
   tilePixel.y := tilePixelY
   tilePixel.addr := tilePixelAddr
   tilePixel.color15 := tilePixelColor
-  tilePixel.priority := selectedBgCnt(1, 0)
-  tilePixel.firstTarget := selectedBgFirstTarget
-  tilePixel.secondTarget := selectedBgSecondTarget
+  tilePixel.priority := tilePixelPriority
+  tilePixel.firstTarget := tilePixelFirstTarget
+  tilePixel.secondTarget := tilePixelSecondTarget
   tilePixel.semiTransparent := false.B
   tilePixel.data := rgb15ToRgb18(tilePixelColor)
   tilePixel.we := tilePixelValid
