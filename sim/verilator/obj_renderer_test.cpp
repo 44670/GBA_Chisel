@@ -69,6 +69,20 @@ void waitUntil(VObjRendererCheck &top, const char *name, Predicate pred) {
   ++failures;
 }
 
+template <typename Driver, typename Predicate>
+void waitUntilDriven(VObjRendererCheck &top, const char *name, Driver drive, Predicate pred) {
+  for (int i = 0; i < 256; ++i) {
+    drive();
+    top.eval();
+    if (pred()) {
+      return;
+    }
+    tick(top);
+  }
+  std::cerr << name << ": timed out\n";
+  ++failures;
+}
+
 constexpr uint32_t expandRgb15(uint16_t color) {
   const uint32_t r = ((color >> 10) & 0x1f) << 1 | ((color >> 14) & 1);
   const uint32_t g = ((color >> 5) & 0x1f) << 1 | ((color >> 9) & 1);
@@ -110,6 +124,24 @@ int main(int argc, char **argv) {
   expectEq("first object pixel x", top.io_pixel_x, 7);
   expectEq("first object pixel y", top.io_pixel_y, 5);
   expectEq("first object pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_display_mosaic = 1u << 8; // OBJ horizontal mosaic size 1, two-pixel source block.
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  tick(top);
+  auto driveObjMosaic = [&] {
+    top.io_oamScanReadData =
+        top.io_oamScanAddr == 0 ? ((0x0007u << 16) | 0x1005u) : 0x2003u; // Mosaic 8x8 OBJ at x=7,y=5.
+    top.io_vramScanReadData = top.io_vramScanAddr == 0x4018 ? 0x00000021u : 0u;
+    top.io_paletteScanReadData = 0x03e0001fu;
+  };
+  waitUntilDriven(top, "mosaic object pixel x7", driveObjMosaic, [&] { return top.io_pixel_we == 1 && top.io_pixel_x == 7; });
+  expectEq("mosaic object pixel x7 data", top.io_pixel_data, expandRgb15(0x03e0));
+  waitUntilDriven(top, "mosaic object pixel x8", driveObjMosaic, [&] { return top.io_pixel_we == 1 && top.io_pixel_x == 8; });
+  expectEq("mosaic object pixel x8 data", top.io_pixel_data, expandRgb15(0x03e0));
 
   top.io_display_dispcnt = 0;
   tick(top);

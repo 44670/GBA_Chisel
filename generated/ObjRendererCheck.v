@@ -3,6 +3,7 @@ module ObjRenderer(
   input         clock,
   input         reset,
   input  [15:0] io_display_dispcnt,
+  input  [15:0] io_display_mosaic,
   input  [15:0] io_display_bldcnt,
   output [7:0]  io_oamScanAddr,
   input  [31:0] io_oamScanReadData,
@@ -49,15 +50,23 @@ module ObjRenderer(
   wire        supportedObj =
     enabled & ~(attr0[8]) & ~(~(attr0[8]) & attr0[9])
     & (attr0[11:10] == 2'h0 | attr0[11:10] == 2'h1) & attr0[15:14] != 2'h3;
+  wire [7:0]  _sourcePixelX_T_3 =
+    {1'h0, pixelX} % ({4'h0, io_display_mosaic[11:8]} + 8'h1);
+  wire [6:0]  sourcePixelX =
+    attr0[12] & (|(io_display_mosaic[11:8])) ? pixelX - _sourcePixelX_T_3[6:0] : pixelX;
+  wire [7:0]  _GEN = {1'h0, pixelY};
+  wire [7:0]  _sourcePixelY_T_3 = _GEN % ({4'h0, io_display_mosaic[15:12]} + 8'h1);
+  wire [6:0]  sourcePixelY =
+    attr0[12] & (|(io_display_mosaic[15:12])) ? pixelY - _sourcePixelY_T_3[6:0] : pixelY;
   wire [8:0]  _screenXFull_T = attr1[8:0] + {2'h0, pixelX};
-  wire [7:0]  _screenYFull_T = attr0[7:0] + {1'h0, pixelY};
+  wire [7:0]  _screenYFull_T = attr0[7:0] + _GEN;
   wire        pixelVisible = _screenXFull_T < 9'hF0 & _screenYFull_T < 8'hA0;
   wire [6:0]  _localX_T = objWidth - 7'h1;
-  wire [6:0]  localX = ~(attr0[8]) & attr1[12] ? _localX_T - pixelX : pixelX;
+  wire [6:0]  localX = ~(attr0[8]) & attr1[12] ? _localX_T - sourcePixelX : sourcePixelX;
   wire [6:0]  _localY_T = objHeight - 7'h1;
-  wire [6:0]  localY = ~(attr0[8]) & attr1[13] ? _localY_T - pixelY : pixelY;
+  wire [6:0]  localY = ~(attr0[8]) & attr1[13] ? _localY_T - sourcePixelY : sourcePixelY;
   wire [9:0]  tileStep = attr0[13] ? 10'h2 : 10'h1;
-  wire [14:0] _GEN =
+  wire [14:0] _GEN_0 =
     {attr2[9:0]
        + (io_display_dispcnt[6]
             ? {2'h0, {4'h0, localY[6:3]} * {4'h0, objWidth[6:3]} + {4'h0, localX[6:3]}}
@@ -66,8 +75,8 @@ module ObjRenderer(
      5'h0};
   wire [14:0] tileByteOffset =
     attr0[13]
-      ? _GEN + {9'h0, localY[2:0], 3'h0} + {12'h0, localX[2:0]}
-      : _GEN + {10'h0, localY[2:0], 2'h0} + {13'h0, localX[2:1]};
+      ? _GEN_0 + {9'h0, localY[2:0], 3'h0} + {12'h0, localX[2:0]}
+      : _GEN_0 + {10'h0, localY[2:0], 2'h0} + {13'h0, localX[2:1]};
   reg  [7:0]  casez_tmp;
   always_comb begin
     casez (tileByteOffset[1:0])
@@ -157,11 +166,11 @@ module ObjRenderer(
         casez_tmp_1 = 7'h8;
     endcase
   end // always_comb
-  wire        _GEN_0 = pixelX == _localX_T;
-  wire        _GEN_1 = pixelY == _localY_T;
-  wire        _GEN_2 = _GEN_0 & _GEN_1;
+  wire        _GEN_1 = pixelX == _localX_T;
+  wire        _GEN_2 = pixelY == _localY_T;
+  wire        _GEN_3 = _GEN_1 & _GEN_2;
   reg  [3:0]  casez_tmp_2;
-  wire [3:0]  _GEN_3 = _GEN_2 ? 4'h0 : 4'h7;
+  wire [3:0]  _GEN_4 = _GEN_3 ? 4'h0 : 4'h7;
   always_comb begin
     casez (state)
       4'b0000:
@@ -179,7 +188,7 @@ module ObjRenderer(
       4'b0110:
         casez_tmp_2 = io_oamScanReadValid ? (supportedObj ? 4'h7 : 4'h0) : state;
       4'b0111:
-        casez_tmp_2 = pixelVisible ? 4'h8 : _GEN_3;
+        casez_tmp_2 = pixelVisible ? 4'h8 : _GEN_4;
       4'b1000:
         casez_tmp_2 = 4'h9;
       4'b1001:
@@ -193,38 +202,38 @@ module ObjRenderer(
       4'b1101:
         casez_tmp_2 = io_paletteScanReadValid ? 4'hE : state;
       4'b1110:
-        casez_tmp_2 = _GEN_3;
+        casez_tmp_2 = _GEN_4;
       default:
         casez_tmp_2 = state;
     endcase
   end // always_comb
-  wire        _GEN_4 = state == 4'hE;
+  wire        _GEN_5 = state == 4'hE;
   wire [7:0]  nextPaletteIndex = attr0[13] ? casez_tmp : {attr2[15:12], tileNibble};
-  wire        _GEN_5 = state == 4'h0;
-  wire        _GEN_6 = state == 4'h1;
-  wire        _GEN_7 = state == 4'h2;
-  wire        _GEN_8 = state == 4'h3;
-  wire        _GEN_9 = _GEN_8 & io_oamScanReadValid;
-  wire        _GEN_10 = _GEN_6 | _GEN_7;
-  wire        _GEN_11 = state == 4'h4;
-  wire        _GEN_12 = state == 4'h5;
-  wire        _GEN_13 = state == 4'h6;
-  wire        _GEN_14 = _GEN_5 | _GEN_6 | _GEN_7 | _GEN_8 | _GEN_11 | _GEN_12;
-  wire        _GEN_15 = state == 4'h7;
-  wire        _GEN_16 = state == 4'h8;
-  wire        _GEN_17 = state == 4'h9;
-  wire        _GEN_18 = state == 4'hA;
-  wire        _GEN_19 =
-    ~enabled | _GEN_5 | _GEN_6 | _GEN_7 | _GEN_8 | _GEN_11 | _GEN_12 | _GEN_13 | _GEN_15
-    | _GEN_16 | _GEN_17;
-  wire        _GEN_20 = state == 4'hB;
-  wire        _GEN_21 = state == 4'hC;
-  wire        _GEN_22 = state == 4'hD;
-  wire        _GEN_23 =
-    ~enabled | _GEN_5 | _GEN_6 | _GEN_7 | _GEN_8 | _GEN_11 | _GEN_12 | _GEN_13 | _GEN_15
-    | _GEN_16 | _GEN_17 | _GEN_18 | _GEN_20 | _GEN_21;
-  wire        _GEN_24 = _GEN_23 | ~(_GEN_22 & io_paletteScanReadValid);
-  wire        _GEN_25 = _GEN_16 | _GEN_17 | _GEN_18 | _GEN_20 | _GEN_21 | _GEN_22;
+  wire        _GEN_6 = state == 4'h0;
+  wire        _GEN_7 = state == 4'h1;
+  wire        _GEN_8 = state == 4'h2;
+  wire        _GEN_9 = state == 4'h3;
+  wire        _GEN_10 = _GEN_9 & io_oamScanReadValid;
+  wire        _GEN_11 = _GEN_7 | _GEN_8;
+  wire        _GEN_12 = state == 4'h4;
+  wire        _GEN_13 = state == 4'h5;
+  wire        _GEN_14 = state == 4'h6;
+  wire        _GEN_15 = _GEN_6 | _GEN_7 | _GEN_8 | _GEN_9 | _GEN_12 | _GEN_13;
+  wire        _GEN_16 = state == 4'h7;
+  wire        _GEN_17 = state == 4'h8;
+  wire        _GEN_18 = state == 4'h9;
+  wire        _GEN_19 = state == 4'hA;
+  wire        _GEN_20 =
+    ~enabled | _GEN_6 | _GEN_7 | _GEN_8 | _GEN_9 | _GEN_12 | _GEN_13 | _GEN_14 | _GEN_16
+    | _GEN_17 | _GEN_18;
+  wire        _GEN_21 = state == 4'hB;
+  wire        _GEN_22 = state == 4'hC;
+  wire        _GEN_23 = state == 4'hD;
+  wire        _GEN_24 =
+    ~enabled | _GEN_6 | _GEN_7 | _GEN_8 | _GEN_9 | _GEN_12 | _GEN_13 | _GEN_14 | _GEN_16
+    | _GEN_17 | _GEN_18 | _GEN_19 | _GEN_21 | _GEN_22;
+  wire        _GEN_25 = _GEN_24 | ~(_GEN_23 & io_paletteScanReadValid);
+  wire        _GEN_26 = _GEN_17 | _GEN_18 | _GEN_19 | _GEN_21 | _GEN_22 | _GEN_23;
   always @(posedge clock) begin
     if (reset) begin
       state <= 4'h0;
@@ -250,8 +259,8 @@ module ObjRenderer(
     else begin
       if (enabled) begin
         state <= casez_tmp_2;
-        if (~_GEN_14) begin
-          if (_GEN_13) begin
+        if (~_GEN_15) begin
+          if (_GEN_14) begin
             if (io_oamScanReadValid & ~supportedObj)
               objIndex <= objIndex + 7'h1;
             if (io_oamScanReadValid) begin
@@ -259,36 +268,36 @@ module ObjRenderer(
               pixelY <= 7'h0;
             end
           end
-          else if (_GEN_15) begin
-            if (pixelVisible | ~_GEN_2) begin
+          else if (_GEN_16) begin
+            if (pixelVisible | ~_GEN_3) begin
             end
             else
               objIndex <= objIndex + 7'h1;
             if (~pixelVisible)
-              pixelX <= _GEN_0 ? 7'h0 : pixelX + 7'h1;
-            if (pixelVisible | ~_GEN_0) begin
+              pixelX <= _GEN_1 ? 7'h0 : pixelX + 7'h1;
+            if (pixelVisible | ~_GEN_1) begin
             end
             else
-              pixelY <= _GEN_1 ? 7'h0 : pixelY + 7'h1;
+              pixelY <= _GEN_2 ? 7'h0 : pixelY + 7'h1;
           end
           else begin
-            if (_GEN_25 | ~(_GEN_4 & _GEN_2)) begin
+            if (_GEN_26 | ~(_GEN_5 & _GEN_3)) begin
             end
             else
               objIndex <= objIndex + 7'h1;
-            if (_GEN_25 | ~_GEN_4) begin
+            if (_GEN_26 | ~_GEN_5) begin
             end
             else
-              pixelX <= _GEN_0 ? 7'h0 : pixelX + 7'h1;
-            if (_GEN_25 | ~(_GEN_4 & _GEN_0)) begin
+              pixelX <= _GEN_1 ? 7'h0 : pixelX + 7'h1;
+            if (_GEN_26 | ~(_GEN_5 & _GEN_1)) begin
             end
             else
-              pixelY <= _GEN_1 ? 7'h0 : pixelY + 7'h1;
+              pixelY <= _GEN_2 ? 7'h0 : pixelY + 7'h1;
           end
         end
-        if (_GEN_5)
+        if (_GEN_6)
           objOamAddr <= {objIndex, 1'h0};
-        else if (_GEN_10 | ~_GEN_9) begin
+        else if (_GEN_11 | ~_GEN_10) begin
         end
         else
           objOamAddr <= {objIndex, 1'h0} + 8'h1;
@@ -299,44 +308,44 @@ module ObjRenderer(
         pixelX <= 7'h0;
         pixelY <= 7'h0;
       end
-      if (~enabled | _GEN_5 | _GEN_10 | ~_GEN_9) begin
+      if (~enabled | _GEN_6 | _GEN_11 | ~_GEN_10) begin
       end
       else begin
         attr0 <= io_oamScanReadData[15:0];
         attr1 <= io_oamScanReadData[31:16];
       end
-      if (~enabled | _GEN_14 | ~(_GEN_13 & io_oamScanReadValid)) begin
+      if (~enabled | _GEN_15 | ~(_GEN_14 & io_oamScanReadValid)) begin
       end
       else begin
         attr2 <= io_oamScanReadData[15:0];
         objWidth <= casez_tmp_0;
         objHeight <= casez_tmp_1;
       end
-      if (_GEN_19 | ~(_GEN_18 & io_vramScanReadValid)) begin
+      if (_GEN_20 | ~(_GEN_19 & io_vramScanReadValid)) begin
       end
       else begin
         objPaletteHalf <= nextPaletteIndex[0];
         objPaletteAddr <= {1'h0, nextPaletteIndex[7:1]} - 8'h80;
       end
-      objPixelValid <= ~_GEN_23 & _GEN_22 & io_paletteScanReadValid;
-      if (_GEN_24) begin
+      objPixelValid <= ~_GEN_24 & _GEN_23 & io_paletteScanReadValid;
+      if (_GEN_25) begin
       end
       else
         objPixelColor <=
           objPaletteHalf ? io_paletteScanReadData[30:16] : io_paletteScanReadData[14:0];
-      if (~enabled | _GEN_5 | _GEN_6 | _GEN_7 | _GEN_8 | _GEN_11 | _GEN_12 | _GEN_13
-          | ~(_GEN_15 & pixelVisible)) begin
+      if (~enabled | _GEN_6 | _GEN_7 | _GEN_8 | _GEN_9 | _GEN_12 | _GEN_13 | _GEN_14
+          | ~(_GEN_16 & pixelVisible)) begin
       end
       else begin
         objPixelX <= _screenXFull_T[7:0];
         objPixelY <= _screenYFull_T;
         objVramAddr <= {2'h0, tileByteOffset[14:2]} - 15'h4000;
       end
-      if (_GEN_19 | ~(_GEN_18 & io_vramScanReadValid & (|nextColorIndex))) begin
+      if (_GEN_20 | ~(_GEN_19 & io_vramScanReadValid & (|nextColorIndex))) begin
       end
       else
         nonzeroCount <= nonzeroCount + 8'h1;
-      if (_GEN_24) begin
+      if (_GEN_25) begin
       end
       else
         pixelOutCount <= pixelOutCount + 8'h1;
@@ -433,6 +442,7 @@ module ObjRendererCheck(
     .clock                    (clock),
     .reset                    (reset),
     .io_display_dispcnt       (io_display_dispcnt),
+    .io_display_mosaic        (io_display_mosaic),
     .io_display_bldcnt        (io_display_bldcnt),
     .io_oamScanAddr           (io_oamScanAddr),
     .io_oamScanReadData       (io_oamScanReadData),

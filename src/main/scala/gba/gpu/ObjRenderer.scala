@@ -109,13 +109,18 @@ final class ObjRenderer extends Module {
   val normalOrSemiTransparent = objMode === 0.U || objMode === 1.U
   val supportedObj = enabled && !affine && !disabled && normalOrSemiTransparent && shape =/= 3.U
 
+  val objMosaic = attr0(12)
+  val mosaicHPeriod = Cat(0.U(4.W), io.display.mosaic(11, 8)) + 1.U
+  val mosaicVPeriod = Cat(0.U(4.W), io.display.mosaic(15, 12)) + 1.U
+  val sourcePixelX = Mux(objMosaic && io.display.mosaic(11, 8) =/= 0.U, pixelX - (pixelX % mosaicHPeriod), pixelX)
+  val sourcePixelY = Mux(objMosaic && io.display.mosaic(15, 12) =/= 0.U, pixelY - (pixelY % mosaicVPeriod), pixelY)
   val screenXFull = rawX + pixelX
   val screenYFull = rawY + pixelY
   val screenXWrapped = screenXFull(8, 0)
   val screenYWrapped = screenYFull(7, 0)
   val pixelVisible = screenXWrapped < 240.U && screenYWrapped < 160.U
-  val localX = Mux(hFlip, objWidth - 1.U - pixelX, pixelX)
-  val localY = Mux(vFlip, objHeight - 1.U - pixelY, pixelY)
+  val localX = Mux(hFlip, objWidth - 1.U - sourcePixelX, sourcePixelX)
+  val localY = Mux(vFlip, objHeight - 1.U - sourcePixelY, sourcePixelY)
   val tilesPerRow = objWidth(6, 3)
   val tileX = localX(6, 3)
   val tileY = localY(6, 3)
