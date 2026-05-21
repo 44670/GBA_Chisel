@@ -144,6 +144,34 @@ int main(int argc, char **argv) {
   expectEq("sound2 stored length enable", top.io_ch2LengthEnable, 1);
   expectEq("sound2 stored initial", top.io_ch2Initial, 1);
 
+  write(top, 0x04000070, 0xe0a000e0, 2, 0xf);
+  expectEq("sound3 read mask", read(top, 0x04000070, 2), 0xe00000e0);
+  expectEq("sound3 wave ram dimension output", top.io_ch3WaveRamDimension, 1);
+  expectEq("sound3 wave ram bank output", top.io_ch3WaveRamBank, 1);
+  expectEq("sound3 enable output", top.io_ch3Enable, 1);
+  expectEq("sound3 length output", top.io_ch3SoundLength, 0xa0);
+  expectEq("sound3 volume output", top.io_ch3SoundVolume, 3);
+  expectEq("sound3 force volume output", top.io_ch3ForceVolume, 1);
+
+  top.io_req_addr = 0x04000074;
+  top.io_req_writeData = 0x0000c471;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 1;
+  top.io_req_byteEnable = 0x3;
+  top.eval();
+  expectEq("sound3 sample rate write pulse", top.io_ch3SampleRateWritten, 1);
+  expectEq("sound3 initial write pulse", top.io_ch3InitialWritten, 1);
+  expectEq("sound3 live sample rate output", top.io_ch3SampleRate, 0x471);
+  expectEq("sound3 live length enable", top.io_ch3LengthEnable, 1);
+  expectEq("sound3 live initial", top.io_ch3Initial, 1);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+  expectEq("sound3 stored sample rate output", top.io_ch3SampleRate, 0x471);
+  expectEq("sound3 stored length enable", top.io_ch3LengthEnable, 1);
+  expectEq("sound3 stored initial", top.io_ch3Initial, 1);
+
   write(top, 0x04000078, 0x0000cda1, 1, 0x3);
   expectEq("sound4 read mask", read(top, 0x04000078, 1), 0xcd00);
   expectEq("sound4 length output", top.io_ch4SoundLength, 0x21);
@@ -192,6 +220,8 @@ int main(int argc, char **argv) {
   expectEq("psg ch1 left enable", top.io_psgCh1EnableLeft, 1);
   expectEq("psg ch2 right enable", top.io_psgCh2EnableRight, 1);
   expectEq("psg ch2 left enable", top.io_psgCh2EnableLeft, 1);
+  expectEq("psg ch3 right enable", top.io_psgCh3EnableRight, 1);
+  expectEq("psg ch3 left enable", top.io_psgCh3EnableLeft, 1);
   expectEq("psg ch4 right enable", top.io_psgCh4EnableRight, 1);
   expectEq("psg ch4 left enable", top.io_psgCh4EnableLeft, 1);
   expectEq("psg mix volume", top.io_psgMixVolume, 3);
@@ -215,6 +245,7 @@ int main(int argc, char **argv) {
 
   write(top, 0x04000090, 0x11223344, 2, 0xf);
   expectEq("wave ram readback", read(top, 0x04000090, 2), 0x11223344);
+  expectEq("wave ram live output", top.io_waveRam0, 0x11223344);
 
   top.io_req_addr = 0x040000a0;
   top.io_req_writeData = 0x55667788;

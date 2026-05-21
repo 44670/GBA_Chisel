@@ -43,6 +43,21 @@ final class SoundRegsIo extends Bundle {
   val ch2FrequencyLowWritten = Output(Bool())
   val ch2FrequencyHighWritten = Output(Bool())
   val ch2InitialWritten = Output(Bool())
+  val ch3WaveRamDimension = Output(Bool())
+  val ch3WaveRamBank = Output(Bool())
+  val ch3Enable = Output(Bool())
+  val ch3SoundLength = Output(UInt(8.W))
+  val ch3SoundVolume = Output(UInt(2.W))
+  val ch3ForceVolume = Output(Bool())
+  val ch3SampleRate = Output(UInt(11.W))
+  val ch3LengthEnable = Output(Bool())
+  val ch3Initial = Output(Bool())
+  val ch3WaveRamBankWritten = Output(Bool())
+  val ch3EnableWritten = Output(Bool())
+  val ch3SoundLengthWritten = Output(Bool())
+  val ch3SoundVolumeWritten = Output(Bool())
+  val ch3SampleRateWritten = Output(Bool())
+  val ch3InitialWritten = Output(Bool())
   val ch4SoundLength = Output(UInt(6.W))
   val ch4EnvelopeStepTime = Output(UInt(3.W))
   val ch4EnvelopeIncrease = Output(Bool())
@@ -62,6 +77,8 @@ final class SoundRegsIo extends Bundle {
   val psgCh1EnableLeft = Output(Bool())
   val psgCh2EnableRight = Output(Bool())
   val psgCh2EnableLeft = Output(Bool())
+  val psgCh3EnableRight = Output(Bool())
+  val psgCh3EnableLeft = Output(Bool())
   val psgCh4EnableRight = Output(Bool())
   val psgCh4EnableLeft = Output(Bool())
   val psgMixVolume = Output(UInt(2.W))
@@ -81,6 +98,14 @@ final class SoundRegsIo extends Bundle {
   val fifoBWriteData = Output(UInt(32.W))
   val fifoBWriteEnable = Output(Bool())
   val fifoBByteEnable = Output(UInt(4.W))
+  val waveRam0 = Output(UInt(32.W))
+  val waveRam1 = Output(UInt(32.W))
+  val waveRam2 = Output(UInt(32.W))
+  val waveRam3 = Output(UInt(32.W))
+  val waveRam0Written = Output(Bool())
+  val waveRam1Written = Output(Bool())
+  val waveRam2Written = Output(Bool())
+  val waveRam3Written = Output(Bool())
 }
 
 final class SoundRegs extends Module {
@@ -201,6 +226,23 @@ final class SoundRegs extends Module {
   io.ch2FrequencyLowWritten := write && slot === 3.U && io.req.byteEnable(0)
   io.ch2FrequencyHighWritten := write && slot === 3.U && io.req.byteEnable(1)
   io.ch2InitialWritten := write && slot === 3.U && io.req.byteEnable(1)
+  val liveSound3Cnt = Mux(write && slot === 4.U, mergedWrite, regs(4))
+  val liveSound3CntX = Mux(write && slot === 5.U, mergedWrite, regs(5))
+  io.ch3WaveRamDimension := liveSound3Cnt(5)
+  io.ch3WaveRamBank := liveSound3Cnt(6)
+  io.ch3Enable := liveSound3Cnt(7)
+  io.ch3SoundLength := liveSound3Cnt(23, 16)
+  io.ch3SoundVolume := liveSound3Cnt(30, 29)
+  io.ch3ForceVolume := liveSound3Cnt(31)
+  io.ch3SampleRate := liveSound3CntX(10, 0)
+  io.ch3LengthEnable := liveSound3CntX(14)
+  io.ch3Initial := liveSound3CntX(15)
+  io.ch3WaveRamBankWritten := write && slot === 4.U && io.req.byteEnable(0)
+  io.ch3EnableWritten := write && slot === 4.U && io.req.byteEnable(0)
+  io.ch3SoundLengthWritten := write && slot === 4.U && io.req.byteEnable(2)
+  io.ch3SoundVolumeWritten := write && slot === 4.U && io.req.byteEnable(3)
+  io.ch3SampleRateWritten := write && slot === 5.U && (io.req.byteEnable(0) || io.req.byteEnable(1))
+  io.ch3InitialWritten := write && slot === 5.U && io.req.byteEnable(1)
   val liveSound4Cnt = Mux(write && slot === 6.U, mergedWrite, regs(6))
   val liveSound4CntH = Mux(write && slot === 7.U, mergedWrite, regs(7))
   io.ch4SoundLength := liveSound4Cnt(5, 0)
@@ -223,6 +265,8 @@ final class SoundRegs extends Module {
   io.psgCh1EnableLeft := liveSoundCnt(12)
   io.psgCh2EnableRight := liveSoundCnt(9)
   io.psgCh2EnableLeft := liveSoundCnt(13)
+  io.psgCh3EnableRight := liveSoundCnt(10)
+  io.psgCh3EnableLeft := liveSoundCnt(14)
   io.psgCh4EnableRight := liveSoundCnt(11)
   io.psgCh4EnableLeft := liveSoundCnt(15)
   io.psgMixVolume := liveSoundCnt(17, 16)
@@ -242,6 +286,14 @@ final class SoundRegs extends Module {
   io.fifoBWriteData := alignedWriteData
   io.fifoBWriteEnable := write && slot === 17.U
   io.fifoBByteEnable := io.req.byteEnable
+  io.waveRam0 := Mux(write && slot === 12.U, mergedWrite, regs(12))
+  io.waveRam1 := Mux(write && slot === 13.U, mergedWrite, regs(13))
+  io.waveRam2 := Mux(write && slot === 14.U, mergedWrite, regs(14))
+  io.waveRam3 := Mux(write && slot === 15.U, mergedWrite, regs(15))
+  io.waveRam0Written := write && slot === 12.U
+  io.waveRam1Written := write && slot === 13.U
+  io.waveRam2Written := write && slot === 14.U
+  io.waveRam3Written := write && slot === 15.U
 }
 
 final class SoundRegsCheck extends Module {
