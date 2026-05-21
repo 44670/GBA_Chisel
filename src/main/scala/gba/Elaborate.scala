@@ -35,6 +35,7 @@ import gba.cpu.ThumbFormat0DecodeCheck
 import gba.cpu.ThumbImmediateDecodeCheck
 import gba.gpu.BitmapRendererCheck
 import gba.gpu.ColorEffectsCheck
+import gba.gpu.DrawerMergeCheck
 import gba.gpu.ObjRendererCheck
 import gba.mem.BiosCheck
 import gba.reg.DisplayRegsCheck
@@ -127,6 +128,8 @@ object Elaborate extends App {
   val soundWaveVerilogPath = generatedDir.resolve("SoundWaveChannelCheck.v")
   val colorEffectsFirrtlPath = intermediateDir.resolve("ColorEffectsCheck.fir")
   val colorEffectsVerilogPath = generatedDir.resolve("ColorEffectsCheck.v")
+  val drawerMergeFirrtlPath = intermediateDir.resolve("DrawerMergeCheck.fir")
+  val drawerMergeVerilogPath = generatedDir.resolve("DrawerMergeCheck.v")
   val bitmapRendererFirrtlPath = intermediateDir.resolve("BitmapRendererCheck.fir")
   val bitmapRendererVerilogPath = generatedDir.resolve("BitmapRendererCheck.v")
   val objRendererFirrtlPath = intermediateDir.resolve("ObjRendererCheck.fir")
@@ -195,6 +198,7 @@ object Elaborate extends App {
   Files.writeString(soundNoiseFirrtlPath, ChiselStage.emitCHIRRTL(new SoundNoiseChannelCheck), StandardCharsets.UTF_8)
   Files.writeString(soundWaveFirrtlPath, ChiselStage.emitCHIRRTL(new SoundWaveChannelCheck), StandardCharsets.UTF_8)
   Files.writeString(colorEffectsFirrtlPath, ChiselStage.emitCHIRRTL(new ColorEffectsCheck), StandardCharsets.UTF_8)
+  Files.writeString(drawerMergeFirrtlPath, ChiselStage.emitCHIRRTL(new DrawerMergeCheck), StandardCharsets.UTF_8)
   Files.writeString(bitmapRendererFirrtlPath, ChiselStage.emitCHIRRTL(new BitmapRendererCheck), StandardCharsets.UTF_8)
   Files.writeString(objRendererFirrtlPath, ChiselStage.emitCHIRRTL(new ObjRendererCheck), StandardCharsets.UTF_8)
 
@@ -255,6 +259,7 @@ object Elaborate extends App {
   runFirtool(soundNoiseFirrtlPath, soundNoiseVerilogPath)
   runFirtool(soundWaveFirrtlPath, soundWaveVerilogPath)
   runFirtool(colorEffectsFirrtlPath, colorEffectsVerilogPath)
+  runFirtool(drawerMergeFirrtlPath, drawerMergeVerilogPath)
   runFirtool(bitmapRendererFirrtlPath, bitmapRendererVerilogPath)
   runFirtool(objRendererFirrtlPath, objRendererVerilogPath)
 }

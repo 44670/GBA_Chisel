@@ -1,0 +1,146 @@
+#include "VDrawerMergeCheck.h"
+#include "verilated.h"
+
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
+  if (actual != expected) {
+    std::cerr << name << ": expected 0x" << std::hex << expected
+              << ", got 0x" << actual << std::dec << "\n";
+    ++failures;
+  }
+}
+
+uint16_t blendRef(uint16_t first, uint16_t second, uint16_t bldalpha) {
+  const uint32_t eva = (bldalpha & 0x1f) > 16 ? 16 : (bldalpha & 0x1f);
+  const uint32_t evb = ((bldalpha >> 8) & 0x1f) > 16 ? 16 : ((bldalpha >> 8) & 0x1f);
+  uint16_t out = 0;
+  for (int shift : {0, 5, 10}) {
+    const uint32_t a = (first >> shift) & 0x1f;
+    const uint32_t b = (second >> shift) & 0x1f;
+    const uint32_t mixed = (a * eva + b * evb) >> 4;
+    out |= static_cast<uint16_t>((mixed > 31 ? 31 : mixed) << shift);
+  }
+  return out;
+}
+
+uint16_t brightenRef(uint16_t color, uint8_t coeff) {
+  const uint32_t evy = coeff > 16 ? 16 : coeff;
+  uint16_t out = 0;
+  for (int shift : {0, 5, 10}) {
+    const uint32_t channel = (color >> shift) & 0x1f;
+    const uint32_t delta = ((31 - channel) * evy) >> 4;
+    const uint32_t bright = channel + delta;
+    out |= static_cast<uint16_t>((bright > 31 ? 31 : bright) << shift);
+  }
+  return out;
+}
+
+void setDefaults(VDrawerMergeCheck &top) {
+  top.io_bgValid = 0;
+  top.io_bgColor = 0;
+  top.io_bgPriority = 0;
+  top.io_bgFirstTarget = 0;
+  top.io_bgSecondTarget = 0;
+  top.io_objValid = 0;
+  top.io_objColor = 0;
+  top.io_objPriority = 0;
+  top.io_objFirstTarget = 0;
+  top.io_objSecondTarget = 0;
+  top.io_backdrop = 0x001f;
+  top.io_bldcnt = 0;
+  top.io_bldalpha = 0;
+  top.io_bldy = 0;
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  VerilatedContext context;
+  context.commandArgs(argc, argv);
+  VDrawerMergeCheck top{&context};
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x03e0;
+  top.io_bgPriority = 2;
+  top.eval();
+  expectEq("bg-only layer", top.io_outLayer, 0);
+  expectEq("bg-only color", top.io_outColor, 0x03e0);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x03e0;
+  top.io_bgPriority = 2;
+  top.io_objValid = 1;
+  top.io_objColor = 0x7c00;
+  top.io_objPriority = 1;
+  top.eval();
+  expectEq("obj lower priority number wins layer", top.io_outLayer, 1);
+  expectEq("obj lower priority number wins color", top.io_outColor, 0x7c00);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x03e0;
+  top.io_bgPriority = 1;
+  top.io_objValid = 1;
+  top.io_objColor = 0x7c00;
+  top.io_objPriority = 3;
+  top.eval();
+  expectEq("bg lower priority number wins layer", top.io_outLayer, 0);
+  expectEq("bg lower priority number wins color", top.io_outColor, 0x03e0);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x03e0;
+  top.io_bgPriority = 1;
+  top.io_objValid = 1;
+  top.io_objColor = 0x7c00;
+  top.io_objPriority = 1;
+  top.eval();
+  expectEq("obj wins equal priority", top.io_outLayer, 1);
+  expectEq("obj wins equal priority color", top.io_outColor, 0x7c00);
+
+  setDefaults(top);
+  top.eval();
+  expectEq("backdrop fallback layer", top.io_outLayer, 2);
+  expectEq("backdrop fallback color", top.io_outColor, 0x001f);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x001f;
+  top.io_bgPriority = 2;
+  top.io_bgSecondTarget = 1;
+  top.io_objValid = 1;
+  top.io_objColor = 0x7c00;
+  top.io_objPriority = 0;
+  top.io_objFirstTarget = 1;
+  top.io_bldcnt = 0x0040;
+  top.io_bldalpha = 0x0808;
+  top.eval();
+  expectEq("alpha blend selected", top.io_outColor, blendRef(0x7c00, 0x001f, 0x0808));
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x4210;
+  top.io_bgPriority = 0;
+  top.io_bgFirstTarget = 1;
+  top.io_bldcnt = 0x0080;
+  top.io_bldy = 16;
+  top.eval();
+  expectEq("brightness selected", top.io_outColor, brightenRef(0x4210, 16));
+
+  if (failures != 0) {
+    std::cerr << failures << " drawer merge checks failed\n";
+    return 1;
+  }
+
+  std::cout << "Drawer merge checks passed\n";
+  return 0;
+}
