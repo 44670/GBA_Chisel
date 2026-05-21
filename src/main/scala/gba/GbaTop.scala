@@ -2,7 +2,7 @@ package gba
 
 import chisel3._
 import chisel3.util.Cat
-import gba.cart.GpioDummy
+import gba.cart.GpioPeripheral
 import gba.common.CpuTracePort
 import gba.common.ProcBusHold
 import gba.cpu.GbaCpu
@@ -121,7 +121,7 @@ final class GbaTop extends Module {
   val busHold = Module(new ProcBusHold)
   val memoryMux = Module(new MemoryMux)
   val romCache = Module(new Cache(entries = 16))
-  val gpio = Module(new GpioDummy)
+  val gpio = Module(new GpioPeripheral)
   val bitmapRenderer = Module(new BitmapRenderer)
   val drawerMerge = Module(new DrawerMerge)
   val objRenderer = Module(new ObjRenderer)
@@ -201,6 +201,7 @@ final class GbaTop extends Module {
   memoryMux.io.dmaEepromCount := dma.io.eepromCount
   memoryMux.io.cartGpioEnable := io.cartGpioEnable
   gpio.io.gpio <> memoryMux.io.gpio
+  gpio.io.solarIn := io.solarIn
   memoryMux.io.biosLoad.addr := io.biosWrite.addr
   memoryMux.io.biosLoad.data := io.biosWrite.data
   memoryMux.io.biosLoad.write := io.biosWrite.write
@@ -216,7 +217,7 @@ final class GbaTop extends Module {
   io.saveSram := memoryMux.io.saveSram
   io.saveFlash := memoryMux.io.saveFlash
 
-  io.rumble := false.B
+  io.rumble := gpio.io.rumble
 
   io.rtc.timestampOut := 0.U
   io.rtc.savedTimeOut := 0.U

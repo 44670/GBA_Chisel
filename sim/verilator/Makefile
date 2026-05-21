@@ -149,6 +149,11 @@ OBJ_RENDERER_OBJ_DIR := obj_dir_obj_renderer
 OBJ_RENDERER_VERILOG := ../../generated/ObjRendererCheck.v
 OBJ_RENDERER_TEST := obj_renderer_test.cpp
 
+GPIO_TOP := GpioPeripheralCheck
+GPIO_OBJ_DIR := obj_dir_gpio_peripheral
+GPIO_VERILOG := ../../generated/GpioPeripheralCheck.v
+GPIO_TEST := gpio_peripheral_test.cpp
+
 CPU_TOP := GbaCpu
 CPU_OBJ_DIR := obj_dir_cpu
 CPU_VERILOG := ../../generated/GbaCpu.v
@@ -249,7 +254,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cache test-color-effects test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-swap test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-dma-controller test-drawer-merge test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-proc-bus-hold test-serial-block test-sound-dma test-sound-noise test-sound-regs test-sound-square test-sound-wave test-sync-fifo test-sync-ram test-sync-ram-dual test-sync-ram-dual-byteenable test-sync-ram-dual-notpow2 test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-loadstore test-thumb-stack test-timer-block test-vram test-workram
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cache test-color-effects test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-swap test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-dma-controller test-drawer-merge test-gpio-peripheral test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-proc-bus-hold test-serial-block test-sound-dma test-sound-noise test-sound-regs test-sound-square test-sound-wave test-sync-fifo test-sync-ram test-sync-ram-dual test-sync-ram-dual-byteenable test-sync-ram-dual-notpow2 test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-loadstore test-thumb-stack test-timer-block test-vram test-workram
 
 all: $(BIN)
 
@@ -433,6 +438,12 @@ test-obj-renderer: $(OBJ_RENDERER_VERILOG) $(OBJ_RENDERER_TEST)
 		--Mdir $(OBJ_RENDERER_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(OBJ_RENDERER_OBJ_DIR) -f V$(OBJ_RENDERER_TOP).mk
 	$(OBJ_RENDERER_OBJ_DIR)/V$(OBJ_RENDERER_TOP)
+
+test-gpio-peripheral: $(GPIO_VERILOG) $(GPIO_TEST)
+	verilator --cc $(GPIO_VERILOG) --exe $(GPIO_TEST) --top-module $(GPIO_TOP) \
+		--Mdir $(GPIO_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(GPIO_OBJ_DIR) -f V$(GPIO_TOP).mk
+	$(GPIO_OBJ_DIR)/V$(GPIO_TOP)
 
 test-cpu-boundary: $(CPU_VERILOG) $(CPU_TEST)
 	verilator --cc $(CPU_VERILOG) --exe $(CPU_TEST) --top-module $(CPU_TOP) \

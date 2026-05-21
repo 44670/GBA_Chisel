@@ -1,0 +1,96 @@
+#include "VGpioPeripheralCheck.h"
+#include "verilated.h"
+
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void tick(VGpioPeripheralCheck &top) {
+  top.clock = 0;
+  top.eval();
+  top.clock = 1;
+  top.eval();
+  top.clock = 0;
+  top.eval();
+}
+
+void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
+  if (actual != expected) {
+    std::cerr << name << ": expected 0x" << std::hex << expected
+              << ", got 0x" << actual << std::dec << "\n";
+    ++failures;
+  }
+}
+
+void initialize(VGpioPeripheralCheck &top) {
+  top.clock = 0;
+  top.reset = 1;
+  top.io_gpio_readEna = 0;
+  top.io_gpio_dout = 0;
+  top.io_gpio_writeEna = 0;
+  top.io_gpio_addr = 0;
+  top.io_solarIn = 0;
+  tick(top);
+  top.reset = 0;
+  tick(top);
+}
+
+void writeGpio(VGpioPeripheralCheck &top, uint8_t addr, uint8_t value) {
+  top.io_gpio_addr = addr;
+  top.io_gpio_dout = value;
+  top.io_gpio_writeEna = 1;
+  tick(top);
+  top.io_gpio_writeEna = 0;
+  top.eval();
+}
+
+uint8_t readGpio(VGpioPeripheralCheck &top, uint8_t addr) {
+  top.io_gpio_addr = addr;
+  top.io_gpio_readEna = 1;
+  tick(top);
+  top.io_gpio_readEna = 0;
+  top.eval();
+  expectEq("gpio read done", top.io_gpio_done, 1);
+  return top.io_gpio_din & 0xf;
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  VerilatedContext context;
+  context.commandArgs(argc, argv);
+  VGpioPeripheralCheck top{&context};
+  initialize(top);
+
+  expectEq("initial rumble off", top.io_rumble, 0);
+  writeGpio(top, 2, 1);
+  expectEq("enable readback", readGpio(top, 2), 1);
+  writeGpio(top, 1, 0x8);
+  expectEq("select readback", readGpio(top, 1), 0x8);
+  writeGpio(top, 0, 0x8);
+  expectEq("rumble set by selected data bit", top.io_rumble, 1);
+  writeGpio(top, 1, 0x0);
+  expectEq("clearing rumble select clears rumble", top.io_rumble, 0);
+
+  writeGpio(top, 1, 0x7);
+  top.io_solarIn = 7;
+  writeGpio(top, 0, 0x2);
+  for (int i = 0; i < 0x43; ++i) {
+    writeGpio(top, 0, 0x1);
+  }
+  expectEq("solar below threshold", readGpio(top, 0), 0);
+  writeGpio(top, 0, 0x1);
+  expectEq("solar reaches threshold", readGpio(top, 0), 0x8);
+
+  if (failures != 0) {
+    std::cerr << failures << " GPIO peripheral checks failed\n";
+    return 1;
+  }
+
+  std::cout << "GPIO peripheral checks passed\n";
+  return 0;
+}

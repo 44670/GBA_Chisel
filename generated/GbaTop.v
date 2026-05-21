@@ -10029,7 +10029,7 @@ module Cache(
   assign io_memReadAddr = readAddrReg;
 endmodule
 
-module GpioDummy(
+module GpioPeripheral(
   input        clock,
   input        reset,
   input        io_gpio_readEna,
@@ -10037,38 +10037,83 @@ module GpioDummy(
   output [3:0] io_gpio_din,
   input  [3:0] io_gpio_dout,
   input        io_gpio_writeEna,
-  input  [1:0] io_gpio_addr
+  input  [1:0] io_gpio_addr,
+  input  [2:0] io_solarIn,
+  output       io_rumble
 );
 
-  reg [3:0] output1;
-  reg [3:0] output3;
-  reg       doneReg;
-  reg [3:0] dinReg;
+  reg        enableReg;
+  reg  [3:0] selectedReg;
+  reg  [7:0] clockSlowReg;
+  reg        rumbleReg;
+  reg        doneReg;
+  reg  [3:0] dinReg;
+  reg  [7:0] casez_tmp;
+  always_comb begin
+    casez (io_solarIn)
+      3'b000:
+        casez_tmp = 8'hFA;
+      3'b001:
+        casez_tmp = 8'hF0;
+      3'b010:
+        casez_tmp = 8'hE9;
+      3'b011:
+        casez_tmp = 8'hD5;
+      3'b100:
+        casez_tmp = 8'hB4;
+      3'b101:
+        casez_tmp = 8'hA7;
+      3'b110:
+        casez_tmp = 8'h75;
+      default:
+        casez_tmp = 8'h44;
+    endcase
+  end // always_comb
+  wire       _solarHigh_T = selectedReg == 4'h7;
+  wire       _GEN = io_gpio_addr == 2'h1;
   always @(posedge clock) begin
     if (reset) begin
-      output1 <= 4'h0;
-      output3 <= 4'h0;
+      enableReg <= 1'h0;
+      selectedReg <= 4'h0;
+      clockSlowReg <= 8'h0;
+      rumbleReg <= 1'h0;
       doneReg <= 1'h0;
       dinReg <= 4'h0;
     end
     else begin
-      if (io_gpio_writeEna & ~(|io_gpio_addr))
-        output1 <= io_gpio_dout + 4'h1;
-      if (io_gpio_writeEna & (|io_gpio_addr) & io_gpio_addr == 2'h2)
-        output3 <= ~io_gpio_dout;
-      doneReg <= io_gpio_readEna;
-      if (io_gpio_readEna) begin
-        if (io_gpio_addr == 2'h2)
-          dinReg <= output3;
-        else if (io_gpio_addr == 2'h1)
-          dinReg <= 4'h6;
-        else if (~(|io_gpio_addr))
-          dinReg <= output1;
+      if (~io_gpio_writeEna | ~(|io_gpio_addr) | _GEN | io_gpio_addr != 2'h2) begin
       end
+      else
+        enableReg <= io_gpio_dout[0];
+      if (io_gpio_writeEna & (|io_gpio_addr) & _GEN)
+        selectedReg <= io_gpio_dout;
+      if (io_gpio_writeEna & ~(|io_gpio_addr) & _solarHigh_T) begin
+        if (io_gpio_dout[1])
+          clockSlowReg <= 8'h0;
+        else if (io_gpio_dout[0])
+          clockSlowReg <= clockSlowReg + 8'h1;
+      end
+      if (io_gpio_writeEna) begin
+        if (|io_gpio_addr)
+          rumbleReg <= ~(_GEN & ~(io_gpio_dout[3])) & rumbleReg;
+        else if (selectedReg[3])
+          rumbleReg <= io_gpio_dout[3];
+      end
+      doneReg <= io_gpio_readEna;
+      if (io_gpio_readEna)
+        dinReg <=
+          io_gpio_addr == 2'h2
+            ? {3'h0, enableReg}
+            : io_gpio_addr == 2'h1
+                ? selectedReg
+                : {~(|io_gpio_addr) & enableReg & _solarHigh_T
+                     & clockSlowReg >= casez_tmp,
+                   3'h0};
     end
   end // always @(posedge)
   assign io_gpio_done = doneReg;
   assign io_gpio_din = dinReg;
+  assign io_rumble = rumbleReg;
 endmodule
 
 module BitmapRenderer(
@@ -11523,7 +11568,7 @@ module GbaTop(
     .io_memReadData  (io_rom_readData),
     .io_memReadData2 (io_rom_secondDword)
   );
-  GpioDummy gpio (
+  GpioPeripheral gpio (
     .clock            (clock),
     .reset            (reset),
     .io_gpio_readEna  (_memoryMux_io_gpio_readEna),
@@ -11531,7 +11576,9 @@ module GbaTop(
     .io_gpio_din      (_gpio_io_gpio_din),
     .io_gpio_dout     (_memoryMux_io_gpio_dout),
     .io_gpio_writeEna (_memoryMux_io_gpio_writeEna),
-    .io_gpio_addr     (_memoryMux_io_gpio_addr)
+    .io_gpio_addr     (_memoryMux_io_gpio_addr),
+    .io_solarIn       (io_solarIn),
+    .io_rumble        (io_rumble)
   );
   BitmapRenderer bitmapRenderer (
     .clock                   (clock),
@@ -11648,7 +11695,6 @@ module GbaTop(
     .W1_data (21'h0)
   );
   assign io_rom_readAddr = {_romCache_io_memReadAddr[22:0], 2'h0};
-  assign io_rumble = 1'h0;
   assign io_rtc_timestampOut = 32'h0;
   assign io_rtc_savedTimeOut = 42'h0;
   assign io_rtc_inUse = 1'h0;

@@ -8,6 +8,7 @@ import gba.apu.SoundDmaCheck
 import gba.apu.SoundNoiseChannelCheck
 import gba.apu.SoundSquareChannelCheck
 import gba.apu.SoundWaveChannelCheck
+import gba.cart.GpioPeripheralCheck
 import gba.common.ProcBusHoldCheck
 import gba.cpu.ArmAluCheck
 import gba.cpu.ArmBranchCheck
@@ -140,6 +141,8 @@ object Elaborate extends App {
   val bitmapRendererVerilogPath = generatedDir.resolve("BitmapRendererCheck.v")
   val objRendererFirrtlPath = intermediateDir.resolve("ObjRendererCheck.fir")
   val objRendererVerilogPath = generatedDir.resolve("ObjRendererCheck.v")
+  val gpioPeripheralFirrtlPath = intermediateDir.resolve("GpioPeripheralCheck.fir")
+  val gpioPeripheralVerilogPath = generatedDir.resolve("GpioPeripheralCheck.v")
 
   val firrtl = ChiselStage.emitCHIRRTL(new GbaTop)
   Files.writeString(firrtlPath, firrtl, StandardCharsets.UTF_8)
@@ -209,6 +212,7 @@ object Elaborate extends App {
   Files.writeString(drawerMergeFirrtlPath, ChiselStage.emitCHIRRTL(new DrawerMergeCheck), StandardCharsets.UTF_8)
   Files.writeString(bitmapRendererFirrtlPath, ChiselStage.emitCHIRRTL(new BitmapRendererCheck), StandardCharsets.UTF_8)
   Files.writeString(objRendererFirrtlPath, ChiselStage.emitCHIRRTL(new ObjRendererCheck), StandardCharsets.UTF_8)
+  Files.writeString(gpioPeripheralFirrtlPath, ChiselStage.emitCHIRRTL(new GpioPeripheralCheck), StandardCharsets.UTF_8)
 
   def runFirtool(input: Path, output: Path): Unit = {
     val firtoolCommand = Seq(
@@ -272,4 +276,5 @@ object Elaborate extends App {
   runFirtool(drawerMergeFirrtlPath, drawerMergeVerilogPath)
   runFirtool(bitmapRendererFirrtlPath, bitmapRendererVerilogPath)
   runFirtool(objRendererFirrtlPath, objRendererVerilogPath)
+  runFirtool(gpioPeripheralFirrtlPath, gpioPeripheralVerilogPath)
 }

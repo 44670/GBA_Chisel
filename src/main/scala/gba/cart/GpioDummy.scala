@@ -1,6 +1,7 @@
 package gba.cart
 
 import chisel3._
+import chisel3.util.Cat
 import chisel3.util.is
 import chisel3.util.MuxLookup
 import chisel3.util.switch
@@ -47,4 +48,87 @@ final class GpioDummy extends Module {
 
   io.gpio.done := doneReg
   io.gpio.din := dinReg
+}
+
+final class GpioPeripheral extends Module {
+  val io = IO(new Bundle {
+    val gpio = new GpioPeripheralBus
+    val solarIn = Input(UInt(3.W))
+    val rumble = Output(Bool())
+  })
+
+  val enableReg = RegInit(false.B)
+  val selectedReg = RegInit(0.U(4.W))
+  val clockSlowReg = RegInit(0.U(8.W))
+  val rumbleReg = RegInit(false.B)
+  val doneReg = RegInit(false.B)
+  val dinReg = RegInit(0.U(4.W))
+
+  val solarThreshold = MuxLookup(io.solarIn, "hfa".U(8.W))(
+    Seq(
+      0.U -> "hfa".U,
+      1.U -> "hf0".U,
+      2.U -> "he9".U,
+      3.U -> "hd5".U,
+      4.U -> "hb4".U,
+      5.U -> "ha7".U,
+      6.U -> "h75".U,
+      7.U -> "h44".U
+    )
+  )
+  val solarHigh = selectedReg === 7.U && clockSlowReg >= solarThreshold
+  val gpioDataRead = Mux(enableReg, Mux(solarHigh, 8.U(4.W), 0.U(4.W)), 0.U(4.W))
+
+  doneReg := false.B
+
+  when(io.gpio.writeEna) {
+    switch(io.gpio.addr) {
+      is(0.U) {
+        when(selectedReg(3)) {
+          rumbleReg := io.gpio.dout(3)
+        }
+        when(selectedReg === 7.U) {
+          when(io.gpio.dout(1)) {
+            clockSlowReg := 0.U
+          }.elsewhen(io.gpio.dout(0)) {
+            clockSlowReg := clockSlowReg + 1.U
+          }
+        }
+      }
+      is(1.U) {
+        selectedReg := io.gpio.dout
+        when(!io.gpio.dout(3)) {
+          rumbleReg := false.B
+        }
+      }
+      is(2.U) {
+        enableReg := io.gpio.dout(0)
+      }
+    }
+  }
+
+  when(io.gpio.readEna) {
+    doneReg := true.B
+    dinReg := MuxLookup(io.gpio.addr, 0.U(4.W))(
+      Seq(
+        0.U -> gpioDataRead,
+        1.U -> selectedReg,
+        2.U -> Cat(0.U(3.W), enableReg)
+      )
+    )
+  }
+
+  io.gpio.done := doneReg
+  io.gpio.din := dinReg
+  io.rumble := rumbleReg
+}
+
+final class GpioPeripheralCheck extends Module {
+  val io = IO(new Bundle {
+    val gpio = new GpioPeripheralBus
+    val solarIn = Input(UInt(3.W))
+    val rumble = Output(Bool())
+  })
+  val peripheral = Module(new GpioPeripheral)
+  peripheral.io <> io
 }
