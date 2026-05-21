@@ -67,6 +67,13 @@ void stepBlock(VGbaCpu &top, uint32_t readData, uint32_t nextAddress) {
   top.io_busResp_readData = readData;
   top.io_busResp_done = 1;
   tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  for (int i = 0; i < 4 && !top.io_busReq_enable; ++i) {
+    tick(top);
+    top.io_busResp_done = 0;
+    top.eval();
+  }
   expectEq("next block address", top.io_busReq_addr, nextAddress);
 }
 
@@ -135,6 +142,33 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("store restored r2 address", top.io_busReq_addr, 0x84);
   expectEq("store restored r2 value", top.io_busReq_writeData, 0x22220000);
+  top.io_busResp_done = 1;
+  tick(top);
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  expectEq("empty pop initial fetch address", top.io_busReq_addr, 0);
+
+  fetch(top, 0xe3a0d080, 4);  // MOV sp,#0x80
+  fetch(top, 0xe3a00012, 8);  // MOV r0,#0x12
+  fetch(top, 0xe3a03011, 12); // MOV r3,#0x11
+  fetch(top, 0xe12fff13, 0x10); // BX r3 -> Thumb 0x10
+
+  fetch(top, 0x0000bc00, 0x80); // POP {}
+  expectEq("empty pop read", top.io_busReq_readNotWrite, 1);
+  stepBlock(top, 0x45, 0x44);
+  tick(top); // Complete SP writeback after the PC load.
+  expectEq("empty pop pc fetch", top.io_busReq_addr, 0x44);
+
+  top.io_busResp_readData = 0x00009000; // STR r0,[sp,#0]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("empty pop sp writeback address", top.io_busReq_addr, 0xc0);
+  expectEq("empty pop sp writeback value", top.io_busReq_writeData, 0x12);
 
   if (failures != 0) {
     std::cerr << failures << " Thumb stack checks failed\n";

@@ -1026,7 +1026,6 @@ module GbaCpu(
     endcase
   end // always_comb
   wire         conditionPass = executeInstruction[31:28] == 4'hE | casez_tmp_1;
-  wire [31:0]  _blockWriteData_T_1 = pc + 32'h8;
   wire [31:0]  cpsrBeforeInstruction =
     {negativeReg,
      zeroReg,
@@ -1665,7 +1664,7 @@ module GbaCpu(
       : {{13{io_busResp_readData[10]}}, io_busResp_readData[10:0]};
   wire [31:0]  _pc_T_1 = pc + {29'h0, thumbReg ? 3'h2 : 3'h4};
   wire [31:0]  _branchResult_immediateTarget_T_1 =
-    _blockWriteData_T_1 + {{6{executeInstruction[23]}}, executeInstruction[23:0], 2'h0};
+    pc + {{6{executeInstruction[23]}}, executeInstruction[23:0], 2'h0} + 32'h8;
   wire [31:0]  _target_T_4 =
     {thumbBlBaseReg[31:1], 1'h0} + {20'h0, io_busResp_readData[10:0], 1'h0};
   wire [31:0]  _thumbBranchResult_immediateTarget_T_1 =
@@ -1673,37 +1672,30 @@ module GbaCpu(
     + {{7{thumbBranchResult_imm24[23]}}, thumbBranchResult_imm24, 1'h0};
   wire [27:0]  _GEN_53 = {18'h0, io_busResp_readData[7:0], 2'h0};
   wire [3:0]   _GEN_54 = {1'h0, io_busResp_readData[2:0]};
-  wire [30:0]  regList =
-    {23'h0, io_busResp_readData[7:0]}
-    | (io_busResp_readData[8] ? 31'h1 << {30'h7, io_busResp_readData[11]} : 31'h0);
+  wire [30:0]  _highMask_T = 31'h1 << {30'h7, io_busResp_readData[11]};
+  wire [15:0]  rawRegList =
+    {8'h0, io_busResp_readData[7:0]}
+    | (io_busResp_readData[8] ? _highMask_T[15:0] : 16'h0);
+  wire         emptyRegList = rawRegList == 16'h0;
   wire [31:0]  _GEN_55 =
     {25'h0,
-     {1'h0,
-      {1'h0,
-       {1'h0, {1'h0, regList[0]} + {1'h0, regList[1]} + {1'h0, regList[2]}}
-         + {1'h0, {1'h0, regList[3]} + {1'h0, regList[4]}}
-         + {1'h0, {1'h0, regList[5]} + {1'h0, regList[6]}}}
-        + {1'h0,
-           {1'h0, {1'h0, regList[7]} + {1'h0, regList[8]}}
-             + {1'h0, {1'h0, regList[9]} + {1'h0, regList[10]}}}
-        + {1'h0,
-           {1'h0, {1'h0, regList[11]} + {1'h0, regList[12]}}
-             + {1'h0, {1'h0, regList[13]} + {1'h0, regList[14]}}}}
-       + {1'h0,
-          {1'h0,
-           {1'h0, {1'h0, regList[15]} + {1'h0, regList[16]}}
-             + {1'h0, {1'h0, regList[17]} + {1'h0, regList[18]}}}
+     emptyRegList
+       ? 7'h40
+       : {{1'h0,
+           {1'h0,
+            {1'h0, {1'h0, rawRegList[0]} + {1'h0, rawRegList[1]}}
+              + {1'h0, {1'h0, rawRegList[2]} + {1'h0, rawRegList[3]}}}
+             + {1'h0,
+                {1'h0, {1'h0, rawRegList[4]} + {1'h0, rawRegList[5]}}
+                  + {1'h0, {1'h0, rawRegList[6]} + {1'h0, rawRegList[7]}}}}
             + {1'h0,
-               {1'h0, {1'h0, regList[19]} + {1'h0, regList[20]}}
-                 + {1'h0, {1'h0, regList[21]} + {1'h0, regList[22]}}}}
-       + {1'h0,
-          {1'h0,
-           {1'h0, {1'h0, regList[23]} + {1'h0, regList[24]}}
-             + {1'h0, {1'h0, regList[25]} + {1'h0, regList[26]}}}
-            + {1'h0,
-               {1'h0, {1'h0, regList[27]} + {1'h0, regList[28]}}
-                 + {1'h0, {1'h0, regList[29]} + {1'h0, regList[30]}}}},
-     2'h0};
+               {1'h0,
+                {1'h0, {1'h0, rawRegList[8]} + {1'h0, rawRegList[9]}}
+                  + {1'h0, {1'h0, rawRegList[10]} + {1'h0, rawRegList[11]}}}
+                 + {1'h0,
+                    {1'h0, {1'h0, rawRegList[12]} + {1'h0, rawRegList[13]}}
+                      + {1'h0, {1'h0, rawRegList[14]} + {1'h0, rawRegList[15]}}}},
+          2'h0}};
   wire [31:0]  _pushStart_T = _regs_io_readDataA - _GEN_55;
   wire [31:0]  offset_5 =
     io_busResp_readData[22]
@@ -1711,10 +1703,10 @@ module GbaCpu(
       : _regs_io_readDataC;
   wire [31:0]  offsetAddress =
     io_busResp_readData[23] ? rnValue + offset_5 : rnValue - offset_5;
-  wire         emptyRegList = io_busResp_readData[15:0] == 16'h0;
+  wire         emptyRegList_2 = io_busResp_readData[15:0] == 16'h0;
   wire [31:0]  _GEN_56 =
     {25'h0,
-     emptyRegList
+     emptyRegList_2
        ? 7'h40
        : {{1'h0,
            {1'h0,
@@ -1747,7 +1739,8 @@ module GbaCpu(
     io_busResp_readData[23] ? rnValue + offset_6 : rnValue - offset_6;
   wire         _GEN_57 = _io_busReq_byteEnable_T & io_busResp_done;
   wire         _GEN_58 = _GEN_35 | ~_GEN_57 | _GEN_37;
-  wire [15:0]  actualRegList = emptyRegList ? 16'h8000 : io_busResp_readData[15:0];
+  wire [15:0]  regList = emptyRegList ? 16'h8000 : rawRegList;
+  wire [15:0]  actualRegList = emptyRegList_2 ? 16'h8000 : io_busResp_readData[15:0];
   wire [31:0]  _thumbHighCmp_subValue_T_1 = _regs_io_readDataA - _regs_io_readDataB;
   wire         dataProcessingResult_zero = dataProcessingResult_value == 32'h0;
   wire [31:0]  _dataProcessingResult_immediate_result_carry_T_2 =
@@ -1785,7 +1778,7 @@ module GbaCpu(
     _requestState_T | _requestState_T_1 | _io_busReq_byteEnable_T;
   wire         _GEN_59 = _GEN_10 | ~_GEN_13;
   wire         load_1 = io_busResp_readData[11] | io_busResp_readData[10];
-  wire [15:0]  regList_1 = {8'h0, io_busResp_readData[7:0]};
+  wire [15:0]  rawRegList_1 = {8'h0, io_busResp_readData[7:0]};
   wire         _GEN_60 =
     thumbSoftwareInterrupt | _GEN_9 | thumbLongBranchWithLink | thumbHighRegisterBx
     | thumbHighRegisterData | thumbPcRelativeLoad | thumbRegisterOffsetTransfer
@@ -1840,9 +1833,10 @@ module GbaCpu(
     _io_busReq_byteEnable_T & io_busResp_done & _GEN_37 & _GEN_38 & blockLoadReg;
   wire         _GEN_89 = _GEN_35 | ~(_io_busReq_byteEnable_T & io_busResp_done & _GEN_37);
   wire         _GEN_90 = _GEN_34 | _io_busReq_byteEnable_T | _GEN_40 | _GEN_41;
+  wire [15:0]  regList_1 = (|(io_busResp_readData[7:0])) ? rawRegList_1 : 16'h8000;
   wire [15:0]  _blockWritebackReg_T_11 =
     io_busResp_readData[15:0] >> io_busResp_readData[19:16];
-  wire [15:0]  _blockWritebackReg_T_3 = regList_1 >> io_busResp_readData[10:8];
+  wire [15:0]  _blockWritebackReg_T_3 = rawRegList_1 >> io_busResp_readData[10:8];
   always @(posedge clock) begin
     if (reset) begin
       negativeReg <= 1'h0;
@@ -2353,19 +2347,24 @@ module GbaCpu(
             else if (thumbMultipleTransfer)
               blockEndAddrReg <=
                 _regs_io_readDataA
-                + {26'h0,
-                   {1'h0,
-                    {1'h0,
-                     {1'h0, io_busResp_readData[0]} + {1'h0, io_busResp_readData[1]}}
-                      + {1'h0,
-                         {1'h0, io_busResp_readData[2]} + {1'h0, io_busResp_readData[3]}}}
-                     + {1'h0,
+                + {25'h0,
+                   (|(io_busResp_readData[7:0]))
+                     ? {1'h0,
                         {1'h0,
-                         {1'h0, io_busResp_readData[4]} + {1'h0, io_busResp_readData[5]}}
+                         {1'h0,
+                          {1'h0, io_busResp_readData[0]} + {1'h0, io_busResp_readData[1]}}
+                           + {1'h0,
+                              {1'h0, io_busResp_readData[2]}
+                                + {1'h0, io_busResp_readData[3]}}}
                           + {1'h0,
-                             {1'h0, io_busResp_readData[6]}
-                               + {1'h0, io_busResp_readData[7]}}},
-                   2'h0};
+                             {1'h0,
+                              {1'h0, io_busResp_readData[4]}
+                                + {1'h0, io_busResp_readData[5]}}
+                               + {1'h0,
+                                  {1'h0, io_busResp_readData[6]}
+                                    + {1'h0, io_busResp_readData[7]}}},
+                        2'h0}
+                     : 7'h40};
           end
         end
         else if (_GEN_72) begin
@@ -2381,7 +2380,7 @@ module GbaCpu(
           else if (thumbReg) begin
             if (~_GEN_60) begin
               if (thumbStackTransfer)
-                blockRegListReg <= regList[15:0];
+                blockRegListReg <= regList;
               else if (thumbMultipleTransfer)
                 blockRegListReg <= regList_1;
             end
@@ -2416,56 +2415,40 @@ module GbaCpu(
                                                                     ? 4'hC
                                                                     : regList[13]
                                                                         ? 4'hD
-                                                                        : regList[14]
-                                                                            ? 4'hE
-                                                                            : regList[15]
-                                                                                ? 4'hF
-                                                                                : regList[16]
-                                                                                    ? 4'h0
-                                                                                    : regList[17]
-                                                                                        ? 4'h1
-                                                                                        : regList[18]
-                                                                                            ? 4'h2
-                                                                                            : regList[19]
-                                                                                                ? 4'h3
-                                                                                                : regList[20]
-                                                                                                    ? 4'h4
-                                                                                                    : regList[21]
-                                                                                                        ? 4'h5
-                                                                                                        : regList[22]
-                                                                                                            ? 4'h6
-                                                                                                            : regList[23]
-                                                                                                                ? 4'h7
-                                                                                                                : regList[24]
-                                                                                                                    ? 4'h8
-                                                                                                                    : regList[25]
-                                                                                                                        ? 4'h9
-                                                                                                                        : regList[26]
-                                                                                                                            ? 4'hA
-                                                                                                                            : regList[27]
-                                                                                                                                ? 4'hB
-                                                                                                                                : regList[28]
-                                                                                                                                    ? 4'hC
-                                                                                                                                    : regList[29]
-                                                                                                                                        ? 4'hD
-                                                                                                                                        : 4'hE;
+                                                                        : {3'h7,
+                                                                           ~(regList[14])};
               else if (thumbMultipleTransfer)
                 blockRegIndexReg <=
-                  io_busResp_readData[0]
+                  regList_1[0]
                     ? 4'h0
-                    : io_busResp_readData[1]
+                    : regList_1[1]
                         ? 4'h1
-                        : io_busResp_readData[2]
+                        : regList_1[2]
                             ? 4'h2
-                            : io_busResp_readData[3]
+                            : regList_1[3]
                                 ? 4'h3
-                                : io_busResp_readData[4]
+                                : regList_1[4]
                                     ? 4'h4
-                                    : io_busResp_readData[5]
+                                    : regList_1[5]
                                         ? 4'h5
-                                        : io_busResp_readData[6]
+                                        : regList_1[6]
                                             ? 4'h6
-                                            : {~(io_busResp_readData[7]), 3'h7};
+                                            : regList_1[7]
+                                                ? 4'h7
+                                                : regList_1[8]
+                                                    ? 4'h8
+                                                    : regList_1[9]
+                                                        ? 4'h9
+                                                        : regList_1[10]
+                                                            ? 4'hA
+                                                            : regList_1[11]
+                                                                ? 4'hB
+                                                                : regList_1[12]
+                                                                    ? 4'hC
+                                                                    : regList_1[13]
+                                                                        ? 4'hD
+                                                                        : {3'h7,
+                                                                           ~(regList_1[14])};
             end
           end
           else if (_GEN_72) begin
@@ -2921,7 +2904,7 @@ module GbaCpu(
     _io_busReq_byteEnable_T ? blockAddrReg : memoryState ? memAddrReg : pc[27:0];
   assign io_busReq_writeData =
     _io_busReq_byteEnable_T
-      ? ((&blockRegIndexReg) ? _blockWriteData_T_1 : _regs_io_readDataB)
+      ? ((&blockRegIndexReg) ? pc + _GEN : _regs_io_readDataB)
       : memoryState ? memWriteDataReg : 32'h0;
   assign io_busReq_readNotWrite =
     _io_busReq_byteEnable_T ? blockLoadReg : ~memoryState | ~memWriteReg;
