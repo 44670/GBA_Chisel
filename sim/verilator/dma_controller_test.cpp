@@ -37,6 +37,8 @@ void initialize(VDmaControllerCheck &top) {
   top.io_cpuReq_byteEnable = 0xf;
   top.io_cpuReq_reset = 0;
   top.io_soundDmaReq = 0;
+  top.io_displayHblank = 0;
+  top.io_displayVblank = 0;
   top.io_busResp_readData = 0;
   top.io_busResp_done = 0;
   top.io_busResp_unread = 0;
@@ -77,6 +79,22 @@ void triggerSoundDma(VDmaControllerCheck &top, uint8_t requestMask) {
   top.io_soundDmaReq = requestMask;
   tick(top);
   top.io_soundDmaReq = 0;
+}
+
+void triggerVblank(VDmaControllerCheck &top) {
+  top.io_cpuReq_enable = 0;
+  top.io_busResp_done = 0;
+  top.io_displayVblank = 1;
+  tick(top);
+  top.io_displayVblank = 0;
+}
+
+void triggerHblank(VDmaControllerCheck &top) {
+  top.io_cpuReq_enable = 0;
+  top.io_busResp_done = 0;
+  top.io_displayHblank = 1;
+  tick(top);
+  top.io_displayHblank = 0;
 }
 
 void serviceFourWordDma(VDmaControllerCheck &top, uint32_t src, uint32_t dst,
@@ -140,6 +158,46 @@ int main(int argc, char **argv) {
   expectEq("control read done", top.io_cpuResp_done, 1);
   expectEq("count/control word read returns masked control", readReg(top, 0x040000b8, 2), 0x44000000);
   expectEq("count/control word read done", top.io_cpuResp_done, 1);
+
+  writeReg(top, 0x040000b0, 0x02001000);
+  writeReg(top, 0x040000b4, 0x03001000);
+  writeReg(top, 0x040000b8, 0x94000001);
+  expectEq("vblank dma waits for blank trigger", top.io_active, 0);
+  triggerVblank(top);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0x55667788;
+  top.eval();
+  expectEq("vblank dma starts on trigger", top.io_active, 1);
+  expectEq("vblank dma read address", top.io_busReq_addr, 0x02001000);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("vblank dma write address", top.io_busReq_addr, 0x03001000);
+  expectEq("vblank dma write data", top.io_busReq_writeData, 0x55667788);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("vblank dma clears enable without repeat", readReg(top, 0x040000ba, 1), 0x1400);
+
+  writeReg(top, 0x040000d4, 0x02002000);
+  writeReg(top, 0x040000d8, 0x03002000);
+  writeReg(top, 0x040000dc, 0xa4000001);
+  expectEq("hblank dma waits for blank trigger", top.io_active, 0);
+  triggerHblank(top);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0x99aabbcc;
+  top.eval();
+  expectEq("hblank dma starts on trigger", top.io_active, 1);
+  expectEq("hblank dma read address", top.io_busReq_addr, 0x02002000);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("hblank dma write address", top.io_busReq_addr, 0x03002000);
+  expectEq("hblank dma write data", top.io_busReq_writeData, 0x99aabbcc);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("hblank dma clears enable without repeat", readReg(top, 0x040000de, 1), 0x2400);
 
   top.io_cpuReq_enable = 0;
   top.io_busResp_done = 0;
