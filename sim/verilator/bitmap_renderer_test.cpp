@@ -332,6 +332,34 @@ int main(int argc, char **argv) {
   expectEq("mode0 transparent fallback priority", top.io_pixel_priority, 1);
   expectEq("mode0 transparent fallback data", top.io_pixel_data, expandRgb15(0x03e0));
 
+  initialize(top);
+  top.io_display_dispcnt = (1u << 8) | (1u << 9);
+  top.io_display_bg0cnt = 0u | (2u << 8); // BG0 wins the equal-priority tie but is transparent.
+  top.io_display_bg1cnt = 0u | (3u << 8); // BG1 is the equal-priority fallback.
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  auto driveMode0EqualPriorityFallback = [&] {
+    if (top.io_vramScanAddr == 0x400) {
+      top.io_vramScanReadData = 0x00000001; // BG0 tile 1.
+    } else if (top.io_vramScanAddr == 0x600) {
+      top.io_vramScanReadData = 0x00000002; // BG1 tile 2.
+    } else if (top.io_vramScanAddr == 8) {
+      top.io_vramScanReadData = 0x00000000; // BG0 transparent pixel.
+    } else if (top.io_vramScanAddr == 16) {
+      top.io_vramScanReadData = 0x00000003; // BG1 visible pixel, palette index 3.
+    } else {
+      top.io_vramScanReadData = 0;
+    }
+    top.io_paletteScanReadData = 0x03e0001f;
+  };
+  waitUntilDriven(top, "mode0 equal-priority transparent fallback pixel", driveMode0EqualPriorityFallback, [&] {
+    return top.io_pixel_we == 1;
+  });
+  expectEq("mode0 equal-priority fallback priority", top.io_pixel_priority, 0);
+  expectEq("mode0 equal-priority fallback layer", top.io_pixel_layer, 1);
+  expectEq("mode0 equal-priority fallback data", top.io_pixel_data, expandRgb15(0x03e0));
+
   top.io_display_dispcnt = 0;
   top.eval();
   tick(top);
