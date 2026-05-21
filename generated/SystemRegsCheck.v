@@ -17,6 +17,7 @@ module SystemRegs(
   output [15:0] io_irqEnable,
   output        io_irqMasterEnable,
   output [14:0] io_waitCnt,
+  output        io_waitCntWritten,
   output        io_halt
 );
 
@@ -26,6 +27,7 @@ module SystemRegs(
   reg  [31:0] imeReg;
   reg         postFlagReg;
   reg         haltPulseReg;
+  reg         waitCntWrittenReg;
   wire        hit = io_req_enable & io_req_addr[27:24] == 4'h4;
   reg  [31:0] casez_tmp;
   always_comb begin
@@ -131,6 +133,7 @@ module SystemRegs(
       imeReg <= 32'h0;
       postFlagReg <= 1'h0;
       haltPulseReg <= 1'h0;
+      waitCntWrittenReg <= 1'h0;
     end
     else begin
       if (_GEN_0)
@@ -163,6 +166,8 @@ module SystemRegs(
         postFlagReg <= casez_tmp_0[0];
       haltPulseReg <=
         write & ~_GEN_4 & _GEN_3 & io_req_byteEnable[1] & ~(casez_tmp_0[15]);
+      waitCntWrittenReg <=
+        write & ~_GEN & _GEN_1 & (io_req_byteEnable[0] | io_req_byteEnable[1]);
     end
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_4;
@@ -173,6 +178,7 @@ module SystemRegs(
   assign io_irqEnable = ieReg;
   assign io_irqMasterEnable = imeReg[0];
   assign io_waitCnt = waitCntReg;
+  assign io_waitCntWritten = waitCntWrittenReg;
   assign io_halt = haltPulseReg;
 endmodule
 
@@ -195,6 +201,7 @@ module SystemRegsCheck(
   output [15:0] io_irqEnable,
   output        io_irqMasterEnable,
   output [14:0] io_waitCnt,
+  output        io_waitCntWritten,
   output        io_halt
 );
 
@@ -216,6 +223,7 @@ module SystemRegsCheck(
     .io_irqEnable        (io_irqEnable),
     .io_irqMasterEnable  (io_irqMasterEnable),
     .io_waitCnt          (io_waitCnt),
+    .io_waitCntWritten   (io_waitCntWritten),
     .io_halt             (io_halt)
   );
 endmodule

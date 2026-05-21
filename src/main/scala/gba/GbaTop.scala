@@ -129,7 +129,7 @@ final class GbaTop extends Module {
   cpu.io.gbaOn := io.gbaOn
   cpu.io.coreReset := coreReset
   cpu.io.waitCntValue := memoryMux.io.waitCnt
-  cpu.io.waitCntUpdate := false.B
+  cpu.io.waitCntUpdate := memoryMux.io.waitCntUpdate
   cpu.io.settle := false.B
   cpu.io.dmaOn := dma.io.active
   cpu.io.doStep := true.B

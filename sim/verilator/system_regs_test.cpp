@@ -123,6 +123,9 @@ int main(int argc, char **argv) {
   write(top, 0x04000204, 0x00004317, 1, 0x3);
   expectEq("waitcnt read", read(top, 0x04000204, 1), 0x4317);
   expectEq("waitcnt output", top.io_waitCnt, 0x4317 & 0x7fff);
+  expectEq("waitcnt write pulse", top.io_waitCntWritten, 1);
+  tick(top);
+  expectEq("waitcnt write pulse clears", top.io_waitCntWritten, 0);
   write(top, 0x04000204, 0x0000ffff, 1, 0x3);
   expectEq("waitcnt iscgb reads zero", read(top, 0x04000204, 1), 0x7fff);
   expectEq("waitcnt output masks iscgb", top.io_waitCnt, 0x7fff);

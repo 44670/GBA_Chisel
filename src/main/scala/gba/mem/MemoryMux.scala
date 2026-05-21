@@ -60,6 +60,7 @@ final class MemoryMuxIo extends Bundle {
   val irqEnable = Output(UInt(16.W))
   val irqMasterEnable = Output(Bool())
   val waitCnt = Output(UInt(15.W))
+  val waitCntUpdate = Output(Bool())
   val halt = Output(Bool())
   val keypad = Input(UInt(10.W))
   val timerNewCycles = Input(UInt(8.W))
@@ -743,6 +744,7 @@ final class MemoryMux extends Module {
   io.irqEnable := systemRegs.io.irqEnable
   io.irqMasterEnable := systemRegs.io.irqMasterEnable
   io.waitCnt := systemRegs.io.waitCnt
+  io.waitCntUpdate := systemRegs.io.waitCntWritten
   io.halt := systemRegs.io.halt
   io.displayDebug := displayRegs.io.debug
   io.timerDebug0 := timerBlock.io.debug0
