@@ -208,6 +208,8 @@ final class DmaController extends Module {
       val nextSrcAddr = (srcAddrReg.asSInt + srcStepReg).asUInt
       val nextDstAddr = (dstAddrReg.asSInt + dstStepReg).asUInt
       val soundSpecialActive = channelReg =/= 0.U && channelReg =/= 3.U && controlRegs(channelReg)(13, 12) === 3.U
+      val repeatActive = controlRegs(channelReg)(9) && controlRegs(channelReg)(13, 12) =/= 0.U
+      val destReload = controlRegs(channelReg)(6, 5) === 3.U && !soundSpecialActive
       remainingReg := nextRemaining
       srcAddrReg := nextSrcAddr
       dstAddrReg := nextDstAddr
@@ -217,8 +219,11 @@ final class DmaController extends Module {
         when(controlRegs(channelReg)(14)) {
           irqPulse := 1.U(16.W) << (channelReg + 8.U)
         }
-        when(soundSpecialActive && controlRegs(channelReg)(9)) {
+        when(repeatActive) {
           srcRegs(channelReg) := Cat(0.U(4.W), nextSrcAddr(27, 0))
+          when(!destReload) {
+            dstRegs(channelReg) := Cat(0.U(4.W), nextDstAddr(27, 0))
+          }
         }.otherwise {
           controlRegs(channelReg) := controlRegs(channelReg) & "h7fff".U
         }

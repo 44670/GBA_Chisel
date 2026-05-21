@@ -179,6 +179,36 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("vblank dma clears enable without repeat", readReg(top, 0x040000ba, 1), 0x1400);
 
+  writeReg(top, 0x040000b0, 0x02003000);
+  writeReg(top, 0x040000b4, 0x03003000);
+  writeReg(top, 0x040000b8, 0x96600001);
+  triggerVblank(top);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0xd0000000;
+  top.eval();
+  expectEq("vblank repeat first read source", top.io_busReq_addr, 0x02003000);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("vblank repeat first write reload destination", top.io_busReq_addr, 0x03003000);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("vblank repeat keeps enable", readReg(top, 0x040000ba, 1), 0x9660);
+  triggerVblank(top);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0xd0000001;
+  top.eval();
+  expectEq("vblank repeat second read source continues", top.io_busReq_addr, 0x02003004);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("vblank repeat second write destination reloads", top.io_busReq_addr, 0x03003000);
+  expectEq("vblank repeat second write data", top.io_busReq_writeData, 0xd0000001);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+
   writeReg(top, 0x040000d4, 0x02002000);
   writeReg(top, 0x040000d8, 0x03002000);
   writeReg(top, 0x040000dc, 0xa4000001);
