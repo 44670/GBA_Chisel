@@ -227,6 +227,7 @@ final class MemoryMux extends Module {
   val soundDmaA = Module(new SoundDma)
   val soundDmaB = Module(new SoundDma)
   val soundCh1 = Module(new SoundSquareChannel(hasSweep = true))
+  val soundCh2 = Module(new SoundSquareChannel(hasSweep = false))
   soundDmaA.io.fifoWriteData := soundRegs.io.fifoAWriteData
   soundDmaA.io.fifoWriteEnable := soundRegs.io.fifoAWriteEnable
   soundDmaA.io.fifoByteEnable := soundRegs.io.fifoAByteEnable
@@ -273,6 +274,28 @@ final class MemoryMux extends Module {
   soundCh1.io.frequencyLowWritten := soundRegs.io.ch1FrequencyLowWritten
   soundCh1.io.frequencyHighWritten := soundRegs.io.ch1FrequencyHighWritten
   soundCh1.io.initialWritten := soundRegs.io.ch1InitialWritten
+  soundCh2.io.gbOn := soundRegs.io.masterEnable
+  soundCh2.io.coreReset := false.B
+  soundCh2.io.chOnSaveState := false.B
+  soundCh2.io.loadingSaveState := false.B
+  soundCh2.io.newCyclesValid := io.timerNewCyclesValid
+  soundCh2.io.sweepShift := 0.U
+  soundCh2.io.sweepDecrease := false.B
+  soundCh2.io.sweepTime := 0.U
+  soundCh2.io.soundLength := soundRegs.io.ch2SoundLength
+  soundCh2.io.waveDuty := soundRegs.io.ch2WaveDuty
+  soundCh2.io.envelopeStepTime := soundRegs.io.ch2EnvelopeStepTime
+  soundCh2.io.envelopeIncrease := soundRegs.io.ch2EnvelopeIncrease
+  soundCh2.io.initialVolume := soundRegs.io.ch2InitialVolume
+  soundCh2.io.frequency := soundRegs.io.ch2Frequency
+  soundCh2.io.lengthEnable := soundRegs.io.ch2LengthEnable
+  soundCh2.io.initial := soundRegs.io.ch2Initial
+  soundCh2.io.soundLengthWritten := soundRegs.io.ch2SoundLengthWritten
+  soundCh2.io.waveDutyWritten := soundRegs.io.ch2WaveDutyWritten
+  soundCh2.io.initialVolumeWritten := soundRegs.io.ch2InitialVolumeWritten
+  soundCh2.io.frequencyLowWritten := soundRegs.io.ch2FrequencyLowWritten
+  soundCh2.io.frequencyHighWritten := soundRegs.io.ch2FrequencyHighWritten
+  soundCh2.io.initialWritten := soundRegs.io.ch2InitialWritten
   val keypadRegs = Module(new KeypadRegs)
   keypadRegs.io.req := io.req
   keypadRegs.io.keypad := io.keypad
@@ -652,22 +675,26 @@ final class MemoryMux extends Module {
   io.soundFifoCount := Cat(soundDmaB.io.fifoCount, soundDmaA.io.fifoCount)
   val ch1Left = Mux(soundCh1.io.soundOn && soundRegs.io.psgCh1EnableLeft, soundCh1.io.soundOut, 0.S(16.W))
   val ch1Right = Mux(soundCh1.io.soundOn && soundRegs.io.psgCh1EnableRight, soundCh1.io.soundOut, 0.S(16.W))
+  val ch2Left = Mux(soundCh2.io.soundOn && soundRegs.io.psgCh2EnableLeft, soundCh2.io.soundOut, 0.S(16.W))
+  val ch2Right = Mux(soundCh2.io.soundOn && soundRegs.io.psgCh2EnableRight, soundCh2.io.soundOut, 0.S(16.W))
+  val psgLeftRouted = ch1Left +& ch2Left
+  val psgRightRouted = ch1Right +& ch2Right
   val psgVolumeLeft = Cat(0.U(1.W), soundRegs.io.psgVolumeLeft).asSInt
   val psgVolumeRight = Cat(0.U(1.W), soundRegs.io.psgVolumeRight).asSInt
-  val ch1LeftVolume = ch1Left * psgVolumeLeft
-  val ch1RightVolume = ch1Right * psgVolumeRight
-  val psgLeftMixed = MuxLookup(soundRegs.io.psgMixVolume, 0.S(20.W))(
+  val psgLeftVolume = psgLeftRouted * psgVolumeLeft
+  val psgRightVolume = psgRightRouted * psgVolumeRight
+  val psgLeftMixed = MuxLookup(soundRegs.io.psgMixVolume, 0.S(24.W))(
     Seq(
-      0.U -> (ch1LeftVolume >> 2).asSInt,
-      1.U -> (ch1LeftVolume >> 1).asSInt,
-      2.U -> ch1LeftVolume.asSInt
+      0.U -> (psgLeftVolume >> 2).asSInt,
+      1.U -> (psgLeftVolume >> 1).asSInt,
+      2.U -> psgLeftVolume.asSInt
     )
   )
-  val psgRightMixed = MuxLookup(soundRegs.io.psgMixVolume, 0.S(20.W))(
+  val psgRightMixed = MuxLookup(soundRegs.io.psgMixVolume, 0.S(24.W))(
     Seq(
-      0.U -> (ch1RightVolume >> 2).asSInt,
-      1.U -> (ch1RightVolume >> 1).asSInt,
-      2.U -> ch1RightVolume.asSInt
+      0.U -> (psgRightVolume >> 2).asSInt,
+      1.U -> (psgRightVolume >> 1).asSInt,
+      2.U -> psgRightVolume.asSInt
     )
   )
   val psgLeftOut = Mux(soundRegs.io.masterEnable, psgLeftMixed << 4, 0.S(24.W))

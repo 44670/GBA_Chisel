@@ -5634,10 +5634,25 @@ module SoundRegs(
   output        io_ch1FrequencyLowWritten,
   output        io_ch1FrequencyHighWritten,
   output        io_ch1InitialWritten,
+  output [5:0]  io_ch2SoundLength,
+  output [1:0]  io_ch2WaveDuty,
+  output [2:0]  io_ch2EnvelopeStepTime,
+  output        io_ch2EnvelopeIncrease,
+  output [3:0]  io_ch2InitialVolume,
+  output [10:0] io_ch2Frequency,
+  output        io_ch2LengthEnable,
+  output        io_ch2Initial,
+  output        io_ch2SoundLengthWritten,
+  output        io_ch2InitialVolumeWritten,
+  output        io_ch2FrequencyLowWritten,
+  output        io_ch2FrequencyHighWritten,
+  output        io_ch2InitialWritten,
   output [2:0]  io_psgVolumeRight,
   output [2:0]  io_psgVolumeLeft,
   output        io_psgCh1EnableRight,
   output        io_psgCh1EnableLeft,
+  output        io_psgCh2EnableRight,
+  output        io_psgCh2EnableLeft,
   output [1:0]  io_psgMixVolume,
   output        io_dmaAEnableRight,
   output        io_dmaAEnableLeft,
@@ -5790,6 +5805,8 @@ module SoundRegs(
   wire        _io_fifoAWriteEnable_T = _slot_T_2 == 5'h10;
   wire        _io_fifoBWriteEnable_T = _slot_T_2 == 5'h11;
   wire        _io_ch1InitialWritten_T = _slot_T_2 == 5'h1;
+  wire        _io_ch2InitialVolumeWritten_T = _slot_T_2 == 5'h2;
+  wire        _io_ch2InitialWritten_T = _slot_T_2 == 5'h3;
   wire        _liveSoundCnt_T = _slot_T_2 == 5'h8;
   wire [31:0] readMask =
     _io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T | _readMask_T_22
@@ -5808,9 +5825,9 @@ module SoundRegs(
                               ? 32'h4000
                               : _slot_T_2 == 5'h4
                                   ? 32'hE00000E0
-                                  : _slot_T_2 == 5'h3
+                                  : _io_ch2InitialWritten_T
                                       ? 32'h4000
-                                      : _slot_T_2 == 5'h2
+                                      : _io_ch2InitialVolumeWritten_T
                                           ? 32'hFFC0
                                           : _io_ch1InitialWritten_T
                                               ? 32'h4000
@@ -5881,10 +5898,10 @@ module SoundRegs(
     endcase
   end // always_comb
   wire [31:0] liveSound1Cnt = write & ~(|_slot_T_2) ? mergedWrite : regs_0;
-  wire [15:0] liveSound1CntX =
-    write & _io_ch1InitialWritten_T
-      ? {_mergedWrite_T_8, _mergedWrite_T_11}
-      : regs_1[15:0];
+  wire [15:0] _GEN = {_mergedWrite_T_8, _mergedWrite_T_11};
+  wire [15:0] liveSound1CntX = write & _io_ch1InitialWritten_T ? _GEN : regs_1[15:0];
+  wire [15:0] liveSound2Cnt = write & _io_ch2InitialVolumeWritten_T ? _GEN : regs_2[15:0];
+  wire [15:0] liveSound2CntH = write & _io_ch2InitialWritten_T ? _GEN : regs_3[15:0];
   wire [31:0] liveSoundCnt = write & _liveSoundCnt_T ? mergedWrite : regs_8;
   wire [31:0] writeMask =
     _io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T
@@ -5975,10 +5992,29 @@ module SoundRegs(
   assign io_ch1FrequencyHighWritten =
     write & _io_ch1InitialWritten_T & io_req_byteEnable[1];
   assign io_ch1InitialWritten = write & _io_ch1InitialWritten_T & io_req_byteEnable[1];
+  assign io_ch2SoundLength = liveSound2Cnt[5:0];
+  assign io_ch2WaveDuty = liveSound2Cnt[7:6];
+  assign io_ch2EnvelopeStepTime = liveSound2Cnt[10:8];
+  assign io_ch2EnvelopeIncrease = liveSound2Cnt[11];
+  assign io_ch2InitialVolume = liveSound2Cnt[15:12];
+  assign io_ch2Frequency = liveSound2CntH[10:0];
+  assign io_ch2LengthEnable = liveSound2CntH[14];
+  assign io_ch2Initial = liveSound2CntH[15];
+  assign io_ch2SoundLengthWritten =
+    write & _io_ch2InitialVolumeWritten_T & io_req_byteEnable[0];
+  assign io_ch2InitialVolumeWritten =
+    write & _io_ch2InitialVolumeWritten_T & io_req_byteEnable[1];
+  assign io_ch2FrequencyLowWritten =
+    write & _io_ch2InitialWritten_T & io_req_byteEnable[0];
+  assign io_ch2FrequencyHighWritten =
+    write & _io_ch2InitialWritten_T & io_req_byteEnable[1];
+  assign io_ch2InitialWritten = write & _io_ch2InitialWritten_T & io_req_byteEnable[1];
   assign io_psgVolumeRight = liveSoundCnt[2:0];
   assign io_psgVolumeLeft = liveSoundCnt[6:4];
   assign io_psgCh1EnableRight = liveSoundCnt[8];
   assign io_psgCh1EnableLeft = liveSoundCnt[12];
+  assign io_psgCh2EnableRight = liveSoundCnt[9];
+  assign io_psgCh2EnableLeft = liveSoundCnt[13];
   assign io_psgMixVolume = liveSoundCnt[17:16];
   assign io_dmaAEnableRight = liveSoundCnt[24];
   assign io_dmaAEnableLeft = liveSoundCnt[25];
@@ -6533,6 +6569,141 @@ module SoundSquareChannel(
         & (channelOn
              ? (_GEN_6 ? ~(lengthLeft == 7'h1 | _GEN_5) & _GEN_3 : ~_GEN_5 & _GEN_3)
              : _GEN_3);
+      soundOutReg <=
+        io_gbOn & channelOn ? {{11{_soundOutReg_T_3[4]}}, _soundOutReg_T_3} : 16'h0;
+    end
+  end // always @(posedge)
+  assign io_soundOut = soundOutReg;
+  assign io_soundOn = channelOn;
+endmodule
+
+module SoundSquareChannel_1(
+  input         clock,
+  input         reset,
+  input         io_gbOn,
+  input  [5:0]  io_soundLength,
+  input  [1:0]  io_waveDuty,
+  input  [2:0]  io_envelopeStepTime,
+  input         io_envelopeIncrease,
+  input  [3:0]  io_initialVolume,
+  input  [10:0] io_frequency,
+  input         io_lengthEnable,
+  input         io_initial,
+  input         io_soundLengthWritten,
+  input         io_initialVolumeWritten,
+  input         io_frequencyLowWritten,
+  input         io_frequencyHighWritten,
+  input         io_initialWritten,
+  output [15:0] io_soundOut,
+  output        io_soundOn
+);
+
+  reg  [2:0]  wavetablePtr;
+  reg  [6:0]  lengthLeft;
+  reg  [5:0]  envelopeCount;
+  reg  [4:0]  envelopeAdd;
+  reg  [3:0]  volume;
+  reg  [11:0] freqDivider;
+  reg  [11:0] freqCount;
+  reg         lengthOn;
+  reg         channelOn;
+  reg  [7:0]  soundCyclesFreq;
+  reg  [17:0] soundCyclesEnvelope;
+  reg  [16:0] soundCyclesLength;
+  reg  [15:0] soundOutReg;
+  wire [4:0]  _GEN = {1'h0, io_initialVolume};
+  wire [4:0]  _volume_T = _GEN + envelopeAdd;
+  wire [3:0]  nextVolume =
+    io_envelopeIncrease ? _volume_T[3:0] : io_initialVolume - envelopeAdd[3:0];
+  wire        _GEN_0 = freqCount == 12'h7FF;
+  wire        _GEN_1 =
+    (|io_envelopeStepTime) & envelopeCount >= {3'h0, io_envelopeStepTime};
+  wire        _GEN_2 = io_initialWritten & io_initial;
+  wire        _GEN_3 = (|lengthLeft) & lengthOn;
+  wire [4:0]  _GEN_4 = {1'h0, volume};
+  wire [7:0]  _waveOn_T_2 =
+    ((&io_waveDuty) ? 8'h7E : io_waveDuty == 2'h2 ? 8'h87 : {io_waveDuty == 2'h1, 7'h1})
+    >> 3'h7 - wavetablePtr;
+  wire [4:0]  _soundOutReg_T_3 = _waveOn_T_2[0] ? _GEN_4 : 5'h0 - _GEN_4;
+  wire        _GEN_5 = _GEN_2 | io_initialVolumeWritten;
+  always @(posedge clock) begin
+    if (reset) begin
+      wavetablePtr <= 3'h0;
+      lengthLeft <= 7'h0;
+      envelopeCount <= 6'h0;
+      envelopeAdd <= 5'h0;
+      volume <= 4'h0;
+      freqDivider <= 12'h0;
+      freqCount <= 12'h0;
+      lengthOn <= 1'h0;
+      channelOn <= 1'h0;
+      soundCyclesFreq <= 8'h0;
+      soundCyclesEnvelope <= 18'h0;
+      soundCyclesLength <= 17'h0;
+      soundOutReg <= 16'h0;
+    end
+    else begin
+      if (io_gbOn) begin
+        if (channelOn & (|(soundCyclesFreq[7:2])) & _GEN_0)
+          wavetablePtr <= wavetablePtr + 3'h1;
+        else if (_GEN_2)
+          wavetablePtr <= 3'h0;
+        if (channelOn & (|(soundCyclesLength[16:14])) & _GEN_3)
+          lengthLeft <= lengthLeft - 7'h1;
+        else if (io_soundLengthWritten)
+          lengthLeft <= 7'h40 - {1'h0, io_soundLength};
+        if (channelOn) begin
+          if (_GEN_1)
+            envelopeCount <= 6'h0;
+          else if ((|(soundCyclesEnvelope[17:16])) & (|io_envelopeStepTime))
+            envelopeCount <= envelopeCount + 6'h1;
+          else if (_GEN_5)
+            envelopeCount <= 6'h0;
+        end
+        else if (_GEN_5)
+          envelopeCount <= 6'h0;
+        if (channelOn & _GEN_1 & envelopeAdd < 5'hF)
+          envelopeAdd <= envelopeAdd + 5'h1;
+        else if (_GEN_5)
+          envelopeAdd <= 5'h0;
+        if (channelOn & (|io_envelopeStepTime))
+          volume <=
+            io_envelopeIncrease
+              ? (_volume_T[4] ? 4'hF : nextVolume)
+              : _GEN >= envelopeAdd ? nextVolume : 4'h0;
+        else if (io_initialVolumeWritten)
+          volume <= io_initialVolume;
+        if (io_frequencyHighWritten)
+          freqDivider <= {1'h0, io_frequency[10:8], freqDivider[7:0]};
+        else if (io_frequencyLowWritten)
+          freqDivider <= {freqDivider[11:8], io_frequency[7:0]};
+        if (channelOn & (|(soundCyclesFreq[7:2]))) begin
+          freqCount <= _GEN_0 ? freqDivider : freqCount + 12'h1;
+          soundCyclesFreq <= soundCyclesFreq - 8'h4;
+        end
+        else if (_GEN_2)
+          freqCount <= freqDivider;
+        if (channelOn & (|(soundCyclesEnvelope[17:16])))
+          soundCyclesEnvelope <= soundCyclesEnvelope - 18'h10000;
+        if (channelOn & (|(soundCyclesLength[16:14])))
+          soundCyclesLength <= soundCyclesLength - 17'h4000;
+      end
+      else begin
+        wavetablePtr <= 3'h0;
+        lengthLeft <= 7'h0;
+        envelopeCount <= 6'h0;
+        envelopeAdd <= 5'h0;
+        volume <= 4'h0;
+        freqDivider <= 12'h0;
+        freqCount <= 12'h0;
+        soundCyclesFreq <= 8'h0;
+        soundCyclesEnvelope <= 18'h0;
+        soundCyclesLength <= 17'h0;
+      end
+      lengthOn <= io_gbOn & io_lengthEnable;
+      channelOn <=
+        ~(~io_gbOn | channelOn & (|(soundCyclesLength[16:14])) & _GEN_3
+          & lengthLeft == 7'h1) & (_GEN_2 | channelOn);
       soundOutReg <=
         io_gbOn & channelOn ? {{11{_soundOutReg_T_3[4]}}, _soundOutReg_T_3} : 16'h0;
     end
@@ -7181,6 +7352,8 @@ module MemoryMux(
   wire [31:0] _keypadRegs_io_resp_readData;
   wire        _keypadRegs_io_resp_done;
   wire [15:0] _keypadRegs_io_irqFlags;
+  wire [15:0] _soundCh2_io_soundOut;
+  wire        _soundCh2_io_soundOn;
   wire [15:0] _soundCh1_io_soundOut;
   wire        _soundCh1_io_soundOn;
   wire        _soundDmaB_io_dmaReq;
@@ -7212,10 +7385,25 @@ module MemoryMux(
   wire        _soundRegs_io_ch1FrequencyLowWritten;
   wire        _soundRegs_io_ch1FrequencyHighWritten;
   wire        _soundRegs_io_ch1InitialWritten;
+  wire [5:0]  _soundRegs_io_ch2SoundLength;
+  wire [1:0]  _soundRegs_io_ch2WaveDuty;
+  wire [2:0]  _soundRegs_io_ch2EnvelopeStepTime;
+  wire        _soundRegs_io_ch2EnvelopeIncrease;
+  wire [3:0]  _soundRegs_io_ch2InitialVolume;
+  wire [10:0] _soundRegs_io_ch2Frequency;
+  wire        _soundRegs_io_ch2LengthEnable;
+  wire        _soundRegs_io_ch2Initial;
+  wire        _soundRegs_io_ch2SoundLengthWritten;
+  wire        _soundRegs_io_ch2InitialVolumeWritten;
+  wire        _soundRegs_io_ch2FrequencyLowWritten;
+  wire        _soundRegs_io_ch2FrequencyHighWritten;
+  wire        _soundRegs_io_ch2InitialWritten;
   wire [2:0]  _soundRegs_io_psgVolumeRight;
   wire [2:0]  _soundRegs_io_psgVolumeLeft;
   wire        _soundRegs_io_psgCh1EnableRight;
   wire        _soundRegs_io_psgCh1EnableLeft;
+  wire        _soundRegs_io_psgCh2EnableRight;
+  wire        _soundRegs_io_psgCh2EnableLeft;
   wire [1:0]  _soundRegs_io_psgMixVolume;
   wire        _soundRegs_io_dmaAEnableRight;
   wire        _soundRegs_io_dmaAEnableLeft;
@@ -7464,40 +7652,48 @@ module MemoryMux(
                                           : isWorkRam
                                               ? _workRam_io_resp_done
                                               : io_req_enable;
-  reg  [19:0] casez_tmp_2;
+  reg  [23:0] casez_tmp_2;
   wire [15:0] ch1Left =
     _soundCh1_io_soundOn & _soundRegs_io_psgCh1EnableLeft ? _soundCh1_io_soundOut : 16'h0;
-  wire [19:0] ch1LeftVolume =
-    {{4{ch1Left[15]}}, ch1Left} * {17'h0, _soundRegs_io_psgVolumeLeft};
+  wire [15:0] ch2Left =
+    _soundCh2_io_soundOn & _soundRegs_io_psgCh2EnableLeft ? _soundCh2_io_soundOut : 16'h0;
+  wire [16:0] psgLeftRouted = {ch1Left[15], ch1Left} + {ch2Left[15], ch2Left};
+  wire [20:0] psgLeftVolume =
+    {{4{psgLeftRouted[16]}}, psgLeftRouted} * {18'h0, _soundRegs_io_psgVolumeLeft};
   always_comb begin
     casez (_soundRegs_io_psgMixVolume)
       2'b00:
-        casez_tmp_2 = {{2{ch1LeftVolume[19]}}, ch1LeftVolume[19:2]};
+        casez_tmp_2 = {{5{psgLeftVolume[20]}}, psgLeftVolume[20:2]};
       2'b01:
-        casez_tmp_2 = {ch1LeftVolume[19], ch1LeftVolume[19:1]};
+        casez_tmp_2 = {{4{psgLeftVolume[20]}}, psgLeftVolume[20:1]};
       2'b10:
-        casez_tmp_2 = ch1LeftVolume;
+        casez_tmp_2 = {{3{psgLeftVolume[20]}}, psgLeftVolume};
       default:
-        casez_tmp_2 = 20'h0;
+        casez_tmp_2 = 24'h0;
     endcase
   end // always_comb
-  reg  [19:0] casez_tmp_3;
+  reg  [23:0] casez_tmp_3;
   wire [15:0] ch1Right =
     _soundCh1_io_soundOn & _soundRegs_io_psgCh1EnableRight
       ? _soundCh1_io_soundOut
       : 16'h0;
-  wire [19:0] ch1RightVolume =
-    {{4{ch1Right[15]}}, ch1Right} * {17'h0, _soundRegs_io_psgVolumeRight};
+  wire [15:0] ch2Right =
+    _soundCh2_io_soundOn & _soundRegs_io_psgCh2EnableRight
+      ? _soundCh2_io_soundOut
+      : 16'h0;
+  wire [16:0] psgRightRouted = {ch1Right[15], ch1Right} + {ch2Right[15], ch2Right};
+  wire [20:0] psgRightVolume =
+    {{4{psgRightRouted[16]}}, psgRightRouted} * {18'h0, _soundRegs_io_psgVolumeRight};
   always_comb begin
     casez (_soundRegs_io_psgMixVolume)
       2'b00:
-        casez_tmp_3 = {{2{ch1RightVolume[19]}}, ch1RightVolume[19:2]};
+        casez_tmp_3 = {{5{psgRightVolume[20]}}, psgRightVolume[20:2]};
       2'b01:
-        casez_tmp_3 = {ch1RightVolume[19], ch1RightVolume[19:1]};
+        casez_tmp_3 = {{4{psgRightVolume[20]}}, psgRightVolume[20:1]};
       2'b10:
-        casez_tmp_3 = ch1RightVolume;
+        casez_tmp_3 = {{3{psgRightVolume[20]}}, psgRightVolume};
       default:
-        casez_tmp_3 = 20'h0;
+        casez_tmp_3 = 24'h0;
     endcase
   end // always_comb
   wire        _GEN = eepromBits == 7'h3;
@@ -7928,10 +8124,25 @@ module MemoryMux(
     .io_ch1FrequencyLowWritten  (_soundRegs_io_ch1FrequencyLowWritten),
     .io_ch1FrequencyHighWritten (_soundRegs_io_ch1FrequencyHighWritten),
     .io_ch1InitialWritten       (_soundRegs_io_ch1InitialWritten),
+    .io_ch2SoundLength          (_soundRegs_io_ch2SoundLength),
+    .io_ch2WaveDuty             (_soundRegs_io_ch2WaveDuty),
+    .io_ch2EnvelopeStepTime     (_soundRegs_io_ch2EnvelopeStepTime),
+    .io_ch2EnvelopeIncrease     (_soundRegs_io_ch2EnvelopeIncrease),
+    .io_ch2InitialVolume        (_soundRegs_io_ch2InitialVolume),
+    .io_ch2Frequency            (_soundRegs_io_ch2Frequency),
+    .io_ch2LengthEnable         (_soundRegs_io_ch2LengthEnable),
+    .io_ch2Initial              (_soundRegs_io_ch2Initial),
+    .io_ch2SoundLengthWritten   (_soundRegs_io_ch2SoundLengthWritten),
+    .io_ch2InitialVolumeWritten (_soundRegs_io_ch2InitialVolumeWritten),
+    .io_ch2FrequencyLowWritten  (_soundRegs_io_ch2FrequencyLowWritten),
+    .io_ch2FrequencyHighWritten (_soundRegs_io_ch2FrequencyHighWritten),
+    .io_ch2InitialWritten       (_soundRegs_io_ch2InitialWritten),
     .io_psgVolumeRight          (_soundRegs_io_psgVolumeRight),
     .io_psgVolumeLeft           (_soundRegs_io_psgVolumeLeft),
     .io_psgCh1EnableRight       (_soundRegs_io_psgCh1EnableRight),
     .io_psgCh1EnableLeft        (_soundRegs_io_psgCh1EnableLeft),
+    .io_psgCh2EnableRight       (_soundRegs_io_psgCh2EnableRight),
+    .io_psgCh2EnableLeft        (_soundRegs_io_psgCh2EnableLeft),
     .io_psgMixVolume            (_soundRegs_io_psgMixVolume),
     .io_dmaAEnableRight         (_soundRegs_io_dmaAEnableRight),
     .io_dmaAEnableLeft          (_soundRegs_io_dmaAEnableLeft),
@@ -8015,6 +8226,26 @@ module MemoryMux(
     .io_initialWritten       (_soundRegs_io_ch1InitialWritten),
     .io_soundOut             (_soundCh1_io_soundOut),
     .io_soundOn              (_soundCh1_io_soundOn)
+  );
+  SoundSquareChannel_1 soundCh2 (
+    .clock                   (clock),
+    .reset                   (reset),
+    .io_gbOn                 (_soundRegs_io_masterEnable),
+    .io_soundLength          (_soundRegs_io_ch2SoundLength),
+    .io_waveDuty             (_soundRegs_io_ch2WaveDuty),
+    .io_envelopeStepTime     (_soundRegs_io_ch2EnvelopeStepTime),
+    .io_envelopeIncrease     (_soundRegs_io_ch2EnvelopeIncrease),
+    .io_initialVolume        (_soundRegs_io_ch2InitialVolume),
+    .io_frequency            (_soundRegs_io_ch2Frequency),
+    .io_lengthEnable         (_soundRegs_io_ch2LengthEnable),
+    .io_initial              (_soundRegs_io_ch2Initial),
+    .io_soundLengthWritten   (_soundRegs_io_ch2SoundLengthWritten),
+    .io_initialVolumeWritten (_soundRegs_io_ch2InitialVolumeWritten),
+    .io_frequencyLowWritten  (_soundRegs_io_ch2FrequencyLowWritten),
+    .io_frequencyHighWritten (_soundRegs_io_ch2FrequencyHighWritten),
+    .io_initialWritten       (_soundRegs_io_ch2InitialWritten),
+    .io_soundOut             (_soundCh2_io_soundOut),
+    .io_soundOn              (_soundCh2_io_soundOn)
   );
   KeypadRegs keypadRegs (
     .clock               (clock),

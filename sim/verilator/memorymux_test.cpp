@@ -524,6 +524,12 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("square channel left audio through mixer", top.io_audioLeft, 0xfac0);
   expectEq("square channel right audio through mixer", top.io_audioRight, 0xfac0);
+  writeRam(top, 0x04000080, 0x00022277, 2);
+  writeRam(top, 0x04000068, 0x0000c000, 1);
+  writeRam(top, 0x0400006c, 0x0000c7ff, 1);
+  tick(top);
+  expectEq("square channel 2 left audio through mixer", top.io_audioLeft, 0xfac0);
+  expectEq("square channel 2 right audio through mixer", top.io_audioRight, 0xfac0);
 
   writeRam(top, 0x04000120, 0x11223344, 2);
   expectEq("serial data through memory mux", readRam(top, 0x04000120, 2), 0x11223344);
