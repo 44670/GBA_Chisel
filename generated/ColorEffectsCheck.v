@@ -5,7 +5,12 @@ module ColorEffectsCheck(
   input  [14:0] io_first,
   input  [14:0] io_second,
   input  [15:0] io_bldalpha,
-  output [14:0] io_blended
+  input  [14:0] io_color,
+  input  [15:0] io_bldcnt,
+  input  [4:0]  io_bldy,
+  input         io_firstTarget,
+  output [14:0] io_blended,
+  output [14:0] io_brightness
 );
 
   wire [9:0]  _GEN = {5'h0, io_bldalpha[4:0] > 5'h10 ? 5'h10 : io_bldalpha[4:0]};
@@ -16,9 +21,47 @@ module ColorEffectsCheck(
     {1'h0, {5'h0, io_first[9:5]} * _GEN} + {1'h0, {5'h0, io_second[9:5]} * _GEN_0};
   wire [10:0] _io_blended_mixed_T_8 =
     {1'h0, {5'h0, io_first[4:0]} * _GEN} + {1'h0, {5'h0, io_second[4:0]} * _GEN_0};
+  wire [8:0]  _GEN_1 = {4'h0, io_bldy > 5'h10 ? 5'h10 : io_bldy};
+  wire [8:0]  _io_brightness_brighter_delta_T_2 =
+    {4'h0, 5'h1F - io_color[14:10]} * _GEN_1;
+  wire [5:0]  io_brightness_brighter_bright =
+    {1'h0, io_color[14:10]} + {1'h0, _io_brightness_brighter_delta_T_2[8:4]};
+  wire [8:0]  _io_brightness_brighter_delta_T_6 = {4'h0, 5'h1F - io_color[9:5]} * _GEN_1;
+  wire [5:0]  io_brightness_brighter_bright_1 =
+    {1'h0, io_color[9:5]} + {1'h0, _io_brightness_brighter_delta_T_6[8:4]};
+  wire [8:0]  _io_brightness_brighter_delta_T_10 = {4'h0, 5'h1F - io_color[4:0]} * _GEN_1;
+  wire [5:0]  io_brightness_brighter_bright_2 =
+    {1'h0, io_color[4:0]} + {1'h0, _io_brightness_brighter_delta_T_10[8:4]};
+  wire [8:0]  _io_brightness_darker_delta_T = {4'h0, io_color[14:10]} * _GEN_1;
+  wire [8:0]  _io_brightness_darker_delta_T_2 = {4'h0, io_color[9:5]} * _GEN_1;
+  wire [8:0]  _io_brightness_darker_delta_T_4 = {4'h0, io_color[4:0]} * _GEN_1;
   assign io_blended =
     {(|(_io_blended_mixed_T_2[10:9])) ? 5'h1F : _io_blended_mixed_T_2[8:4],
      (|(_io_blended_mixed_T_5[10:9])) ? 5'h1F : _io_blended_mixed_T_5[8:4],
      (|(_io_blended_mixed_T_8[10:9])) ? 5'h1F : _io_blended_mixed_T_8[8:4]};
+  assign io_brightness =
+    io_firstTarget
+      ? ((&(io_bldcnt[7:6]))
+           ? {io_color[14:10] > _io_brightness_darker_delta_T[8:4]
+                ? io_color[14:10] - _io_brightness_darker_delta_T[8:4]
+                : 5'h0,
+              io_color[9:5] > _io_brightness_darker_delta_T_2[8:4]
+                ? io_color[9:5] - _io_brightness_darker_delta_T_2[8:4]
+                : 5'h0,
+              io_color[4:0] > _io_brightness_darker_delta_T_4[8:4]
+                ? io_color[4:0] - _io_brightness_darker_delta_T_4[8:4]
+                : 5'h0}
+           : io_bldcnt[7:6] == 2'h2
+               ? {io_brightness_brighter_bright[5]
+                    ? 5'h1F
+                    : io_brightness_brighter_bright[4:0],
+                  io_brightness_brighter_bright_1[5]
+                    ? 5'h1F
+                    : io_brightness_brighter_bright_1[4:0],
+                  io_brightness_brighter_bright_2[5]
+                    ? 5'h1F
+                    : io_brightness_brighter_bright_2[4:0]}
+               : io_color)
+      : io_color;
 endmodule
 

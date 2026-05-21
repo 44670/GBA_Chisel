@@ -56,8 +56,14 @@ class ColorEffectsCheck extends Module {
     val first = Input(UInt(15.W))
     val second = Input(UInt(15.W))
     val bldalpha = Input(UInt(16.W))
+    val color = Input(UInt(15.W))
+    val bldcnt = Input(UInt(16.W))
+    val bldy = Input(UInt(5.W))
+    val firstTarget = Input(Bool())
     val blended = Output(UInt(15.W))
+    val brightness = Output(UInt(15.W))
   })
 
   io.blended := ColorEffects.alphaBlend(io.first, io.second, io.bldalpha)
+  io.brightness := ColorEffects.applyBrightness(io.color, io.bldcnt, io.bldy, io.firstTarget)
 }
