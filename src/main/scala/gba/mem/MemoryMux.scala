@@ -9,6 +9,7 @@ import gba.reg.DisplayRegs
 import gba.reg.DisplayState
 import gba.reg.KeypadRegs
 import gba.reg.SystemRegs
+import gba.serial.SerialBlock
 import gba.timer.TimerBlock
 
 final class RomReadBus extends Bundle {
@@ -71,6 +72,12 @@ final class MemoryMux extends Module {
   val isDisplayIo = isIo && io.req.addr(11, 8) === 0.U && io.req.addr(7, 0) < "h60".U
   val isTimerIo = isIo && io.req.addr(11, 4) === "h10".U
   val isKeypadIo = isIo && io.req.addr(11, 2) === "h04C".U
+  val serialWordOffset = Cat(io.req.addr(11, 2), 0.U(2.W))
+  val isSerialIo = isIo && (
+    serialWordOffset === "h120".U || serialWordOffset === "h124".U || serialWordOffset === "h128".U ||
+      serialWordOffset === "h134".U || serialWordOffset === "h140".U || serialWordOffset === "h150".U ||
+      serialWordOffset === "h154".U || serialWordOffset === "h158".U
+  )
   val isPalette = region === "h5".U
   val isVram = region === "h6".U
   val isOam = region === "h7".U
@@ -109,9 +116,14 @@ final class MemoryMux extends Module {
   timerBlock.io.req := io.req
   timerBlock.io.newCycles := io.timerNewCycles
   timerBlock.io.newCyclesValid := io.timerNewCyclesValid
+  val serialBlock = Module(new SerialBlock)
+  serialBlock.io.req := io.req
+  serialBlock.io.newCycles := io.timerNewCycles
+  serialBlock.io.newCyclesValid := io.timerNewCyclesValid
   val systemRegs = Module(new SystemRegs)
   systemRegs.io.req := io.req
-  systemRegs.io.irqLineFlags := io.irqLineFlags | displayRegs.io.irqFlags | keypadRegs.io.irqFlags | timerBlock.io.irqFlags
+  systemRegs.io.irqLineFlags := io.irqLineFlags | displayRegs.io.irqFlags | keypadRegs.io.irqFlags |
+    timerBlock.io.irqFlags | serialBlock.io.irqFlags
 
   io.rom.enable := romRead
   io.rom.addr := Cat(io.req.addr(24, 2), 0.U(2.W))
@@ -147,7 +159,15 @@ final class MemoryMux extends Module {
           Mux(
             isDisplayIo,
             displayRegs.io.resp.readData,
-            Mux(isTimerIo, timerBlock.io.resp.readData, Mux(isKeypadIo, keypadRegs.io.resp.readData, systemRegs.io.resp.readData))
+            Mux(
+              isTimerIo,
+              timerBlock.io.resp.readData,
+              Mux(
+                isKeypadIo,
+                keypadRegs.io.resp.readData,
+                Mux(isSerialIo, serialBlock.io.resp.readData, systemRegs.io.resp.readData)
+              )
+            )
           ),
           Mux(
             isPalette,
@@ -169,7 +189,11 @@ final class MemoryMux extends Module {
         Mux(
           isDisplayIo,
           displayRegs.io.resp.done,
-          Mux(isTimerIo, timerBlock.io.resp.done, Mux(isKeypadIo, keypadRegs.io.resp.done, systemRegs.io.resp.done))
+          Mux(
+            isTimerIo,
+            timerBlock.io.resp.done,
+            Mux(isKeypadIo, keypadRegs.io.resp.done, Mux(isSerialIo, serialBlock.io.resp.done, systemRegs.io.resp.done))
+          )
         ),
         Mux(
           isPalette,

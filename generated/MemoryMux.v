@@ -2405,6 +2405,251 @@ module TimerBlock(
   assign io_debug3 = {8'h0, controlRegs_3[7:0], counterRegs_3};
 endmodule
 
+module SerialBlock(
+  input         clock,
+  input         reset,
+  input  [27:0] io_req_addr,
+  input  [31:0] io_req_writeData,
+  input         io_req_readNotWrite,
+  input         io_req_enable,
+  input  [1:0]  io_req_access,
+  input  [3:0]  io_req_byteEnable,
+  output [31:0] io_resp_readData,
+  output        io_resp_done,
+  input  [7:0]  io_newCycles,
+  input         io_newCyclesValid,
+  output [15:0] io_irqFlags
+);
+
+  reg  [31:0] regs_0;
+  reg  [31:0] regs_1;
+  reg  [31:0] regs_2;
+  reg  [31:0] regs_3;
+  reg  [31:0] regs_4;
+  reg  [31:0] regs_5;
+  reg  [31:0] regs_6;
+  reg  [31:0] regs_7;
+  reg         startReg;
+  reg  [11:0] cyclesReg;
+  reg  [4:0]  bitCountReg;
+  reg         irqPulseReg;
+  wire        _hit_T_3 = io_req_addr[11:2] == 10'h48;
+  wire        _hit_T_4 = io_req_addr[11:2] == 10'h49;
+  wire        _hit_T_6 = io_req_addr[11:2] == 10'h4A;
+  wire        _hit_T_8 = io_req_addr[11:2] == 10'h4D;
+  wire        _hit_T_10 = io_req_addr[11:2] == 10'h50;
+  wire        _hit_T_12 = io_req_addr[11:2] == 10'h54;
+  wire        _hit_T_14 = io_req_addr[11:2] == 10'h55;
+  wire        _hit_T_16 = io_req_addr[11:2] == 10'h56;
+  wire [2:0]  slot =
+    _hit_T_16
+      ? 3'h7
+      : _hit_T_14
+          ? 3'h6
+          : _hit_T_12
+              ? 3'h5
+              : _hit_T_10
+                  ? 3'h4
+                  : _hit_T_8
+                      ? 3'h3
+                      : _hit_T_6 ? 3'h2 : _hit_T_4 ? 3'h1 : _hit_T_3 ? 3'h0 : 3'h7;
+  wire        hit =
+    io_req_enable & io_req_addr[27:24] == 4'h4
+    & (_hit_T_3 | _hit_T_4 | _hit_T_6 | _hit_T_8 | _hit_T_10 | _hit_T_12 | _hit_T_14
+       | _hit_T_16);
+  reg  [31:0] casez_tmp;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp = {24'h0, io_req_writeData[7:0]};
+      2'b01:
+        casez_tmp = {16'h0, io_req_writeData[7:0], 8'h0};
+      2'b10:
+        casez_tmp = {8'h0, io_req_writeData[7:0], 16'h0};
+      default:
+        casez_tmp = {io_req_writeData[7:0], 24'h0};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_0;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_0 = casez_tmp;
+      2'b01:
+        casez_tmp_0 =
+          io_req_addr[1]
+            ? {io_req_writeData[15:0], 16'h0}
+            : {16'h0, io_req_writeData[15:0]};
+      2'b10:
+        casez_tmp_0 = io_req_writeData;
+      default:
+        casez_tmp_0 = io_req_writeData;
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_1;
+  always_comb begin
+    casez (slot)
+      3'b000:
+        casez_tmp_1 = regs_0;
+      3'b001:
+        casez_tmp_1 = regs_1;
+      3'b010:
+        casez_tmp_1 = regs_2;
+      3'b011:
+        casez_tmp_1 = regs_3;
+      3'b100:
+        casez_tmp_1 = regs_4;
+      3'b101:
+        casez_tmp_1 = regs_5;
+      3'b110:
+        casez_tmp_1 = regs_6;
+      default:
+        casez_tmp_1 = regs_7;
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_2;
+  always_comb begin
+    casez (slot)
+      3'b000:
+        casez_tmp_2 = regs_0;
+      3'b001:
+        casez_tmp_2 = regs_1;
+      3'b010:
+        casez_tmp_2 = {regs_2[31:8], startReg, regs_2[6:0]};
+      3'b011:
+        casez_tmp_2 = regs_3;
+      3'b100:
+        casez_tmp_2 = regs_4;
+      3'b101:
+        casez_tmp_2 = regs_5;
+      3'b110:
+        casez_tmp_2 = regs_6;
+      default:
+        casez_tmp_2 = regs_7;
+    endcase
+  end // always_comb
+  reg  [7:0]  casez_tmp_3;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_3 = casez_tmp_2[7:0];
+      2'b01:
+        casez_tmp_3 = casez_tmp_2[15:8];
+      2'b10:
+        casez_tmp_3 = casez_tmp_2[23:16];
+      default:
+        casez_tmp_3 = casez_tmp_2[31:24];
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_4;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_4 = {16'h0, casez_tmp_2[15:0]};
+      2'b01:
+        casez_tmp_4 = {casez_tmp_2[7:0], 16'h0, casez_tmp_2[15:8]};
+      2'b10:
+        casez_tmp_4 = {16'h0, casez_tmp_2[31:16]};
+      default:
+        casez_tmp_4 = {casez_tmp_2[23:16], 16'h0, casez_tmp_2[31:24]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_5;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_5 = casez_tmp_2;
+      2'b01:
+        casez_tmp_5 = {casez_tmp_2[7:0], casez_tmp_2[31:8]};
+      2'b10:
+        casez_tmp_5 = {casez_tmp_2[15:0], casez_tmp_2[31:16]};
+      default:
+        casez_tmp_5 = {casez_tmp_2[23:0], casez_tmp_2[31:24]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_6;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_6 = {24'h0, casez_tmp_3};
+      2'b01:
+        casez_tmp_6 = casez_tmp_4;
+      2'b10:
+        casez_tmp_6 = casez_tmp_5;
+      default:
+        casez_tmp_6 = casez_tmp_5;
+    endcase
+  end // always_comb
+  wire        write = hit & ~io_req_readNotWrite;
+  wire [7:0]  _mergedWrite_T_11 =
+    io_req_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0];
+  wire [31:0] mergedWrite =
+    {io_req_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_1[31:24],
+     io_req_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_1[23:16],
+     io_req_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_1[15:8],
+     _mergedWrite_T_11};
+  wire        _GEN = slot == 3'h2;
+  wire        _GEN_0 =
+    write & _GEN & (io_req_byteEnable[0] | io_req_byteEnable[1]) & _mergedWrite_T_11[7];
+  wire [12:0] _GEN_1 = {1'h0, cyclesReg};
+  wire [12:0] accumulatedCycles =
+    io_newCyclesValid ? _GEN_1 + {5'h0, io_newCycles} : _GEN_1;
+  wire [12:0] bitCycles = regs_2[1] ? 13'h8 : 13'h40;
+  wire        _GEN_2 = accumulatedCycles >= bitCycles;
+  wire        lastBit = regs_2[12] ? (&bitCountReg) : bitCountReg == 5'h7;
+  wire        _GEN_3 = startReg & _GEN_2 & lastBit;
+  always @(posedge clock) begin
+    if (reset) begin
+      regs_0 <= 32'h0;
+      regs_1 <= 32'h0;
+      regs_2 <= 32'h0;
+      regs_3 <= 32'h0;
+      regs_4 <= 32'h0;
+      regs_5 <= 32'h0;
+      regs_6 <= 32'h0;
+      regs_7 <= 32'h0;
+      startReg <= 1'h0;
+      cyclesReg <= 12'h0;
+      bitCountReg <= 5'h0;
+      irqPulseReg <= 1'h0;
+    end
+    else begin
+      if (write & slot == 3'h0)
+        regs_0 <= mergedWrite;
+      if (write & slot == 3'h1)
+        regs_1 <= mergedWrite;
+      if (write & _GEN)
+        regs_2 <= mergedWrite;
+      if (write & slot == 3'h3)
+        regs_3 <= mergedWrite;
+      if (write & slot == 3'h4)
+        regs_4 <= mergedWrite;
+      if (write & slot == 3'h5)
+        regs_5 <= mergedWrite;
+      if (write & slot == 3'h6)
+        regs_6 <= mergedWrite;
+      if (write & (&slot))
+        regs_7 <= mergedWrite;
+      startReg <= ~_GEN_3 & (_GEN_0 | startReg);
+      if (startReg)
+        cyclesReg <=
+          _GEN_2 ? accumulatedCycles[11:0] - bitCycles[11:0] : accumulatedCycles[11:0];
+      else if (_GEN_0)
+        cyclesReg <= 12'h0;
+      if (~(startReg & _GEN_2) | lastBit) begin
+        if (_GEN_0)
+          bitCountReg <= 5'h0;
+      end
+      else
+        bitCountReg <= bitCountReg + 5'h1;
+      irqPulseReg <= _GEN_3 & regs_2[14];
+    end
+  end // always @(posedge)
+  assign io_resp_readData = casez_tmp_6;
+  assign io_resp_done = hit;
+  assign io_irqFlags = {8'h0, irqPulseReg, 7'h0};
+endmodule
+
 module SystemRegs(
   input         clock,
   input         reset,
@@ -2639,6 +2884,9 @@ module MemoryMux(
 
   wire [31:0] _systemRegs_io_resp_readData;
   wire        _systemRegs_io_resp_done;
+  wire [31:0] _serialBlock_io_resp_readData;
+  wire        _serialBlock_io_resp_done;
+  wire [15:0] _serialBlock_io_irqFlags;
   wire [31:0] _timerBlock_io_resp_readData;
   wire        _timerBlock_io_resp_done;
   wire [15:0] _timerBlock_io_irqFlags;
@@ -2668,6 +2916,12 @@ module MemoryMux(
   wire        isDisplayIo = isIo & io_req_addr[11:8] == 4'h0 & io_req_addr[7:0] < 8'h60;
   wire        isTimerIo = isIo & io_req_addr[11:4] == 8'h10;
   wire        isKeypadIo = isIo & io_req_addr[11:2] == 10'h4C;
+  wire        isSerialIo =
+    isIo
+    & (io_req_addr[11:2] == 10'h48 | io_req_addr[11:2] == 10'h49
+       | io_req_addr[11:2] == 10'h4A | io_req_addr[11:2] == 10'h4D
+       | io_req_addr[11:2] == 10'h50 | io_req_addr[11:2] == 10'h54
+       | io_req_addr[11:2] == 10'h55 | io_req_addr[11:2] == 10'h56);
   wire        isPalette = io_req_addr[27:24] == 4'h5;
   wire        isVram = io_req_addr[27:24] == 4'h6;
   wire        isOam = io_req_addr[27:24] == 4'h7;
@@ -2717,7 +2971,9 @@ module MemoryMux(
                        ? _timerBlock_io_resp_readData
                        : isKeypadIo
                            ? _keypadRegs_io_resp_readData
-                           : _systemRegs_io_resp_readData)
+                           : isSerialIo
+                               ? _serialBlock_io_resp_readData
+                               : _systemRegs_io_resp_readData)
               : isPalette
                   ? _paletteRam_io_resp_readData
                   : isVram
@@ -2733,7 +2989,11 @@ module MemoryMux(
                    ? _displayRegs_io_resp_done
                    : isTimerIo
                        ? _timerBlock_io_resp_done
-                       : isKeypadIo ? _keypadRegs_io_resp_done : _systemRegs_io_resp_done)
+                       : isKeypadIo
+                           ? _keypadRegs_io_resp_done
+                           : isSerialIo
+                               ? _serialBlock_io_resp_done
+                               : _systemRegs_io_resp_done)
               : isPalette
                   ? _paletteRam_io_resp_done
                   : isVram
@@ -2882,6 +3142,21 @@ module MemoryMux(
     .io_debug2           (io_timerDebug2),
     .io_debug3           (io_timerDebug3)
   );
+  SerialBlock serialBlock (
+    .clock               (clock),
+    .reset               (reset),
+    .io_req_addr         (io_req_addr),
+    .io_req_writeData    (io_req_writeData),
+    .io_req_readNotWrite (io_req_readNotWrite),
+    .io_req_enable       (io_req_enable),
+    .io_req_access       (io_req_access),
+    .io_req_byteEnable   (io_req_byteEnable),
+    .io_resp_readData    (_serialBlock_io_resp_readData),
+    .io_resp_done        (_serialBlock_io_resp_done),
+    .io_newCycles        (io_timerNewCycles),
+    .io_newCyclesValid   (io_timerNewCyclesValid),
+    .io_irqFlags         (_serialBlock_io_irqFlags)
+  );
   SystemRegs systemRegs (
     .clock               (clock),
     .reset               (reset),
@@ -2895,7 +3170,7 @@ module MemoryMux(
     .io_resp_done        (_systemRegs_io_resp_done),
     .io_irqLineFlags
       (io_irqLineFlags | _displayRegs_io_irqFlags | _keypadRegs_io_irqFlags
-       | _timerBlock_io_irqFlags),
+       | _timerBlock_io_irqFlags | _serialBlock_io_irqFlags),
     .io_irqFlags         (io_irqFlags),
     .io_irqPending       (io_irqPending),
     .io_irqEnable        (io_irqEnable),

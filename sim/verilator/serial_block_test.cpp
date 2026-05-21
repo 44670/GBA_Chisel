@@ -1,0 +1,123 @@
+#include "VSerialBlockCheck.h"
+#include "verilated.h"
+
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void tick(VSerialBlockCheck &top) {
+  top.clock = 0;
+  top.eval();
+  top.clock = 1;
+  top.eval();
+  top.clock = 0;
+  top.eval();
+}
+
+void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
+  if (actual != expected) {
+    std::cerr << name << ": expected 0x" << std::hex << expected
+              << ", got 0x" << actual << std::dec << "\n";
+    ++failures;
+  }
+}
+
+void initialize(VSerialBlockCheck &top) {
+  top.clock = 0;
+  top.reset = 1;
+  top.io_req_addr = 0;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 0;
+  top.io_req_access = 2;
+  top.io_req_byteEnable = 0xf;
+  top.io_req_reset = 0;
+  top.io_newCycles = 0;
+  top.io_newCyclesValid = 0;
+  tick(top);
+  top.reset = 0;
+  tick(top);
+}
+
+uint32_t read(VSerialBlockCheck &top, uint32_t addr, uint8_t access) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = access;
+  top.io_req_byteEnable = 0xf;
+  top.eval();
+  expectEq("read done", top.io_resp_done, 1);
+  const uint32_t value = top.io_resp_readData;
+  top.io_req_enable = 0;
+  top.eval();
+  return value;
+}
+
+void write(VSerialBlockCheck &top, uint32_t addr, uint32_t data, uint8_t access, uint8_t byteEnable) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = data;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = access;
+  top.io_req_byteEnable = byteEnable;
+  top.eval();
+  expectEq("write done", top.io_resp_done, 1);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+}
+
+void advance(VSerialBlockCheck &top, uint8_t cycles) {
+  top.io_newCycles = cycles;
+  top.io_newCyclesValid = 1;
+  top.eval();
+  tick(top);
+  top.io_newCyclesValid = 0;
+  top.io_newCycles = 0;
+  top.eval();
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  VerilatedContext context;
+  context.commandArgs(argc, argv);
+  VSerialBlockCheck top{&context};
+  initialize(top);
+
+  write(top, 0x04000120, 0x11223344, 2, 0xf);
+  expectEq("siodata32 word read", read(top, 0x04000120, 2), 0x11223344);
+  expectEq("siomulti1 half read", read(top, 0x04000122, 1), 0x1122);
+
+  write(top, 0x04000128, 0x00004082, 1, 0x3);
+  expectEq("siocnt start readback", read(top, 0x04000128, 1), 0x4082);
+  for (int i = 0; i < 7; ++i) {
+    advance(top, 8);
+    expectEq("serial irq before final bit", top.io_irqFlags, 0);
+  }
+  advance(top, 8);
+  expectEq("serial irq pulse", top.io_irqFlags, 0x0080);
+  expectEq("siocnt start clears", read(top, 0x04000128, 1), 0x4002);
+  tick(top);
+  expectEq("serial irq pulse clears", top.io_irqFlags, 0);
+
+  write(top, 0x04000150, 0xaabbccdd, 2, 0xf);
+  write(top, 0x04000154, 0x55667788, 2, 0xf);
+  write(top, 0x04000158, 0x00000009, 1, 0x3);
+  expectEq("joy recv read", read(top, 0x04000150, 2), 0xaabbccdd);
+  expectEq("joy trans read", read(top, 0x04000154, 2), 0x55667788);
+  expectEq("joystat read", read(top, 0x04000158, 1), 0x0009);
+
+  if (failures != 0) {
+    std::cerr << failures << " serial block checks failed\n";
+    return 1;
+  }
+
+  std::cout << "Serial block checks passed\n";
+  return 0;
+}
