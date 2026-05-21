@@ -108,6 +108,15 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_coreReset = 0;
   tick(top);
+  fetch(top, 0xee000010, 4);  // ARM coprocessor instruction on ARM7TDMI.
+  expectEq("arm coprocessor undefined mixed", top.io_trace_mixed, 0xec0);
+  fetch(top, 0xe1b0f00e, 4);  // MOVS PC,LR restores SPSR_und.
+  expectEq("arm coprocessor undefined restored mixed", top.io_trace_mixed, 0xcc0);
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
   fetch(top, 0xe3a03011, 4);  // MOV r3,#0x11
   fetch(top, 0xe12fff13, 16); // BX r3 -> Thumb 0x10
   fetch(top, 0x0000de00, 4);  // Thumb undefined instruction class.
