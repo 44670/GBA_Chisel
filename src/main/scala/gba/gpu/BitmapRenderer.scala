@@ -133,20 +133,29 @@ final class BitmapRenderer extends Module {
   val bg2RegularEnabled = mode === 0.U && io.display.dispcnt(10)
   val bg3RegularEnabled = mode === 0.U && io.display.dispcnt(11)
   val bg2AffineEnabled = affineBgMode && io.display.dispcnt(10)
+  val bg3AffineEnabled = affineBgMode && !io.display.dispcnt(10) && io.display.dispcnt(11)
   val useBg1 = !bg0Enabled && bg1Enabled
   val useBg2 = !bg0Enabled && !bg1Enabled && bg2RegularEnabled
   val useBg3 = !bg0Enabled && !bg1Enabled && !bg2RegularEnabled && bg3RegularEnabled
   val selectedBgFirstTarget =
-    Mux(bg2AffineEnabled, io.display.bldcnt(2), Mux(useBg1, io.display.bldcnt(1), Mux(useBg2, io.display.bldcnt(2), Mux(useBg3, io.display.bldcnt(3), io.display.bldcnt(0)))))
+    Mux(
+      bg2AffineEnabled,
+      io.display.bldcnt(2),
+      Mux(bg3AffineEnabled, io.display.bldcnt(3), Mux(useBg1, io.display.bldcnt(1), Mux(useBg2, io.display.bldcnt(2), Mux(useBg3, io.display.bldcnt(3), io.display.bldcnt(0)))))
+    )
   val selectedBgCnt =
-    Mux(bg2AffineEnabled, io.display.bg2cnt, Mux(useBg1, io.display.bg1cnt, Mux(useBg2, io.display.bg2cnt, Mux(useBg3, io.display.bg3cnt, io.display.bg0cnt))))
+    Mux(
+      bg2AffineEnabled,
+      io.display.bg2cnt,
+      Mux(bg3AffineEnabled, io.display.bg3cnt, Mux(useBg1, io.display.bg1cnt, Mux(useBg2, io.display.bg2cnt, Mux(useBg3, io.display.bg3cnt, io.display.bg0cnt))))
+    )
   val selectedBgHofs =
     Mux(useBg1, io.display.bg1hofs, Mux(useBg2, io.display.bg2hofs, Mux(useBg3, io.display.bg3hofs, io.display.bg0hofs)))
   val selectedBgVofs =
     Mux(useBg1, io.display.bg1vofs, Mux(useBg2, io.display.bg2vofs, Mux(useBg3, io.display.bg3vofs, io.display.bg0vofs)))
   val tileMode0Active =
     regularBgMode && (bg0Enabled || bg1Enabled || bg2RegularEnabled || bg3RegularEnabled) && !forcedBlank
-  val tileAffineActive = bg2AffineEnabled && !forcedBlank
+  val tileAffineActive = (bg2AffineEnabled || bg3AffineEnabled) && !forcedBlank
   val selectedBgFourBpp = !selectedBgCnt(7) && !tileAffineActive
   val selectedBgSize = selectedBgCnt(15, 14)
   val tileCanRun = tileMode0Active || tileAffineActive
@@ -163,10 +172,16 @@ final class BitmapRenderer extends Module {
   val screenBlockWordBase = Cat(selectedBgCnt(12, 8), 0.U(9.W))
   val regularMapWordAddr = screenBlockWordBase + screenBlockOffset + screenTileIndex(9, 1)
   val charBlockWordBase = Cat(selectedBgCnt(3, 2), 0.U(12.W))
-  val affineTileXRaw = (io.display.bg2x.asSInt + (io.display.bg2pa.asSInt * tileX.zext) +
-    (io.display.bg2pb.asSInt * tileY.zext)) >> 8
-  val affineTileYRaw = (io.display.bg2y.asSInt + (io.display.bg2pc.asSInt * tileX.zext) +
-    (io.display.bg2pd.asSInt * tileY.zext)) >> 8
+  val selectedAffineX = Mux(bg3AffineEnabled, io.display.bg3x, io.display.bg2x)
+  val selectedAffineY = Mux(bg3AffineEnabled, io.display.bg3y, io.display.bg2y)
+  val selectedAffinePa = Mux(bg3AffineEnabled, io.display.bg3pa, io.display.bg2pa)
+  val selectedAffinePb = Mux(bg3AffineEnabled, io.display.bg3pb, io.display.bg2pb)
+  val selectedAffinePc = Mux(bg3AffineEnabled, io.display.bg3pc, io.display.bg2pc)
+  val selectedAffinePd = Mux(bg3AffineEnabled, io.display.bg3pd, io.display.bg2pd)
+  val affineTileXRaw = (selectedAffineX.asSInt + (selectedAffinePa.asSInt * tileX.zext) +
+    (selectedAffinePb.asSInt * tileY.zext)) >> 8
+  val affineTileYRaw = (selectedAffineY.asSInt + (selectedAffinePc.asSInt * tileX.zext) +
+    (selectedAffinePd.asSInt * tileY.zext)) >> 8
   val affineSize = MuxLookup(selectedBgSize, 128.U(11.W))(Seq(1.U -> 256.U, 2.U -> 512.U, 3.U -> 1024.U))
   val affineWrapMask = affineSize - 1.U
   val affineInBounds =

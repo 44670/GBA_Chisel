@@ -23,6 +23,12 @@ module BitmapRenderer(
   input  [15:0] io_display_bg3cnt,
   input  [8:0]  io_display_bg3hofs,
   input  [8:0]  io_display_bg3vofs,
+  input  [15:0] io_display_bg3pa,
+  input  [15:0] io_display_bg3pb,
+  input  [15:0] io_display_bg3pc,
+  input  [15:0] io_display_bg3pd,
+  input  [27:0] io_display_bg3x,
+  input  [27:0] io_display_bg3y,
   input  [15:0] io_display_bldcnt,
   input  [4:0]  io_display_bldy,
   output [14:0] io_vramScanAddr,
@@ -42,21 +48,19 @@ module BitmapRenderer(
   wire        mode4 = io_display_dispcnt[2:0] == 3'h4;
   wire        mode5 = io_display_dispcnt[2:0] == 3'h5;
   wire [27:0] _GEN = {17'h0, io_display_dot};
-  wire [24:0] _GEN_0 = {{9{io_display_bg2pb[15]}}, io_display_bg2pb};
-  wire [24:0] _GEN_1 = {17'h0, io_display_vcount};
-  wire [24:0] _affineX_T_9 = _GEN_0 * _GEN_1;
+  wire [24:0] _GEN_0 = {17'h0, io_display_vcount};
+  wire [24:0] _affineX_T_9 = {{9{io_display_bg2pb[15]}}, io_display_bg2pb} * _GEN_0;
   wire [27:0] _affineX_T_10 =
     io_display_bg2x + {{12{io_display_bg2pa[15]}}, io_display_bg2pa} * _GEN
     + {{3{_affineX_T_9[24]}}, _affineX_T_9};
-  wire [24:0] _GEN_2 = {{9{io_display_bg2pd[15]}}, io_display_bg2pd};
-  wire [24:0] _affineY_T_9 = _GEN_2 * _GEN_1;
+  wire [24:0] _affineY_T_9 = {{9{io_display_bg2pd[15]}}, io_display_bg2pd} * _GEN_0;
   wire [27:0] _affineY_T_10 =
     io_display_bg2y + {{12{io_display_bg2pc[15]}}, io_display_bg2pc} * _GEN
     + {{3{_affineY_T_9[24]}}, _affineY_T_9};
-  wire [16:0] _GEN_3 = {_affineX_T_10[23:8], 1'h0};
-  wire [16:0] _mode3ByteAddr_T_2 = _affineY_T_10[24:8] * 17'h1E0 + _GEN_3;
+  wire [16:0] _GEN_1 = {_affineX_T_10[23:8], 1'h0};
+  wire [16:0] _mode3ByteAddr_T_2 = _affineY_T_10[24:8] * 17'h1E0 + _GEN_1;
   wire [16:0] _mode4ByteAddr_T_1 = _affineY_T_10[24:8] * 17'hF0 + _affineX_T_10[24:8];
-  wire [16:0] _mode5ByteAddr_T_2 = _affineY_T_10[24:8] * 17'h140 + _GEN_3;
+  wire [16:0] _mode5ByteAddr_T_2 = _affineY_T_10[24:8] * 17'h140 + _GEN_1;
   wire [14:0] mode4PageWord = io_display_dispcnt[4] ? 15'h2800 : 15'h0;
   reg  [7:0]  xReg;
   reg  [7:0]  yReg;
@@ -109,9 +113,12 @@ module BitmapRenderer(
   reg         tilePixelValid;
   reg  [14:0] tilePixelColor;
   wire        _bg3RegularEnabled_T = io_display_dispcnt[2:0] == 3'h0;
+  wire        affineBgMode = io_display_dispcnt[2:0] == 3'h2;
   wire        bg2RegularEnabled = _bg3RegularEnabled_T & io_display_dispcnt[10];
   wire        bg3RegularEnabled = _bg3RegularEnabled_T & io_display_dispcnt[11];
-  wire        bg2AffineEnabled = io_display_dispcnt[2:0] == 3'h2 & io_display_dispcnt[10];
+  wire        bg2AffineEnabled = affineBgMode & io_display_dispcnt[10];
+  wire        bg3AffineEnabled =
+    affineBgMode & ~(io_display_dispcnt[10]) & io_display_dispcnt[11];
   wire        useBg1 = ~(io_display_dispcnt[8]) & io_display_dispcnt[9];
   wire        useBg2 =
     ~(io_display_dispcnt[8]) & ~(io_display_dispcnt[9]) & bg2RegularEnabled;
@@ -121,12 +128,15 @@ module BitmapRenderer(
   wire [13:0] selectedBgCnt =
     bg2AffineEnabled
       ? io_display_bg2cnt[15:2]
-      : useBg1
-          ? io_display_bg1cnt[15:2]
-          : useBg2
-              ? io_display_bg2cnt[15:2]
-              : useBg3 ? io_display_bg3cnt[15:2] : io_display_bg0cnt[15:2];
-  wire        tileAffineActive = bg2AffineEnabled & ~(io_display_dispcnt[7]);
+      : bg3AffineEnabled
+          ? io_display_bg3cnt[15:2]
+          : useBg1
+              ? io_display_bg1cnt[15:2]
+              : useBg2
+                  ? io_display_bg2cnt[15:2]
+                  : useBg3 ? io_display_bg3cnt[15:2] : io_display_bg0cnt[15:2];
+  wire        tileAffineActive =
+    (bg2AffineEnabled | bg3AffineEnabled) & ~(io_display_dispcnt[7]);
   wire        tileCanRun =
     (_bg3RegularEnabled_T | io_display_dispcnt[2:0] == 3'h1)
     & (io_display_dispcnt[8] | io_display_dispcnt[9] | bg2RegularEnabled
@@ -158,19 +168,27 @@ module BitmapRenderer(
         casez_tmp_0 = {_screenY_T[8], _screenX_T[8], 9'h0};
     endcase
   end // always_comb
-  wire [24:0] _GEN_4 = {17'h0, tileX};
+  wire [15:0] selectedAffinePa = bg3AffineEnabled ? io_display_bg3pa : io_display_bg2pa;
+  wire [15:0] selectedAffinePb = bg3AffineEnabled ? io_display_bg3pb : io_display_bg2pb;
+  wire [15:0] selectedAffinePc = bg3AffineEnabled ? io_display_bg3pc : io_display_bg2pc;
+  wire [15:0] selectedAffinePd = bg3AffineEnabled ? io_display_bg3pd : io_display_bg2pd;
+  wire [24:0] _GEN_2 = {17'h0, tileX};
   wire [24:0] _affineTileXRaw_T_3 =
-    {{9{io_display_bg2pa[15]}}, io_display_bg2pa} * _GEN_4;
-  wire [24:0] _GEN_5 = {17'h0, tileY};
-  wire [24:0] _affineTileXRaw_T_9 = _GEN_0 * _GEN_5;
+    {{9{selectedAffinePa[15]}}, selectedAffinePa} * _GEN_2;
+  wire [24:0] _GEN_3 = {17'h0, tileY};
+  wire [24:0] _affineTileXRaw_T_9 =
+    {{9{selectedAffinePb[15]}}, selectedAffinePb} * _GEN_3;
   wire [27:0] _affineTileXRaw_T_10 =
-    io_display_bg2x + {{3{_affineTileXRaw_T_3[24]}}, _affineTileXRaw_T_3}
+    (bg3AffineEnabled ? io_display_bg3x : io_display_bg2x)
+    + {{3{_affineTileXRaw_T_3[24]}}, _affineTileXRaw_T_3}
     + {{3{_affineTileXRaw_T_9[24]}}, _affineTileXRaw_T_9};
   wire [24:0] _affineTileYRaw_T_3 =
-    {{9{io_display_bg2pc[15]}}, io_display_bg2pc} * _GEN_4;
-  wire [24:0] _affineTileYRaw_T_9 = _GEN_2 * _GEN_5;
+    {{9{selectedAffinePc[15]}}, selectedAffinePc} * _GEN_2;
+  wire [24:0] _affineTileYRaw_T_9 =
+    {{9{selectedAffinePd[15]}}, selectedAffinePd} * _GEN_3;
   wire [27:0] _affineTileYRaw_T_10 =
-    io_display_bg2y + {{3{_affineTileYRaw_T_3[24]}}, _affineTileYRaw_T_3}
+    (bg3AffineEnabled ? io_display_bg3y : io_display_bg2y)
+    + {{3{_affineTileYRaw_T_3[24]}}, _affineTileYRaw_T_3}
     + {{3{_affineTileYRaw_T_9[24]}}, _affineTileYRaw_T_9};
   reg  [10:0] casez_tmp_1;
   always_comb begin
@@ -186,11 +204,11 @@ module BitmapRenderer(
     endcase
   end // always_comb
   wire [10:0] _affineWrapMask_T = casez_tmp_1 - 11'h1;
-  wire [10:0] _GEN_6 = _affineTileXRaw_T_10[18:8] & _affineWrapMask_T;
-  wire [10:0] _GEN_7 = _affineTileYRaw_T_10[18:8] & _affineWrapMask_T;
+  wire [10:0] _GEN_4 = _affineTileXRaw_T_10[18:8] & _affineWrapMask_T;
+  wire [10:0] _GEN_5 = _affineTileYRaw_T_10[18:8] & _affineWrapMask_T;
   wire [15:0] _affineMapByteAddr_T_7 =
-    {selectedBgCnt[10:6], 11'h0} + {8'h0, _GEN_7[10:3]} * {8'h0, casez_tmp_1[10:3]}
-    + {8'h0, _GEN_6[10:3]};
+    {selectedBgCnt[10:6], 11'h0} + {8'h0, _GEN_5[10:3]} * {8'h0, casez_tmp_1[10:3]}
+    + {8'h0, _GEN_4[10:3]};
   reg  [7:0]  casez_tmp_2;
   always_comb begin
     casez (_affineMapByteAddr_T_7[1:0])
@@ -218,30 +236,32 @@ module BitmapRenderer(
     endcase
   end // always_comb
   wire        _bitmapColor15_coeff_T = io_display_bldy > 5'h10;
-  wire [8:0]  _GEN_8 = {4'h0, _bitmapColor15_coeff_T ? 5'h10 : io_display_bldy};
+  wire [8:0]  _GEN_6 = {4'h0, _bitmapColor15_coeff_T ? 5'h10 : io_display_bldy};
   wire [8:0]  _tilePixel_data_brighter_delta_T_2 =
-    {4'h0, 5'h1F - tilePixelColor[14:10]} * _GEN_8;
+    {4'h0, 5'h1F - tilePixelColor[14:10]} * _GEN_6;
   wire [5:0]  tilePixel_data_brighter_bright =
     {1'h0, tilePixelColor[14:10]} + {1'h0, _tilePixel_data_brighter_delta_T_2[8:4]};
   wire [8:0]  _tilePixel_data_brighter_delta_T_6 =
-    {4'h0, 5'h1F - tilePixelColor[9:5]} * _GEN_8;
+    {4'h0, 5'h1F - tilePixelColor[9:5]} * _GEN_6;
   wire [5:0]  tilePixel_data_brighter_bright_1 =
     {1'h0, tilePixelColor[9:5]} + {1'h0, _tilePixel_data_brighter_delta_T_6[8:4]};
   wire [8:0]  _tilePixel_data_brighter_delta_T_10 =
-    {4'h0, 5'h1F - tilePixelColor[4:0]} * _GEN_8;
+    {4'h0, 5'h1F - tilePixelColor[4:0]} * _GEN_6;
   wire [5:0]  tilePixel_data_brighter_bright_2 =
     {1'h0, tilePixelColor[4:0]} + {1'h0, _tilePixel_data_brighter_delta_T_10[8:4]};
-  wire [8:0]  _tilePixel_data_darker_delta_T = {4'h0, tilePixelColor[14:10]} * _GEN_8;
-  wire [8:0]  _tilePixel_data_darker_delta_T_2 = {4'h0, tilePixelColor[9:5]} * _GEN_8;
-  wire [8:0]  _tilePixel_data_darker_delta_T_4 = {4'h0, tilePixelColor[4:0]} * _GEN_8;
+  wire [8:0]  _tilePixel_data_darker_delta_T = {4'h0, tilePixelColor[14:10]} * _GEN_6;
+  wire [8:0]  _tilePixel_data_darker_delta_T_2 = {4'h0, tilePixelColor[9:5]} * _GEN_6;
+  wire [8:0]  _tilePixel_data_darker_delta_T_4 = {4'h0, tilePixelColor[4:0]} * _GEN_6;
   wire [14:0] _tilePixel_data_T_4 =
     (bg2AffineEnabled
        ? io_display_bldcnt[2]
-       : useBg1
-           ? io_display_bldcnt[1]
-           : useBg2
-               ? io_display_bldcnt[2]
-               : useBg3 ? io_display_bldcnt[3] : io_display_bldcnt[0])
+       : bg3AffineEnabled
+           ? io_display_bldcnt[3]
+           : useBg1
+               ? io_display_bldcnt[1]
+               : useBg2
+                   ? io_display_bldcnt[2]
+                   : useBg3 ? io_display_bldcnt[3] : io_display_bldcnt[0])
       ? ((&(io_display_bldcnt[7:6]))
            ? {tilePixelColor[14:10] > _tilePixel_data_darker_delta_T[8:4]
                 ? tilePixelColor[14:10] - _tilePixel_data_darker_delta_T[8:4]
@@ -264,19 +284,19 @@ module BitmapRenderer(
                     : tilePixel_data_brighter_bright_2[4:0]}
                : tilePixelColor)
       : tilePixelColor;
-  wire [8:0]  _GEN_9 = {4'h0, _bitmapColor15_coeff_T ? 5'h10 : io_display_bldy};
-  wire [8:0]  _bitmapColor15_brighter_delta_T_2 = {4'h0, 5'h1F - color15[14:10]} * _GEN_9;
+  wire [8:0]  _GEN_7 = {4'h0, _bitmapColor15_coeff_T ? 5'h10 : io_display_bldy};
+  wire [8:0]  _bitmapColor15_brighter_delta_T_2 = {4'h0, 5'h1F - color15[14:10]} * _GEN_7;
   wire [5:0]  bitmapColor15_brighter_bright =
     {1'h0, color15[14:10]} + {1'h0, _bitmapColor15_brighter_delta_T_2[8:4]};
-  wire [8:0]  _bitmapColor15_brighter_delta_T_6 = {4'h0, 5'h1F - color15[9:5]} * _GEN_9;
+  wire [8:0]  _bitmapColor15_brighter_delta_T_6 = {4'h0, 5'h1F - color15[9:5]} * _GEN_7;
   wire [5:0]  bitmapColor15_brighter_bright_1 =
     {1'h0, color15[9:5]} + {1'h0, _bitmapColor15_brighter_delta_T_6[8:4]};
-  wire [8:0]  _bitmapColor15_brighter_delta_T_10 = {4'h0, 5'h1F - color15[4:0]} * _GEN_9;
+  wire [8:0]  _bitmapColor15_brighter_delta_T_10 = {4'h0, 5'h1F - color15[4:0]} * _GEN_7;
   wire [5:0]  bitmapColor15_brighter_bright_2 =
     {1'h0, color15[4:0]} + {1'h0, _bitmapColor15_brighter_delta_T_10[8:4]};
-  wire [8:0]  _bitmapColor15_darker_delta_T = {4'h0, color15[14:10]} * _GEN_9;
-  wire [8:0]  _bitmapColor15_darker_delta_T_2 = {4'h0, color15[9:5]} * _GEN_9;
-  wire [8:0]  _bitmapColor15_darker_delta_T_4 = {4'h0, color15[4:0]} * _GEN_9;
+  wire [8:0]  _bitmapColor15_darker_delta_T = {4'h0, color15[14:10]} * _GEN_7;
+  wire [8:0]  _bitmapColor15_darker_delta_T_2 = {4'h0, color15[9:5]} * _GEN_7;
+  wire [8:0]  _bitmapColor15_darker_delta_T_4 = {4'h0, color15[4:0]} * _GEN_7;
   wire [14:0] bitmapColor15 =
     io_display_bldcnt[2]
       ? ((&(io_display_bldcnt[7:6]))
@@ -301,14 +321,14 @@ module BitmapRenderer(
                     : bitmapColor15_brighter_bright_2[4:0]}
                : color15)
       : color15;
-  wire [19:0] _GEN_10 = {9'h0, casez_tmp_1};
-  wire        _GEN_11 =
+  wire [19:0] _GEN_8 = {9'h0, casez_tmp_1};
+  wire        _GEN_9 =
     tileAffineActive
     & ~(selectedBgCnt[11] | $signed(_affineTileXRaw_T_10[27:8]) > -20'sh1
         & $signed(_affineTileYRaw_T_10[27:8]) > -20'sh1
-        & $signed(_affineTileXRaw_T_10[27:8]) < $signed(_GEN_10)
-        & $signed(_affineTileYRaw_T_10[27:8]) < $signed(_GEN_10));
-  wire        _GEN_12 = tileX == 8'hEF;
+        & $signed(_affineTileXRaw_T_10[27:8]) < $signed(_GEN_8)
+        & $signed(_affineTileYRaw_T_10[27:8]) < $signed(_GEN_8));
+  wire        _GEN_10 = tileX == 8'hEF;
   wire        selectedBgFourBpp = ~(selectedBgCnt[5]) & ~tileAffineActive;
   wire [9:0]  _screenTileIndex_T_3 = {_screenY_T[7:3], 5'h0} + {5'h0, _screenX_T[7:3]};
   wire [15:0] regularMapEntry =
@@ -316,41 +336,41 @@ module BitmapRenderer(
   wire [9:0]  tileNumber = tileAffineActive ? {2'h0, casez_tmp_2} : regularMapEntry[9:0];
   wire [2:0]  tileLocalX =
     tileAffineActive
-      ? _GEN_6[2:0]
+      ? _GEN_4[2:0]
       : regularMapEntry[10] ? 3'h7 - _screenX_T[2:0] : _screenX_T[2:0];
   wire [2:0]  tileLocalY =
     tileAffineActive
-      ? _GEN_7[2:0]
+      ? _GEN_5[2:0]
       : regularMapEntry[11] ? 3'h7 - _screenY_T[2:0] : _screenY_T[2:0];
   wire [14:0] tileByteOffset =
     selectedBgFourBpp
       ? {tileNumber, 5'h0} + {10'h0, tileLocalY, 2'h0} + {13'h0, tileLocalX[2:1]}
       : {tileNumber[8:0], 6'h0} + {9'h0, tileLocalY, 3'h0} + {12'h0, tileLocalX};
   wire [3:0]  tileNibble = tileNibbleHigh ? casez_tmp_3[7:4] : casez_tmp_3[3:0];
-  wire        _GEN_13 = tileState == 4'h0;
-  wire        _GEN_14 = tileState == 4'h1;
-  wire        _GEN_15 = tileState == 4'h2;
-  wire        _GEN_16 = tileState == 4'h3;
-  wire        _GEN_17 = _GEN_16 & io_vramScanReadValid;
-  wire        _GEN_18 = _GEN_14 | _GEN_15;
-  wire        _GEN_19 = ~tileCanRun | _GEN_13 | _GEN_18 | ~_GEN_17;
-  wire        _GEN_20 = tileState == 4'h4;
-  wire        _GEN_21 = tileState == 4'h5;
-  wire        _GEN_22 = tileState == 4'h6;
+  wire        _GEN_11 = tileState == 4'h0;
+  wire        _GEN_12 = tileState == 4'h1;
+  wire        _GEN_13 = tileState == 4'h2;
+  wire        _GEN_14 = tileState == 4'h3;
+  wire        _GEN_15 = _GEN_14 & io_vramScanReadValid;
+  wire        _GEN_16 = _GEN_12 | _GEN_13;
+  wire        _GEN_17 = ~tileCanRun | _GEN_11 | _GEN_16 | ~_GEN_15;
+  wire        _GEN_18 = tileState == 4'h4;
+  wire        _GEN_19 = tileState == 4'h5;
+  wire        _GEN_20 = tileState == 4'h6;
   wire [7:0]  nextPaletteIndex =
     (selectedBgFourBpp ? {4'h0, tileNibble} : casez_tmp_3) == 8'h0
       ? 8'h0
       : selectedBgFourBpp ? {tilePaletteBank, tileNibble} : casez_tmp_3;
-  wire        _GEN_23 =
-    ~tileCanRun | _GEN_13 | _GEN_14 | _GEN_15 | _GEN_16 | _GEN_20 | _GEN_21
-    | ~(_GEN_22 & io_vramScanReadValid);
-  wire        _GEN_24 = tileState == 4'h7;
-  wire        _GEN_25 = tileState == 4'h8;
-  wire        _GEN_26 = tileState == 4'h9;
-  wire        _GEN_27 = _GEN_26 & io_paletteScanReadValid;
-  wire        _GEN_28 =
-    _GEN_14 | _GEN_15 | _GEN_16 | _GEN_20 | _GEN_21 | _GEN_22 | _GEN_24 | _GEN_25;
-  wire        _GEN_29 = ~tileCanRun | _GEN_13 | _GEN_28;
+  wire        _GEN_21 =
+    ~tileCanRun | _GEN_11 | _GEN_12 | _GEN_13 | _GEN_14 | _GEN_18 | _GEN_19
+    | ~(_GEN_20 & io_vramScanReadValid);
+  wire        _GEN_22 = tileState == 4'h7;
+  wire        _GEN_23 = tileState == 4'h8;
+  wire        _GEN_24 = tileState == 4'h9;
+  wire        _GEN_25 = _GEN_24 & io_paletteScanReadValid;
+  wire        _GEN_26 =
+    _GEN_12 | _GEN_13 | _GEN_14 | _GEN_18 | _GEN_19 | _GEN_20 | _GEN_22 | _GEN_23;
+  wire        _GEN_27 = ~tileCanRun | _GEN_11 | _GEN_26;
   always @(posedge clock) begin
     if (reset) begin
       xReg <= 8'h0;
@@ -415,9 +435,9 @@ module BitmapRenderer(
       paletteWordReg <= io_paletteScanReadData;
       paletteValidReg <= io_paletteScanReadValid;
       if (tileCanRun) begin
-        if (_GEN_13) begin
-          if (_GEN_11)
-            tileX <= _GEN_12 ? 8'h0 : tileX + 8'h1;
+        if (_GEN_11) begin
+          if (_GEN_9)
+            tileX <= _GEN_10 ? 8'h0 : tileX + 8'h1;
           else begin
             tileState <= 4'h1;
             tileVramAddr <=
@@ -427,41 +447,41 @@ module BitmapRenderer(
                  : {selectedBgCnt[10:6], 9'h0} + {3'h0, casez_tmp_0}
                    + {5'h0, _screenTileIndex_T_3[9:1]}};
           end
-          if (_GEN_11 & _GEN_12)
+          if (_GEN_9 & _GEN_10)
             tileY <= tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
         end
         else begin
-          if (_GEN_14)
+          if (_GEN_12)
             tileState <= 4'h2;
-          else if (_GEN_15)
+          else if (_GEN_13)
             tileState <= 4'h3;
-          else if (_GEN_16) begin
+          else if (_GEN_14) begin
             if (io_vramScanReadValid)
               tileState <= 4'h4;
           end
-          else if (_GEN_20)
+          else if (_GEN_18)
             tileState <= 4'h5;
-          else if (_GEN_21)
+          else if (_GEN_19)
             tileState <= 4'h6;
-          else if (_GEN_22) begin
+          else if (_GEN_20) begin
             if (io_vramScanReadValid)
               tileState <= 4'h7;
           end
-          else if (_GEN_24)
+          else if (_GEN_22)
             tileState <= 4'h8;
-          else if (_GEN_25)
+          else if (_GEN_23)
             tileState <= 4'h9;
-          else if (_GEN_27)
+          else if (_GEN_25)
             tileState <= 4'h0;
-          if (_GEN_28 | ~_GEN_27) begin
+          if (_GEN_26 | ~_GEN_25) begin
           end
           else
-            tileX <= _GEN_12 ? 8'h0 : tileX + 8'h1;
-          if (_GEN_28 | ~(_GEN_26 & io_paletteScanReadValid & _GEN_12)) begin
+            tileX <= _GEN_10 ? 8'h0 : tileX + 8'h1;
+          if (_GEN_26 | ~(_GEN_24 & io_paletteScanReadValid & _GEN_10)) begin
           end
           else
             tileY <= tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
-          if (_GEN_18 | ~_GEN_17) begin
+          if (_GEN_16 | ~_GEN_15) begin
           end
           else
             tileVramAddr <=
@@ -473,30 +493,30 @@ module BitmapRenderer(
         tileX <= 8'h0;
         tileY <= 8'h0;
       end
-      if (tileCanRun & _GEN_13) begin
+      if (tileCanRun & _GEN_11) begin
         tilePixelX <= tileX;
         tilePixelY <= tileY;
       end
-      if (_GEN_23) begin
+      if (_GEN_21) begin
       end
       else
         tilePaletteAddr <= {1'h0, nextPaletteIndex[7:1]};
-      if (_GEN_19) begin
+      if (_GEN_17) begin
       end
       else
         tilePaletteBank <= regularMapEntry[15:12];
-      if (_GEN_23) begin
+      if (_GEN_21) begin
       end
       else
         tilePaletteHalf <= nextPaletteIndex[0];
-      if (_GEN_19) begin
+      if (_GEN_17) begin
       end
       else begin
         tileByteLane <= tileByteOffset[1:0];
         tileNibbleHigh <= tileLocalX[0];
       end
-      tilePixelValid <= ~_GEN_29 & _GEN_26 & io_paletteScanReadValid;
-      if (_GEN_29 | ~_GEN_27) begin
+      tilePixelValid <= ~_GEN_27 & _GEN_24 & io_paletteScanReadValid;
+      if (_GEN_27 | ~_GEN_25) begin
       end
       else
         tilePixelColor <=
@@ -618,6 +638,12 @@ module BitmapRendererCheck(
     .io_display_bg3cnt       (io_display_bg3cnt),
     .io_display_bg3hofs      (io_display_bg3hofs),
     .io_display_bg3vofs      (io_display_bg3vofs),
+    .io_display_bg3pa        (io_display_bg3pa),
+    .io_display_bg3pb        (io_display_bg3pb),
+    .io_display_bg3pc        (io_display_bg3pc),
+    .io_display_bg3pd        (io_display_bg3pd),
+    .io_display_bg3x         (io_display_bg3x),
+    .io_display_bg3y         (io_display_bg3y),
     .io_display_bldcnt       (io_display_bldcnt),
     .io_display_bldy         (io_display_bldy),
     .io_vramScanAddr         (io_vramScanAddr),
