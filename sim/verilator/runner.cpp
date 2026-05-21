@@ -28,6 +28,7 @@ struct Options {
   uint64_t cycles = 0;
   uint64_t traceStart = 0;
   uint64_t traceLimit = 0;
+  uint64_t watchWriteAddr = UINT64_MAX;
 };
 
 void usage(const char *argv0) {
@@ -35,12 +36,14 @@ void usage(const char *argv0) {
             << " --rom samples/goodBoyAdv.gba --frames 180"
             << " --screenshot out/goodboy.png --state out/goodboy.json"
             << " [--bios gba_bios.bin] [--trace out/goodboy_trace.csv]"
-            << " [--trace-start N] [--trace-limit N] [--cycles N]\n";
+            << " [--trace-start N] [--trace-limit N] [--cycles N]"
+            << " [--watch-write-addr N]\n";
 }
 
 bool parseUint64(const std::string &text, uint64_t *out) {
   char *end = nullptr;
-  const auto value = std::strtoull(text.c_str(), &end, 10);
+  const int base = text.rfind("0x", 0) == 0 || text.rfind("0X", 0) == 0 ? 16 : 10;
+  const auto value = std::strtoull(text.c_str(), &end, base);
   if (end == text.c_str() || *end != '\0') {
     return false;
   }
@@ -82,6 +85,9 @@ bool parseArgs(int argc, char **argv, Options *opts) {
     } else if (arg == "--trace-limit") {
       std::string value;
       if (!needValue(&value) || !parseUint64(value, &opts->traceLimit)) return false;
+    } else if (arg == "--watch-write-addr") {
+      std::string value;
+      if (!needValue(&value) || !parseUint64(value, &opts->watchWriteAddr)) return false;
     } else {
       std::cerr << "unknown argument: " << arg << "\n";
       return false;
@@ -324,6 +330,13 @@ int main(int argc, char **argv) {
       trace << cycle << ",1,0x" << std::hex << top.io_trace_pc << ",0x"
             << top.io_trace_instr << ",0x" << top.io_trace_mixed << std::dec << "\n";
       ++traceRows;
+    }
+    if (opts.watchWriteAddr != UINT64_MAX && top.io_debug_bus_write &&
+        top.io_debug_bus_addr == opts.watchWriteAddr) {
+      std::cerr << "watch_write cycle=" << cycle << " addr=0x" << std::hex
+                << top.io_debug_bus_addr << " data=0x" << top.io_debug_bus_writeData
+                << " pc=0x" << top.io_trace_pc << " instr=0x" << top.io_trace_instr
+                << " mixed=0x" << top.io_trace_mixed << std::dec << "\n";
     }
   }
 

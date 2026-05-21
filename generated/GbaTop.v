@@ -5516,6 +5516,9 @@ module GbaTop(
   output [31:0] io_debug_system,
   output [31:0] io_debug_dma,
   output [31:0] io_debug_mem,
+  output [27:0] io_debug_bus_addr,
+  output        io_debug_bus_write,
+  output [31:0] io_debug_bus_writeData,
   output        io_trace_valid,
   output [31:0] io_trace_pc,
   output [31:0] io_trace_instr,
@@ -5553,6 +5556,14 @@ module GbaTop(
   wire        _cpu_io_busReq_enable;
   wire [1:0]  _cpu_io_busReq_access;
   wire [3:0]  _cpu_io_busReq_byteEnable;
+  wire [27:0] memoryMux_io_req_addr =
+    _dma_io_active ? _dma_io_busReq_addr : _cpu_io_busReq_addr;
+  wire [31:0] memoryMux_io_req_writeData =
+    _dma_io_active ? _dma_io_busReq_writeData : _cpu_io_busReq_writeData;
+  wire        memoryMux_io_req_readNotWrite =
+    _dma_io_active ? _dma_io_busReq_readNotWrite : _cpu_io_busReq_readNotWrite;
+  wire        memoryMux_io_req_enable =
+    _dma_io_active ? _dma_io_busReq_enable : _cpu_io_busReq_enable;
   GbaCpu cpu (
     .clock                  (clock),
     .reset                  (reset),
@@ -5596,13 +5607,10 @@ module GbaTop(
   MemoryMux memoryMux (
     .clock                   (clock),
     .reset                   (reset),
-    .io_req_addr             (_dma_io_active ? _dma_io_busReq_addr : _cpu_io_busReq_addr),
-    .io_req_writeData
-      (_dma_io_active ? _dma_io_busReq_writeData : _cpu_io_busReq_writeData),
-    .io_req_readNotWrite
-      (_dma_io_active ? _dma_io_busReq_readNotWrite : _cpu_io_busReq_readNotWrite),
-    .io_req_enable
-      (_dma_io_active ? _dma_io_busReq_enable : _cpu_io_busReq_enable),
+    .io_req_addr             (memoryMux_io_req_addr),
+    .io_req_writeData        (memoryMux_io_req_writeData),
+    .io_req_readNotWrite     (memoryMux_io_req_readNotWrite),
+    .io_req_enable           (memoryMux_io_req_enable),
     .io_req_access
       (_dma_io_active ? _dma_io_busReq_access : _cpu_io_busReq_access),
     .io_req_byteEnable
@@ -5674,5 +5682,8 @@ module GbaTop(
      _memoryMux_io_irqPending,
      _memoryMux_io_irqFlags};
   assign io_debug_system = {_memoryMux_io_irqEnable, _memoryMux_io_irqFlags};
+  assign io_debug_bus_addr = memoryMux_io_req_addr;
+  assign io_debug_bus_write = memoryMux_io_req_enable & ~memoryMux_io_req_readNotWrite;
+  assign io_debug_bus_writeData = memoryMux_io_req_writeData;
 endmodule
 
