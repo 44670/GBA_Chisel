@@ -793,7 +793,7 @@ module GbaCpu(
         casez_tmp_0 = _thumbConditionPass_T_16;
     endcase
   end // always_comb
-  wire [31:0]  _regs_io_writeData_T_18 = pc + 32'h4;
+  wire [31:0]  _regs_io_writeData_T_20 = pc + 32'h4;
   wire         armBranch = ~thumbReg & executeInstruction[27:25] == 3'h5;
   wire         armBranchExchange = ~thumbReg & executeInstruction[27:4] == 24'h12FFF1;
   wire         armMrs =
@@ -1087,16 +1087,16 @@ module GbaCpu(
   wire         _GEN_6 = io_coreReset | ~io_gbaOn;
   wire         _GEN_7 = state == 3'h0;
   wire         _GEN_8 = state == 3'h1;
-  wire         _GEN_9 = _GEN_6 | _GEN_7;
-  wire         _GEN_10 = _GEN_8 & io_busResp_done;
-  wire [31:0]  _regs_io_writeData_T = pc + 32'h2;
+  wire         _GEN_9 = _GEN_8 & io_busResp_done;
+  wire         _GEN_10 = _GEN_6 | _GEN_7;
+  wire [31:0]  _regs_io_writeData_T_2 = pc + 32'h2;
   wire         _GEN_11 =
     (thumbReg & io_busResp_readData[15:12] == 4'hD & io_busResp_readData[11:8] != 4'hF
      | thumbReg & (&(io_busResp_readData[15:13])) & ~(io_busResp_readData[12]))
     & (thumbBranchControl_condition == 4'hE | casez_tmp_0);
-  wire [31:0]  _regs_io_writeData_T_3 = pc + 32'h2;
-  wire [31:0]  _regs_io_writeData_T_6 =
-    _regs_io_writeData_T_18
+  wire [31:0]  _regs_io_writeData_T_5 = pc + 32'h2;
+  wire [31:0]  _regs_io_writeData_T_8 =
+    _regs_io_writeData_T_20
     + {{9{io_busResp_readData[10]}}, io_busResp_readData[10:0], 12'h0};
   wire         _GEN_12 = io_busResp_readData[9:8] == 2'h0;
   wire         _GEN_13 = _regs_io_readIndexA_T_21 != 4'hF;
@@ -1112,8 +1112,8 @@ module GbaCpu(
   wire         _GEN_22 =
     thumbMultipleTransfer | ~(thumbDataProcessing & dataProcessingResult_writeBack);
   wire         _GEN_23 =
-    _GEN_9
-    | ~(_GEN_10
+    _GEN_10
+    | ~(_GEN_9
         & (thumbReg ? thumbSoftwareInterrupt : conditionPass & armSoftwareInterrupt));
   wire [3:0]   regs_io_writeMode = _GEN_23 ? modeReg : 4'h3;
   wire         _GEN_24 = executeInstruction[22] & (|modeReg);
@@ -1197,7 +1197,7 @@ module GbaCpu(
   wire [31:0]  _target_T_4 =
     {thumbBlBaseReg[31:1], 1'h0} + {20'h0, io_busResp_readData[10:0], 1'h0};
   wire [31:0]  _thumbBranchResult_immediateTarget_T_1 =
-    _regs_io_writeData_T_18
+    _regs_io_writeData_T_20
     + {{7{thumbBranchResult_imm24[23]}}, thumbBranchResult_imm24, 1'h0};
   wire         _GEN_43 = _GEN_32 | _GEN_36;
   wire         _GEN_44 = _GEN_43 | ~_GEN_37 | _GEN_40;
@@ -1296,7 +1296,7 @@ module GbaCpu(
   wire         _GEN_58 =
     ~conditionPass | armSoftwareInterrupt | armBranch | armBranchExchange | armMrs
     | armMsr | armMultiply | armHalfwordTransfer | ~armBlockTransfer;
-  wire         _GEN_59 = _GEN_7 | ~_GEN_10;
+  wire         _GEN_59 = _GEN_7 | ~_GEN_9;
   wire         _GEN_60 = dataProcessingResult_writeBack & armDataProcessingRestoreStatus;
   wire         _GEN_61 = armMultiply | _GEN_25;
   wire         _GEN_62 = _GEN_61 | ~_GEN_60;
@@ -1743,7 +1743,7 @@ module GbaCpu(
         else if (thumbReg) begin
           if (~_GEN_54) begin
             if (thumbPcRelativeLoad)
-              memAddrReg <= {_regs_io_writeData_T_18[27:2], 2'h0} + _GEN_45;
+              memAddrReg <= {_regs_io_writeData_T_20[27:2], 2'h0} + _GEN_45;
             else if (thumbRegisterOffsetTransfer)
               memAddrReg <= _regs_io_readDataA[27:0] + _regs_io_readDataC[27:0];
             else if (thumbRegisterOffsetSpecial)
@@ -1848,11 +1848,11 @@ module GbaCpu(
             blockBaseIndexReg <= io_busResp_readData[19:16];
           end
         end
-        if (_GEN_7 | ~(_GEN_8 & io_busResp_done & thumbReg) | thumbSoftwareInterrupt
-            | _GEN_11 | ~thumbLongBranchWithLink | io_busResp_readData[11]) begin
+        if (_GEN_7 | ~(_GEN_9 & thumbReg) | thumbSoftwareInterrupt | _GEN_11
+            | ~thumbLongBranchWithLink | io_busResp_readData[11]) begin
         end
         else
-          thumbBlBaseReg <= _regs_io_writeData_T_6;
+          thumbBlBaseReg <= _regs_io_writeData_T_8;
       end
       irqDisableReg <=
         _GEN_6
@@ -1870,7 +1870,7 @@ module GbaCpu(
                      : irqDisableReg);
       fiqDisableReg <=
         _GEN_6
-        | (_GEN_7 | ~_GEN_10 | thumbReg | ~conditionPass | _GEN_64
+        | (_GEN_7 | ~_GEN_9 | thumbReg | ~conditionPass | _GEN_64
              ? fiqDisableReg
              : armMsr
                  ? (_GEN_57 ? fiqDisableReg : _msrCpsrNext_T_16[6])
@@ -1968,8 +1968,8 @@ module GbaCpu(
              : thumbReg
                  ? ~_GEN_49 & thumbMultipleTransfer | blockWritebackReg
                  : _GEN_58 ? blockWritebackReg : io_busResp_readData[21]);
-      traceValidReg <= ~_GEN_9 & _GEN_8 & io_busResp_done;
-      if (_GEN_9 | ~_GEN_10) begin
+      traceValidReg <= ~_GEN_10 & _GEN_9;
+      if (_GEN_10 | ~_GEN_9) begin
       end
       else begin
         tracePcReg <= pc;
@@ -2022,7 +2022,7 @@ module GbaCpu(
     .io_readDataB       (_regs_io_readDataB),
     .io_readDataC       (_regs_io_readDataC),
     .io_writeEnable
-      (~_GEN_9
+      (~_GEN_10
        & (_GEN_8
             ? io_busResp_done
               & (thumbReg
@@ -2054,7 +2054,7 @@ module GbaCpu(
                            : blockLoadReg & ~(&blockRegIndexReg)))),
     .io_writeMode       (regs_io_writeMode),
     .io_writeIndex
-      (_GEN_9
+      (_GEN_10
          ? 5'h0
          : _GEN_8
              ? (io_busResp_done
@@ -2110,19 +2110,19 @@ module GbaCpu(
                               : _GEN_39 ? 5'h0 : _GEN_38)
                          : 5'h0),
     .io_writeData
-      (_GEN_9
+      (_GEN_10
          ? 32'h0
          : _GEN_8
              ? (io_busResp_done
                   ? (thumbReg
                        ? (thumbSoftwareInterrupt
-                            ? {_regs_io_writeData_T[31:1], 1'h1}
+                            ? {_regs_io_writeData_T_2[31:1], 1'h1}
                             : _GEN_11
                                 ? 32'h0
                                 : thumbLongBranchWithLink
                                     ? (io_busResp_readData[11]
-                                         ? {_regs_io_writeData_T_3[31:1], 1'h1}
-                                         : _regs_io_writeData_T_6)
+                                         ? {_regs_io_writeData_T_5[31:1], 1'h1}
+                                         : _regs_io_writeData_T_8)
                                     : thumbHighRegisterBx
                                         ? 32'h0
                                         : thumbHighRegisterData
@@ -2136,7 +2136,7 @@ module GbaCpu(
                                                 : thumbLoadAddress
                                                     ? (io_busResp_readData[11]
                                                          ? _regs_io_readDataA
-                                                         : {_regs_io_writeData_T_18[31:2],
+                                                         : {_regs_io_writeData_T_20[31:2],
                                                             2'h0})
                                                       + {22'h0,
                                                          io_busResp_readData[7:0],
@@ -2154,7 +2154,7 @@ module GbaCpu(
                                                                 : dataProcessingResult_value)
                        : conditionPass
                            ? (armSoftwareInterrupt
-                                ? _regs_io_writeData_T_18
+                                ? _regs_io_writeData_T_20
                                 : _GEN_27
                                     ? 32'h0
                                     : armMrs
@@ -2199,7 +2199,7 @@ module GbaCpu(
                               : _GEN_39 ? 32'h0 : io_busResp_readData)
                          : 32'h0),
     .io_spsrWriteEnable
-      (~_GEN_9 & _GEN_10
+      (~_GEN_10 & _GEN_9
        & (thumbReg ? thumbSoftwareInterrupt : conditionPass & armSoftwareInterrupt)),
     .io_spsrWriteMode   (regs_io_writeMode),
     .io_spsrWriteData   (_GEN_23 ? 32'h0 : cpsrBeforeInstruction)

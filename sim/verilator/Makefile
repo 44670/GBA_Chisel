@@ -40,6 +40,8 @@ CPU_ARM_PSR_OBJ_DIR := obj_dir_cpu_arm_psr
 CPU_ARM_PSR_TEST := cpu_arm_psr_test.cpp
 CPU_SWI_OBJ_DIR := obj_dir_cpu_swi
 CPU_SWI_TEST := cpu_swi_test.cpp
+CPU_IRQ_OBJ_DIR := obj_dir_cpu_irq
+CPU_IRQ_TEST := cpu_irq_test.cpp
 
 CPU_REG_TOP := CpuRegisterFileCheck
 CPU_REG_OBJ_DIR := obj_dir_cpu_register_file
@@ -108,7 +110,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-register-file test-cpu-swi test-masked-ram test-memorymux test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-workram
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-masked-ram test-memorymux test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-workram
 
 all: $(BIN)
 
@@ -184,6 +186,12 @@ test-cpu-swi: $(CPU_VERILOG) $(CPU_SWI_TEST)
 		--Mdir $(CPU_SWI_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(CPU_SWI_OBJ_DIR) -f V$(CPU_TOP).mk
 	$(CPU_SWI_OBJ_DIR)/V$(CPU_TOP)
+
+test-cpu-irq: $(CPU_VERILOG) $(CPU_IRQ_TEST)
+	verilator --cc $(CPU_VERILOG) --exe $(CPU_IRQ_TEST) --top-module $(CPU_TOP) \
+		--Mdir $(CPU_IRQ_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(CPU_IRQ_OBJ_DIR) -f V$(CPU_TOP).mk
+	$(CPU_IRQ_OBJ_DIR)/V$(CPU_TOP)
 
 test-cpu-register-file: $(CPU_REG_VERILOG) $(CPU_REG_TEST)
 	verilator --cc $(CPU_REG_VERILOG) --exe $(CPU_REG_TEST) --top-module $(CPU_REG_TOP) \

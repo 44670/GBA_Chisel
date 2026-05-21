@@ -373,12 +373,26 @@ final class GbaCpu extends Module {
       is(sFetch) {
         when(io.busResp.done) {
           val cpsrBeforeInstruction = status.asCpsr
-          lastReadReg := fetchedInstruction
-          traceValidReg := true.B
-          tracePcReg := pc
-          traceInstrReg := Mux(thumbReg, io.busResp.readData(15, 0), fetchedInstruction)
-          pc := pc + Mux(thumbReg, 2.U, 4.U)
-          when(thumbReg) {
+          val takeIrq = io.irqPending && !irqDisableReg
+          when(takeIrq) {
+            regs.io.writeEnable := true.B
+            regs.io.writeMode := CpuMode.irq
+            regs.io.writeIndex := 14.U
+            regs.io.writeData := pc + 4.U
+            regs.io.spsrWriteEnable := true.B
+            regs.io.spsrWriteMode := CpuMode.irq
+            regs.io.spsrWriteData := cpsrBeforeInstruction
+            modeReg := CpuMode.irq
+            thumbReg := false.B
+            irqDisableReg := true.B
+            pc := "h18".U
+          }.otherwise {
+            lastReadReg := fetchedInstruction
+            traceValidReg := true.B
+            tracePcReg := pc
+            traceInstrReg := Mux(thumbReg, io.busResp.readData(15, 0), fetchedInstruction)
+            pc := pc + Mux(thumbReg, 2.U, 4.U)
+            when(thumbReg) {
             when(thumbSoftwareInterrupt) {
               regs.io.writeEnable := true.B
               regs.io.writeMode := CpuMode.supervisor
@@ -546,7 +560,7 @@ final class GbaCpu extends Module {
               memAccessReg := Mux(byteAccess, AccessSize.byte, AccessSize.word)
               state := sMem
             }
-          }.elsewhen(conditionPass) {
+            }.elsewhen(conditionPass) {
             when(armSoftwareInterrupt) {
               regs.io.writeEnable := true.B
               regs.io.writeMode := CpuMode.supervisor
@@ -690,6 +704,7 @@ final class GbaCpu extends Module {
               memWritebackIndexReg := fetchedInstruction(19, 16)
               memWritebackDataReg := offsetAddress
               state := sMem
+            }
             }
           }
         }
