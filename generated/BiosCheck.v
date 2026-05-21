@@ -21,9 +21,11 @@ endmodule
 
 module Bios(
   input         clock,
+  input         reset,
   input  [11:0] io_load_addr,
   input  [31:0] io_load_data,
   input         io_load_write,
+  input         io_pcInBios,
   input  [27:0] io_req_addr,
   input         io_req_readNotWrite,
   input         io_req_enable,
@@ -35,43 +37,46 @@ module Bios(
 
   wire [31:0] _mem_ext_R0_data;
   wire        inRange = io_req_enable & io_req_addr[27:14] == 14'h0;
+  wire        read = inRange & io_req_readNotWrite;
+  reg  [31:0] lastReadData;
+  wire [31:0] selectedReadData = io_pcInBios ? _mem_ext_R0_data : lastReadData;
   reg  [7:0]  casez_tmp;
   always_comb begin
     casez (io_req_addr[1:0])
       2'b00:
-        casez_tmp = _mem_ext_R0_data[7:0];
+        casez_tmp = selectedReadData[7:0];
       2'b01:
-        casez_tmp = _mem_ext_R0_data[15:8];
+        casez_tmp = selectedReadData[15:8];
       2'b10:
-        casez_tmp = _mem_ext_R0_data[23:16];
+        casez_tmp = selectedReadData[23:16];
       default:
-        casez_tmp = _mem_ext_R0_data[31:24];
+        casez_tmp = selectedReadData[31:24];
     endcase
   end // always_comb
   reg  [31:0] casez_tmp_0;
   always_comb begin
     casez (io_req_addr[1:0])
       2'b00:
-        casez_tmp_0 = {16'h0, _mem_ext_R0_data[15:0]};
+        casez_tmp_0 = {16'h0, selectedReadData[15:0]};
       2'b01:
-        casez_tmp_0 = {_mem_ext_R0_data[7:0], 16'h0, _mem_ext_R0_data[15:8]};
+        casez_tmp_0 = {selectedReadData[7:0], 16'h0, selectedReadData[15:8]};
       2'b10:
-        casez_tmp_0 = {16'h0, _mem_ext_R0_data[31:16]};
+        casez_tmp_0 = {16'h0, selectedReadData[31:16]};
       default:
-        casez_tmp_0 = {_mem_ext_R0_data[23:16], 16'h0, _mem_ext_R0_data[31:24]};
+        casez_tmp_0 = {selectedReadData[23:16], 16'h0, selectedReadData[31:24]};
     endcase
   end // always_comb
   reg  [31:0] casez_tmp_1;
   always_comb begin
     casez (io_req_addr[1:0])
       2'b00:
-        casez_tmp_1 = _mem_ext_R0_data;
+        casez_tmp_1 = selectedReadData;
       2'b01:
-        casez_tmp_1 = {_mem_ext_R0_data[7:0], _mem_ext_R0_data[31:8]};
+        casez_tmp_1 = {selectedReadData[7:0], selectedReadData[31:8]};
       2'b10:
-        casez_tmp_1 = {_mem_ext_R0_data[15:0], _mem_ext_R0_data[31:16]};
+        casez_tmp_1 = {selectedReadData[15:0], selectedReadData[31:16]};
       default:
-        casez_tmp_1 = {_mem_ext_R0_data[23:0], _mem_ext_R0_data[31:24]};
+        casez_tmp_1 = {selectedReadData[23:0], selectedReadData[31:24]};
     endcase
   end // always_comb
   reg  [31:0] casez_tmp_2;
@@ -87,6 +92,12 @@ module Bios(
         casez_tmp_2 = casez_tmp_1;
     endcase
   end // always_comb
+  always @(posedge clock) begin
+    if (reset)
+      lastReadData <= 32'h0;
+    else if (read & io_pcInBios)
+      lastReadData <= _mem_ext_R0_data;
+  end // always @(posedge)
   mem_4096x32 mem_ext (
     .R0_addr (io_req_addr[13:2]),
     .R0_en   (1'h1),
@@ -98,7 +109,7 @@ module Bios(
     .W0_data (io_load_data)
   );
   assign io_resp_readData = casez_tmp_2;
-  assign io_resp_done = inRange & io_req_readNotWrite | inRange & ~io_req_readNotWrite;
+  assign io_resp_done = read | inRange & ~io_req_readNotWrite;
   assign io_resp_unread = io_req_enable & ~inRange;
 endmodule
 
@@ -108,6 +119,7 @@ module BiosCheck(
   input  [11:0] io_load_addr,
   input  [31:0] io_load_data,
   input         io_load_write,
+  input         io_pcInBios,
   input  [27:0] io_req_addr,
   input  [31:0] io_req_writeData,
   input         io_req_readNotWrite,
@@ -122,9 +134,11 @@ module BiosCheck(
 
   Bios bios (
     .clock               (clock),
+    .reset               (reset),
     .io_load_addr        (io_load_addr),
     .io_load_data        (io_load_data),
     .io_load_write       (io_load_write),
+    .io_pcInBios         (io_pcInBios),
     .io_req_addr         (io_req_addr),
     .io_req_readNotWrite (io_req_readNotWrite),
     .io_req_enable       (io_req_enable),

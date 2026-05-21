@@ -30,6 +30,7 @@ void initialize(VMemoryMux &top) {
   top.io_req_access = 2;
   top.io_req_byteEnable = 0;
   top.io_req_reset = 0;
+  top.io_pcInBios = 1;
   top.io_rom_data = kRomData;
   top.io_rom_secondDword = 0x88776655;
   top.io_rom_done = 1;
@@ -178,6 +179,9 @@ int main(int argc, char **argv) {
   expectEq("bios word read", readRam(top, 0x00000000, 2), 0xaabbccdd);
   expectEq("bios second word read", readRam(top, 0x00000004, 2), 0x11223344);
   expectEq("bios byte read", readRam(top, 0x00000001, 0), 0x000000cc);
+  top.io_pcInBios = 0;
+  expectEq("bios read outside BIOS PC", readRam(top, 0x00000000, 2), 0xaabbccdd);
+  top.io_pcInBios = 1;
   expectEq("bios rom disabled", top.io_rom_enable, 0);
 
   writeRam(top, 0x02000000, 0x11223344, 2);

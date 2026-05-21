@@ -24,6 +24,7 @@ final class RomReadBus extends Bundle {
 
 final class MemoryMuxIo extends Bundle {
   val req = Input(new ProcBusRequest)
+  val pcInBios = Input(Bool())
   val resp = Output(new ProcBusResponse)
   val rom = new RomReadBus
   val biosLoad = new BiosLoadPort
@@ -97,6 +98,7 @@ final class MemoryMux extends Module {
   val pendingOpenBusUpdateReg = RegInit(false.B)
   val bios = Module(new Bios)
   bios.io.req := io.req
+  bios.io.pcInBios := io.pcInBios
   bios.io.load.addr := io.biosLoad.addr
   bios.io.load.data := io.biosLoad.data
   bios.io.load.write := io.biosLoad.write

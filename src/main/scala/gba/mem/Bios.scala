@@ -11,6 +11,7 @@ final class BiosLoadPort extends Bundle {
 
 final class BiosIo extends Bundle {
   val load = new BiosLoadPort
+  val pcInBios = Input(Bool())
   val req = Input(new ProcBusRequest)
   val resp = Output(new ProcBusResponse)
 }
@@ -25,11 +26,16 @@ final class Bios extends Module {
 
   val readAddr = io.req.addr(13, 2)
   val readData = mem.read(readAddr)
+  val lastReadData = RegInit(0.U(32.W))
   when(io.load.write) {
     mem.write(io.load.addr, io.load.data)
   }
+  when(read && io.pcInBios) {
+    lastReadData := readData
+  }
 
-  io.resp.readData := WorkRamReadData.rotate(readData, io.req.addr(1, 0), io.req.access)
+  val selectedReadData = Mux(io.pcInBios, readData, lastReadData)
+  io.resp.readData := WorkRamReadData.rotate(selectedReadData, io.req.addr(1, 0), io.req.access)
   io.resp.done := read || ignoredWrite
   io.resp.unread := io.req.enable && !inRange
 }

@@ -24,6 +24,7 @@ void initialize(VBiosCheck &top) {
   top.io_load_addr = 0;
   top.io_load_data = 0;
   top.io_load_write = 0;
+  top.io_pcInBios = 1;
   top.io_req_addr = 0;
   top.io_req_writeData = 0;
   top.io_req_readNotWrite = 1;
@@ -83,6 +84,9 @@ int main(int argc, char **argv) {
   expectEq("byte read", read(top, 0x00000002, 0), 0x00000022);
   expectEq("half read", read(top, 0x00000000, 1), 0x00003344);
   expectEq("rotated word read", read(top, 0x00000001, 2), 0x44112233);
+  top.io_pcInBios = 0;
+  expectEq("last BIOS word when PC outside BIOS", read(top, 0x00000000, 2), 0x11223344);
+  expectEq("rotated last BIOS word when PC outside BIOS", read(top, 0x00000002, 1), 0x00001122);
 
   top.io_req_addr = 0x00004000;
   top.io_req_enable = 1;
