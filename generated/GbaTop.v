@@ -5572,8 +5572,6 @@ module ObjRenderer(
   output [7:0]  io_paletteScanAddr,
   input  [31:0] io_paletteScanReadData,
   input         io_paletteScanReadValid,
-  output [7:0]  io_pixel_x,
-  output [7:0]  io_pixel_y,
   output [15:0] io_pixel_addr,
   output [17:0] io_pixel_data,
   output        io_pixel_we,
@@ -5597,9 +5595,8 @@ module ObjRenderer(
   reg  [7:0]  objPixelY;
   reg  [14:0] objVramAddr;
   reg  [7:0]  objOamAddr;
-  reg  [7:0]  supportedCount;
-  reg  [7:0]  visibleCount;
   reg  [7:0]  nonzeroCount;
+  reg  [7:0]  pixelOutCount;
   wire        enabled = io_display_dispcnt[12] & ~(io_display_dispcnt[7]);
   wire        supportedObj =
     enabled & ~(attr0[8]) & ~(~(attr0[8]) & attr0[9]) & attr0[11:10] == 2'h0
@@ -5718,7 +5715,7 @@ module ObjRenderer(
   wire        _GEN_1 = pixelY == _localY_T;
   wire        _GEN_2 = _GEN_0 & _GEN_1;
   reg  [3:0]  casez_tmp_2;
-  wire [3:0]  _GEN_3 = _GEN_2 ? 4'h0 : 4'h5;
+  wire [3:0]  _GEN_3 = _GEN_2 ? 4'h0 : 4'h7;
   always_comb begin
     casez (state)
       4'b0000:
@@ -5726,58 +5723,62 @@ module ObjRenderer(
       4'b0001:
         casez_tmp_2 = 4'h2;
       4'b0010:
-        casez_tmp_2 = io_oamScanReadValid ? 4'h3 : state;
+        casez_tmp_2 = 4'h3;
       4'b0011:
-        casez_tmp_2 = 4'h4;
+        casez_tmp_2 = io_oamScanReadValid ? 4'h4 : state;
       4'b0100:
-        casez_tmp_2 = io_oamScanReadValid ? (supportedObj ? 4'h5 : 4'h0) : state;
+        casez_tmp_2 = 4'h5;
       4'b0101:
-        casez_tmp_2 = pixelVisible ? 4'h6 : _GEN_3;
+        casez_tmp_2 = 4'h6;
       4'b0110:
-        casez_tmp_2 = 4'h7;
+        casez_tmp_2 = io_oamScanReadValid ? (supportedObj ? 4'h7 : 4'h0) : state;
       4'b0111:
-        casez_tmp_2 = io_vramScanReadValid ? {2'h2, ~(|nextColorIndex), 1'h0} : state;
+        casez_tmp_2 = pixelVisible ? 4'h8 : _GEN_3;
       4'b1000:
         casez_tmp_2 = 4'h9;
       4'b1001:
-        casez_tmp_2 = io_paletteScanReadValid ? 4'hA : state;
+        casez_tmp_2 = 4'hA;
       4'b1010:
-        casez_tmp_2 = _GEN_3;
+        casez_tmp_2 = io_vramScanReadValid ? ((|nextColorIndex) ? 4'hB : 4'hE) : state;
       4'b1011:
-        casez_tmp_2 = state;
+        casez_tmp_2 = 4'hC;
       4'b1100:
-        casez_tmp_2 = state;
+        casez_tmp_2 = 4'hD;
       4'b1101:
-        casez_tmp_2 = state;
+        casez_tmp_2 = io_paletteScanReadValid ? 4'hE : state;
       4'b1110:
-        casez_tmp_2 = state;
+        casez_tmp_2 = _GEN_3;
       default:
         casez_tmp_2 = state;
     endcase
   end // always_comb
-  wire        _GEN_4 = state == 4'hA;
+  wire        _GEN_4 = state == 4'hE;
   wire [7:0]  nextPaletteIndex = attr0[13] ? casez_tmp : {attr2[15:12], tileNibble};
   wire        _GEN_5 = state == 4'h0;
   wire        _GEN_6 = state == 4'h1;
   wire        _GEN_7 = state == 4'h2;
-  wire        _GEN_8 = _GEN_7 & io_oamScanReadValid;
-  wire        _GEN_9 = state == 4'h3;
-  wire        _GEN_10 = state == 4'h4;
-  wire        _GEN_11 = _GEN_5 | _GEN_6 | _GEN_7 | _GEN_9;
-  wire        _GEN_12 = ~enabled | _GEN_11;
-  wire        _GEN_13 = state == 4'h5;
-  wire        _GEN_14 =
-    ~enabled | _GEN_5 | _GEN_6 | _GEN_7 | _GEN_9 | _GEN_10 | ~(_GEN_13 & pixelVisible);
-  wire        _GEN_15 = state == 4'h6;
-  wire        _GEN_16 = state == 4'h7;
-  wire        _GEN_17 =
-    ~enabled | _GEN_5 | _GEN_6 | _GEN_7 | _GEN_9 | _GEN_10 | _GEN_13 | _GEN_15;
-  wire        _GEN_18 = state == 4'h8;
-  wire        _GEN_19 = state == 4'h9;
-  wire        _GEN_20 =
-    ~enabled | _GEN_5 | _GEN_6 | _GEN_7 | _GEN_9 | _GEN_10 | _GEN_13 | _GEN_15 | _GEN_16
-    | _GEN_18;
-  wire        _GEN_21 = _GEN_15 | _GEN_16 | _GEN_18 | _GEN_19;
+  wire        _GEN_8 = state == 4'h3;
+  wire        _GEN_9 = _GEN_8 & io_oamScanReadValid;
+  wire        _GEN_10 = _GEN_6 | _GEN_7;
+  wire        _GEN_11 = state == 4'h4;
+  wire        _GEN_12 = state == 4'h5;
+  wire        _GEN_13 = state == 4'h6;
+  wire        _GEN_14 = _GEN_5 | _GEN_6 | _GEN_7 | _GEN_8 | _GEN_11 | _GEN_12;
+  wire        _GEN_15 = state == 4'h7;
+  wire        _GEN_16 = state == 4'h8;
+  wire        _GEN_17 = state == 4'h9;
+  wire        _GEN_18 = state == 4'hA;
+  wire        _GEN_19 =
+    ~enabled | _GEN_5 | _GEN_6 | _GEN_7 | _GEN_8 | _GEN_11 | _GEN_12 | _GEN_13 | _GEN_15
+    | _GEN_16 | _GEN_17;
+  wire        _GEN_20 = state == 4'hB;
+  wire        _GEN_21 = state == 4'hC;
+  wire        _GEN_22 = state == 4'hD;
+  wire        _GEN_23 =
+    ~enabled | _GEN_5 | _GEN_6 | _GEN_7 | _GEN_8 | _GEN_11 | _GEN_12 | _GEN_13 | _GEN_15
+    | _GEN_16 | _GEN_17 | _GEN_18 | _GEN_20 | _GEN_21;
+  wire        _GEN_24 = _GEN_23 | ~(_GEN_22 & io_paletteScanReadValid);
+  wire        _GEN_25 = _GEN_16 | _GEN_17 | _GEN_18 | _GEN_20 | _GEN_21 | _GEN_22;
   always @(posedge clock) begin
     if (reset) begin
       state <= 4'h0;
@@ -5797,15 +5798,14 @@ module ObjRenderer(
       objPixelY <= 8'h0;
       objVramAddr <= 15'h0;
       objOamAddr <= 8'h0;
-      supportedCount <= 8'h0;
-      visibleCount <= 8'h0;
       nonzeroCount <= 8'h0;
+      pixelOutCount <= 8'h0;
     end
     else begin
       if (enabled) begin
         state <= casez_tmp_2;
-        if (~_GEN_11) begin
-          if (_GEN_10) begin
+        if (~_GEN_14) begin
+          if (_GEN_13) begin
             if (io_oamScanReadValid & ~supportedObj)
               objIndex <= objIndex + 7'h1;
             if (io_oamScanReadValid) begin
@@ -5813,7 +5813,7 @@ module ObjRenderer(
               pixelY <= 7'h0;
             end
           end
-          else if (_GEN_13) begin
+          else if (_GEN_15) begin
             if (pixelVisible | ~_GEN_2) begin
             end
             else
@@ -5826,15 +5826,15 @@ module ObjRenderer(
               pixelY <= _GEN_1 ? 7'h0 : pixelY + 7'h1;
           end
           else begin
-            if (_GEN_21 | ~(_GEN_4 & _GEN_2)) begin
+            if (_GEN_25 | ~(_GEN_4 & _GEN_2)) begin
             end
             else
               objIndex <= objIndex + 7'h1;
-            if (_GEN_21 | ~_GEN_4) begin
+            if (_GEN_25 | ~_GEN_4) begin
             end
             else
               pixelX <= _GEN_0 ? 7'h0 : pixelX + 7'h1;
-            if (_GEN_21 | ~(_GEN_4 & _GEN_0)) begin
+            if (_GEN_25 | ~(_GEN_4 & _GEN_0)) begin
             end
             else
               pixelY <= _GEN_1 ? 7'h0 : pixelY + 7'h1;
@@ -5842,7 +5842,7 @@ module ObjRenderer(
         end
         if (_GEN_5)
           objOamAddr <= {objIndex, 1'h0};
-        else if (_GEN_6 | ~_GEN_8) begin
+        else if (_GEN_10 | ~_GEN_9) begin
         end
         else
           objOamAddr <= {objIndex, 1'h0} + 8'h1;
@@ -5853,57 +5853,52 @@ module ObjRenderer(
         pixelX <= 7'h0;
         pixelY <= 7'h0;
       end
-      if (~enabled | _GEN_5 | _GEN_6 | ~_GEN_8) begin
+      if (~enabled | _GEN_5 | _GEN_10 | ~_GEN_9) begin
       end
       else begin
         attr0 <= io_oamScanReadData[15:0];
         attr1 <= io_oamScanReadData[31:16];
       end
-      if (_GEN_12 | ~(_GEN_10 & io_oamScanReadValid)) begin
+      if (~enabled | _GEN_14 | ~(_GEN_13 & io_oamScanReadValid)) begin
       end
       else begin
         attr2 <= io_oamScanReadData[15:0];
         objWidth <= casez_tmp_0;
         objHeight <= casez_tmp_1;
       end
-      if (_GEN_17 | ~(_GEN_16 & io_vramScanReadValid)) begin
+      if (_GEN_19 | ~(_GEN_18 & io_vramScanReadValid)) begin
       end
       else begin
         objPaletteHalf <= nextPaletteIndex[0];
         objPaletteAddr <= {1'h0, nextPaletteIndex[7:1]} - 8'h80;
       end
-      objPixelValid <= ~_GEN_20 & _GEN_19 & io_paletteScanReadValid;
-      if (_GEN_20 | ~(_GEN_19 & io_paletteScanReadValid)) begin
+      objPixelValid <= ~_GEN_23 & _GEN_22 & io_paletteScanReadValid;
+      if (_GEN_24) begin
       end
       else
         objPixelColor <=
           objPaletteHalf ? io_paletteScanReadData[30:16] : io_paletteScanReadData[14:0];
-      if (_GEN_14) begin
+      if (~enabled | _GEN_5 | _GEN_6 | _GEN_7 | _GEN_8 | _GEN_11 | _GEN_12 | _GEN_13
+          | ~(_GEN_15 & pixelVisible)) begin
       end
       else begin
         objPixelX <= _screenXFull_T[7:0];
         objPixelY <= _screenYFull_T;
         objVramAddr <= {2'h0, tileByteOffset[14:2]} - 15'h4000;
       end
-      if (_GEN_12 | ~(_GEN_10 & io_oamScanReadValid & supportedObj)) begin
-      end
-      else
-        supportedCount <= supportedCount + 8'h1;
-      if (_GEN_14) begin
-      end
-      else
-        visibleCount <= visibleCount + 8'h1;
-      if (_GEN_17 | ~(_GEN_16 & io_vramScanReadValid & (|nextColorIndex))) begin
+      if (_GEN_19 | ~(_GEN_18 & io_vramScanReadValid & (|nextColorIndex))) begin
       end
       else
         nonzeroCount <= nonzeroCount + 8'h1;
+      if (_GEN_24) begin
+      end
+      else
+        pixelOutCount <= pixelOutCount + 8'h1;
     end
   end // always @(posedge)
   assign io_oamScanAddr = objOamAddr;
   assign io_vramScanAddr = objVramAddr;
   assign io_paletteScanAddr = objPaletteAddr;
-  assign io_pixel_x = objPixelX;
-  assign io_pixel_y = objPixelY;
   assign io_pixel_addr = {8'h0, objPixelY} * 16'hF0 + {8'h0, objPixelX};
   assign io_pixel_data =
     {objPixelColor[14:10],
@@ -5913,7 +5908,39 @@ module ObjRenderer(
      objPixelColor[4:0],
      objPixelColor[4]};
   assign io_pixel_we = objPixelValid;
-  assign io_debug = {1'h0, supportedCount, visibleCount, nonzeroCount, objIndex};
+  assign io_debug = {nonzeroCount, pixelOutCount, objPixelX, objPixelY};
+endmodule
+
+// VCS coverage exclude_file
+module objOverlay_38400x19(
+  input  [15:0] R0_addr,
+  input         R0_en,
+  input         R0_clk,
+  output [18:0] R0_data,
+  input  [15:0] W0_addr,
+  input         W0_en,
+  input         W0_clk,
+  input  [18:0] W0_data,
+  input  [15:0] W1_addr,
+  input         W1_en,
+  input         W1_clk,
+  input  [18:0] W1_data
+);
+
+  reg [18:0] Memory[0:38399];
+  reg        _R0_en_d0;
+  reg [15:0] _R0_addr_d0;
+  always @(posedge R0_clk) begin
+    _R0_en_d0 <= R0_en;
+    _R0_addr_d0 <= R0_addr;
+  end // always @(posedge)
+  always @(posedge W0_clk) begin
+    if (W0_en)
+      Memory[W0_addr] <= W0_data;
+    if (W1_en)
+      Memory[W1_addr] <= W1_data;
+  end // always @(posedge)
+  assign R0_data = _R0_en_d0 ? Memory[_R0_addr_d0] : 19'bx;
 endmodule
 
 module GbaTop(
@@ -5986,11 +6013,10 @@ module GbaTop(
   output [31:0] io_trace_mixed
 );
 
+  wire [18:0] _objOverlay_ext_R0_data;
   wire [7:0]  _objRenderer_io_oamScanAddr;
   wire [14:0] _objRenderer_io_vramScanAddr;
   wire [7:0]  _objRenderer_io_paletteScanAddr;
-  wire [7:0]  _objRenderer_io_pixel_x;
-  wire [7:0]  _objRenderer_io_pixel_y;
   wire [15:0] _objRenderer_io_pixel_addr;
   wire [17:0] _objRenderer_io_pixel_data;
   wire        _objRenderer_io_pixel_we;
@@ -6044,6 +6070,37 @@ module GbaTop(
     _dma_io_active ? _dma_io_busReq_readNotWrite : _cpu_io_busReq_readNotWrite;
   wire        memoryMux_io_req_enable =
     _dma_io_active ? _dma_io_busReq_enable : _cpu_io_busReq_enable;
+  reg  [15:0] overlayClearAddr;
+  reg         overlayClearing;
+  reg  [7:0]  bitmapPixelReg_x;
+  reg  [7:0]  bitmapPixelReg_y;
+  reg  [15:0] bitmapPixelReg_addr;
+  reg  [17:0] bitmapPixelReg_data;
+  reg         bitmapPixelReg_we;
+  wire        _GEN = overlayClearAddr == 16'h95FF;
+  always @(posedge clock) begin
+    if (reset) begin
+      overlayClearAddr <= 16'h0;
+      overlayClearing <= 1'h1;
+      bitmapPixelReg_x <= 8'h0;
+      bitmapPixelReg_y <= 8'h0;
+      bitmapPixelReg_addr <= 16'h0;
+      bitmapPixelReg_data <= 18'h0;
+      bitmapPixelReg_we <= 1'h0;
+    end
+    else begin
+      if (~overlayClearing | _GEN) begin
+      end
+      else
+        overlayClearAddr <= overlayClearAddr + 16'h1;
+      overlayClearing <= ~(overlayClearing & _GEN) & overlayClearing;
+      bitmapPixelReg_x <= _bitmapRenderer_io_pixel_x;
+      bitmapPixelReg_y <= _bitmapRenderer_io_pixel_y;
+      bitmapPixelReg_addr <= _bitmapRenderer_io_pixel_addr;
+      bitmapPixelReg_data <= _bitmapRenderer_io_pixel_data;
+      bitmapPixelReg_we <= _bitmapRenderer_io_pixel_we;
+    end
+  end // always @(posedge)
   GbaCpu cpu (
     .clock                  (clock),
     .reset                  (reset),
@@ -6169,12 +6226,24 @@ module GbaTop(
     .io_paletteScanAddr      (_objRenderer_io_paletteScanAddr),
     .io_paletteScanReadData  (_memoryMux_io_paletteObjScanReadData),
     .io_paletteScanReadValid (_memoryMux_io_paletteObjScanReadValid),
-    .io_pixel_x              (_objRenderer_io_pixel_x),
-    .io_pixel_y              (_objRenderer_io_pixel_y),
     .io_pixel_addr           (_objRenderer_io_pixel_addr),
     .io_pixel_data           (_objRenderer_io_pixel_data),
     .io_pixel_we             (_objRenderer_io_pixel_we),
     .io_debug                (io_debug_obj)
+  );
+  objOverlay_38400x19 objOverlay_ext (
+    .R0_addr (_bitmapRenderer_io_pixel_addr),
+    .R0_en   (_bitmapRenderer_io_pixel_we & ~overlayClearing),
+    .R0_clk  (clock),
+    .R0_data (_objOverlay_ext_R0_data),
+    .W0_addr (_objRenderer_io_pixel_addr),
+    .W0_en   (~overlayClearing & _objRenderer_io_pixel_we),
+    .W0_clk  (clock),
+    .W0_data ({1'h1, _objRenderer_io_pixel_data}),
+    .W1_addr (overlayClearAddr),
+    .W1_en   (overlayClearing),
+    .W1_clk  (clock),
+    .W1_data (19'h0)
   );
   assign io_externalMem_readData = 32'h0;
   assign io_externalMem_addr = 26'h0;
@@ -6188,16 +6257,12 @@ module GbaTop(
   assign io_rtc_savedTimeOut = 42'h0;
   assign io_rtc_inUse = 1'h0;
   assign io_debugBus_readData = 32'h0;
-  assign io_pixel_out_x =
-    _objRenderer_io_pixel_we ? _objRenderer_io_pixel_x : _bitmapRenderer_io_pixel_x;
-  assign io_pixel_out_y =
-    _objRenderer_io_pixel_we ? _objRenderer_io_pixel_y : _bitmapRenderer_io_pixel_y;
-  assign io_pixel_out_addr =
-    _objRenderer_io_pixel_we ? _objRenderer_io_pixel_addr : _bitmapRenderer_io_pixel_addr;
+  assign io_pixel_out_x = bitmapPixelReg_x;
+  assign io_pixel_out_y = bitmapPixelReg_y;
+  assign io_pixel_out_addr = bitmapPixelReg_addr;
   assign io_pixel_out_data =
-    _objRenderer_io_pixel_we ? _objRenderer_io_pixel_data : _bitmapRenderer_io_pixel_data;
-  assign io_pixel_out_we =
-    _objRenderer_io_pixel_we ? _objRenderer_io_pixel_we : _bitmapRenderer_io_pixel_we;
+    _objOverlay_ext_R0_data[18] ? _objOverlay_ext_R0_data[17:0] : bitmapPixelReg_data;
+  assign io_pixel_out_we = bitmapPixelReg_we & ~overlayClearing;
   assign io_audio_left = 16'h0;
   assign io_audio_right = 16'h0;
   assign io_debug_irq =

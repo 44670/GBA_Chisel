@@ -7,6 +7,7 @@ import gba.cpu.GbaCpu
 import gba.dma.DmaController
 import gba.gpu.BitmapRenderer
 import gba.gpu.ObjRenderer
+import gba.gpu.PixelOut
 import gba.mem.MemoryMux
 
 final class RomReadPort extends Bundle {
@@ -187,12 +188,36 @@ final class GbaTop extends Module {
 
   io.debugBus.readData := 0.U
 
-  val selectedPixel = Mux(objRenderer.io.pixel.we, objRenderer.io.pixel, bitmapRenderer.io.pixel)
+  val overlayWords = 240 * 160
+  val objOverlay = SyncReadMem(overlayWords, UInt(19.W))
+  val overlayClearAddr = RegInit(0.U(16.W))
+  val overlayClearing = RegInit(true.B)
+  val overlayReadData = objOverlay.read(bitmapRenderer.io.pixel.addr, bitmapRenderer.io.pixel.we && !overlayClearing)
+  val bitmapPixelReg = RegNext(bitmapRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
+
+  when(overlayClearing) {
+    objOverlay.write(overlayClearAddr, 0.U)
+    when(overlayClearAddr === (overlayWords - 1).U) {
+      overlayClearing := false.B
+    }.otherwise {
+      overlayClearAddr := overlayClearAddr + 1.U
+    }
+  }.elsewhen(objRenderer.io.pixel.we) {
+    objOverlay.write(objRenderer.io.pixel.addr, Cat(1.U(1.W), objRenderer.io.pixel.data))
+  }
+
+  val composedPixel = Wire(new PixelOut)
+  composedPixel := bitmapPixelReg
+  when(overlayReadData(18)) {
+    composedPixel.data := overlayReadData(17, 0)
+  }
+
+  val selectedPixel = composedPixel
   io.pixel_out_x := selectedPixel.x
   io.pixel_out_y := selectedPixel.y
   io.pixel_out_addr := selectedPixel.addr
   io.pixel_out_data := selectedPixel.data
-  io.pixel_out_we := selectedPixel.we
+  io.pixel_out_we := selectedPixel.we && !overlayClearing
 
   io.audio_left := 0.U
   io.audio_right := 0.U

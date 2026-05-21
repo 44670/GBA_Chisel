@@ -45,6 +45,18 @@ void expectEq(const char *name, uint64_t got, uint64_t want) {
   }
 }
 
+template <typename Predicate>
+void waitUntil(VObjRendererCheck &top, const char *name, Predicate pred) {
+  for (int i = 0; i < 64; ++i) {
+    if (pred()) {
+      return;
+    }
+    tick(top);
+  }
+  std::cerr << name << ": timed out\n";
+  ++failures;
+}
+
 constexpr uint32_t expandRgb15(uint16_t color) {
   const uint32_t r = ((color >> 10) & 0x1f) << 1 | ((color >> 14) & 1);
   const uint32_t g = ((color >> 5) & 0x1f) << 1 | ((color >> 9) & 1);
@@ -69,24 +81,19 @@ int main(int argc, char **argv) {
   expectEq("first object attr01 address", top.io_oamScanAddr, 0);
 
   top.io_oamScanReadData = (0x0007u << 16) | 0x0005u; // 8x8 4bpp OBJ at x=7, y=5.
-  tick(top);
-  tick(top);
+  waitUntil(top, "first object attr2 address", [&] { return top.io_oamScanAddr == 1; });
   expectEq("first object attr2 address", top.io_oamScanAddr, 1);
 
   top.io_oamScanReadData = 0x2003u; // Tile 3, palette bank 2.
-  tick(top);
-  tick(top);
-  tick(top);
+  waitUntil(top, "first object tile address", [&] { return top.io_vramScanAddr == 0x4018; });
   expectEq("first object tile address", top.io_vramScanAddr, 0x4018);
 
   top.io_vramScanReadData = 0x00000005u; // First 4bpp pixel has palette index 5.
-  tick(top);
-  tick(top);
+  waitUntil(top, "first object palette address", [&] { return top.io_paletteScanAddr == 0x92; });
   expectEq("first object palette address", top.io_paletteScanAddr, 0x92);
 
   top.io_paletteScanReadData = 0x7c00001fu;
-  tick(top);
-  tick(top);
+  waitUntil(top, "first object pixel we", [&] { return top.io_pixel_we == 1; });
   expectEq("first object pixel we", top.io_pixel_we, 1);
   expectEq("first object pixel x", top.io_pixel_x, 7);
   expectEq("first object pixel y", top.io_pixel_y, 5);

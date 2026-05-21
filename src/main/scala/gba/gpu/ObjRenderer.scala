@@ -67,7 +67,7 @@ final class ObjRenderer extends Module {
     )
   }
 
-  val idle :: oam0Req :: oam0Wait :: oam1Req :: oam1Wait :: pixelSetup :: tileReq :: tileWait :: paletteReq :: paletteWait :: nextPixel :: Nil = Enum(11)
+  val idle :: oam0Req :: oam0Wait0 :: oam0Wait1 :: oam1Req :: oam1Wait0 :: oam1Wait1 :: pixelSetup :: tileReq :: tileWait0 :: tileWait1 :: paletteReq :: paletteWait0 :: paletteWait1 :: nextPixel :: Nil = Enum(15)
 
   val state = RegInit(idle)
   val objIndex = RegInit(0.U(7.W))
@@ -90,6 +90,7 @@ final class ObjRenderer extends Module {
   val supportedCount = RegInit(0.U(8.W))
   val visibleCount = RegInit(0.U(8.W))
   val nonzeroCount = RegInit(0.U(8.W))
+  val pixelOutCount = RegInit(0.U(8.W))
 
   val enabled = io.display.dispcnt(12) && !io.display.dispcnt(7)
   val oneDimMapping = io.display.dispcnt(6)
@@ -166,9 +167,12 @@ final class ObjRenderer extends Module {
         state := oam0Req
       }
       is(oam0Req) {
-        state := oam0Wait
+        state := oam0Wait0
       }
-      is(oam0Wait) {
+      is(oam0Wait0) {
+        state := oam0Wait1
+      }
+      is(oam0Wait1) {
         when(io.oamScanReadValid) {
           attr0 := io.oamScanReadData(15, 0)
           attr1 := io.oamScanReadData(31, 16)
@@ -177,9 +181,12 @@ final class ObjRenderer extends Module {
         }
       }
       is(oam1Req) {
-        state := oam1Wait
+        state := oam1Wait0
       }
-      is(oam1Wait) {
+      is(oam1Wait0) {
+        state := oam1Wait1
+      }
+      is(oam1Wait1) {
         when(io.oamScanReadValid) {
           attr2 := io.oamScanReadData(15, 0)
           objWidth := widthFor(attr0(15, 14), attr1(15, 14))
@@ -207,9 +214,12 @@ final class ObjRenderer extends Module {
         }
       }
       is(tileReq) {
-        state := tileWait
+        state := tileWait0
       }
-      is(tileWait) {
+      is(tileWait0) {
+        state := tileWait1
+      }
+      is(tileWait1) {
         when(io.vramScanReadValid) {
           objColorIndex := nextColorIndex
           objPaletteHalf := nextPaletteIndex(0)
@@ -221,12 +231,16 @@ final class ObjRenderer extends Module {
         }
       }
       is(paletteReq) {
-        state := paletteWait
+        state := paletteWait0
       }
-      is(paletteWait) {
+      is(paletteWait0) {
+        state := paletteWait1
+      }
+      is(paletteWait1) {
         when(io.paletteScanReadValid) {
           objPixelColor := paletteColor
           objPixelValid := true.B
+          pixelOutCount := pixelOutCount + 1.U
           state := nextPixel
         }
       }
@@ -245,7 +259,7 @@ final class ObjRenderer extends Module {
   io.pixel.addr := objPixelAddr
   io.pixel.data := rgb15ToRgb18(objPixelColor)
   io.pixel.we := objPixelValid
-  io.debug := Cat(supportedCount, visibleCount, nonzeroCount, objIndex)
+  io.debug := Cat(nonzeroCount, pixelOutCount, objPixelX, objPixelY)
 }
 
 final class ObjRendererCheck extends Module {
