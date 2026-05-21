@@ -83,13 +83,16 @@ int main(int argc, char **argv) {
 
   fetch(top, 0xef000123, 8);  // ARM SWI
   expectEq("arm swi mixed", top.io_trace_mixed, 0xcc0);
-  fetch(top, 0xe1a0f00e, 4);  // MOV PC,LR from SWI vector
+  fetch(top, 0xe1b0f00e, 4);  // MOVS PC,LR from SWI vector
 
   fetch(top, 0xe3a03011, 8);  // MOV r3,#0x11
   fetch(top, 0xe12fff13, 16); // BX r3 -> Thumb 0x10
   fetch(top, 0x0000df42, 8);  // Thumb SWI
   expectEq("thumb swi enters arm fetch", top.io_busReq_access, 2);
   expectEq("thumb swi mixed", top.io_trace_mixed, 0xcc0);
+  fetch(top, 0xe1b0f00e, 18); // MOVS PC,LR restores Thumb state
+  expectEq("thumb swi return access", top.io_busReq_access, 1);
+  expectEq("thumb restored mixed", top.io_trace_mixed, 0xce0);
 
   if (failures != 0) {
     std::cerr << failures << " SWI checks failed\n";

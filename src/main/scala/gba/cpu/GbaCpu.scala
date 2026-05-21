@@ -255,7 +255,11 @@ final class GbaCpu extends Module {
           Mux(
             thumbLongBranchWithLink && fetchedThumbInstruction(11),
             14.U,
-            Mux(armSingleDataTransfer && executeInstruction(25), executeInstruction(3, 0), 0.U)
+            Mux(
+              armDataProcessing && executeInstruction(20) && executeInstruction(15, 12) === 15.U,
+              17.U,
+              Mux(armSingleDataTransfer && executeInstruction(25), executeInstruction(3, 0), 0.U)
+            )
           )
         )
       )
@@ -327,6 +331,8 @@ final class GbaCpu extends Module {
   }
   val msrCpsrNext = maskedPsrValue(status.asCpsr, msrSource, msrEffectiveCpsrMask)
   val msrSpsrNext = maskedPsrValue(regs.io.readDataC, msrSource, msrEffectiveSpsrMask)
+  val armDataProcessingRestoreStatus =
+    armDataProcessing && dataProcessingResult.updateFlags && dataProcessingResult.rd === 15.U
 
   traceValidReg := false.B
   when(io.coreReset || !io.gbaOn) {
@@ -377,7 +383,7 @@ final class GbaCpu extends Module {
               regs.io.writeEnable := true.B
               regs.io.writeMode := CpuMode.supervisor
               regs.io.writeIndex := 14.U
-              regs.io.writeData := pc + 2.U
+              regs.io.writeData := (pc + 2.U) | 1.U
               regs.io.spsrWriteEnable := true.B
               regs.io.spsrWriteMode := CpuMode.supervisor
               regs.io.spsrWriteData := cpsrBeforeInstruction
@@ -633,14 +639,27 @@ final class GbaCpu extends Module {
             }.elsewhen(armDataProcessing) {
               when(dataProcessingResult.writeBack) {
                 when(dataProcessingResult.rd === 15.U) {
-                  pc := Cat(dataProcessingResult.value(31, 2), 0.U(2.W))
+                  when(armDataProcessingRestoreStatus) {
+                    val restoredStatus = regs.io.readDataC
+                    pc := Mux(restoredStatus(5), Cat(dataProcessingResult.value(31, 1), 0.U(1.W)), Cat(dataProcessingResult.value(31, 2), 0.U(2.W)))
+                    negativeReg := restoredStatus(31)
+                    zeroReg := restoredStatus(30)
+                    carryReg := restoredStatus(29)
+                    overflowReg := restoredStatus(28)
+                    thumbReg := restoredStatus(5)
+                    fiqDisableReg := restoredStatus(6)
+                    irqDisableReg := restoredStatus(7)
+                    modeReg := restoredStatus(3, 0)
+                  }.otherwise {
+                    pc := Cat(dataProcessingResult.value(31, 2), 0.U(2.W))
+                  }
                 }.otherwise {
                   regs.io.writeEnable := true.B
                   regs.io.writeIndex := dataProcessingResult.rd
                   regs.io.writeData := dataProcessingResult.value
                 }
               }
-              when(dataProcessingResult.updateFlags) {
+              when(dataProcessingResult.updateFlags && !armDataProcessingRestoreStatus) {
                 zeroReg := dataProcessingResult.zero
                 carryReg := dataProcessingResult.carry
                 negativeReg := dataProcessingResult.negative
