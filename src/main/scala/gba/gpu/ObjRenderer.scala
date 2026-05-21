@@ -67,7 +67,34 @@ final class ObjRenderer extends Module {
     )
   }
 
-  val idle :: oam0Req :: oam0Wait0 :: oam0Wait1 :: oam1Req :: oam1Wait0 :: oam1Wait1 :: pixelSetup :: tileReq :: tileWait0 :: tileWait1 :: paletteReq :: paletteWait0 :: paletteWait1 :: nextPixel :: Nil = Enum(15)
+  val states = Enum(27)
+  val idle = states(0)
+  val oam0Req = states(1)
+  val oam0Wait0 = states(2)
+  val oam0Wait1 = states(3)
+  val oam1Req = states(4)
+  val oam1Wait0 = states(5)
+  val oam1Wait1 = states(6)
+  val affinePaReq = states(7)
+  val affinePaWait0 = states(8)
+  val affinePaWait1 = states(9)
+  val affinePbReq = states(10)
+  val affinePbWait0 = states(11)
+  val affinePbWait1 = states(12)
+  val affinePcReq = states(13)
+  val affinePcWait0 = states(14)
+  val affinePcWait1 = states(15)
+  val affinePdReq = states(16)
+  val affinePdWait0 = states(17)
+  val affinePdWait1 = states(18)
+  val pixelSetup = states(19)
+  val tileReq = states(20)
+  val tileWait0 = states(21)
+  val tileWait1 = states(22)
+  val paletteReq = states(23)
+  val paletteWait0 = states(24)
+  val paletteWait1 = states(25)
+  val nextPixel = states(26)
 
   val state = RegInit(idle)
   val objIndex = RegInit(0.U(7.W))
@@ -76,6 +103,10 @@ final class ObjRenderer extends Module {
   val attr0 = RegInit(0.U(16.W))
   val attr1 = RegInit(0.U(16.W))
   val attr2 = RegInit(0.U(16.W))
+  val affinePa = RegInit(0.U(16.W))
+  val affinePb = RegInit(0.U(16.W))
+  val affinePc = RegInit(0.U(16.W))
+  val affinePd = RegInit(0.U(16.W))
   val objWidth = RegInit(8.U(7.W))
   val objHeight = RegInit(8.U(7.W))
   val objColorIndex = RegInit(0.U(8.W))
@@ -107,20 +138,29 @@ final class ObjRenderer extends Module {
   val tileNumber = attr2(9, 0)
   val paletteBank = attr2(15, 12)
   val normalOrSemiTransparent = objMode === 0.U || objMode === 1.U
-  val supportedObj = enabled && !affine && !disabled && normalOrSemiTransparent && shape =/= 3.U
+  val supportedObj = enabled && normalOrSemiTransparent && shape =/= 3.U && ((!affine && !disabled) || (affine && !attr0(9)))
 
   val objMosaic = attr0(12)
   val mosaicHPeriod = Cat(0.U(4.W), io.display.mosaic(11, 8)) + 1.U
   val mosaicVPeriod = Cat(0.U(4.W), io.display.mosaic(15, 12)) + 1.U
   val sourcePixelX = Mux(objMosaic && io.display.mosaic(11, 8) =/= 0.U, pixelX - (pixelX % mosaicHPeriod), pixelX)
   val sourcePixelY = Mux(objMosaic && io.display.mosaic(15, 12) =/= 0.U, pixelY - (pixelY % mosaicVPeriod), pixelY)
+  val affineRelX = pixelX.zext - (objWidth >> 1).zext
+  val affineRelY = pixelY.zext - (objHeight >> 1).zext
+  val affineSourceXRaw =
+    ((affinePa.asSInt * affineRelX) + (affinePb.asSInt * affineRelY) + Cat(objWidth, 0.U(7.W)).zext) >> 8
+  val affineSourceYRaw =
+    ((affinePc.asSInt * affineRelX) + (affinePd.asSInt * affineRelY) + Cat(objHeight, 0.U(7.W)).zext) >> 8
+  val affineInBounds =
+    affineSourceXRaw >= 0.S && affineSourceYRaw >= 0.S &&
+      affineSourceXRaw < objWidth.zext && affineSourceYRaw < objHeight.zext
   val screenXFull = rawX + pixelX
   val screenYFull = rawY + pixelY
   val screenXWrapped = screenXFull(8, 0)
   val screenYWrapped = screenYFull(7, 0)
   val pixelVisible = screenXWrapped < 240.U && screenYWrapped < 160.U
-  val localX = Mux(hFlip, objWidth - 1.U - sourcePixelX, sourcePixelX)
-  val localY = Mux(vFlip, objHeight - 1.U - sourcePixelY, sourcePixelY)
+  val localX = Mux(affine, affineSourceXRaw.asUInt(6, 0), Mux(hFlip, objWidth - 1.U - sourcePixelX, sourcePixelX))
+  val localY = Mux(affine, affineSourceYRaw.asUInt(6, 0), Mux(vFlip, objHeight - 1.U - sourcePixelY, sourcePixelY))
   val tilesPerRow = objWidth(6, 3)
   val tileX = localX(6, 3)
   val tileY = localY(6, 3)
@@ -144,6 +184,7 @@ final class ObjRenderer extends Module {
   val nextColorIndex = Mux(color256, tileByte, Cat(0.U(4.W), tileNibble))
   val nextPaletteIndex = Mux(color256, nextColorIndex, Cat(paletteBank, tileNibble))
   val paletteColor = Mux(objPaletteHalf, io.paletteScanReadData(30, 16), io.paletteScanReadData(14, 0))
+  val affineMatrixBase = Cat(attr1(13, 9), 0.U(3.W))
 
   def advancePixel(): Unit = {
     when(pixelX === objWidth - 1.U) {
@@ -204,14 +245,70 @@ final class ObjRenderer extends Module {
           when(supportedObj) {
             supportedCount := supportedCount + 1.U
           }
-          state := Mux(supportedObj, pixelSetup, idle)
+          when(supportedObj && affine) {
+            objOamAddr := affineMatrixBase + 1.U
+            state := affinePaReq
+          }.otherwise {
+            state := Mux(supportedObj, pixelSetup, idle)
+          }
           when(!supportedObj) {
             objIndex := objIndex + 1.U
           }
         }
       }
+      is(affinePaReq) {
+        state := affinePaWait0
+      }
+      is(affinePaWait0) {
+        state := affinePaWait1
+      }
+      is(affinePaWait1) {
+        when(io.oamScanReadValid) {
+          affinePa := io.oamScanReadData(31, 16)
+          objOamAddr := affineMatrixBase + 3.U
+          state := affinePbReq
+        }
+      }
+      is(affinePbReq) {
+        state := affinePbWait0
+      }
+      is(affinePbWait0) {
+        state := affinePbWait1
+      }
+      is(affinePbWait1) {
+        when(io.oamScanReadValid) {
+          affinePb := io.oamScanReadData(31, 16)
+          objOamAddr := affineMatrixBase + 5.U
+          state := affinePcReq
+        }
+      }
+      is(affinePcReq) {
+        state := affinePcWait0
+      }
+      is(affinePcWait0) {
+        state := affinePcWait1
+      }
+      is(affinePcWait1) {
+        when(io.oamScanReadValid) {
+          affinePc := io.oamScanReadData(31, 16)
+          objOamAddr := affineMatrixBase + 7.U
+          state := affinePdReq
+        }
+      }
+      is(affinePdReq) {
+        state := affinePdWait0
+      }
+      is(affinePdWait0) {
+        state := affinePdWait1
+      }
+      is(affinePdWait1) {
+        when(io.oamScanReadValid) {
+          affinePd := io.oamScanReadData(31, 16)
+          state := pixelSetup
+        }
+      }
       is(pixelSetup) {
-        when(pixelVisible) {
+        when(pixelVisible && (!affine || affineInBounds)) {
           visibleCount := visibleCount + 1.U
           objPixelX := screenXWrapped(7, 0)
           objPixelY := screenYWrapped

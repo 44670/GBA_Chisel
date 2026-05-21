@@ -143,6 +143,41 @@ int main(int argc, char **argv) {
   waitUntilDriven(top, "mosaic object pixel x8", driveObjMosaic, [&] { return top.io_pixel_we == 1 && top.io_pixel_x == 8; });
   expectEq("mosaic object pixel x8 data", top.io_pixel_data, expandRgb15(0x03e0));
 
+  initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  tick(top);
+  auto driveAffineObj = [&] {
+    switch (top.io_oamScanAddr) {
+      case 0:
+        top.io_oamScanReadData = (0x0007u << 16) | 0x0105u; // Affine 8x8 OBJ at x=7,y=5.
+        break;
+      case 1:
+        top.io_oamScanReadData = (0x0100u << 16) | 0x2003u; // PA=1.0, tile 3, palette bank 2.
+        break;
+      case 3:
+        top.io_oamScanReadData = 0; // PB=0.
+        break;
+      case 5:
+        top.io_oamScanReadData = 0; // PC=0.
+        break;
+      case 7:
+        top.io_oamScanReadData = 0x0100u << 16; // PD=1.0.
+        break;
+      default:
+        top.io_oamScanReadData = 0;
+        break;
+    }
+    top.io_vramScanReadData = top.io_vramScanAddr == 0x4018 ? 0x00000005u : 0u;
+    top.io_paletteScanReadData = 0x7c00001fu;
+  };
+  waitUntilDriven(top, "affine object pixel we", driveAffineObj, [&] { return top.io_pixel_we == 1; });
+  expectEq("affine object pixel x", top.io_pixel_x, 7);
+  expectEq("affine object pixel y", top.io_pixel_y, 5);
+  expectEq("affine object pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
   top.io_display_dispcnt = 0;
   tick(top);
   top.io_display_dispcnt = (1u << 12) | (1u << 6);
