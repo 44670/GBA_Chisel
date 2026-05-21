@@ -63,6 +63,22 @@ void fetch(VGbaCpu &top, uint32_t instruction, uint32_t nextAddress) {
   expectEq("next fetch address", top.io_busReq_addr, nextAddress);
 }
 
+void completeLoad(VGbaCpu &top, const std::string &name, uint32_t address,
+                  uint32_t value) {
+  top.io_busResp_done = 0;
+  top.eval();
+  for (int i = 0; i < 4 && !top.io_busReq_enable; ++i) {
+    tick(top);
+    top.io_busResp_done = 0;
+    top.eval();
+  }
+  expectEq(name + " address", top.io_busReq_addr, address);
+  expectEq(name + " direction", top.io_busReq_readNotWrite, 1);
+  top.io_busResp_readData = value;
+  top.io_busResp_done = 1;
+  tick(top);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -110,6 +126,19 @@ int main(int argc, char **argv) {
   fetch(top, 0xe25ef004, 0x20); // SUBS PC,LR,#4 restores Thumb state.
   expectEq("thumb irq return access", top.io_busReq_access, 1);
   expectEq("thumb irq restored status", top.io_trace_mixed, 0xe0);
+
+  fetch(top, 0x00002080, 0x22); // Thumb MOV r0,#0x80.
+  top.io_irqPending = 1;
+  fetch(top, 0x00000000, 0x18); // Pending IRQ wins over this Thumb NOP.
+  expectEq("ldm restore irq mode", top.io_trace_mixed, 0x480);
+  top.io_irqPending = 0;
+  top.io_busResp_readData = 0xe8f08000; // LDMIA r0!,{pc}^
+  top.io_busResp_done = 1;
+  tick(top);
+  completeLoad(top, "ldm pc restore", 0x80, 0x21);
+  expectEq("ldm pc restore access", top.io_busReq_access, 1);
+  expectEq("ldm pc restore target", top.io_busReq_addr, 0x20);
+  expectEq("ldm restored thumb status", top.io_trace_mixed, 0xe0);
 
   if (failures != 0) {
     std::cerr << failures << " IRQ checks failed\n";

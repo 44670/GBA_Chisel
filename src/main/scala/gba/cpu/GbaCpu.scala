@@ -106,6 +106,8 @@ final class GbaCpu extends Module {
   val blockLoadReg = RegInit(false.B)
   val blockWritebackReg = RegInit(false.B)
   val blockBaseIndexReg = RegInit(0.U(4.W))
+  val blockRestoreStatusReg = RegInit(false.B)
+  val blockRestoreStatusValueReg = RegInit(0.U(32.W))
   val longMultiplyHighIndexReg = RegInit(0.U(4.W))
   val longMultiplyHighDataReg = RegInit(0.U(32.W))
   val thumbBlBaseReg = RegInit(0.U(32.W))
@@ -267,7 +269,7 @@ final class GbaCpu extends Module {
       armMultiply || armLongMultiply,
       executeInstruction(11, 8),
       Mux(
-        (armMrs || armMsr) && executeInstruction(22),
+        (armBlockTransfer && executeInstruction(22)) || ((armMrs || armMsr) && executeInstruction(22)),
         17.U,
         Mux(
           armHalfwordTransfer && !executeInstruction(22),
@@ -382,6 +384,8 @@ final class GbaCpu extends Module {
     blockLoadReg := false.B
     blockWritebackReg := false.B
     blockBaseIndexReg := 0.U
+    blockRestoreStatusReg := false.B
+    blockRestoreStatusValueReg := 0.U
     longMultiplyHighIndexReg := 0.U
     longMultiplyHighDataReg := 0.U
     thumbBlBaseReg := 0.U
@@ -583,6 +587,8 @@ final class GbaCpu extends Module {
               blockLoadReg := load
               blockWritebackReg := true.B
               blockBaseIndexReg := 13.U
+              blockRestoreStatusReg := false.B
+              blockRestoreStatusValueReg := 0.U
               state := sBlock
             }.elsewhen(thumbMultipleTransfer) {
               val regList = Cat(0.U(8.W), fetchedThumbInstruction(7, 0))
@@ -595,6 +601,8 @@ final class GbaCpu extends Module {
               blockLoadReg := fetchedThumbInstruction(11)
               blockWritebackReg := true.B
               blockBaseIndexReg := fetchedThumbInstruction(10, 8)
+              blockRestoreStatusReg := false.B
+              blockRestoreStatusValueReg := 0.U
               state := sBlock
             }.elsewhen(thumbMultiply) {
               regs.io.writeEnable := true.B
@@ -745,6 +753,8 @@ final class GbaCpu extends Module {
               blockLoadReg := fetchedInstruction(20)
               blockWritebackReg := fetchedInstruction(21)
               blockBaseIndexReg := fetchedInstruction(19, 16)
+              blockRestoreStatusReg := fetchedInstruction(22) && fetchedInstruction(20) && fetchedInstruction(15)
+              blockRestoreStatusValueReg := regs.io.readDataC
               state := sBlock
             }.elsewhen(armDataProcessing) {
               when(dataProcessingResult.writeBack) {
@@ -856,7 +866,19 @@ final class GbaCpu extends Module {
           lastReadReg := io.busResp.readData
           when(blockLoadReg) {
             when(blockRegIndexReg === 15.U) {
-              pc := Mux(thumbReg, Cat(io.busResp.readData(31, 1), 0.U(1.W)), Cat(io.busResp.readData(31, 2), 0.U(2.W)))
+              val restoredStatus = blockRestoreStatusValueReg
+              val nextThumb = Mux(blockRestoreStatusReg, restoredStatus(5), thumbReg)
+              pc := Mux(nextThumb, Cat(io.busResp.readData(31, 1), 0.U(1.W)), Cat(io.busResp.readData(31, 2), 0.U(2.W)))
+              when(blockRestoreStatusReg) {
+                negativeReg := restoredStatus(31)
+                zeroReg := restoredStatus(30)
+                carryReg := restoredStatus(29)
+                overflowReg := restoredStatus(28)
+                thumbReg := restoredStatus(5)
+                fiqDisableReg := restoredStatus(6)
+                irqDisableReg := restoredStatus(7)
+                modeReg := restoredStatus(3, 0)
+              }
             }.otherwise {
               regs.io.writeEnable := true.B
               regs.io.writeIndex := blockRegIndexReg
@@ -879,6 +901,7 @@ final class GbaCpu extends Module {
               }
             }
             blockRegListReg := 0.U
+            blockRestoreStatusReg := false.B
             state := Mux(blockLoadReg && blockWritebackReg && blockBaseIndexReg =/= 15.U, sWriteback, sFetch)
           }.otherwise {
             blockRegListReg := nextList
