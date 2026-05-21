@@ -130,6 +130,22 @@ int main(int argc, char **argv) {
   serviceSample(top);
   expectEq("signed byte2 high volume", top.io_soundOutLeft, 0xfff8);
 
+  initialize(top);
+  top.io_masterEnable = 1;
+  top.io_enableLeft = 1;
+  top.io_timerSelect = 1;
+  writeFifo(top, 0x00000008);
+  top.io_timer0Tick = 1;
+  tick(top);
+  top.io_timer0Tick = 0;
+  top.eval();
+  expectEq("timer0 ignored when timer1 selected", top.io_newSample, 0);
+  top.io_timer1Tick = 1;
+  tick(top);
+  top.io_timer1Tick = 0;
+  top.eval();
+  expectEq("timer1 selected requests sample", top.io_newSample, 1);
+
   if (failures != 0) {
     std::cerr << failures << " sound DMA checks failed\n";
     return 1;
