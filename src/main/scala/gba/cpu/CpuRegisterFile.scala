@@ -16,9 +16,13 @@ final class CpuRegisterFileIo extends Bundle {
   val readDataC = Output(UInt(32.W))
 
   val writeEnable = Input(Bool())
+  val writeMode = Input(UInt(4.W))
   val writeIndex = Input(UInt(5.W))
   val writeData = Input(UInt(32.W))
   val writeUserBank = Input(Bool())
+  val spsrWriteEnable = Input(Bool())
+  val spsrWriteMode = Input(UInt(4.W))
+  val spsrWriteData = Input(UInt(32.W))
 }
 
 object CpuRegisterFile {
@@ -136,7 +140,7 @@ final class CpuRegisterFile extends Module {
   io.readDataC := read(io.readIndexC)
 
   when(io.writeEnable) {
-    val userBank = io.writeUserBank || isUserOrSystem(io.mode)
+    val userBank = io.writeUserBank || isUserOrSystem(io.writeMode)
     for (i <- 0 until 8) {
       when(io.writeIndex === i.U) {
         sharedR0ToR7(i) := io.writeData
@@ -144,7 +148,7 @@ final class CpuRegisterFile extends Module {
     }
     for (i <- 8 until 13) {
       when(io.writeIndex === i.U) {
-        when(isFiq(io.mode, userBank)) {
+        when(isFiq(io.writeMode, userBank)) {
           fiqR8ToR14(i - 8) := io.writeData
         }.otherwise {
           userR8ToR14(i - 8) := io.writeData
@@ -156,33 +160,47 @@ final class CpuRegisterFile extends Module {
       val r13Offset = (io.writeIndex - 13.U)(0)
       when(userBank) {
         userR8ToR14(r8Offset) := io.writeData
-      }.elsewhen(io.mode === CpuMode.fiq) {
+      }.elsewhen(io.writeMode === CpuMode.fiq) {
         fiqR8ToR14(r8Offset) := io.writeData
-      }.elsewhen(io.mode === CpuMode.irq) {
+      }.elsewhen(io.writeMode === CpuMode.irq) {
         irqR13ToR14(r13Offset) := io.writeData
-      }.elsewhen(io.mode === CpuMode.supervisor) {
+      }.elsewhen(io.writeMode === CpuMode.supervisor) {
         supervisorR13ToR14(r13Offset) := io.writeData
-      }.elsewhen(io.mode === CpuMode.abort) {
+      }.elsewhen(io.writeMode === CpuMode.abort) {
         abortR13ToR14(r13Offset) := io.writeData
-      }.elsewhen(io.mode === CpuMode.undefined) {
+      }.elsewhen(io.writeMode === CpuMode.undefined) {
         undefinedR13ToR14(r13Offset) := io.writeData
       }
     }
     when(io.writeIndex === 15.U) {
       pc := io.writeData
     }
-    when(io.writeIndex === 17.U && !isUserOrSystem(io.mode)) {
-      when(io.mode === CpuMode.fiq) {
+    when(io.writeIndex === 17.U && !isUserOrSystem(io.writeMode)) {
+      when(io.writeMode === CpuMode.fiq) {
         fiqSpsr := io.writeData
-      }.elsewhen(io.mode === CpuMode.irq) {
+      }.elsewhen(io.writeMode === CpuMode.irq) {
         irqSpsr := io.writeData
-      }.elsewhen(io.mode === CpuMode.supervisor) {
+      }.elsewhen(io.writeMode === CpuMode.supervisor) {
         supervisorSpsr := io.writeData
-      }.elsewhen(io.mode === CpuMode.abort) {
+      }.elsewhen(io.writeMode === CpuMode.abort) {
         abortSpsr := io.writeData
-      }.elsewhen(io.mode === CpuMode.undefined) {
+      }.elsewhen(io.writeMode === CpuMode.undefined) {
         undefinedSpsr := io.writeData
       }
+    }
+  }
+
+  when(io.spsrWriteEnable && !isUserOrSystem(io.spsrWriteMode)) {
+    when(io.spsrWriteMode === CpuMode.fiq) {
+      fiqSpsr := io.spsrWriteData
+    }.elsewhen(io.spsrWriteMode === CpuMode.irq) {
+      irqSpsr := io.spsrWriteData
+    }.elsewhen(io.spsrWriteMode === CpuMode.supervisor) {
+      supervisorSpsr := io.spsrWriteData
+    }.elsewhen(io.spsrWriteMode === CpuMode.abort) {
+      abortSpsr := io.spsrWriteData
+    }.elsewhen(io.spsrWriteMode === CpuMode.undefined) {
+      undefinedSpsr := io.spsrWriteData
     }
   }
 }

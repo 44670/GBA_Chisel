@@ -12,9 +12,13 @@ module CpuRegisterFile(
   output [31:0] io_readDataB,
   output [31:0] io_readDataC,
   input         io_writeEnable,
+  input  [3:0]  io_writeMode,
   input  [4:0]  io_writeIndex,
   input  [31:0] io_writeData,
-  input         io_writeUserBank
+  input         io_writeUserBank,
+  input         io_spsrWriteEnable,
+  input  [3:0]  io_spsrWriteMode,
+  input  [31:0] io_spsrWriteData
 );
 
   reg  [31:0] sharedR0ToR7_0;
@@ -53,8 +57,9 @@ module CpuRegisterFile(
   reg  [31:0] supervisorSpsr;
   reg  [31:0] abortSpsr;
   reg  [31:0] undefinedSpsr;
-  wire        _userBank_T = io_mode == 4'h0;
-  wire        io_readDataA_userBank = io_readUserBank | _userBank_T | (&io_mode);
+  wire        _io_readDataC_userBank_T = io_mode == 4'h0;
+  wire        io_readDataA_userBank =
+    io_readUserBank | _io_readDataC_userBank_T | (&io_mode);
   wire        _io_readDataC_T = io_mode == 4'h1;
   reg  [31:0] casez_tmp;
   always_comb begin
@@ -103,7 +108,8 @@ module CpuRegisterFile(
   wire        _io_readDataC_T_4 = io_mode == 4'h3;
   wire        _io_readDataC_T_6 = io_mode == 4'h7;
   wire        _io_readDataC_T_8 = io_mode == 4'hB;
-  wire        io_readDataB_userBank = io_readUserBank | _userBank_T | (&io_mode);
+  wire        io_readDataB_userBank =
+    io_readUserBank | _io_readDataC_userBank_T | (&io_mode);
   reg  [31:0] casez_tmp_1;
   always_comb begin
     casez (io_readIndexB[2:0])
@@ -147,7 +153,8 @@ module CpuRegisterFile(
     endcase
   end // always_comb
   wire        _io_readDataB_r13ToR14_r13Offset_T = io_readIndexB[0] - 1'h1;
-  wire        io_readDataC_userBank = io_readUserBank | _userBank_T | (&io_mode);
+  wire        io_readDataC_userBank =
+    io_readUserBank | _io_readDataC_userBank_T | (&io_mode);
   reg  [31:0] casez_tmp_3;
   always_comb begin
     casez (io_readIndexC[2:0])
@@ -191,33 +198,44 @@ module CpuRegisterFile(
     endcase
   end // always_comb
   wire        _io_readDataC_r13ToR14_r13Offset_T = io_readIndexC[0] - 1'h1;
-  wire        userBank = io_writeUserBank | _userBank_T | (&io_mode);
+  wire        _userBank_T = io_writeMode == 4'h0;
+  wire        userBank = io_writeUserBank | _userBank_T | (&io_writeMode);
   wire        _GEN = io_writeIndex == 5'h8;
-  wire        _GEN_0 = _io_readDataC_T & ~userBank;
-  wire        _GEN_1 = io_writeIndex == 5'h9;
-  wire        _GEN_2 = io_writeIndex == 5'hA;
-  wire        _GEN_3 = io_writeIndex == 5'hB;
-  wire        _GEN_4 = io_writeIndex == 5'hC;
-  wire        _GEN_5 = io_writeIndex == 5'hD | io_writeIndex == 5'hE;
+  wire        _GEN_0 = io_writeMode == 4'h1;
+  wire        _GEN_1 = _GEN_0 & ~userBank;
+  wire        _GEN_2 = io_writeIndex == 5'h9;
+  wire        _GEN_3 = io_writeIndex == 5'hA;
+  wire        _GEN_4 = io_writeIndex == 5'hB;
+  wire        _GEN_5 = io_writeIndex == 5'hC;
+  wire        _GEN_6 = io_writeIndex == 5'hD | io_writeIndex == 5'hE;
   wire        _r13Offset_T = io_writeIndex[0] - 1'h1;
-  wire        _GEN_6 = io_writeIndex[2:0] == 3'h0;
-  wire        _GEN_7 = io_writeIndex[2:0] == 3'h1;
-  wire        _GEN_8 = io_writeIndex[2:0] == 3'h2;
-  wire        _GEN_9 = io_writeIndex[2:0] == 3'h3;
-  wire        _GEN_10 = io_writeIndex[2:0] == 3'h4;
-  wire        _GEN_11 = io_writeIndex[2:0] == 3'h5;
-  wire        _GEN_12 = io_writeIndex[2:0] == 3'h6;
-  wire        _GEN_13 = io_writeEnable & _GEN_5;
-  wire        _GEN_14 = userBank | _io_readDataC_T;
-  wire        _GEN_15 = _io_readDataC_T | _io_readDataC_T_2;
-  wire        _GEN_16 = userBank | _GEN_15;
-  wire        _GEN_17 = _io_readDataC_T | _io_readDataC_T_2 | _io_readDataC_T_4;
-  wire        _GEN_18 = userBank | _GEN_17;
-  wire        _GEN_19 =
-    _io_readDataC_T | _io_readDataC_T_2 | _io_readDataC_T_4 | _io_readDataC_T_6;
-  wire        _GEN_20 = userBank | _GEN_19;
-  wire        _GEN_21 = io_writeIndex == 5'h11 & ~(_userBank_T | (&io_mode));
-  wire        _GEN_22 = io_writeEnable & _GEN_21;
+  wire        _GEN_7 = io_writeIndex[2:0] == 3'h0;
+  wire        _GEN_8 = io_writeIndex[2:0] == 3'h1;
+  wire        _GEN_9 = io_writeIndex[2:0] == 3'h2;
+  wire        _GEN_10 = io_writeIndex[2:0] == 3'h3;
+  wire        _GEN_11 = io_writeIndex[2:0] == 3'h4;
+  wire        _GEN_12 = io_writeIndex[2:0] == 3'h5;
+  wire        _GEN_13 = io_writeIndex[2:0] == 3'h6;
+  wire        _GEN_14 = io_writeEnable & _GEN_6;
+  wire        _GEN_15 = io_writeMode == 4'h2;
+  wire        _GEN_16 = userBank | _GEN_0;
+  wire        _GEN_17 = io_writeMode == 4'h3;
+  wire        _GEN_18 = _GEN_0 | _GEN_15;
+  wire        _GEN_19 = userBank | _GEN_18;
+  wire        _GEN_20 = io_writeMode == 4'h7;
+  wire        _GEN_21 = _GEN_0 | _GEN_15 | _GEN_17;
+  wire        _GEN_22 = userBank | _GEN_21;
+  wire        _GEN_23 = io_writeMode == 4'hB;
+  wire        _GEN_24 = _GEN_0 | _GEN_15 | _GEN_17 | _GEN_20;
+  wire        _GEN_25 = userBank | _GEN_24;
+  wire        _GEN_26 = io_writeIndex == 5'h11 & ~(_userBank_T | (&io_writeMode));
+  wire        _GEN_27 = io_writeEnable & _GEN_26;
+  wire        _GEN_28 =
+    io_spsrWriteEnable & ~(io_spsrWriteMode == 4'h0 | (&io_spsrWriteMode));
+  wire        _GEN_29 = io_spsrWriteMode == 4'h1;
+  wire        _GEN_30 = io_spsrWriteMode == 4'h2;
+  wire        _GEN_31 = io_spsrWriteMode == 4'h3;
+  wire        _GEN_32 = io_spsrWriteMode == 4'h7;
   always @(posedge clock) begin
     if (reset) begin
       sharedR0ToR7_0 <= 32'h0;
@@ -274,95 +292,109 @@ module CpuRegisterFile(
         sharedR0ToR7_6 <= io_writeData;
       if (io_writeEnable & io_writeIndex == 5'h7)
         sharedR0ToR7_7 <= io_writeData;
-      if (io_writeEnable & (_GEN_5 & userBank & _GEN_6 | ~(~_GEN | _GEN_0)))
+      if (io_writeEnable & (_GEN_6 & userBank & _GEN_7 | ~(~_GEN | _GEN_1)))
         userR8ToR14_0 <= io_writeData;
-      if (io_writeEnable & (_GEN_5 & userBank & _GEN_7 | ~(~_GEN_1 | _GEN_0)))
+      if (io_writeEnable & (_GEN_6 & userBank & _GEN_8 | ~(~_GEN_2 | _GEN_1)))
         userR8ToR14_1 <= io_writeData;
-      if (io_writeEnable & (_GEN_5 & userBank & _GEN_8 | ~(~_GEN_2 | _GEN_0)))
+      if (io_writeEnable & (_GEN_6 & userBank & _GEN_9 | ~(~_GEN_3 | _GEN_1)))
         userR8ToR14_2 <= io_writeData;
-      if (io_writeEnable & (_GEN_5 & userBank & _GEN_9 | ~(~_GEN_3 | _GEN_0)))
+      if (io_writeEnable & (_GEN_6 & userBank & _GEN_10 | ~(~_GEN_4 | _GEN_1)))
         userR8ToR14_3 <= io_writeData;
-      if (io_writeEnable & (_GEN_5 & userBank & _GEN_10 | ~(~_GEN_4 | _GEN_0)))
+      if (io_writeEnable & (_GEN_6 & userBank & _GEN_11 | ~(~_GEN_5 | _GEN_1)))
         userR8ToR14_4 <= io_writeData;
-      if (io_writeEnable & _GEN_5 & userBank & _GEN_11)
+      if (io_writeEnable & _GEN_6 & userBank & _GEN_12)
         userR8ToR14_5 <= io_writeData;
-      if (io_writeEnable & _GEN_5 & userBank & _GEN_12)
+      if (io_writeEnable & _GEN_6 & userBank & _GEN_13)
         userR8ToR14_6 <= io_writeData;
-      if (io_writeEnable
-          & (_GEN_5 & ~userBank & _io_readDataC_T & _GEN_6 | _GEN & _GEN_0))
+      if (io_writeEnable & (_GEN_6 & ~userBank & _GEN_0 & _GEN_7 | _GEN & _GEN_1))
         fiqR8ToR14_0 <= io_writeData;
-      if (io_writeEnable
-          & (_GEN_5 & ~userBank & _io_readDataC_T & _GEN_7 | _GEN_1 & _GEN_0))
+      if (io_writeEnable & (_GEN_6 & ~userBank & _GEN_0 & _GEN_8 | _GEN_2 & _GEN_1))
         fiqR8ToR14_1 <= io_writeData;
-      if (io_writeEnable
-          & (_GEN_5 & ~userBank & _io_readDataC_T & _GEN_8 | _GEN_2 & _GEN_0))
+      if (io_writeEnable & (_GEN_6 & ~userBank & _GEN_0 & _GEN_9 | _GEN_3 & _GEN_1))
         fiqR8ToR14_2 <= io_writeData;
-      if (io_writeEnable
-          & (_GEN_5 & ~userBank & _io_readDataC_T & _GEN_9 | _GEN_3 & _GEN_0))
+      if (io_writeEnable & (_GEN_6 & ~userBank & _GEN_0 & _GEN_10 | _GEN_4 & _GEN_1))
         fiqR8ToR14_3 <= io_writeData;
-      if (io_writeEnable
-          & (_GEN_5 & ~userBank & _io_readDataC_T & _GEN_10 | _GEN_4 & _GEN_0))
+      if (io_writeEnable & (_GEN_6 & ~userBank & _GEN_0 & _GEN_11 | _GEN_5 & _GEN_1))
         fiqR8ToR14_4 <= io_writeData;
-      if (~_GEN_13 | userBank | ~(_io_readDataC_T & _GEN_11)) begin
+      if (~_GEN_14 | userBank | ~(_GEN_0 & _GEN_12)) begin
       end
       else
         fiqR8ToR14_5 <= io_writeData;
-      if (~_GEN_13 | userBank | ~(_io_readDataC_T & _GEN_12)) begin
+      if (~_GEN_14 | userBank | ~(_GEN_0 & _GEN_13)) begin
       end
       else
         fiqR8ToR14_6 <= io_writeData;
-      if (~_GEN_13 | _GEN_14 | ~(_io_readDataC_T_2 & ~_r13Offset_T)) begin
+      if (~_GEN_14 | _GEN_16 | ~(_GEN_15 & ~_r13Offset_T)) begin
       end
       else
         irqR13ToR14_0 <= io_writeData;
-      if (~_GEN_13 | _GEN_14 | ~(_io_readDataC_T_2 & _r13Offset_T)) begin
+      if (~_GEN_14 | _GEN_16 | ~(_GEN_15 & _r13Offset_T)) begin
       end
       else
         irqR13ToR14_1 <= io_writeData;
-      if (~_GEN_13 | _GEN_16 | ~(_io_readDataC_T_4 & ~_r13Offset_T)) begin
+      if (~_GEN_14 | _GEN_19 | ~(_GEN_17 & ~_r13Offset_T)) begin
       end
       else
         supervisorR13ToR14_0 <= io_writeData;
-      if (~_GEN_13 | _GEN_16 | ~(_io_readDataC_T_4 & _r13Offset_T)) begin
+      if (~_GEN_14 | _GEN_19 | ~(_GEN_17 & _r13Offset_T)) begin
       end
       else
         supervisorR13ToR14_1 <= io_writeData;
-      if (~_GEN_13 | _GEN_18 | ~(_io_readDataC_T_6 & ~_r13Offset_T)) begin
+      if (~_GEN_14 | _GEN_22 | ~(_GEN_20 & ~_r13Offset_T)) begin
       end
       else
         abortR13ToR14_0 <= io_writeData;
-      if (~_GEN_13 | _GEN_18 | ~(_io_readDataC_T_6 & _r13Offset_T)) begin
+      if (~_GEN_14 | _GEN_22 | ~(_GEN_20 & _r13Offset_T)) begin
       end
       else
         abortR13ToR14_1 <= io_writeData;
-      if (~_GEN_13 | _GEN_20 | ~(_io_readDataC_T_8 & ~_r13Offset_T)) begin
+      if (~_GEN_14 | _GEN_25 | ~(_GEN_23 & ~_r13Offset_T)) begin
       end
       else
         undefinedR13ToR14_0 <= io_writeData;
-      if (~_GEN_13 | _GEN_20 | ~(_io_readDataC_T_8 & _r13Offset_T)) begin
+      if (~_GEN_14 | _GEN_25 | ~(_GEN_23 & _r13Offset_T)) begin
       end
       else
         undefinedR13ToR14_1 <= io_writeData;
       if (io_writeEnable & io_writeIndex == 5'hF)
         pc <= io_writeData;
-      if (io_writeEnable & _GEN_21 & _io_readDataC_T)
+      if (_GEN_28 & _GEN_29)
+        fiqSpsr <= io_spsrWriteData;
+      else if (io_writeEnable & _GEN_26 & _GEN_0)
         fiqSpsr <= io_writeData;
-      if (~_GEN_22 | _io_readDataC_T | ~_io_readDataC_T_2) begin
+      if (~_GEN_28 | _GEN_29 | ~_GEN_30) begin
+        if (~_GEN_27 | _GEN_0 | ~_GEN_15) begin
+        end
+        else
+          irqSpsr <= io_writeData;
       end
       else
-        irqSpsr <= io_writeData;
-      if (~_GEN_22 | _GEN_15 | ~_io_readDataC_T_4) begin
+        irqSpsr <= io_spsrWriteData;
+      if (~_GEN_28 | _GEN_29 | _GEN_30 | ~_GEN_31) begin
+        if (~_GEN_27 | _GEN_18 | ~_GEN_17) begin
+        end
+        else
+          supervisorSpsr <= io_writeData;
       end
       else
-        supervisorSpsr <= io_writeData;
-      if (~_GEN_22 | _GEN_17 | ~_io_readDataC_T_6) begin
+        supervisorSpsr <= io_spsrWriteData;
+      if (~_GEN_28 | _GEN_29 | _GEN_30 | _GEN_31 | ~_GEN_32) begin
+        if (~_GEN_27 | _GEN_21 | ~_GEN_20) begin
+        end
+        else
+          abortSpsr <= io_writeData;
       end
       else
-        abortSpsr <= io_writeData;
-      if (~_GEN_22 | _GEN_19 | ~_io_readDataC_T_8) begin
+        abortSpsr <= io_spsrWriteData;
+      if (~_GEN_28 | _GEN_29 | _GEN_30 | _GEN_31 | _GEN_32
+          | io_spsrWriteMode != 4'hB) begin
+        if (~_GEN_27 | _GEN_24 | ~_GEN_23) begin
+        end
+        else
+          undefinedSpsr <= io_writeData;
       end
       else
-        undefinedSpsr <= io_writeData;
+        undefinedSpsr <= io_spsrWriteData;
     end
   end // always @(posedge)
   assign io_readDataA =
@@ -569,27 +601,35 @@ module CpuRegisterFileCheck(
   output [31:0] io_readDataB,
   output [31:0] io_readDataC,
   input         io_writeEnable,
+  input  [3:0]  io_writeMode,
   input  [4:0]  io_writeIndex,
   input  [31:0] io_writeData,
-  input         io_writeUserBank
+  input         io_writeUserBank,
+  input         io_spsrWriteEnable,
+  input  [3:0]  io_spsrWriteMode,
+  input  [31:0] io_spsrWriteData
 );
 
   CpuRegisterFile regs (
-    .clock            (clock),
-    .reset            (reset),
-    .io_mode          (io_mode),
-    .io_cpsr          (io_cpsr),
-    .io_readIndexA    (io_readIndexA),
-    .io_readIndexB    (io_readIndexB),
-    .io_readIndexC    (io_readIndexC),
-    .io_readUserBank  (io_readUserBank),
-    .io_readDataA     (io_readDataA),
-    .io_readDataB     (io_readDataB),
-    .io_readDataC     (io_readDataC),
-    .io_writeEnable   (io_writeEnable),
-    .io_writeIndex    (io_writeIndex),
-    .io_writeData     (io_writeData),
-    .io_writeUserBank (io_writeUserBank)
+    .clock              (clock),
+    .reset              (reset),
+    .io_mode            (io_mode),
+    .io_cpsr            (io_cpsr),
+    .io_readIndexA      (io_readIndexA),
+    .io_readIndexB      (io_readIndexB),
+    .io_readIndexC      (io_readIndexC),
+    .io_readUserBank    (io_readUserBank),
+    .io_readDataA       (io_readDataA),
+    .io_readDataB       (io_readDataB),
+    .io_readDataC       (io_readDataC),
+    .io_writeEnable     (io_writeEnable),
+    .io_writeMode       (io_writeMode),
+    .io_writeIndex      (io_writeIndex),
+    .io_writeData       (io_writeData),
+    .io_writeUserBank   (io_writeUserBank),
+    .io_spsrWriteEnable (io_spsrWriteEnable),
+    .io_spsrWriteMode   (io_spsrWriteMode),
+    .io_spsrWriteData   (io_spsrWriteData)
   );
 endmodule
 

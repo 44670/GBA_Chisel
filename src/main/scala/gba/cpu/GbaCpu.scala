@@ -143,6 +143,8 @@ final class GbaCpu extends Module {
   val thumbBranch = thumbConditionalBranch || thumbUnconditionalBranch
   val thumbLongBranchWithLink =
     thumbReg && fetchedThumbInstruction(15, 12) === "b1111".U
+  val thumbSoftwareInterrupt =
+    thumbReg && fetchedThumbInstruction(15, 8) === "b11011111".U
   val thumbConditionPass = ArmCondition.shouldExecute(thumbBranchControl.condition, status)
   val thumbBranchResult = ArmBranch.execute(
     thumbBranchControl.armInstruction,
@@ -181,6 +183,7 @@ final class GbaCpu extends Module {
       executeInstruction(4) &&
       executeInstruction(6, 5) =/= 0.U
   val armBlockTransfer = !thumbReg && executeInstruction(27, 25) === "b100".U
+  val armSoftwareInterrupt = !thumbReg && executeInstruction(27, 24) === "b1111".U
   val armDataProcessing =
     !thumbReg && executeInstruction(27, 26) === "b00".U && executeInstruction(7, 4) =/= "b1001".U &&
       !armMrs && !armMsr
@@ -260,9 +263,13 @@ final class GbaCpu extends Module {
   )
   regs.io.readUserBank := false.B
   regs.io.writeEnable := false.B
+  regs.io.writeMode := status.mode
   regs.io.writeIndex := 0.U
   regs.io.writeData := 0.U
   regs.io.writeUserBank := false.B
+  regs.io.spsrWriteEnable := false.B
+  regs.io.spsrWriteMode := status.mode
+  regs.io.spsrWriteData := 0.U
 
   val rnValue = Mux(executeInstruction(19, 16) === 15.U, pc + Mux(thumbReg, 4.U, 8.U), regs.io.readDataA)
   val rmValue = Mux(executeInstruction(3, 0) === 15.U, pc + Mux(thumbReg, 4.U, 8.U), regs.io.readDataB)
@@ -359,13 +366,26 @@ final class GbaCpu extends Module {
       }
       is(sFetch) {
         when(io.busResp.done) {
+          val cpsrBeforeInstruction = status.asCpsr
           lastReadReg := fetchedInstruction
           traceValidReg := true.B
           tracePcReg := pc
           traceInstrReg := Mux(thumbReg, io.busResp.readData(15, 0), fetchedInstruction)
           pc := pc + Mux(thumbReg, 2.U, 4.U)
           when(thumbReg) {
-          when(thumbBranch && thumbConditionPass) {
+            when(thumbSoftwareInterrupt) {
+              regs.io.writeEnable := true.B
+              regs.io.writeMode := CpuMode.supervisor
+              regs.io.writeIndex := 14.U
+              regs.io.writeData := pc + 2.U
+              regs.io.spsrWriteEnable := true.B
+              regs.io.spsrWriteMode := CpuMode.supervisor
+              regs.io.spsrWriteData := cpsrBeforeInstruction
+              modeReg := CpuMode.supervisor
+              thumbReg := false.B
+              irqDisableReg := true.B
+              pc := 8.U
+            }.elsewhen(thumbBranch && thumbConditionPass) {
               pc := thumbBranchResult.target
             }.elsewhen(thumbLongBranchWithLink) {
               when(fetchedThumbInstruction(11)) {
@@ -521,7 +541,19 @@ final class GbaCpu extends Module {
               state := sMem
             }
           }.elsewhen(conditionPass) {
-            when(armBranch) {
+            when(armSoftwareInterrupt) {
+              regs.io.writeEnable := true.B
+              regs.io.writeMode := CpuMode.supervisor
+              regs.io.writeIndex := 14.U
+              regs.io.writeData := pc + 4.U
+              regs.io.spsrWriteEnable := true.B
+              regs.io.spsrWriteMode := CpuMode.supervisor
+              regs.io.spsrWriteData := cpsrBeforeInstruction
+              modeReg := CpuMode.supervisor
+              thumbReg := false.B
+              irqDisableReg := true.B
+              pc := 8.U
+            }.elsewhen(armBranch) {
               pc := branchResult.target
             }.elsewhen(armBranchExchange) {
               pc := branchExchangeResult.target

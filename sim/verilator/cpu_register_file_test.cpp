@@ -36,9 +36,13 @@ void initializeInputs(VCpuRegisterFileCheck &top) {
   top.io_readIndexC = 0;
   top.io_readUserBank = 0;
   top.io_writeEnable = 0;
+  top.io_writeMode = kSupervisor;
   top.io_writeIndex = 0;
   top.io_writeData = 0;
   top.io_writeUserBank = 0;
+  top.io_spsrWriteEnable = 0;
+  top.io_spsrWriteMode = kSupervisor;
+  top.io_spsrWriteData = 0;
 }
 
 void reset(VCpuRegisterFileCheck &top) {
@@ -51,13 +55,37 @@ void reset(VCpuRegisterFileCheck &top) {
 void writeReg(VCpuRegisterFileCheck &top, uint8_t mode, uint8_t index, uint32_t value,
               bool userBank = false) {
   top.io_mode = mode;
+  top.io_writeMode = mode;
   top.io_writeIndex = index;
   top.io_writeData = value;
   top.io_writeUserBank = userBank;
   top.io_writeEnable = 1;
   tick(top);
   top.io_writeEnable = 0;
+  top.io_writeMode = mode;
   top.io_writeUserBank = 0;
+  top.eval();
+}
+
+void writeRegAs(VCpuRegisterFileCheck &top, uint8_t readMode, uint8_t writeMode,
+                uint8_t index, uint32_t value) {
+  top.io_mode = readMode;
+  top.io_writeMode = writeMode;
+  top.io_writeIndex = index;
+  top.io_writeData = value;
+  top.io_writeUserBank = 0;
+  top.io_writeEnable = 1;
+  tick(top);
+  top.io_writeEnable = 0;
+  top.eval();
+}
+
+void writeSpsr(VCpuRegisterFileCheck &top, uint8_t mode, uint32_t value) {
+  top.io_spsrWriteMode = mode;
+  top.io_spsrWriteData = value;
+  top.io_spsrWriteEnable = 1;
+  tick(top);
+  top.io_spsrWriteEnable = 0;
   top.eval();
 }
 
@@ -120,6 +148,11 @@ int main(int argc, char **argv) {
   writeReg(top, kSupervisor, 17, 0x600000d3);
   expectEq("supervisor spsr", readReg(top, kSupervisor, 17), 0x600000d3);
   expectEq("irq spsr initially separate", readReg(top, kIrq, 17), 0);
+  writeRegAs(top, kUser, kSupervisor, 14, 0x13572468);
+  expectEq("targeted supervisor r14 write", readReg(top, kSupervisor, 14), 0x13572468);
+  expectEq("targeted write does not alter user r14", readReg(top, kUser, 14), 0x0000beef);
+  writeSpsr(top, kIrq, 0x800000d2);
+  expectEq("dedicated irq spsr write", readReg(top, kIrq, 17), 0x800000d2);
   writeReg(top, kAbort, 13, 0x77770013);
   writeReg(top, kUndefined, 14, 0xbbbb0014);
   expectEq("abort r13", readReg(top, kAbort, 13), 0x77770013);
