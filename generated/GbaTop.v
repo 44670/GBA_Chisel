@@ -2614,6 +2614,7 @@ module DmaController(
   output [3:0]  io_busReq_byteEnable,
   input  [31:0] io_busResp_readData,
   input         io_busResp_done,
+  input         io_busResp_unread,
   output        io_active,
   output [15:0] io_irqFlags,
   output [31:0] io_debug
@@ -2644,6 +2645,7 @@ module DmaController(
   reg  [16:0] remainingReg;
   reg  [1:0]  accessReg;
   reg  [31:0] readDataReg;
+  reg  [31:0] lastDmaValueReg;
   reg  [3:0]  srcStepReg;
   reg  [3:0]  dstStepReg;
   wire        dmaHit =
@@ -2970,6 +2972,7 @@ module DmaController(
        & hblankTrigger);
   wire        _GEN_18 =
     ~activeReg & (_GEN_12 | _GEN_13 | _GEN_14 | _GEN_15 | _GEN_16 | _GEN_17);
+  wire        validDmaRead = (|(srcAddrReg[27:25])) & ~io_busResp_unread;
   wire [27:0] _nextSrcAddr_T_1 = srcAddrReg + {{24{srcStepReg[3]}}, srcStepReg};
   wire [27:0] _nextDstAddr_T_1 = dstAddrReg + {{24{dstStepReg[3]}}, dstStepReg};
   wire        repeatActive = casez_tmp_11[9] & (|(casez_tmp_11[13:12]));
@@ -3011,6 +3014,7 @@ module DmaController(
       remainingReg <= 17'h0;
       accessReg <= 2'h1;
       readDataReg <= 32'h0;
+      lastDmaValueReg <= 32'h0;
       srcStepReg <= 4'h0;
       dstStepReg <= 4'h0;
       hblankPrev <= 1'h0;
@@ -3267,7 +3271,10 @@ module DmaController(
         remainingReg <= _nextRemaining_T;
       end
       if (_GEN & readPhaseReg)
-        readDataReg <= io_busResp_readData;
+        readDataReg <= validDmaRead ? io_busResp_readData : lastDmaValueReg;
+      if (_GEN & readPhaseReg & validDmaRead)
+        lastDmaValueReg <=
+          accessReg == 2'h1 ? {2{io_busResp_readData[15:0]}} : io_busResp_readData;
       hblankPrev <= io_displayHblank;
       vblankPrev <= io_displayVblank;
     end
@@ -6456,6 +6463,7 @@ module MemoryMux(
   input  [3:0]  io_req_byteEnable,
   output [31:0] io_resp_readData,
   output        io_resp_done,
+  output        io_resp_unread,
   output        io_rom_enable,
   output [24:0] io_rom_addr,
   input  [31:0] io_rom_data,
@@ -6870,6 +6878,7 @@ module MemoryMux(
   );
   assign io_resp_readData = isUnmapped ? openBusReg : mappedReadData;
   assign io_resp_done = io_resp_done_0;
+  assign io_resp_unread = isUnmapped;
   assign io_rom_enable = romRead;
   assign io_rom_addr = {io_req_addr[24:2], 2'h0};
   assign io_soundDmaReq = {_soundDmaB_io_dmaReq, _soundDmaA_io_dmaReq};
@@ -7652,6 +7661,7 @@ module GbaTop(
   wire        _bitmapRenderer_io_pixel_we;
   wire [31:0] _memoryMux_io_resp_readData;
   wire        _memoryMux_io_resp_done;
+  wire        _memoryMux_io_resp_unread;
   wire [15:0] _memoryMux_io_irqFlags;
   wire        _memoryMux_io_irqPending;
   wire [15:0] _memoryMux_io_irqEnable;
@@ -7785,6 +7795,7 @@ module GbaTop(
     .io_busReq_byteEnable   (_dma_io_busReq_byteEnable),
     .io_busResp_readData    (_memoryMux_io_resp_readData),
     .io_busResp_done        (_memoryMux_io_resp_done),
+    .io_busResp_unread      (_memoryMux_io_resp_unread),
     .io_active              (_dma_io_active),
     .io_irqFlags            (_dma_io_irqFlags),
     .io_debug               (io_debug_dma)
@@ -7800,6 +7811,7 @@ module GbaTop(
     .io_req_byteEnable          (memoryMux_io_req_byteEnable),
     .io_resp_readData           (_memoryMux_io_resp_readData),
     .io_resp_done               (_memoryMux_io_resp_done),
+    .io_resp_unread             (_memoryMux_io_resp_unread),
     .io_rom_enable              (io_rom_readEna),
     .io_rom_addr                (io_rom_readAddr),
     .io_rom_data                (io_rom_readData),

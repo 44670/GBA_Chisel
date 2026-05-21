@@ -39,6 +39,7 @@ final class DmaController extends Module {
   val remainingReg = RegInit(0.U(17.W))
   val accessReg = RegInit(AccessSize.halfword)
   val readDataReg = RegInit(0.U(32.W))
+  val lastDmaValueReg = RegInit(0.U(32.W))
   val srcStepReg = RegInit(0.S(4.W))
   val dstStepReg = RegInit(0.S(4.W))
   val irqPulse = WireDefault(0.U(16.W))
@@ -210,7 +211,16 @@ final class DmaController extends Module {
   when(activeReg && io.busResp.done) {
     requestIssuedReg := false.B
     when(readPhaseReg) {
-      readDataReg := io.busResp.readData
+      val validDmaRead = srcAddrReg >= "h2000000".U && !io.busResp.unread
+      val lastReadValue = Mux(
+        accessReg === AccessSize.halfword,
+        Cat(io.busResp.readData(15, 0), io.busResp.readData(15, 0)),
+        io.busResp.readData
+      )
+      readDataReg := Mux(validDmaRead, io.busResp.readData, lastDmaValueReg)
+      when(validDmaRead) {
+        lastDmaValueReg := lastReadValue
+      }
       readPhaseReg := false.B
     }.otherwise {
       val nextRemaining = remainingReg - 1.U

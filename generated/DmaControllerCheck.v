@@ -21,6 +21,7 @@ module DmaController(
   output [3:0]  io_busReq_byteEnable,
   input  [31:0] io_busResp_readData,
   input         io_busResp_done,
+  input         io_busResp_unread,
   output        io_active,
   output [15:0] io_irqFlags,
   output [31:0] io_debug
@@ -51,6 +52,7 @@ module DmaController(
   reg  [16:0] remainingReg;
   reg  [1:0]  accessReg;
   reg  [31:0] readDataReg;
+  reg  [31:0] lastDmaValueReg;
   reg  [3:0]  srcStepReg;
   reg  [3:0]  dstStepReg;
   wire        dmaHit =
@@ -377,6 +379,7 @@ module DmaController(
        & hblankTrigger);
   wire        _GEN_18 =
     ~activeReg & (_GEN_12 | _GEN_13 | _GEN_14 | _GEN_15 | _GEN_16 | _GEN_17);
+  wire        validDmaRead = (|(srcAddrReg[27:25])) & ~io_busResp_unread;
   wire [27:0] _nextSrcAddr_T_1 = srcAddrReg + {{24{srcStepReg[3]}}, srcStepReg};
   wire [27:0] _nextDstAddr_T_1 = dstAddrReg + {{24{dstStepReg[3]}}, dstStepReg};
   wire        repeatActive = casez_tmp_11[9] & (|(casez_tmp_11[13:12]));
@@ -418,6 +421,7 @@ module DmaController(
       remainingReg <= 17'h0;
       accessReg <= 2'h1;
       readDataReg <= 32'h0;
+      lastDmaValueReg <= 32'h0;
       srcStepReg <= 4'h0;
       dstStepReg <= 4'h0;
       hblankPrev <= 1'h0;
@@ -674,7 +678,10 @@ module DmaController(
         remainingReg <= _nextRemaining_T;
       end
       if (_GEN & readPhaseReg)
-        readDataReg <= io_busResp_readData;
+        readDataReg <= validDmaRead ? io_busResp_readData : lastDmaValueReg;
+      if (_GEN & readPhaseReg & validDmaRead)
+        lastDmaValueReg <=
+          accessReg == 2'h1 ? {2{io_busResp_readData[15:0]}} : io_busResp_readData;
       hblankPrev <= io_displayHblank;
       vblankPrev <= io_displayVblank;
     end
@@ -747,6 +754,7 @@ module DmaControllerCheck(
     .io_busReq_byteEnable   (io_busReq_byteEnable),
     .io_busResp_readData    (io_busResp_readData),
     .io_busResp_done        (io_busResp_done),
+    .io_busResp_unread      (io_busResp_unread),
     .io_active              (io_active),
     .io_irqFlags            (io_irqFlags),
     .io_debug               (io_debug)
