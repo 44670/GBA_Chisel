@@ -30,6 +30,12 @@ void initialize(VBitmapRendererCheck &top) {
   top.io_display_bg1cnt = 0;
   top.io_display_bg1hofs = 0;
   top.io_display_bg1vofs = 0;
+  top.io_display_bg2cnt = 0;
+  top.io_display_bg2hofs = 0;
+  top.io_display_bg2vofs = 0;
+  top.io_display_bg3cnt = 0;
+  top.io_display_bg3hofs = 0;
+  top.io_display_bg3vofs = 0;
   top.io_vramScanReadData = 0;
   top.io_vramScanReadValid = 0;
   top.io_paletteScanReadData = 0;
@@ -177,6 +183,52 @@ int main(int argc, char **argv) {
   expectEq("mode0 bg1 pixel x", top.io_pixel_x, 0);
   expectEq("mode0 bg1 pixel y", top.io_pixel_y, 0);
   expectEq("mode0 bg1 pixel data", top.io_pixel_data, expandRgb15(0x001f));
+
+  top.io_display_dispcnt = 0;
+  top.eval();
+  tick(top);
+
+  top.io_display_dispcnt = (1u << 10);
+  top.io_display_bg2cnt = (2u << 2) | (4u << 8); // BG2 mode 0 fallback: char block 2, screen block 4.
+  top.io_display_bg2hofs = 0;
+  top.io_display_bg2vofs = 0;
+  top.io_vramScanReadData = 0;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadData = 0;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  waitUntil(top, "mode0 bg2 map address", [&] { return top.io_vramScanAddr == 0x800; });
+  expectEq("mode0 bg2 map address", top.io_vramScanAddr, 0x800);
+
+  top.io_vramScanReadData = 0x00000008; // tile 8, palette bank 0.
+  waitUntil(top, "mode0 bg2 tile address", [&] { return top.io_vramScanAddr == 0x2040; });
+  expectEq("mode0 bg2 tile address", top.io_vramScanAddr, 0x2040);
+
+  top.io_vramScanReadData = 0x00000003; // first pixel color index 3.
+  waitUntil(top, "mode0 bg2 palette address", [&] { return top.io_paletteScanAddr == 1; });
+  expectEq("mode0 bg2 palette address", top.io_paletteScanAddr, 1);
+
+  top.io_paletteScanReadData = 0x03e0001f;
+  waitUntil(top, "mode0 bg2 pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("mode0 bg2 pixel we", top.io_pixel_we, 1);
+  expectEq("mode0 bg2 pixel data", top.io_pixel_data, expandRgb15(0x03e0));
+
+  top.io_display_dispcnt = 0;
+  top.eval();
+  tick(top);
+
+  top.io_display_dispcnt = (1u << 11);
+  top.io_display_bg3cnt = (5u << 8); // BG3 mode 0 fallback: screen block 5, char block 0.
+  top.io_display_bg3hofs = 0;
+  top.io_display_bg3vofs = 0;
+  top.io_vramScanReadData = 0;
+  top.eval();
+  waitUntil(top, "mode0 bg3 map address", [&] { return top.io_vramScanAddr == 0xa00; });
+  expectEq("mode0 bg3 map address", top.io_vramScanAddr, 0xa00);
+
+  top.io_vramScanReadData = 0x00000001; // tile 1, palette bank 0.
+  waitUntil(top, "mode0 bg3 tile address", [&] { return top.io_vramScanAddr == 8; });
+  expectEq("mode0 bg3 tile address", top.io_vramScanAddr, 8);
 
   top.io_display_dispcnt = 0;
   top.eval();

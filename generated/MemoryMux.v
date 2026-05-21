@@ -1196,7 +1196,13 @@ module DisplayRegs(
   output [8:0]  io_state_bg0vofs,
   output [15:0] io_state_bg1cnt,
   output [8:0]  io_state_bg1hofs,
-  output [8:0]  io_state_bg1vofs
+  output [8:0]  io_state_bg1vofs,
+  output [15:0] io_state_bg2cnt,
+  output [8:0]  io_state_bg2hofs,
+  output [8:0]  io_state_bg2vofs,
+  output [15:0] io_state_bg3cnt,
+  output [8:0]  io_state_bg3hofs,
+  output [8:0]  io_state_bg3vofs
 );
 
   reg  [15:0] halfRegs_0;
@@ -1897,6 +1903,12 @@ module DisplayRegs(
   assign io_state_bg1cnt = halfRegs_5;
   assign io_state_bg1hofs = halfRegs_10[8:0];
   assign io_state_bg1vofs = halfRegs_11[8:0];
+  assign io_state_bg2cnt = halfRegs_6;
+  assign io_state_bg2hofs = halfRegs_12[8:0];
+  assign io_state_bg2vofs = halfRegs_13[8:0];
+  assign io_state_bg3cnt = halfRegs_7;
+  assign io_state_bg3hofs = halfRegs_14[8:0];
+  assign io_state_bg3vofs = halfRegs_15[8:0];
 endmodule
 
 module SoundRegs(
@@ -3388,6 +3400,12 @@ module MemoryMux(
   output [15:0] io_displayState_bg1cnt,
   output [8:0]  io_displayState_bg1hofs,
   output [8:0]  io_displayState_bg1vofs,
+  output [15:0] io_displayState_bg2cnt,
+  output [8:0]  io_displayState_bg2hofs,
+  output [8:0]  io_displayState_bg2vofs,
+  output [15:0] io_displayState_bg3cnt,
+  output [8:0]  io_displayState_bg3hofs,
+  output [8:0]  io_displayState_bg3vofs,
   input  [14:0] io_vramScanAddr,
   output [31:0] io_vramScanReadData,
   output        io_vramScanReadValid,
@@ -3681,7 +3699,13 @@ module MemoryMux(
     .io_state_bg0vofs    (io_displayState_bg0vofs),
     .io_state_bg1cnt     (io_displayState_bg1cnt),
     .io_state_bg1hofs    (io_displayState_bg1hofs),
-    .io_state_bg1vofs    (io_displayState_bg1vofs)
+    .io_state_bg1vofs    (io_displayState_bg1vofs),
+    .io_state_bg2cnt     (io_displayState_bg2cnt),
+    .io_state_bg2hofs    (io_displayState_bg2hofs),
+    .io_state_bg2vofs    (io_displayState_bg2vofs),
+    .io_state_bg3cnt     (io_displayState_bg3cnt),
+    .io_state_bg3hofs    (io_displayState_bg3hofs),
+    .io_state_bg3vofs    (io_displayState_bg3vofs)
   );
   SoundRegs soundRegs (
     .clock               (clock),

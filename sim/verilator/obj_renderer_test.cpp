@@ -30,6 +30,12 @@ void initialize(VObjRendererCheck &top) {
   top.io_display_bg1cnt = 0;
   top.io_display_bg1hofs = 0;
   top.io_display_bg1vofs = 0;
+  top.io_display_bg2cnt = 0;
+  top.io_display_bg2hofs = 0;
+  top.io_display_bg2vofs = 0;
+  top.io_display_bg3cnt = 0;
+  top.io_display_bg3hofs = 0;
+  top.io_display_bg3vofs = 0;
   top.io_oamScanReadData = 0;
   top.io_oamScanReadValid = 0;
   top.io_vramScanReadData = 0;

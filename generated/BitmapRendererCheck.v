@@ -11,6 +11,12 @@ module BitmapRenderer(
   input  [15:0] io_display_bg1cnt,
   input  [8:0]  io_display_bg1hofs,
   input  [8:0]  io_display_bg1vofs,
+  input  [15:0] io_display_bg2cnt,
+  input  [8:0]  io_display_bg2hofs,
+  input  [8:0]  io_display_bg2vofs,
+  input  [15:0] io_display_bg3cnt,
+  input  [8:0]  io_display_bg3hofs,
+  input  [8:0]  io_display_bg3vofs,
   output [14:0] io_vramScanAddr,
   input  [31:0] io_vramScanReadData,
   input         io_vramScanReadValid,
@@ -82,12 +88,25 @@ module BitmapRenderer(
   reg         tileNibbleHigh;
   reg         tilePixelValid;
   reg  [14:0] tilePixelColor;
+  wire        _bg3RegularEnabled_T = io_display_dispcnt[2:0] == 3'h0;
+  wire        bg2RegularEnabled = _bg3RegularEnabled_T & io_display_dispcnt[10];
+  wire        bg3RegularEnabled = _bg3RegularEnabled_T & io_display_dispcnt[11];
   wire        useBg1 = ~(io_display_dispcnt[8]) & io_display_dispcnt[9];
-  wire [13:0] selectedBgCnt = useBg1 ? io_display_bg1cnt[15:2] : io_display_bg0cnt[15:2];
+  wire        useBg2 =
+    ~(io_display_dispcnt[8]) & ~(io_display_dispcnt[9]) & bg2RegularEnabled;
+  wire        useBg3 =
+    ~(io_display_dispcnt[8]) & ~(io_display_dispcnt[9]) & ~bg2RegularEnabled
+    & bg3RegularEnabled;
+  wire [13:0] selectedBgCnt =
+    useBg1
+      ? io_display_bg1cnt[15:2]
+      : useBg2
+          ? io_display_bg2cnt[15:2]
+          : useBg3 ? io_display_bg3cnt[15:2] : io_display_bg0cnt[15:2];
   wire        tileCanRun =
-    (io_display_dispcnt[2:0] == 3'h0 | io_display_dispcnt[2:0] == 3'h1)
-    & (io_display_dispcnt[8] | io_display_dispcnt[9]) & ~(io_display_dispcnt[7])
-    & selectedBgCnt[13:12] == 2'h0;
+    (_bg3RegularEnabled_T | io_display_dispcnt[2:0] == 3'h1)
+    & (io_display_dispcnt[8] | io_display_dispcnt[9] | bg2RegularEnabled
+       | bg3RegularEnabled) & ~(io_display_dispcnt[7]) & selectedBgCnt[13:12] == 2'h0;
   reg  [7:0]  casez_tmp_0;
   always_comb begin
     casez (tileByteLane)
@@ -103,9 +122,19 @@ module BitmapRenderer(
   end // always_comb
   wire        _GEN = tileX == 8'hEF;
   wire [7:0]  _screenX_T =
-    tileX + (useBg1 ? io_display_bg1hofs[7:0] : io_display_bg0hofs[7:0]);
+    tileX
+    + (useBg1
+         ? io_display_bg1hofs[7:0]
+         : useBg2
+             ? io_display_bg2hofs[7:0]
+             : useBg3 ? io_display_bg3hofs[7:0] : io_display_bg0hofs[7:0]);
   wire [7:0]  _screenY_T =
-    tileY + (useBg1 ? io_display_bg1vofs[7:0] : io_display_bg0vofs[7:0]);
+    tileY
+    + (useBg1
+         ? io_display_bg1vofs[7:0]
+         : useBg2
+             ? io_display_bg2vofs[7:0]
+             : useBg3 ? io_display_bg3vofs[7:0] : io_display_bg0vofs[7:0]);
   wire [9:0]  _screenTileIndex_T_3 = {_screenY_T[7:3], 5'h0} + {5'h0, _screenX_T[7:3]};
   wire [15:0] mapEntry =
     _screenTileIndex_T_3[0] ? io_vramScanReadData[31:16] : io_vramScanReadData[15:0];
@@ -323,6 +352,12 @@ module BitmapRendererCheck(
   input  [15:0] io_display_bg1cnt,
   input  [8:0]  io_display_bg1hofs,
   input  [8:0]  io_display_bg1vofs,
+  input  [15:0] io_display_bg2cnt,
+  input  [8:0]  io_display_bg2hofs,
+  input  [8:0]  io_display_bg2vofs,
+  input  [15:0] io_display_bg3cnt,
+  input  [8:0]  io_display_bg3hofs,
+  input  [8:0]  io_display_bg3vofs,
   output [14:0] io_vramScanAddr,
   input  [31:0] io_vramScanReadData,
   input         io_vramScanReadValid,
@@ -348,6 +383,12 @@ module BitmapRendererCheck(
     .io_display_bg1cnt       (io_display_bg1cnt),
     .io_display_bg1hofs      (io_display_bg1hofs),
     .io_display_bg1vofs      (io_display_bg1vofs),
+    .io_display_bg2cnt       (io_display_bg2cnt),
+    .io_display_bg2hofs      (io_display_bg2hofs),
+    .io_display_bg2vofs      (io_display_bg2vofs),
+    .io_display_bg3cnt       (io_display_bg3cnt),
+    .io_display_bg3hofs      (io_display_bg3hofs),
+    .io_display_bg3vofs      (io_display_bg3vofs),
     .io_vramScanAddr         (io_vramScanAddr),
     .io_vramScanReadData     (io_vramScanReadData),
     .io_vramScanReadValid    (io_vramScanReadValid),

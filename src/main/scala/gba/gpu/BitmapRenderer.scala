@@ -117,11 +117,19 @@ final class BitmapRenderer extends Module {
   val regularBgMode = mode === 0.U || mode === 1.U
   val bg0Enabled = io.display.dispcnt(8)
   val bg1Enabled = io.display.dispcnt(9)
+  val bg2RegularEnabled = mode === 0.U && io.display.dispcnt(10)
+  val bg3RegularEnabled = mode === 0.U && io.display.dispcnt(11)
   val useBg1 = !bg0Enabled && bg1Enabled
-  val selectedBgCnt = Mux(useBg1, io.display.bg1cnt, io.display.bg0cnt)
-  val selectedBgHofs = Mux(useBg1, io.display.bg1hofs, io.display.bg0hofs)
-  val selectedBgVofs = Mux(useBg1, io.display.bg1vofs, io.display.bg0vofs)
-  val tileMode0Active = regularBgMode && (bg0Enabled || bg1Enabled) && !forcedBlank
+  val useBg2 = !bg0Enabled && !bg1Enabled && bg2RegularEnabled
+  val useBg3 = !bg0Enabled && !bg1Enabled && !bg2RegularEnabled && bg3RegularEnabled
+  val selectedBgCnt =
+    Mux(useBg1, io.display.bg1cnt, Mux(useBg2, io.display.bg2cnt, Mux(useBg3, io.display.bg3cnt, io.display.bg0cnt)))
+  val selectedBgHofs =
+    Mux(useBg1, io.display.bg1hofs, Mux(useBg2, io.display.bg2hofs, Mux(useBg3, io.display.bg3hofs, io.display.bg0hofs)))
+  val selectedBgVofs =
+    Mux(useBg1, io.display.bg1vofs, Mux(useBg2, io.display.bg2vofs, Mux(useBg3, io.display.bg3vofs, io.display.bg0vofs)))
+  val tileMode0Active =
+    regularBgMode && (bg0Enabled || bg1Enabled || bg2RegularEnabled || bg3RegularEnabled) && !forcedBlank
   val selectedBgFourBpp = !selectedBgCnt(7)
   val selectedBgRegularSize0 = selectedBgCnt(15, 14) === 0.U
   val tileCanRun = tileMode0Active && selectedBgRegularSize0
