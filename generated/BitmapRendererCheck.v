@@ -29,6 +29,7 @@ module BitmapRenderer(
   input  [15:0] io_display_bg3pd,
   input  [27:0] io_display_bg3x,
   input  [27:0] io_display_bg3y,
+  input  [15:0] io_display_mosaic,
   input  [15:0] io_display_bldcnt,
   output [14:0] io_vramScanAddr,
   input  [31:0] io_vramScanReadData,
@@ -50,15 +51,26 @@ module BitmapRenderer(
   wire        mode3 = io_display_dispcnt[2:0] == 3'h3;
   wire        mode4 = io_display_dispcnt[2:0] == 3'h4;
   wire        mode5 = io_display_dispcnt[2:0] == 3'h5;
-  wire [27:0] _GEN = {17'h0, io_display_dot};
-  wire [24:0] _GEN_0 = {17'h0, io_display_vcount};
+  wire [24:0] _GEN =
+    {17'h0,
+     io_display_bg2cnt[6] & (|(io_display_mosaic[3:0]))
+       ? io_display_dot[7:0] - io_display_dot[7:0]
+         % ({4'h0, io_display_mosaic[3:0]} + 8'h1)
+       : io_display_dot[7:0]};
+  wire [24:0] _affineX_T_3 = {{9{io_display_bg2pa[15]}}, io_display_bg2pa} * _GEN;
+  wire [24:0] _GEN_0 =
+    {17'h0,
+     io_display_bg2cnt[6] & (|(io_display_mosaic[7:4]))
+       ? io_display_vcount - io_display_vcount % ({4'h0, io_display_mosaic[7:4]} + 8'h1)
+       : io_display_vcount};
   wire [24:0] _affineX_T_9 = {{9{io_display_bg2pb[15]}}, io_display_bg2pb} * _GEN_0;
   wire [27:0] _affineX_T_10 =
-    io_display_bg2x + {{12{io_display_bg2pa[15]}}, io_display_bg2pa} * _GEN
+    io_display_bg2x + {{3{_affineX_T_3[24]}}, _affineX_T_3}
     + {{3{_affineX_T_9[24]}}, _affineX_T_9};
+  wire [24:0] _affineY_T_3 = {{9{io_display_bg2pc[15]}}, io_display_bg2pc} * _GEN;
   wire [24:0] _affineY_T_9 = {{9{io_display_bg2pd[15]}}, io_display_bg2pd} * _GEN_0;
   wire [27:0] _affineY_T_10 =
-    io_display_bg2y + {{12{io_display_bg2pc[15]}}, io_display_bg2pc} * _GEN
+    io_display_bg2y + {{3{_affineY_T_3[24]}}, _affineY_T_3}
     + {{3{_affineY_T_9[24]}}, _affineY_T_9};
   wire [16:0] _GEN_1 = {_affineX_T_10[23:8], 1'h0};
   wire [16:0] _mode3ByteAddr_T_2 = _affineY_T_10[24:8] * 17'h1E0 + _GEN_1;
@@ -597,6 +609,7 @@ module BitmapRendererCheck(
     .io_display_bg3pd        (io_display_bg3pd),
     .io_display_bg3x         (io_display_bg3x),
     .io_display_bg3y         (io_display_bg3y),
+    .io_display_mosaic       (io_display_mosaic),
     .io_display_bldcnt       (io_display_bldcnt),
     .io_vramScanAddr         (io_vramScanAddr),
     .io_vramScanReadData     (io_vramScanReadData),

@@ -171,6 +171,22 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_display_dispcnt = (1u << 10) | 3u;
+  top.io_display_bg2cnt = (1u << 6);
+  top.io_display_mosaic = (1u << 4) | 1u;
+  top.io_display_vcount = 3;
+  top.io_display_dot = 3;
+  top.io_vramScanReadData = 0x7c00001f;
+  top.io_vramScanReadValid = 1;
+  top.eval();
+  expectEq("mode3 mosaic vram address", top.io_vramScanAddr, 241);
+  tick(top);
+  tick(top);
+  expectEq("mode3 mosaic screen x", top.io_pixel_x, 3);
+  expectEq("mode3 mosaic screen y", top.io_pixel_y, 3);
+  expectEq("mode3 mosaic pixel data", top.io_pixel_data, expandRgb15(0x001f));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 3u;
   top.io_display_vcount = 0;
   top.io_display_dot = 0;
   top.io_display_bldcnt = (2u << 6) | (1u << 2);

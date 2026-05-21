@@ -5500,6 +5500,7 @@ module DisplayRegs(
   output [15:0] io_state_bg3pd,
   output [27:0] io_state_bg3x,
   output [27:0] io_state_bg3y,
+  output [15:0] io_state_mosaic,
   output [15:0] io_state_bldcnt,
   output [15:0] io_state_bldalpha,
   output [4:0]  io_state_bldy
@@ -6226,6 +6227,7 @@ module DisplayRegs(
   assign io_state_bg3pd = halfRegs_27;
   assign io_state_bg3x = {halfRegs_29[11:0], halfRegs_28};
   assign io_state_bg3y = {halfRegs_31[11:0], halfRegs_30};
+  assign io_state_mosaic = halfRegs_38;
   assign io_state_bldcnt = halfRegs_40;
   assign io_state_bldalpha = halfRegs_41;
   assign io_state_bldy = halfRegs_42[4:0];
@@ -9029,6 +9031,7 @@ module MemoryMux(
   output [15:0] io_displayState_bg3pd,
   output [27:0] io_displayState_bg3x,
   output [27:0] io_displayState_bg3y,
+  output [15:0] io_displayState_mosaic,
   output [15:0] io_displayState_bldcnt,
   output [15:0] io_displayState_bldalpha,
   output [4:0]  io_displayState_bldy,
@@ -9889,6 +9892,7 @@ module MemoryMux(
     .io_state_bg3pd      (io_displayState_bg3pd),
     .io_state_bg3x       (io_displayState_bg3x),
     .io_state_bg3y       (io_displayState_bg3y),
+    .io_state_mosaic     (io_displayState_mosaic),
     .io_state_bldcnt     (io_displayState_bldcnt),
     .io_state_bldalpha   (io_displayState_bldalpha),
     .io_state_bldy       (io_displayState_bldy)
@@ -11190,6 +11194,7 @@ module BitmapRenderer(
   input  [15:0] io_display_bg3pd,
   input  [27:0] io_display_bg3x,
   input  [27:0] io_display_bg3y,
+  input  [15:0] io_display_mosaic,
   input  [15:0] io_display_bldcnt,
   output [14:0] io_vramScanAddr,
   input  [31:0] io_vramScanReadData,
@@ -11210,15 +11215,26 @@ module BitmapRenderer(
   wire        mode3 = io_display_dispcnt[2:0] == 3'h3;
   wire        mode4 = io_display_dispcnt[2:0] == 3'h4;
   wire        mode5 = io_display_dispcnt[2:0] == 3'h5;
-  wire [27:0] _GEN = {17'h0, io_display_dot};
-  wire [24:0] _GEN_0 = {17'h0, io_display_vcount};
+  wire [24:0] _GEN =
+    {17'h0,
+     io_display_bg2cnt[6] & (|(io_display_mosaic[3:0]))
+       ? io_display_dot[7:0] - io_display_dot[7:0]
+         % ({4'h0, io_display_mosaic[3:0]} + 8'h1)
+       : io_display_dot[7:0]};
+  wire [24:0] _affineX_T_3 = {{9{io_display_bg2pa[15]}}, io_display_bg2pa} * _GEN;
+  wire [24:0] _GEN_0 =
+    {17'h0,
+     io_display_bg2cnt[6] & (|(io_display_mosaic[7:4]))
+       ? io_display_vcount - io_display_vcount % ({4'h0, io_display_mosaic[7:4]} + 8'h1)
+       : io_display_vcount};
   wire [24:0] _affineX_T_9 = {{9{io_display_bg2pb[15]}}, io_display_bg2pb} * _GEN_0;
   wire [27:0] _affineX_T_10 =
-    io_display_bg2x + {{12{io_display_bg2pa[15]}}, io_display_bg2pa} * _GEN
+    io_display_bg2x + {{3{_affineX_T_3[24]}}, _affineX_T_3}
     + {{3{_affineX_T_9[24]}}, _affineX_T_9};
+  wire [24:0] _affineY_T_3 = {{9{io_display_bg2pc[15]}}, io_display_bg2pc} * _GEN;
   wire [24:0] _affineY_T_9 = {{9{io_display_bg2pd[15]}}, io_display_bg2pd} * _GEN_0;
   wire [27:0] _affineY_T_10 =
-    io_display_bg2y + {{12{io_display_bg2pc[15]}}, io_display_bg2pc} * _GEN
+    io_display_bg2y + {{3{_affineY_T_3[24]}}, _affineY_T_3}
     + {{3{_affineY_T_9[24]}}, _affineY_T_9};
   wire [16:0] _GEN_1 = {_affineX_T_10[23:8], 1'h0};
   wire [16:0] _mode3ByteAddr_T_2 = _affineY_T_10[24:8] * 17'h1E0 + _GEN_1;
@@ -12297,6 +12313,7 @@ module GbaTop(
   wire [15:0] _memoryMux_io_displayState_bg3pd;
   wire [27:0] _memoryMux_io_displayState_bg3x;
   wire [27:0] _memoryMux_io_displayState_bg3y;
+  wire [15:0] _memoryMux_io_displayState_mosaic;
   wire [15:0] _memoryMux_io_displayState_bldcnt;
   wire [15:0] _memoryMux_io_displayState_bldalpha;
   wire [4:0]  _memoryMux_io_displayState_bldy;
@@ -12602,6 +12619,7 @@ module GbaTop(
     .io_displayState_bg3pd      (_memoryMux_io_displayState_bg3pd),
     .io_displayState_bg3x       (_memoryMux_io_displayState_bg3x),
     .io_displayState_bg3y       (_memoryMux_io_displayState_bg3y),
+    .io_displayState_mosaic     (_memoryMux_io_displayState_mosaic),
     .io_displayState_bldcnt     (_memoryMux_io_displayState_bldcnt),
     .io_displayState_bldalpha   (_memoryMux_io_displayState_bldalpha),
     .io_displayState_bldy       (_memoryMux_io_displayState_bldy),
@@ -12690,6 +12708,7 @@ module GbaTop(
     .io_display_bg3pd        (_memoryMux_io_displayState_bg3pd),
     .io_display_bg3x         (_memoryMux_io_displayState_bg3x),
     .io_display_bg3y         (_memoryMux_io_displayState_bg3y),
+    .io_display_mosaic       (_memoryMux_io_displayState_mosaic),
     .io_display_bldcnt       (_memoryMux_io_displayState_bldcnt),
     .io_vramScanAddr         (_bitmapRenderer_io_vramScanAddr),
     .io_vramScanReadData     (_memoryMux_io_vramScanReadData),

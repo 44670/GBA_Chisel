@@ -44,15 +44,22 @@ final class BitmapRenderer extends Module {
   val secondFrame = io.display.dispcnt(4)
   val x = io.display.dot(7, 0)
   val y = io.display.vcount
+  val bg2Mosaic = io.display.bg2cnt(6)
+  val mosaicHPeriod = Cat(0.U(4.W), io.display.mosaic(3, 0)) + 1.U
+  val mosaicVPeriod = Cat(0.U(4.W), io.display.mosaic(7, 4)) + 1.U
+  val mosaicX = x - (x % mosaicHPeriod)
+  val mosaicY = y - (y % mosaicVPeriod)
+  val bitmapSourceDot = Mux(bg2Mosaic && io.display.mosaic(3, 0) =/= 0.U, mosaicX, x)
+  val bitmapSourceLine = Mux(bg2Mosaic && io.display.mosaic(7, 4) =/= 0.U, mosaicY, y)
   val visible = io.display.dot < 240.U && io.display.vcount < 160.U
   val mode3 = mode === 3.U
   val mode4 = mode === 4.U
   val mode5 = mode === 5.U
   val bitmapMode = mode3 || mode4 || mode5
-  val affineX = io.display.bg2x.asSInt + (io.display.bg2pa.asSInt * io.display.dot.zext) +
-    (io.display.bg2pb.asSInt * io.display.vcount.zext)
-  val affineY = io.display.bg2y.asSInt + (io.display.bg2pc.asSInt * io.display.dot.zext) +
-    (io.display.bg2pd.asSInt * io.display.vcount.zext)
+  val affineX = io.display.bg2x.asSInt + (io.display.bg2pa.asSInt * bitmapSourceDot.zext) +
+    (io.display.bg2pb.asSInt * bitmapSourceLine.zext)
+  val affineY = io.display.bg2y.asSInt + (io.display.bg2pc.asSInt * bitmapSourceDot.zext) +
+    (io.display.bg2pd.asSInt * bitmapSourceLine.zext)
   val sourceXInt = affineX >> 8
   val sourceYInt = affineY >> 8
   val bitmapInBounds =
