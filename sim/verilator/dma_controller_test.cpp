@@ -217,6 +217,30 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 0;
   top.eval();
 
+  writeReg(top, 0x040000b0, 0x02005001);
+  writeReg(top, 0x040000b4, 0x03005003);
+  writeReg(top, 0x040000b8, 0x80000002);
+  top.io_busResp_done = 1;
+  for (uint32_t i = 0; i < 2; ++i) {
+    top.io_busResp_readData = 0x0000e000 | i;
+    top.eval();
+    expectEq("halfword dma read aligns address", top.io_busReq_addr, 0x02005000 + i * 2);
+    expectEq("halfword dma read access", top.io_busReq_access, 1);
+    tick(top);
+    top.io_busResp_readData = 0;
+    top.eval();
+    const uint32_t halfwordDst = 0x03005002 + i * 2;
+    expectEq("halfword dma write aligns address", top.io_busReq_addr, halfwordDst);
+    expectEq("halfword dma write access", top.io_busReq_access, 1);
+    expectEq("halfword dma write byte enable", top.io_busReq_byteEnable,
+             (halfwordDst & 2) ? 0xc : 0x3);
+    expectEq("halfword dma write data", top.io_busReq_writeData, 0x0000e000 | i);
+    tick(top);
+  }
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("halfword dma completes", top.io_active, 0);
+
   writeReg(top, 0x040000b0, 0x02001000);
   writeReg(top, 0x040000b4, 0x03001000);
   writeReg(top, 0x040000b8, 0x94000001);
