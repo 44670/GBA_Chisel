@@ -235,6 +235,9 @@ final class GbaTop extends Module {
   val bitmapPixelReg = RegNext(bitmapRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
   val objPixelWriteReg = RegNext(objRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
   val objOverlayReadDataReg = RegNext(objOverlayReadData, 0.U(21.W))
+  val objOverlayOccupied = objOverlayReadDataReg(20)
+  val objOverlayPriority = objOverlayReadDataReg(16, 15)
+  val objOverlayShouldWrite = objPixelWriteReg.we && (!objOverlayOccupied || objPixelWriteReg.priority < objOverlayPriority)
 
   when(displayVblankEnter) {
     overlayClearing := true.B
@@ -246,7 +249,7 @@ final class GbaTop extends Module {
     }.otherwise {
       overlayClearAddr := overlayClearAddr + 1.U
     }
-  }.elsewhen(objPixelWriteReg.we && !objOverlayReadDataReg(20)) {
+  }.elsewhen(objOverlayShouldWrite) {
     objOverlay.write(
       objPixelWriteReg.addr,
       Cat(

@@ -11619,7 +11619,8 @@ module GbaTop(
     .W0_addr (objPixelWriteReg_addr),
     .W0_en
       (~(displayVblankEnter | overlayClearing) & objPixelWriteReg_we
-       & ~(objOverlayReadDataReg[20])),
+       & (~(objOverlayReadDataReg[20])
+          | objPixelWriteReg_priority < objOverlayReadDataReg[16:15])),
     .W0_clk  (clock),
     .W0_data
       ({1'h1,
