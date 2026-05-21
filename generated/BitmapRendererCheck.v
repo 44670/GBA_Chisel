@@ -103,38 +103,51 @@ module BitmapRenderer(
       : useBg2
           ? io_display_bg2cnt[15:2]
           : useBg3 ? io_display_bg3cnt[15:2] : io_display_bg0cnt[15:2];
-  wire        tileCanRun =
+  wire        tileMode0Active =
     (_bg3RegularEnabled_T | io_display_dispcnt[2:0] == 3'h1)
     & (io_display_dispcnt[8] | io_display_dispcnt[9] | bg2RegularEnabled
-       | bg3RegularEnabled) & ~(io_display_dispcnt[7]) & selectedBgCnt[13:12] == 2'h0;
-  reg  [7:0]  casez_tmp_0;
+       | bg3RegularEnabled) & ~(io_display_dispcnt[7]);
+  wire [8:0]  _screenX_T =
+    {1'h0, tileX}
+    + (useBg1
+         ? io_display_bg1hofs
+         : useBg2
+             ? io_display_bg2hofs
+             : useBg3 ? io_display_bg3hofs : io_display_bg0hofs);
+  wire [8:0]  _screenY_T =
+    {1'h0, tileY}
+    + (useBg1
+         ? io_display_bg1vofs
+         : useBg2
+             ? io_display_bg2vofs
+             : useBg3 ? io_display_bg3vofs : io_display_bg0vofs);
+  reg  [10:0] casez_tmp_0;
+  always_comb begin
+    casez (selectedBgCnt[13:12])
+      2'b00:
+        casez_tmp_0 = 11'h0;
+      2'b01:
+        casez_tmp_0 = {1'h0, _screenX_T[8], 9'h0};
+      2'b10:
+        casez_tmp_0 = {1'h0, _screenY_T[8], 9'h0};
+      default:
+        casez_tmp_0 = {_screenY_T[8], _screenX_T[8], 9'h0};
+    endcase
+  end // always_comb
+  reg  [7:0]  casez_tmp_1;
   always_comb begin
     casez (tileByteLane)
       2'b00:
-        casez_tmp_0 = io_vramScanReadData[7:0];
+        casez_tmp_1 = io_vramScanReadData[7:0];
       2'b01:
-        casez_tmp_0 = io_vramScanReadData[15:8];
+        casez_tmp_1 = io_vramScanReadData[15:8];
       2'b10:
-        casez_tmp_0 = io_vramScanReadData[23:16];
+        casez_tmp_1 = io_vramScanReadData[23:16];
       default:
-        casez_tmp_0 = io_vramScanReadData[31:24];
+        casez_tmp_1 = io_vramScanReadData[31:24];
     endcase
   end // always_comb
   wire        _GEN = tileX == 8'hEF;
-  wire [7:0]  _screenX_T =
-    tileX
-    + (useBg1
-         ? io_display_bg1hofs[7:0]
-         : useBg2
-             ? io_display_bg2hofs[7:0]
-             : useBg3 ? io_display_bg3hofs[7:0] : io_display_bg0hofs[7:0]);
-  wire [7:0]  _screenY_T =
-    tileY
-    + (useBg1
-         ? io_display_bg1vofs[7:0]
-         : useBg2
-             ? io_display_bg2vofs[7:0]
-             : useBg3 ? io_display_bg3vofs[7:0] : io_display_bg0vofs[7:0]);
   wire [9:0]  _screenTileIndex_T_3 = {_screenY_T[7:3], 5'h0} + {5'h0, _screenX_T[7:3]};
   wire [15:0] mapEntry =
     _screenTileIndex_T_3[0] ? io_vramScanReadData[31:16] : io_vramScanReadData[15:0];
@@ -144,23 +157,23 @@ module BitmapRenderer(
     selectedBgCnt[5]
       ? {mapEntry[8:0], 6'h0} + {9'h0, tileLocalY, 3'h0} + {12'h0, tileLocalX}
       : {mapEntry[9:0], 5'h0} + {10'h0, tileLocalY, 2'h0} + {13'h0, tileLocalX[2:1]};
-  wire [3:0]  tileNibble = tileNibbleHigh ? casez_tmp_0[7:4] : casez_tmp_0[3:0];
+  wire [3:0]  tileNibble = tileNibbleHigh ? casez_tmp_1[7:4] : casez_tmp_1[3:0];
   wire        _GEN_0 = tileState == 4'h0;
   wire        _GEN_1 = tileState == 4'h1;
   wire        _GEN_2 = tileState == 4'h2;
   wire        _GEN_3 = tileState == 4'h3;
   wire        _GEN_4 = _GEN_3 & io_vramScanReadValid;
   wire        _GEN_5 = _GEN_1 | _GEN_2;
-  wire        _GEN_6 = ~tileCanRun | _GEN_0 | _GEN_5 | ~_GEN_4;
+  wire        _GEN_6 = ~tileMode0Active | _GEN_0 | _GEN_5 | ~_GEN_4;
   wire        _GEN_7 = tileState == 4'h4;
   wire        _GEN_8 = tileState == 4'h5;
   wire        _GEN_9 = tileState == 4'h6;
   wire [7:0]  nextPaletteIndex =
-    (selectedBgCnt[5] ? casez_tmp_0 : {4'h0, tileNibble}) == 8'h0
+    (selectedBgCnt[5] ? casez_tmp_1 : {4'h0, tileNibble}) == 8'h0
       ? 8'h0
-      : selectedBgCnt[5] ? casez_tmp_0 : {tilePaletteBank, tileNibble};
+      : selectedBgCnt[5] ? casez_tmp_1 : {tilePaletteBank, tileNibble};
   wire        _GEN_10 =
-    ~tileCanRun | _GEN_0 | _GEN_1 | _GEN_2 | _GEN_3 | _GEN_7 | _GEN_8
+    ~tileMode0Active | _GEN_0 | _GEN_1 | _GEN_2 | _GEN_3 | _GEN_7 | _GEN_8
     | ~(_GEN_9 & io_vramScanReadValid);
   wire        _GEN_11 = tileState == 4'h7;
   wire        _GEN_12 = tileState == 4'h8;
@@ -168,7 +181,7 @@ module BitmapRenderer(
   wire        _GEN_14 = _GEN_13 & io_paletteScanReadValid;
   wire        _GEN_15 =
     _GEN_0 | _GEN_1 | _GEN_2 | _GEN_3 | _GEN_7 | _GEN_8 | _GEN_9 | _GEN_11 | _GEN_12;
-  wire        _GEN_16 = ~tileCanRun | _GEN_15;
+  wire        _GEN_16 = ~tileMode0Active | _GEN_15;
   always @(posedge clock) begin
     if (reset) begin
       xReg <= 8'h0;
@@ -228,11 +241,13 @@ module BitmapRenderer(
       paletteHalfSelectReg <= casez_tmp[0];
       paletteWordReg <= io_paletteScanReadData;
       paletteValidReg <= io_paletteScanReadValid;
-      if (tileCanRun) begin
+      if (tileMode0Active) begin
         if (_GEN_0) begin
           tileState <= 4'h1;
           tileVramAddr <=
-            {1'h0, {selectedBgCnt[10:6], 9'h0} + {5'h0, _screenTileIndex_T_3[9:1]}};
+            {1'h0,
+             {selectedBgCnt[10:6], 9'h0} + {3'h0, casez_tmp_0}
+               + {5'h0, _screenTileIndex_T_3[9:1]}};
         end
         else begin
           if (_GEN_1)
@@ -277,7 +292,7 @@ module BitmapRenderer(
         tileX <= 8'h0;
         tileY <= 8'h0;
       end
-      if (tileCanRun & _GEN_0) begin
+      if (tileMode0Active & _GEN_0) begin
         tilePixelX <= tileX;
         tilePixelY <= tileY;
       end
@@ -308,14 +323,14 @@ module BitmapRenderer(
     end
   end // always @(posedge)
   assign io_vramScanAddr =
-    tileCanRun
+    tileMode0Active
       ? tileVramAddr
       : mode5
           ? mode4PageWord + _mode5PixelIndex_T_1[15:1]
           : mode4
               ? mode4PageWord + {1'h0, _pixelIndex_T_1[15:2]}
               : mode3 ? _pixelIndex_T_1[15:1] : 15'h0;
-  assign io_paletteScanAddr = tileCanRun ? tilePaletteAddr : {1'h0, casez_tmp[7:1]};
+  assign io_paletteScanAddr = tileMode0Active ? tilePaletteAddr : {1'h0, casez_tmp[7:1]};
   assign io_pixel_x = tilePixelValid ? tilePixelX : xReg2;
   assign io_pixel_y = tilePixelValid ? tilePixelY : yReg2;
   assign io_pixel_addr =

@@ -131,13 +131,20 @@ final class BitmapRenderer extends Module {
   val tileMode0Active =
     regularBgMode && (bg0Enabled || bg1Enabled || bg2RegularEnabled || bg3RegularEnabled) && !forcedBlank
   val selectedBgFourBpp = !selectedBgCnt(7)
-  val selectedBgRegularSize0 = selectedBgCnt(15, 14) === 0.U
-  val tileCanRun = tileMode0Active && selectedBgRegularSize0
+  val selectedBgSize = selectedBgCnt(15, 14)
+  val tileCanRun = tileMode0Active
   val screenX = tileX + selectedBgHofs
   val screenY = tileY + selectedBgVofs
   val screenTileIndex = screenY(7, 3) * 32.U(10.W) + screenX(7, 3)
+  val screenBlockOffset = MuxLookup(selectedBgSize, 0.U(11.W))(
+    Seq(
+      1.U -> Cat(0.U(1.W), screenX(8), 0.U(9.W)),
+      2.U -> Cat(0.U(1.W), screenY(8), 0.U(9.W)),
+      3.U -> Cat(screenY(8), screenX(8), 0.U(9.W))
+    )
+  )
   val screenBlockWordBase = Cat(selectedBgCnt(12, 8), 0.U(9.W))
-  val mapWordAddr = screenBlockWordBase + screenTileIndex(9, 1)
+  val mapWordAddr = screenBlockWordBase + screenBlockOffset + screenTileIndex(9, 1)
   val charBlockWordBase = Cat(selectedBgCnt(3, 2), 0.U(12.W))
   val mapEntry = Mux(screenTileIndex(0), io.vramScanReadData(31, 16), io.vramScanReadData(15, 0))
   val tileNumber = mapEntry(9, 0)

@@ -157,6 +157,45 @@ int main(int argc, char **argv) {
   top.eval();
   tick(top);
 
+  top.io_display_dispcnt = (1u << 8);
+  top.io_display_bg0cnt = (1u << 14) | (6u << 8); // 512x256, screen block 6.
+  top.io_display_bg0hofs = 256;
+  top.io_display_bg0vofs = 0;
+  top.io_vramScanReadData = 0;
+  top.eval();
+  waitUntil(top, "mode0 size1 map address", [&] { return top.io_vramScanAddr == 0xe00; });
+  expectEq("mode0 size1 map address", top.io_vramScanAddr, 0xe00);
+
+  top.io_display_dispcnt = 0;
+  top.eval();
+  tick(top);
+
+  top.io_display_dispcnt = (1u << 8);
+  top.io_display_bg0cnt = (2u << 14) | (7u << 8); // 256x512, screen block 7.
+  top.io_display_bg0hofs = 0;
+  top.io_display_bg0vofs = 256;
+  top.io_vramScanReadData = 0;
+  top.eval();
+  waitUntil(top, "mode0 size2 map address", [&] { return top.io_vramScanAddr == 0x1000; });
+  expectEq("mode0 size2 map address", top.io_vramScanAddr, 0x1000);
+
+  top.io_display_dispcnt = 0;
+  top.eval();
+  tick(top);
+
+  top.io_display_dispcnt = (1u << 8);
+  top.io_display_bg0cnt = (3u << 14) | (8u << 8); // 512x512, screen block 8.
+  top.io_display_bg0hofs = 256;
+  top.io_display_bg0vofs = 256;
+  top.io_vramScanReadData = 0;
+  top.eval();
+  waitUntil(top, "mode0 size3 map address", [&] { return top.io_vramScanAddr == 0x1600; });
+  expectEq("mode0 size3 map address", top.io_vramScanAddr, 0x1600);
+
+  top.io_display_dispcnt = 0;
+  top.eval();
+  tick(top);
+
   top.io_display_dispcnt = (1u << 9);
   top.io_display_bg1cnt = (1u << 2) | (3u << 8); // BG1: char block 1, screen block 3, 4bpp.
   top.io_display_bg1hofs = 0;
