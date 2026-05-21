@@ -157,10 +157,16 @@ final class BitmapRenderer extends Module {
       (!bg0Enabled || bg3Priority < bg0Priority) &&
       (!bg1Enabled || bg3Priority < bg1Priority) &&
       (!bg2RegularEnabled || bg3Priority < bg2Priority)
+  val bg2AffineCandidate = (mode === 2.U || mode === 1.U) && io.display.dispcnt(10)
+  val bg3AffineCandidate = mode === 2.U && io.display.dispcnt(11)
+  val bg2AffineBeatsRegular =
+    (!bg0Enabled || bg2Priority < bg0Priority) &&
+      (!bg1Enabled || bg2Priority < bg1Priority)
   val bg2AffineEnabled =
-    (mode === 2.U && io.display.dispcnt(10)) ||
-      (mode === 1.U && !bg0Enabled && !bg1Enabled && io.display.dispcnt(10))
-  val bg3AffineEnabled = mode === 2.U && !io.display.dispcnt(10) && io.display.dispcnt(11)
+    (mode === 2.U && bg2AffineCandidate && (!bg3AffineCandidate || bg2Priority <= bg3Priority)) ||
+      (mode === 1.U && bg2AffineCandidate && bg2AffineBeatsRegular)
+  val bg3AffineEnabled =
+    mode === 2.U && bg3AffineCandidate && (!bg2AffineCandidate || bg3Priority < bg2Priority)
   val selectedBgFirstTarget =
     Mux(
       bg2AffineEnabled,

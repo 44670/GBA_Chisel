@@ -527,6 +527,26 @@ int main(int argc, char **argv) {
   expectEq("mode1 bg2 affine pixel data", top.io_pixel_data, expandRgb15(0x03e0));
 
   initialize(top);
+  top.io_display_dispcnt = (1u << 8) | (1u << 10) | 1u;
+  top.io_display_bg0cnt = 3u | (2u << 8); // BG0 regular is enabled but lower priority.
+  top.io_display_bg2cnt = 0u | (2u << 2) | (4u << 8); // BG2 affine has the highest priority.
+  top.io_vramScanReadData = 0;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadData = 0;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  waitUntil(top, "mode1 bg2 priority map address", [&] { return top.io_vramScanAddr == 0x800; });
+  expectEq("mode1 bg2 priority map address", top.io_vramScanAddr, 0x800);
+  top.io_vramScanReadData = 0x00000006;
+  waitUntil(top, "mode1 bg2 priority tile address", [&] { return top.io_vramScanAddr == 0x2060; });
+  top.io_vramScanReadData = 0x00000007;
+  waitUntil(top, "mode1 bg2 priority palette address", [&] { return top.io_paletteScanAddr == 3; });
+  top.io_paletteScanReadData = 0x03e0001f;
+  waitUntil(top, "mode1 bg2 priority pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("mode1 bg2 priority pixel priority", top.io_pixel_priority, 0);
+  expectEq("mode1 bg2 priority pixel data", top.io_pixel_data, expandRgb15(0x03e0));
+
+  initialize(top);
   top.io_display_dispcnt = (1u << 10) | 2u;
   top.io_display_bg2cnt = (2u << 2) | (4u << 8); // BG2 affine: char block 2, screen block 4, 128x128.
   top.io_vramScanReadData = 0;
@@ -551,6 +571,26 @@ int main(int argc, char **argv) {
   expectEq("mode2 bg2 pixel x", top.io_pixel_x, 0);
   expectEq("mode2 bg2 pixel y", top.io_pixel_y, 0);
   expectEq("mode2 bg2 pixel data", top.io_pixel_data, expandRgb15(0x03e0));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 10) | (1u << 11) | 2u;
+  top.io_display_bg2cnt = 3u | (2u << 2) | (4u << 8); // BG2 affine is enabled but lower priority.
+  top.io_display_bg3cnt = 0u | (3u << 2) | (5u << 8); // BG3 affine has the highest priority.
+  top.io_vramScanReadData = 0;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadData = 0;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  waitUntil(top, "mode2 bg3 priority map address", [&] { return top.io_vramScanAddr == 0xa00; });
+  expectEq("mode2 bg3 priority map address", top.io_vramScanAddr, 0xa00);
+  top.io_vramScanReadData = 0x00000004;
+  waitUntil(top, "mode2 bg3 priority tile address", [&] { return top.io_vramScanAddr == 0x3040; });
+  top.io_vramScanReadData = 0x00000005;
+  waitUntil(top, "mode2 bg3 priority palette address", [&] { return top.io_paletteScanAddr == 2; });
+  top.io_paletteScanReadData = 0x7c00001f;
+  waitUntil(top, "mode2 bg3 priority pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("mode2 bg3 priority pixel priority", top.io_pixel_priority, 0);
+  expectEq("mode2 bg3 priority pixel data", top.io_pixel_data, expandRgb15(0x7c00));
 
   initialize(top);
   top.io_display_dispcnt = (1u << 10) | 2u;
