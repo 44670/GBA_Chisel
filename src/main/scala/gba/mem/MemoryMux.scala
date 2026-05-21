@@ -7,6 +7,7 @@ import chisel3.util.MuxLookup
 import gba.common._
 import gba.reg.DisplayRegs
 import gba.reg.DisplayState
+import gba.reg.KeypadRegs
 import gba.reg.SystemRegs
 
 final class RomReadBus extends Bundle {
@@ -29,6 +30,7 @@ final class MemoryMuxIo extends Bundle {
   val irqMasterEnable = Output(Bool())
   val waitCnt = Output(UInt(15.W))
   val halt = Output(Bool())
+  val keypad = Input(UInt(10.W))
   val displayDebug = Output(UInt(32.W))
   val displayState = Output(new DisplayState)
   val vramScanAddr = Input(UInt(15.W))
@@ -60,6 +62,7 @@ final class MemoryMux extends Module {
   val isBios = region === "h0".U && io.req.addr(27, 14) === 0.U
   val isIo = region === "h4".U
   val isDisplayIo = isIo && io.req.addr(11, 8) === 0.U && io.req.addr(7, 0) < "h60".U
+  val isKeypadIo = isIo && io.req.addr(11, 2) === "h04C".U
   val isPalette = region === "h5".U
   val isVram = region === "h6".U
   val isOam = region === "h7".U
@@ -91,9 +94,12 @@ final class MemoryMux extends Module {
   oam.io.scanAddr2 := 0.U
   val displayRegs = Module(new DisplayRegs)
   displayRegs.io.req := io.req
+  val keypadRegs = Module(new KeypadRegs)
+  keypadRegs.io.req := io.req
+  keypadRegs.io.keypad := io.keypad
   val systemRegs = Module(new SystemRegs)
   systemRegs.io.req := io.req
-  systemRegs.io.irqLineFlags := io.irqLineFlags | displayRegs.io.irqFlags
+  systemRegs.io.irqLineFlags := io.irqLineFlags | displayRegs.io.irqFlags | keypadRegs.io.irqFlags
 
   io.rom.enable := romRead
   io.rom.addr := Cat(io.req.addr(24, 2), 0.U(2.W))
@@ -126,7 +132,11 @@ final class MemoryMux extends Module {
         readData,
         Mux(
           isIo,
-          Mux(isDisplayIo, displayRegs.io.resp.readData, systemRegs.io.resp.readData),
+          Mux(
+            isDisplayIo,
+            displayRegs.io.resp.readData,
+            Mux(isKeypadIo, keypadRegs.io.resp.readData, systemRegs.io.resp.readData)
+          ),
           Mux(
             isPalette,
             paletteRam.io.resp.readData,
@@ -144,15 +154,15 @@ final class MemoryMux extends Module {
       romRead && io.rom.done,
       Mux(
         isIo,
-        Mux(isDisplayIo, displayRegs.io.resp.done, systemRegs.io.resp.done),
-          Mux(
-            isPalette,
-            paletteRam.io.resp.done,
-            Mux(isVram, vram.io.resp.done, Mux(isOam, oam.io.resp.done, Mux(isWorkRam, workRam.io.resp.done, io.req.enable)))
-          )
+        Mux(isDisplayIo, displayRegs.io.resp.done, Mux(isKeypadIo, keypadRegs.io.resp.done, systemRegs.io.resp.done)),
+        Mux(
+          isPalette,
+          paletteRam.io.resp.done,
+          Mux(isVram, vram.io.resp.done, Mux(isOam, oam.io.resp.done, Mux(isWorkRam, workRam.io.resp.done, io.req.enable)))
         )
       )
     )
+  )
   io.resp.unread := isUnmapped
   val mappedReadDone = io.req.enable && io.req.readNotWrite && io.resp.done && !isUnmapped
   when(mappedReadDone || (pendingOpenBusUpdateReg && io.resp.done)) {

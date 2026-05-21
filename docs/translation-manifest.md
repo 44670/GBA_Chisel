@@ -70,8 +70,8 @@ Status values:
 | Reference file | Role | Planned Chisel module(s) | Status | Validation | Notes |
 |---|---|---|---|---|---|
 | `rtl/gba_bios.vhd` | BIOS ROM storage/access | `gba.mem.Bios` | `planned` | `sbt 'runMain gba.Elaborate'`; `make -C sim/verilator test-bios`; `make -C sim/verilator test-memorymux` | Initial loadable BIOS storage is wired into `MemoryMux` and supports zero-latency processor reads with byte/halfword/word rotation. PC-in-BIOS open-bus behavior remains untranslated. |
-| `rtl/gba_joypad.vhd` | Key input and keypad IRQ behavior | `gba.io.Joypad` | `planned` | Not started | Required GBA hardware. |
-| `rtl/reggba_keypad.vhd` | Keypad IO register definitions/access | `gba.reg.KeypadRegs` | `planned` | Not started | Required GBA IO registers. |
+| `rtl/gba_joypad.vhd` | Key input and keypad IRQ behavior | `gba.reg.KeypadRegs` | `partial` | KEYINPUT active-low input and KEYCNT IRQ condition implemented; external controller mapping still direct top-level input | Required GBA hardware. |
+| `rtl/reggba_keypad.vhd` | Keypad IO register definitions/access | `gba.reg.KeypadRegs` | `partial` | KEYINPUT/KEYCNT register read/write and keypad IRQ pulse implemented | Required GBA IO registers. |
 | `rtl/gba_serial.vhd` | Serial/SIO register behavior | `gba.io.Serial` | `planned` | Not started | Required IO behavior even if link transport is not implemented initially. |
 | `rtl/reggba_serial.vhd` | Serial IO register definitions/access | `gba.reg.SerialRegs` | `planned` | Not started | Required GBA IO registers. |
 | `rtl/gba_gpioRTCSolarGyro.vhd` | Game Pak GPIO peripherals: RTC, solar sensor, gyro/tilt hooks | `gba.cart.GpioPeripheral` | `planned` | Not started | Real cartridge peripherals, not MiSTer convenience features. May be staged after GoodBoy if ROM does not require them. |

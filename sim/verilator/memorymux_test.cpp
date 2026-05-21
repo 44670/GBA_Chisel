@@ -37,6 +37,7 @@ void initialize(VMemoryMux &top) {
   top.io_biosLoad_data = 0;
   top.io_biosLoad_write = 0;
   top.io_irqLineFlags = 0;
+  top.io_keypad = 0;
   top.io_vramScanAddr = 0;
   top.io_vramObjScanAddr = 0;
   top.io_paletteScanAddr = 0;

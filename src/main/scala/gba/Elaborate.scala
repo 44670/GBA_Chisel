@@ -27,6 +27,7 @@ import gba.gpu.BitmapRendererCheck
 import gba.gpu.ObjRendererCheck
 import gba.mem.BiosCheck
 import gba.reg.DisplayRegsCheck
+import gba.reg.KeypadRegsCheck
 import gba.reg.SystemRegsCheck
 import scala.sys.process.Process
 
@@ -82,6 +83,8 @@ object Elaborate extends App {
   val systemRegsVerilogPath = generatedDir.resolve("SystemRegsCheck.v")
   val displayRegsFirrtlPath = intermediateDir.resolve("DisplayRegsCheck.fir")
   val displayRegsVerilogPath = generatedDir.resolve("DisplayRegsCheck.v")
+  val keypadRegsFirrtlPath = intermediateDir.resolve("KeypadRegsCheck.fir")
+  val keypadRegsVerilogPath = generatedDir.resolve("KeypadRegsCheck.v")
   val bitmapRendererFirrtlPath = intermediateDir.resolve("BitmapRendererCheck.fir")
   val bitmapRendererVerilogPath = generatedDir.resolve("BitmapRendererCheck.v")
   val objRendererFirrtlPath = intermediateDir.resolve("ObjRendererCheck.fir")
@@ -127,6 +130,7 @@ object Elaborate extends App {
   Files.writeString(armShifterFirrtlPath, ChiselStage.emitCHIRRTL(new ArmShifterCheck), StandardCharsets.UTF_8)
   Files.writeString(systemRegsFirrtlPath, ChiselStage.emitCHIRRTL(new SystemRegsCheck), StandardCharsets.UTF_8)
   Files.writeString(displayRegsFirrtlPath, ChiselStage.emitCHIRRTL(new DisplayRegsCheck), StandardCharsets.UTF_8)
+  Files.writeString(keypadRegsFirrtlPath, ChiselStage.emitCHIRRTL(new KeypadRegsCheck), StandardCharsets.UTF_8)
   Files.writeString(bitmapRendererFirrtlPath, ChiselStage.emitCHIRRTL(new BitmapRendererCheck), StandardCharsets.UTF_8)
   Files.writeString(objRendererFirrtlPath, ChiselStage.emitCHIRRTL(new ObjRendererCheck), StandardCharsets.UTF_8)
 
@@ -172,6 +176,7 @@ object Elaborate extends App {
   runFirtool(armShifterFirrtlPath, armShifterVerilogPath)
   runFirtool(systemRegsFirrtlPath, systemRegsVerilogPath)
   runFirtool(displayRegsFirrtlPath, displayRegsVerilogPath)
+  runFirtool(keypadRegsFirrtlPath, keypadRegsVerilogPath)
   runFirtool(bitmapRendererFirrtlPath, bitmapRendererVerilogPath)
   runFirtool(objRendererFirrtlPath, objRendererVerilogPath)
 }

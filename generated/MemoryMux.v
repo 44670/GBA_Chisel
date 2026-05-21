@@ -1911,6 +1911,131 @@ module DisplayRegs(
   assign io_state_bg0vofs = halfRegs_9[8:0];
 endmodule
 
+module KeypadRegs(
+  input         clock,
+  input         reset,
+  input  [27:0] io_req_addr,
+  input  [31:0] io_req_writeData,
+  input         io_req_readNotWrite,
+  input         io_req_enable,
+  input  [1:0]  io_req_access,
+  input  [3:0]  io_req_byteEnable,
+  output [31:0] io_resp_readData,
+  output        io_resp_done,
+  input  [9:0]  io_keypad,
+  output [15:0] io_irqFlags
+);
+
+  reg  [15:0] keyCntReg;
+  reg         irqConditionReg;
+  wire        hit =
+    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:2] == 10'h4C;
+  reg  [31:0] casez_tmp;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp = {24'h0, io_req_writeData[7:0]};
+      2'b01:
+        casez_tmp = {16'h0, io_req_writeData[7:0], 8'h0};
+      2'b10:
+        casez_tmp = {8'h0, io_req_writeData[7:0], 16'h0};
+      default:
+        casez_tmp = {io_req_writeData[7:0], 24'h0};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_0;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_0 = casez_tmp;
+      2'b01:
+        casez_tmp_0 =
+          io_req_addr[1]
+            ? {io_req_writeData[15:0], 16'h0}
+            : {16'h0, io_req_writeData[15:0]};
+      2'b10:
+        casez_tmp_0 = io_req_writeData;
+      default:
+        casez_tmp_0 = io_req_writeData;
+    endcase
+  end // always_comb
+  wire [9:0]  pressedMask = io_keypad & keyCntReg[9:0];
+  wire        irqCondition =
+    keyCntReg[14]
+    & (keyCntReg[15]
+         ? pressedMask == keyCntReg[9:0] & (|(keyCntReg[9:0]))
+         : (|pressedMask));
+  wire [9:0]  _keyInput_T_1 = ~io_keypad;
+  reg  [7:0]  casez_tmp_1;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_1 = _keyInput_T_1[7:0];
+      2'b01:
+        casez_tmp_1 = {6'h3F, _keyInput_T_1[9:8]};
+      2'b10:
+        casez_tmp_1 = keyCntReg[7:0];
+      default:
+        casez_tmp_1 = keyCntReg[15:8];
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_2;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_2 = {22'h3F, _keyInput_T_1};
+      2'b01:
+        casez_tmp_2 = {_keyInput_T_1[7:0], 22'h3F, _keyInput_T_1[9:8]};
+      2'b10:
+        casez_tmp_2 = {16'h0, keyCntReg};
+      default:
+        casez_tmp_2 = {keyCntReg[7:0], 16'h0, keyCntReg[15:8]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_3;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_3 = {keyCntReg, 6'h3F, _keyInput_T_1};
+      2'b01:
+        casez_tmp_3 = {_keyInput_T_1[7:0], keyCntReg, 6'h3F, _keyInput_T_1[9:8]};
+      2'b10:
+        casez_tmp_3 = {6'h3F, _keyInput_T_1, keyCntReg};
+      default:
+        casez_tmp_3 = {keyCntReg[7:0], 6'h3F, _keyInput_T_1, keyCntReg[15:8]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_4;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_4 = {24'h0, casez_tmp_1};
+      2'b01:
+        casez_tmp_4 = casez_tmp_2;
+      2'b10:
+        casez_tmp_4 = casez_tmp_3;
+      default:
+        casez_tmp_4 = casez_tmp_3;
+    endcase
+  end // always_comb
+  always @(posedge clock) begin
+    if (reset) begin
+      keyCntReg <= 16'h0;
+      irqConditionReg <= 1'h0;
+    end
+    else begin
+      if (hit & ~io_req_readNotWrite)
+        keyCntReg <=
+          {io_req_byteEnable[3] ? casez_tmp_0[31:24] : keyCntReg[15:8],
+           io_req_byteEnable[2] ? casez_tmp_0[23:16] : keyCntReg[7:0]};
+      irqConditionReg <= irqCondition;
+    end
+  end // always @(posedge)
+  assign io_resp_readData = casez_tmp_4;
+  assign io_resp_done = hit;
+  assign io_irqFlags = {3'h0, irqCondition & ~irqConditionReg, 12'h0};
+endmodule
+
 module SystemRegs(
   input         clock,
   input         reset,
@@ -2109,6 +2234,7 @@ module MemoryMux(
   output        io_irqMasterEnable,
   output [14:0] io_waitCnt,
   output        io_halt,
+  input  [9:0]  io_keypad,
   output [31:0] io_displayDebug,
   output [15:0] io_displayState_dispcnt,
   output [15:0] io_displayState_dispstat,
@@ -2138,6 +2264,9 @@ module MemoryMux(
 
   wire [31:0] _systemRegs_io_resp_readData;
   wire        _systemRegs_io_resp_done;
+  wire [31:0] _keypadRegs_io_resp_readData;
+  wire        _keypadRegs_io_resp_done;
+  wire [15:0] _keypadRegs_io_irqFlags;
   wire [31:0] _displayRegs_io_resp_readData;
   wire        _displayRegs_io_resp_done;
   wire [15:0] _displayRegs_io_irqFlags;
@@ -2159,6 +2288,7 @@ module MemoryMux(
   wire        isBios = io_req_addr[27:24] == 4'h0 & io_req_addr[27:14] == 14'h0;
   wire        isIo = io_req_addr[27:24] == 4'h4;
   wire        isDisplayIo = isIo & io_req_addr[11:8] == 4'h0 & io_req_addr[7:0] < 8'h60;
+  wire        isKeypadIo = isIo & io_req_addr[11:2] == 10'h4C;
   wire        isPalette = io_req_addr[27:24] == 4'h5;
   wire        isVram = io_req_addr[27:24] == 4'h6;
   wire        isOam = io_req_addr[27:24] == 4'h7;
@@ -2204,7 +2334,9 @@ module MemoryMux(
           : isIo
               ? (isDisplayIo
                    ? _displayRegs_io_resp_readData
-                   : _systemRegs_io_resp_readData)
+                   : isKeypadIo
+                       ? _keypadRegs_io_resp_readData
+                       : _systemRegs_io_resp_readData)
               : isPalette
                   ? _paletteRam_io_resp_readData
                   : isVram
@@ -2216,7 +2348,9 @@ module MemoryMux(
       : isGamePakRom
           ? romRead & io_rom_done
           : isIo
-              ? (isDisplayIo ? _displayRegs_io_resp_done : _systemRegs_io_resp_done)
+              ? (isDisplayIo
+                   ? _displayRegs_io_resp_done
+                   : isKeypadIo ? _keypadRegs_io_resp_done : _systemRegs_io_resp_done)
               : isPalette
                   ? _paletteRam_io_resp_done
                   : isVram
@@ -2332,6 +2466,20 @@ module MemoryMux(
     .io_state_bg0hofs    (io_displayState_bg0hofs),
     .io_state_bg0vofs    (io_displayState_bg0vofs)
   );
+  KeypadRegs keypadRegs (
+    .clock               (clock),
+    .reset               (reset),
+    .io_req_addr         (io_req_addr),
+    .io_req_writeData    (io_req_writeData),
+    .io_req_readNotWrite (io_req_readNotWrite),
+    .io_req_enable       (io_req_enable),
+    .io_req_access       (io_req_access),
+    .io_req_byteEnable   (io_req_byteEnable),
+    .io_resp_readData    (_keypadRegs_io_resp_readData),
+    .io_resp_done        (_keypadRegs_io_resp_done),
+    .io_keypad           (io_keypad),
+    .io_irqFlags         (_keypadRegs_io_irqFlags)
+  );
   SystemRegs systemRegs (
     .clock               (clock),
     .reset               (reset),
@@ -2343,7 +2491,8 @@ module MemoryMux(
     .io_req_byteEnable   (io_req_byteEnable),
     .io_resp_readData    (_systemRegs_io_resp_readData),
     .io_resp_done        (_systemRegs_io_resp_done),
-    .io_irqLineFlags     (io_irqLineFlags | _displayRegs_io_irqFlags),
+    .io_irqLineFlags
+      (io_irqLineFlags | _displayRegs_io_irqFlags | _keypadRegs_io_irqFlags),
     .io_irqFlags         (io_irqFlags),
     .io_irqPending       (io_irqPending),
     .io_irqEnable        (io_irqEnable),

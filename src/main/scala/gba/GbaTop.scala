@@ -143,6 +143,7 @@ final class GbaTop extends Module {
 
   dma.io.cpuReq := cpu.io.busReq
   memoryMux.io.req := Mux(dma.io.active, dma.io.busReq, cpu.io.busReq)
+  memoryMux.io.keypad := io.keypad
   dma.io.busResp := memoryMux.io.resp
   memoryMux.io.irqLineFlags := 0.U
   bitmapRenderer.io.display := memoryMux.io.displayState
