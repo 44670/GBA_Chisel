@@ -757,7 +757,7 @@ final class GbaCpu extends Module {
               blockRegListReg := actualRegList
               blockRegIndexReg := PriorityEncoder(actualRegList)
               blockLoadReg := fetchedInstruction(20)
-              blockWritebackReg := fetchedInstruction(21)
+              blockWritebackReg := fetchedInstruction(21) && !(fetchedInstruction(20) && fetchedInstruction(15, 0)(fetchedInstruction(19, 16)))
               blockBaseIndexReg := fetchedInstruction(19, 16)
               blockRestoreStatusReg := fetchedInstruction(22) && fetchedInstruction(20) && fetchedInstruction(15)
               blockRestoreStatusValueReg := regs.io.readDataC

@@ -1813,6 +1813,8 @@ module GbaCpu(
     _io_busReq_byteEnable_T & io_busResp_done & _GEN_38 & _GEN_39 & blockLoadReg;
   wire         _GEN_89 = _GEN_36 | ~(_io_busReq_byteEnable_T & io_busResp_done & _GEN_38);
   wire         _GEN_90 = _GEN_35 | _io_busReq_byteEnable_T | _GEN_41 | _GEN_42;
+  wire [15:0]  _blockWritebackReg_T_4 =
+    io_busResp_readData[15:0] >> io_busResp_readData[19:16];
   always @(posedge clock) begin
     if (reset) begin
       negativeReg <= 1'h0;
@@ -2727,7 +2729,10 @@ module GbaCpu(
              ? blockWritebackReg
              : thumbReg
                  ? ~_GEN_60 & _GEN_17 | blockWritebackReg
-                 : _GEN_72 ? blockWritebackReg : io_busResp_readData[21]);
+                 : _GEN_72
+                     ? blockWritebackReg
+                     : io_busResp_readData[21]
+                       & ~(io_busResp_readData[20] & _blockWritebackReg_T_4[0]));
       blockRestoreStatusReg <=
         ~_GEN_6
         & (_GEN_86
