@@ -42,6 +42,7 @@ final class MemoryMuxIo extends Bundle {
   val rom = new RomReadBus
   val saveMemory = new SaveMemoryBus
   val cartFlash1m = Input(Bool())
+  val dmaEepromCount = Input(UInt(17.W))
   val biosLoad = new BiosLoadPort
   val irqLineFlags = Input(UInt(16.W))
   val irqFlags = Output(UInt(16.W))
@@ -125,6 +126,13 @@ final class MemoryMux extends Module {
   val eepromBuffer = RegInit(0.U(8.W))
   val eepromWrite = io.req.enable && isEeprom && !io.req.readNotWrite
   val eepromWriteBit = io.req.writeData(0)
+  val eepromLongAddress = io.dmaEepromCount === "h11".U || io.dmaEepromCount === "h51".U
+  val eepromAddressDone = Mux(eepromLongAddress, eepromBits === 16.U, eepromBits === 8.U)
+  val eepromCaptureAddress = Mux(
+    eepromLongAddress,
+    eepromBits >= 2.U && eepromBits <= 15.U,
+    eepromBits >= 2.U && eepromBits <= 7.U
+  )
   val eepromNextBuffer = Cat(eepromBuffer(6, 0), eepromWriteBit)
   val eepromWriteData = eepromWrite && eepromMode === eepromWriteDataMode
   val eepromWriteByteReady = eepromWriteData && eepromBits(2, 0) === 7.U
@@ -398,10 +406,10 @@ final class MemoryMux extends Module {
       is(eepromAddressMode) {
         when(eepromBits === 1.U) {
           eepromRnw := eepromWriteBit
-        }.elsewhen(eepromBits >= 2.U && eepromBits <= 7.U) {
-          eepromAddress := Cat(0.U(4.W), eepromAddress(4, 0), eepromWriteBit)
+        }.elsewhen(eepromCaptureAddress) {
+          eepromAddress := Cat(eepromAddress(8, 0), eepromWriteBit)
         }
-        when(eepromBits === 8.U) {
+        when(eepromAddressDone) {
           eepromBits := 0.U
           eepromByte := 0.U
           eepromBuffer := 0.U

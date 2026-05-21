@@ -38,6 +38,7 @@ void initialize(VMemoryMux &top) {
   top.io_saveMemory_writeData = 0;
   top.io_saveMemory_done = 1;
   top.io_cartFlash1m = 0;
+  top.io_dmaEepromCount = 0;
   top.io_biosLoad_addr = 0;
   top.io_biosLoad_data = 0;
   top.io_biosLoad_write = 0;
@@ -213,13 +214,17 @@ uint8_t readEepromBit(VMemoryMux &top, std::array<uint8_t, 8192> &eeprom) {
   return bit;
 }
 
-void writeEepromCommand(VMemoryMux &top, std::array<uint8_t, 8192> &eeprom, uint8_t op, uint8_t addr) {
+void writeEepromCommandBits(VMemoryMux &top, std::array<uint8_t, 8192> &eeprom, uint8_t op, uint16_t addr, int addrBits) {
   writeEepromBit(top, eeprom, 1);
   writeEepromBit(top, eeprom, op);
-  for (int bit = 5; bit >= 0; --bit) {
+  for (int bit = addrBits - 1; bit >= 0; --bit) {
     writeEepromBit(top, eeprom, static_cast<uint8_t>((addr >> bit) & 1));
   }
   writeEepromBit(top, eeprom, 0);
+}
+
+void writeEepromCommand(VMemoryMux &top, std::array<uint8_t, 8192> &eeprom, uint8_t op, uint8_t addr) {
+  writeEepromCommandBits(top, eeprom, op, addr, 6);
 }
 
 uint8_t byteEnable(uint32_t addr, uint8_t access) {
@@ -434,6 +439,33 @@ int main(int argc, char **argv) {
       actual = static_cast<uint8_t>((actual << 1) | readEepromBit(eepromSerialTop, eepromBacking));
     }
     expectEq("eeprom serial read byte", actual, expected);
+  }
+
+  VMemoryMux eepromLongTop{&context};
+  std::array<uint8_t, 8192> eepromLongBacking{};
+  initialize(eepromLongTop);
+  eepromLongTop.io_dmaEepromCount = 0x51;
+  const uint16_t eepromLongAddr = 0x155;
+  const std::array<uint8_t, 8> eepromLongPayload{{0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0}};
+  writeEepromCommandBits(eepromLongTop, eepromLongBacking, 0, eepromLongAddr, 14);
+  for (uint8_t value : eepromLongPayload) {
+    for (int bit = 7; bit >= 0; --bit) {
+      writeEepromBit(eepromLongTop, eepromLongBacking, static_cast<uint8_t>((value >> bit) & 1));
+    }
+  }
+  for (size_t i = 0; i < eepromLongPayload.size(); ++i) {
+    expectEq("eeprom long serial write byte", eepromLongBacking[eepromLongAddr * 8 + i], eepromLongPayload[i]);
+  }
+  writeEepromCommandBits(eepromLongTop, eepromLongBacking, 1, eepromLongAddr, 14);
+  for (int i = 0; i < 4; ++i) {
+    expectEq("eeprom long read dummy bit", readEepromBit(eepromLongTop, eepromLongBacking), 0);
+  }
+  for (uint8_t expected : eepromLongPayload) {
+    uint8_t actual = 0;
+    for (int bit = 7; bit >= 0; --bit) {
+      actual = static_cast<uint8_t>((actual << 1) | readEepromBit(eepromLongTop, eepromLongBacking));
+    }
+    expectEq("eeprom long serial read byte", actual, expected);
   }
 
   initialize(top);

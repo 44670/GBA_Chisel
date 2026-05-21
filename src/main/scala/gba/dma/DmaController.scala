@@ -19,6 +19,7 @@ final class DmaControllerIo extends Bundle {
   val busResp = Input(new ProcBusResponse)
   val active = Output(Bool())
   val irqFlags = Output(UInt(16.W))
+  val eepromCount = Output(UInt(17.W))
   val debug = Output(UInt(32.W))
 }
 
@@ -270,6 +271,7 @@ final class DmaController extends Module {
   io.cpuResp.unread := false.B
   io.active := activeReg
   io.irqFlags := irqPulse
+  io.eepromCount := fullCountFor(3.U, countRegs(3))
   io.debug := Cat(channelReg, activeReg, readPhaseReg, remainingReg(11, 0), controlRegs(channelReg)(15, 0))
 }
 

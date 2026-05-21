@@ -2971,6 +2971,7 @@ module DmaController(
   input         io_busResp_unread,
   output        io_active,
   output [15:0] io_irqFlags,
+  output [16:0] io_eepromCount,
   output [31:0] io_debug
 );
 
@@ -3172,6 +3173,7 @@ module DmaController(
         casez_tmp_9 = srcStepReg_amount_8;
     endcase
   end // always_comb
+  wire [16:0] _GEN = {1'h0, countRegs_3};
   wire [3:0]  dstStepReg_amount_4 = controlRegs_3[10] ? 4'h4 : 4'h2;
   reg  [3:0]  casez_tmp_10;
   always_comb begin
@@ -3186,7 +3188,7 @@ module DmaController(
         casez_tmp_10 = dstStepReg_amount_4;
     endcase
   end // always_comb
-  wire        _GEN = activeReg & io_busResp_done;
+  wire        _GEN_0 = activeReg & io_busResp_done;
   wire [16:0] _nextRemaining_T = remainingReg - 17'h1;
   reg  [15:0] casez_tmp_11;
   always_comb begin
@@ -3201,7 +3203,7 @@ module DmaController(
         casez_tmp_11 = controlRegs_3;
     endcase
   end // always_comb
-  wire        _GEN_0 = _nextRemaining_T == 17'h0;
+  wire        _GEN_1 = _nextRemaining_T == 17'h0;
   wire [30:0] _irqPulse_T_2 = 31'h1 << {2'h0, channelReg} - 4'h8;
   wire [27:0] rawBusAddr = readPhaseReg ? srcAddrReg : dstAddrReg;
   wire [27:0] alignedBusAddr =
@@ -3267,36 +3269,36 @@ module DmaController(
   wire [27:0] _dstAddrReg_T_4 =
     (&dmaChannel) ? casez_tmp_2[27:0] : {1'h0, casez_tmp_2[26:0]};
   wire        dmaWrite = dmaHit & ~io_cpuReq_readNotWrite;
-  wire [1:0]  _GEN_1 =
+  wire [1:0]  _GEN_2 =
     _dmaRegOffset_T_6 < 12'h4 ? 2'h0 : _dmaRegOffset_T_6 < 12'h8 ? 2'h1 : 2'h2;
-  wire        _GEN_2 = _GEN_1 == 2'h0;
+  wire        _GEN_3 = _GEN_2 == 2'h0;
   wire [31:0] _srcRegs_T_12 =
     {io_cpuReq_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_1[31:24],
      io_cpuReq_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_1[23:16],
      io_cpuReq_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_1[15:8],
      io_cpuReq_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0]};
-  wire        _GEN_3 = dmaChannel == 2'h1;
-  wire        _GEN_4 = dmaChannel == 2'h2;
-  wire        _GEN_5 = _GEN_1 == 2'h1;
+  wire        _GEN_4 = dmaChannel == 2'h1;
+  wire        _GEN_5 = dmaChannel == 2'h2;
+  wire        _GEN_6 = _GEN_2 == 2'h1;
   wire [31:0] _dstRegs_T_12 =
     {io_cpuReq_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_2[31:24],
      io_cpuReq_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_2[23:16],
      io_cpuReq_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_2[15:8],
      io_cpuReq_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_2[7:0]};
-  wire        _GEN_6 = _GEN_1 == 2'h2;
+  wire        _GEN_7 = _GEN_2 == 2'h2;
   wire [15:0] nextCount =
     {io_cpuReq_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_3[15:8],
      io_cpuReq_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_3[7:0]};
-  wire        _GEN_7 = _GEN_2 | _GEN_5;
-  wire        _GEN_8 =
+  wire        _GEN_8 = _GEN_3 | _GEN_6;
+  wire        _GEN_9 =
     io_cpuReq_addr[1] | io_cpuReq_byteEnable[2] | io_cpuReq_byteEnable[3];
   wire [15:0] nextControl = {_nextControl_T_3, _nextControl_T_5};
-  wire        _GEN_9 = ~(_nextControl_T_3[7]) & activeReg & dmaChannel == channelReg;
-  wire        _GEN_10 = _nextControl_T_3[7] & _nextControl_T_3[5:4] == 2'h0 & ~activeReg;
+  wire        _GEN_10 = ~(_nextControl_T_3[7]) & activeReg & dmaChannel == channelReg;
+  wire        _GEN_11 = _nextControl_T_3[7] & _nextControl_T_3[5:4] == 2'h0 & ~activeReg;
   wire [27:0] startSource = (|dmaChannel) ? casez_tmp_1[27:0] : {1'h0, casez_tmp_1[26:0]};
-  wire        _GEN_11 = _GEN_6 & _GEN_8;
-  wire        _GEN_12 = _GEN_6 & _GEN_8 & (_GEN_9 | _GEN_10);
-  wire        _GEN_13 = ~dmaWrite | _GEN_7 | ~_GEN_11 | _GEN_9 | ~_GEN_10;
+  wire        _GEN_12 = _GEN_7 & _GEN_9;
+  wire        _GEN_13 = _GEN_7 & _GEN_9 & (_GEN_10 | _GEN_11);
+  wire        _GEN_14 = ~dmaWrite | _GEN_8 | ~_GEN_12 | _GEN_10 | ~_GEN_11;
   wire [1:0]  _accessReg_T = _nextControl_T_3[2] ? 2'h2 : 2'h1;
   wire [1:0]  _srcStepReg_T = {_nextControl_T_3[0], _nextControl_T_5[7]};
   wire [3:0]  _srcStepReg_T_10 =
@@ -3307,26 +3309,26 @@ module DmaController(
           : _srcStepReg_T == 2'h1 ? 4'h0 - srcStepReg_amount : srcStepReg_amount;
   wire        hblankTrigger = io_displayHblank & ~hblankPrev;
   wire        vblankTrigger = io_displayVblank & ~vblankPrev;
-  wire        _GEN_14 =
+  wire        _GEN_15 =
     controlRegs_0[15]
     & (controlRegs_0[13:12] == 2'h1 & vblankTrigger | controlRegs_0[13:12] == 2'h2
        & hblankTrigger);
-  wire        _GEN_15 =
+  wire        _GEN_16 =
     controlRegs_1[15]
     & (controlRegs_1[13:12] == 2'h1 & vblankTrigger | controlRegs_1[13:12] == 2'h2
        & hblankTrigger);
-  wire        _GEN_16 = controlRegs_1[15] & (&(controlRegs_1[13:12])) & io_soundDmaReq[0];
-  wire        _GEN_17 =
+  wire        _GEN_17 = controlRegs_1[15] & (&(controlRegs_1[13:12])) & io_soundDmaReq[0];
+  wire        _GEN_18 =
     controlRegs_2[15]
     & (controlRegs_2[13:12] == 2'h1 & vblankTrigger | controlRegs_2[13:12] == 2'h2
        & hblankTrigger);
-  wire        _GEN_18 = controlRegs_2[15] & (&(controlRegs_2[13:12])) & io_soundDmaReq[1];
-  wire        _GEN_19 =
+  wire        _GEN_19 = controlRegs_2[15] & (&(controlRegs_2[13:12])) & io_soundDmaReq[1];
+  wire        _GEN_20 =
     controlRegs_3[15]
     & (controlRegs_3[13:12] == 2'h1 & vblankTrigger | controlRegs_3[13:12] == 2'h2
        & hblankTrigger);
-  wire        _GEN_20 =
-    ~activeReg & (_GEN_14 | _GEN_15 | _GEN_16 | _GEN_17 | _GEN_18 | _GEN_19);
+  wire        _GEN_21 =
+    ~activeReg & (_GEN_15 | _GEN_16 | _GEN_17 | _GEN_18 | _GEN_19 | _GEN_20);
   wire        validDmaRead = (|(srcAddrReg[27:25])) & ~io_busResp_unread;
   wire [27:0] _nextSrcAddr_T_1 = srcAddrReg + {{24{srcStepReg[3]}}, srcStepReg};
   wire [27:0] _nextDstAddr_T_1 = dstAddrReg + {{24{dstStepReg[3]}}, dstStepReg};
@@ -3334,11 +3336,11 @@ module DmaController(
   wire        destReload =
     (&(casez_tmp_11[6:5])) & ~((|channelReg) & ~(&channelReg) & (&(casez_tmp_11[13:12])));
   wire [31:0] _srcRegs_T_14 = {4'h0, _nextSrcAddr_T_1};
-  wire        _GEN_21 = channelReg == 2'h0;
-  wire        _GEN_22 = channelReg == 2'h1;
-  wire        _GEN_23 = channelReg == 2'h2;
+  wire        _GEN_22 = channelReg == 2'h0;
+  wire        _GEN_23 = channelReg == 2'h1;
+  wire        _GEN_24 = channelReg == 2'h2;
   wire [31:0] _dstRegs_T_14 = {4'h0, _nextDstAddr_T_1};
-  wire [15:0] _GEN_24 = {1'h0, casez_tmp_11[14:0]};
+  wire [15:0] _GEN_25 = {1'h0, casez_tmp_11[14:0]};
   wire [15:0] rawCount = io_cpuReq_addr[1] ? casez_tmp_3 : nextCount;
   wire [16:0] _remainingReg_T_3 =
     rawCount == 16'h0 ? ((&dmaChannel) ? 17'h10000 : 17'h4000) : {1'h0, rawCount};
@@ -3376,125 +3378,125 @@ module DmaController(
       vblankPrev <= 1'h0;
     end
     else begin
-      if (~_GEN | readPhaseReg | ~(_GEN_0 & repeatActive & _GEN_21)) begin
-        if (dmaWrite & _GEN_2 & ~(|dmaChannel))
+      if (~_GEN_0 | readPhaseReg | ~(_GEN_1 & repeatActive & _GEN_22)) begin
+        if (dmaWrite & _GEN_3 & ~(|dmaChannel))
           srcRegs_0 <= _srcRegs_T_12;
       end
       else
         srcRegs_0 <= _srcRegs_T_14;
-      if (~_GEN | readPhaseReg | ~(_GEN_0 & repeatActive & _GEN_22)) begin
-        if (dmaWrite & _GEN_2 & _GEN_3)
+      if (~_GEN_0 | readPhaseReg | ~(_GEN_1 & repeatActive & _GEN_23)) begin
+        if (dmaWrite & _GEN_3 & _GEN_4)
           srcRegs_1 <= _srcRegs_T_12;
       end
       else
         srcRegs_1 <= _srcRegs_T_14;
-      if (~_GEN | readPhaseReg | ~(_GEN_0 & repeatActive & _GEN_23)) begin
-        if (dmaWrite & _GEN_2 & _GEN_4)
+      if (~_GEN_0 | readPhaseReg | ~(_GEN_1 & repeatActive & _GEN_24)) begin
+        if (dmaWrite & _GEN_3 & _GEN_5)
           srcRegs_2 <= _srcRegs_T_12;
       end
       else
         srcRegs_2 <= _srcRegs_T_14;
-      if (~_GEN | readPhaseReg | ~(_GEN_0 & repeatActive & (&channelReg))) begin
-        if (dmaWrite & _GEN_2 & (&dmaChannel))
+      if (~_GEN_0 | readPhaseReg | ~(_GEN_1 & repeatActive & (&channelReg))) begin
+        if (dmaWrite & _GEN_3 & (&dmaChannel))
           srcRegs_3 <= _srcRegs_T_12;
       end
       else
         srcRegs_3 <= _srcRegs_T_14;
-      if (~_GEN | readPhaseReg | ~(_GEN_0 & repeatActive & ~destReload & _GEN_21)) begin
-        if (~dmaWrite | _GEN_2 | ~(_GEN_5 & ~(|dmaChannel))) begin
+      if (~_GEN_0 | readPhaseReg | ~(_GEN_1 & repeatActive & ~destReload & _GEN_22)) begin
+        if (~dmaWrite | _GEN_3 | ~(_GEN_6 & ~(|dmaChannel))) begin
         end
         else
           dstRegs_0 <= _dstRegs_T_12;
       end
       else
         dstRegs_0 <= _dstRegs_T_14;
-      if (~_GEN | readPhaseReg | ~(_GEN_0 & repeatActive & ~destReload & _GEN_22)) begin
-        if (~dmaWrite | _GEN_2 | ~(_GEN_5 & _GEN_3)) begin
+      if (~_GEN_0 | readPhaseReg | ~(_GEN_1 & repeatActive & ~destReload & _GEN_23)) begin
+        if (~dmaWrite | _GEN_3 | ~(_GEN_6 & _GEN_4)) begin
         end
         else
           dstRegs_1 <= _dstRegs_T_12;
       end
       else
         dstRegs_1 <= _dstRegs_T_14;
-      if (~_GEN | readPhaseReg | ~(_GEN_0 & repeatActive & ~destReload & _GEN_23)) begin
-        if (~dmaWrite | _GEN_2 | ~(_GEN_5 & _GEN_4)) begin
+      if (~_GEN_0 | readPhaseReg | ~(_GEN_1 & repeatActive & ~destReload & _GEN_24)) begin
+        if (~dmaWrite | _GEN_3 | ~(_GEN_6 & _GEN_5)) begin
         end
         else
           dstRegs_2 <= _dstRegs_T_12;
       end
       else
         dstRegs_2 <= _dstRegs_T_14;
-      if (~_GEN | readPhaseReg
-          | ~(_GEN_0 & repeatActive & ~destReload & (&channelReg))) begin
-        if (~dmaWrite | _GEN_2 | ~(_GEN_5 & (&dmaChannel))) begin
+      if (~_GEN_0 | readPhaseReg
+          | ~(_GEN_1 & repeatActive & ~destReload & (&channelReg))) begin
+        if (~dmaWrite | _GEN_3 | ~(_GEN_6 & (&dmaChannel))) begin
         end
         else
           dstRegs_3 <= _dstRegs_T_12;
       end
       else
         dstRegs_3 <= _dstRegs_T_14;
-      if (~dmaWrite | _GEN_7 | ~(_GEN_6 & ~(io_cpuReq_addr[1]) & ~(|dmaChannel))) begin
+      if (~dmaWrite | _GEN_8 | ~(_GEN_7 & ~(io_cpuReq_addr[1]) & ~(|dmaChannel))) begin
       end
       else
         countRegs_0 <= nextCount;
-      if (~dmaWrite | _GEN_7 | ~(_GEN_6 & ~(io_cpuReq_addr[1]) & _GEN_3)) begin
+      if (~dmaWrite | _GEN_8 | ~(_GEN_7 & ~(io_cpuReq_addr[1]) & _GEN_4)) begin
       end
       else
         countRegs_1 <= nextCount;
-      if (~dmaWrite | _GEN_7 | ~(_GEN_6 & ~(io_cpuReq_addr[1]) & _GEN_4)) begin
+      if (~dmaWrite | _GEN_8 | ~(_GEN_7 & ~(io_cpuReq_addr[1]) & _GEN_5)) begin
       end
       else
         countRegs_2 <= nextCount;
-      if (~dmaWrite | _GEN_7 | ~(_GEN_6 & ~(io_cpuReq_addr[1]) & (&dmaChannel))) begin
+      if (~dmaWrite | _GEN_8 | ~(_GEN_7 & ~(io_cpuReq_addr[1]) & (&dmaChannel))) begin
       end
       else
         countRegs_3 <= nextCount;
-      if (~_GEN | readPhaseReg | ~_GEN_0 | repeatActive | ~_GEN_21) begin
-        if (~dmaWrite | _GEN_7 | ~(_GEN_6 & _GEN_8 & ~(|dmaChannel))) begin
+      if (~_GEN_0 | readPhaseReg | ~_GEN_1 | repeatActive | ~_GEN_22) begin
+        if (~dmaWrite | _GEN_8 | ~(_GEN_7 & _GEN_9 & ~(|dmaChannel))) begin
         end
         else
           controlRegs_0 <= nextControl;
       end
       else
-        controlRegs_0 <= _GEN_24;
-      if (~_GEN | readPhaseReg | ~_GEN_0 | repeatActive | ~_GEN_22) begin
-        if (~dmaWrite | _GEN_7 | ~(_GEN_6 & _GEN_8 & _GEN_3)) begin
+        controlRegs_0 <= _GEN_25;
+      if (~_GEN_0 | readPhaseReg | ~_GEN_1 | repeatActive | ~_GEN_23) begin
+        if (~dmaWrite | _GEN_8 | ~(_GEN_7 & _GEN_9 & _GEN_4)) begin
         end
         else
           controlRegs_1 <= nextControl;
       end
       else
-        controlRegs_1 <= _GEN_24;
-      if (~_GEN | readPhaseReg | ~_GEN_0 | repeatActive | ~_GEN_23) begin
-        if (~dmaWrite | _GEN_7 | ~(_GEN_6 & _GEN_8 & _GEN_4)) begin
+        controlRegs_1 <= _GEN_25;
+      if (~_GEN_0 | readPhaseReg | ~_GEN_1 | repeatActive | ~_GEN_24) begin
+        if (~dmaWrite | _GEN_8 | ~(_GEN_7 & _GEN_9 & _GEN_5)) begin
         end
         else
           controlRegs_2 <= nextControl;
       end
       else
-        controlRegs_2 <= _GEN_24;
-      if (~_GEN | readPhaseReg | ~_GEN_0 | repeatActive | ~(&channelReg)) begin
-        if (~dmaWrite | _GEN_7 | ~(_GEN_6 & _GEN_8 & (&dmaChannel))) begin
+        controlRegs_2 <= _GEN_25;
+      if (~_GEN_0 | readPhaseReg | ~_GEN_1 | repeatActive | ~(&channelReg)) begin
+        if (~dmaWrite | _GEN_8 | ~(_GEN_7 & _GEN_9 & (&dmaChannel))) begin
         end
         else
           controlRegs_3 <= nextControl;
       end
       else
-        controlRegs_3 <= _GEN_24;
+        controlRegs_3 <= _GEN_25;
       activeReg <=
-        (~_GEN | readPhaseReg | ~_GEN_0)
-        & (_GEN_20
-           | (~dmaWrite | _GEN_7 | ~_GEN_11
+        (~_GEN_0 | readPhaseReg | ~_GEN_1)
+        & (_GEN_21
+           | (~dmaWrite | _GEN_8 | ~_GEN_12
                 ? activeReg
-                : ~_GEN_9 & (_GEN_10 | activeReg)));
+                : ~_GEN_10 & (_GEN_11 | activeReg)));
       readPhaseReg <=
-        _GEN ? ~readPhaseReg : _GEN_20 | dmaWrite & ~_GEN_7 & _GEN_12 | readPhaseReg;
+        _GEN_0 ? ~readPhaseReg : _GEN_21 | dmaWrite & ~_GEN_8 & _GEN_13 | readPhaseReg;
       requestIssuedReg <=
-        ~_GEN
-        & (activeReg & ~requestIssuedReg | ~_GEN_20 & (~dmaWrite | _GEN_7 | ~_GEN_12)
+        ~_GEN_0
+        & (activeReg & ~requestIssuedReg | ~_GEN_21 & (~dmaWrite | _GEN_8 | ~_GEN_13)
            & requestIssuedReg);
       if (activeReg) begin
-        if (_GEN_13) begin
+        if (_GEN_14) begin
         end
         else begin
           channelReg <= dmaChannel;
@@ -3503,24 +3505,24 @@ module DmaController(
           dstStepReg <= casez_tmp_5;
         end
       end
-      else if (_GEN_14) begin
+      else if (_GEN_15) begin
         channelReg <= 2'h0;
         accessReg <= controlRegs_0[10] ? 2'h2 : 2'h1;
         srcStepReg <= casez_tmp_6;
         dstStepReg <= casez_tmp_7;
       end
       else begin
-        if (_GEN_15 | _GEN_16)
+        if (_GEN_16 | _GEN_17)
           channelReg <= 2'h1;
-        else if (_GEN_17 | _GEN_18)
+        else if (_GEN_18 | _GEN_19)
           channelReg <= 2'h2;
-        else if (_GEN_19)
+        else if (_GEN_20)
           channelReg <= 2'h3;
-        else if (_GEN_13) begin
+        else if (_GEN_14) begin
         end
         else
           channelReg <= dmaChannel;
-        if (_GEN_15) begin
+        if (_GEN_16) begin
           accessReg <= controlRegs_1[10] ? 2'h2 : 2'h1;
           srcStepReg <=
             srcRegs_1[27] & srcRegs_1[27:25] != 3'h7 | (&(controlRegs_1[8:7]))
@@ -3532,7 +3534,7 @@ module DmaController(
                       : srcStepReg_amount_4;
           dstStepReg <= casez_tmp_8;
         end
-        else if (_GEN_16) begin
+        else if (_GEN_17) begin
           accessReg <= 2'h2;
           srcStepReg <=
             srcRegs_1[27] & srcRegs_1[27:25] != 3'h7 | (&(controlRegs_1[8:7]))
@@ -3540,7 +3542,7 @@ module DmaController(
               : controlRegs_1[8:7] == 2'h2 ? 4'h0 : {controlRegs_1[8:7] == 2'h1, 3'h4};
           dstStepReg <= 4'h0;
         end
-        else if (_GEN_17) begin
+        else if (_GEN_18) begin
           accessReg <= controlRegs_2[10] ? 2'h2 : 2'h1;
           srcStepReg <=
             srcRegs_2[27] & srcRegs_2[27:25] != 3'h7 | (&(controlRegs_2[8:7]))
@@ -3552,7 +3554,7 @@ module DmaController(
                       : srcStepReg_amount_8;
           dstStepReg <= casez_tmp_9;
         end
-        else if (_GEN_18) begin
+        else if (_GEN_19) begin
           accessReg <= 2'h2;
           srcStepReg <=
             srcRegs_2[27] & srcRegs_2[27:25] != 3'h7 | (&(controlRegs_2[8:7]))
@@ -3560,7 +3562,7 @@ module DmaController(
               : controlRegs_2[8:7] == 2'h2 ? 4'h0 : {controlRegs_2[8:7] == 2'h1, 3'h4};
           dstStepReg <= 4'h0;
         end
-        else if (_GEN_19) begin
+        else if (_GEN_20) begin
           accessReg <= controlRegs_3[10] ? 2'h2 : 2'h1;
           srcStepReg <=
             srcRegs_3[27] & srcRegs_3[27:25] != 3'h7 | (&(controlRegs_3[8:7]))
@@ -3572,7 +3574,7 @@ module DmaController(
                       : dstStepReg_amount_4;
           dstStepReg <= casez_tmp_10;
         end
-        else if (_GEN_13) begin
+        else if (_GEN_14) begin
         end
         else begin
           accessReg <= _accessReg_T;
@@ -3580,9 +3582,9 @@ module DmaController(
           dstStepReg <= casez_tmp_5;
         end
       end
-      if (~_GEN | readPhaseReg) begin
+      if (~_GEN_0 | readPhaseReg) begin
         if (activeReg) begin
-          if (_GEN_13) begin
+          if (_GEN_14) begin
           end
           else begin
             srcAddrReg <= startSource;
@@ -3590,37 +3592,37 @@ module DmaController(
             remainingReg <= _remainingReg_T_3;
           end
         end
-        else if (_GEN_14) begin
+        else if (_GEN_15) begin
           srcAddrReg <= {1'h0, srcRegs_0[26:0]};
           dstAddrReg <= {1'h0, dstRegs_0[26:0]};
           remainingReg <= countRegs_0 == 16'h0 ? 17'h4000 : {1'h0, countRegs_0};
         end
-        else if (_GEN_15) begin
+        else if (_GEN_16) begin
           srcAddrReg <= srcRegs_1[27:0];
           dstAddrReg <= {1'h0, dstRegs_1[26:0]};
           remainingReg <= countRegs_1 == 16'h0 ? 17'h4000 : {1'h0, countRegs_1};
         end
-        else if (_GEN_16) begin
+        else if (_GEN_17) begin
           srcAddrReg <= srcRegs_1[27:0];
           dstAddrReg <= {1'h0, dstRegs_1[26:0]};
           remainingReg <= 17'h4;
         end
-        else if (_GEN_17) begin
+        else if (_GEN_18) begin
           srcAddrReg <= srcRegs_2[27:0];
           dstAddrReg <= {1'h0, dstRegs_2[26:0]};
           remainingReg <= countRegs_2 == 16'h0 ? 17'h4000 : {1'h0, countRegs_2};
         end
-        else if (_GEN_18) begin
+        else if (_GEN_19) begin
           srcAddrReg <= srcRegs_2[27:0];
           dstAddrReg <= {1'h0, dstRegs_2[26:0]};
           remainingReg <= 17'h4;
         end
-        else if (_GEN_19) begin
+        else if (_GEN_20) begin
           srcAddrReg <= srcRegs_3[27:0];
           dstAddrReg <= dstRegs_3[27:0];
-          remainingReg <= countRegs_3 == 16'h0 ? 17'h10000 : {1'h0, countRegs_3};
+          remainingReg <= (|countRegs_3) ? _GEN : 17'h10000;
         end
-        else if (_GEN_13) begin
+        else if (_GEN_14) begin
         end
         else begin
           srcAddrReg <= startSource;
@@ -3633,9 +3635,9 @@ module DmaController(
         dstAddrReg <= _nextDstAddr_T_1;
         remainingReg <= _nextRemaining_T;
       end
-      if (_GEN & readPhaseReg)
+      if (_GEN_0 & readPhaseReg)
         readDataReg <= validDmaRead ? io_busResp_readData : lastDmaValueReg;
-      if (_GEN & readPhaseReg & validDmaRead)
+      if (_GEN_0 & readPhaseReg & validDmaRead)
         lastDmaValueReg <=
           accessReg == 2'h1 ? {2{io_busResp_readData[15:0]}} : io_busResp_readData;
       hblankPrev <= io_displayHblank;
@@ -3652,7 +3654,8 @@ module DmaController(
   assign io_busReq_byteEnable = casez_tmp_12[3:0];
   assign io_active = activeReg;
   assign io_irqFlags =
-    ~_GEN | readPhaseReg | ~(_GEN_0 & casez_tmp_11[14]) ? 16'h0 : _irqPulse_T_2[15:0];
+    ~_GEN_0 | readPhaseReg | ~(_GEN_1 & casez_tmp_11[14]) ? 16'h0 : _irqPulse_T_2[15:0];
+  assign io_eepromCount = (|countRegs_3) ? _GEN : 17'h10000;
   assign io_debug =
     {channelReg, activeReg, readPhaseReg, remainingReg[11:0], casez_tmp_11};
 endmodule
@@ -6842,6 +6845,7 @@ module MemoryMux(
   output        io_saveMemory_enable,
   input         io_saveMemory_done,
   input         io_cartFlash1m,
+  input  [16:0] io_dmaEepromCount,
   input  [11:0] io_biosLoad_addr,
   input  [31:0] io_biosLoad_data,
   input         io_biosLoad_write,
@@ -7144,34 +7148,37 @@ module MemoryMux(
                                       ? _oam_io_resp_done
                                       : isWorkRam ? _workRam_io_resp_done : io_req_enable;
   wire        _GEN = eepromBits == 7'h3;
+  wire        eepromLongAddress =
+    io_dmaEepromCount == 17'h11 | io_dmaEepromCount == 17'h51;
+  wire        eepromAddressDone =
+    eepromLongAddress ? eepromBits == 7'h10 : eepromBits == 7'h8;
   wire        _GEN_0 = eepromWrite & eepromDone;
   wire        _GEN_1 = eepromMode == 3'h0;
   wire        _GEN_2 = eepromMode == 3'h1;
   wire        _GEN_3 = eepromBits == 7'h1;
-  wire        _GEN_4 = eepromBits == 7'h8;
-  wire [2:0]  _GEN_5 = eepromRnw ? 3'h2 : 3'h4;
-  wire [6:0]  _GEN_6 = _GEN_4 ? 7'h0 : eepromBits + 7'h1;
+  wire [2:0]  _GEN_4 = eepromRnw ? 3'h2 : 3'h4;
+  wire [6:0]  _GEN_5 = eepromAddressDone ? 7'h0 : eepromBits + 7'h1;
   wire [2:0]  _eepromByte_T = eepromByte + 3'h1;
-  wire        _GEN_7 = eepromBits == 7'h3F;
-  wire [6:0]  _GEN_8 = _GEN_7 ? 7'h0 : eepromBits + 7'h1;
-  wire        _GEN_9 =
-    _eepromWriteData_T ? _GEN_7 : _eepromReadResponse_T | _eepromReadResponse_T_2;
-  wire        _GEN_10 = flashState == 4'h0;
-  wire        _GEN_11 = saveAddr5555 & saveWriteAa;
-  wire        _GEN_12 = flashState == 4'h1;
-  wire        _GEN_13 = saveAddr2aaa & saveWrite55;
-  wire        _GEN_14 = flashState == 4'h2;
-  wire        _GEN_15 = saveWriteB0 & io_cartFlash1m;
-  wire        _GEN_16 = flashState == 4'h3;
-  wire        _GEN_17 = flashState == 4'h4;
-  wire        _GEN_18 = flashState == 4'h5;
-  wire        _GEN_19 = saveWrite30 | saveWrite10;
-  wire        _GEN_20 = _GEN_10 | _GEN_12 | _GEN_14 | _GEN_16 | _GEN_17 | _GEN_18;
-  wire        _GEN_21 = saveWrite & flashMode & ~flashEraseActive;
-  wire        _GEN_22 = ~_GEN_21 | _GEN_20 | ~_flashEraseStart_T_1;
-  wire        _GEN_23 = flashState == 4'h8;
-  wire        _GEN_24 = _flashProgramWrite_T_1 ? io_saveMemory_done : _GEN_23;
-  wire        _GEN_25 = _flashEraseDone_T & _flashEraseDone_T_1;
+  wire        _GEN_6 = eepromBits == 7'h3F;
+  wire [6:0]  _GEN_7 = _GEN_6 ? 7'h0 : eepromBits + 7'h1;
+  wire        _GEN_8 =
+    _eepromWriteData_T ? _GEN_6 : _eepromReadResponse_T | _eepromReadResponse_T_2;
+  wire        _GEN_9 = flashState == 4'h0;
+  wire        _GEN_10 = saveAddr5555 & saveWriteAa;
+  wire        _GEN_11 = flashState == 4'h1;
+  wire        _GEN_12 = saveAddr2aaa & saveWrite55;
+  wire        _GEN_13 = flashState == 4'h2;
+  wire        _GEN_14 = saveWriteB0 & io_cartFlash1m;
+  wire        _GEN_15 = flashState == 4'h3;
+  wire        _GEN_16 = flashState == 4'h4;
+  wire        _GEN_17 = flashState == 4'h5;
+  wire        _GEN_18 = saveWrite30 | saveWrite10;
+  wire        _GEN_19 = _GEN_9 | _GEN_11 | _GEN_13 | _GEN_15 | _GEN_16 | _GEN_17;
+  wire        _GEN_20 = saveWrite & flashMode & ~flashEraseActive;
+  wire        _GEN_21 = ~_GEN_20 | _GEN_19 | ~_flashEraseStart_T_1;
+  wire        _GEN_22 = flashState == 4'h8;
+  wire        _GEN_23 = _flashProgramWrite_T_1 ? io_saveMemory_done : _GEN_22;
+  wire        _GEN_24 = _flashEraseDone_T & _flashEraseDone_T_1;
   always @(posedge clock) begin
     if (reset) begin
       eepromMode <= 3'h0;
@@ -7204,16 +7211,16 @@ module MemoryMux(
               eepromByte <= 3'h0;
             end
             else if (_GEN_2) begin
-              if (_GEN_4) begin
-                eepromMode <= _GEN_5;
+              if (eepromAddressDone) begin
+                eepromMode <= _GEN_4;
                 eepromByte <= 3'h0;
               end
             end
             else begin
-              if (_GEN_9)
+              if (_GEN_8)
                 eepromMode <= 3'h0;
               if (_eepromWriteData_T) begin
-                if (_GEN_7)
+                if (_GEN_6)
                   eepromByte <= 3'h0;
                 else if (eepromWriteByteReady)
                   eepromByte <= _eepromByte_T;
@@ -7223,21 +7230,21 @@ module MemoryMux(
           eepromBits <= _GEN ? 7'h0 : eepromBits + 7'h1;
         end
         else begin
-          if (_eepromReadResponse_T_2 & _GEN_7)
+          if (_eepromReadResponse_T_2 & _GEN_6)
             eepromMode <= 3'h0;
           else if (_GEN_0) begin
             if (_GEN_1)
               eepromMode <= 3'h1;
             else if (_GEN_2) begin
-              if (_GEN_4)
-                eepromMode <= _GEN_5;
+              if (eepromAddressDone)
+                eepromMode <= _GEN_4;
             end
-            else if (_GEN_9)
+            else if (_GEN_8)
               eepromMode <= 3'h0;
           end
           if (_eepromReadResponse_T_2) begin
-            eepromBits <= _GEN_7 ? 7'h0 : eepromBits + 7'h1;
-            if (_GEN_7)
+            eepromBits <= _GEN_6 ? 7'h0 : eepromBits + 7'h1;
+            if (_GEN_6)
               eepromByte <= 3'h0;
             else if (&(eepromBits[2:0]))
               eepromByte <= eepromByte + 3'h1;
@@ -7245,11 +7252,11 @@ module MemoryMux(
               if (_GEN_1)
                 eepromByte <= 3'h0;
               else if (_GEN_2) begin
-                if (_GEN_4)
+                if (eepromAddressDone)
                   eepromByte <= 3'h0;
               end
               else if (_eepromWriteData_T) begin
-                if (_GEN_7)
+                if (_GEN_6)
                   eepromByte <= 3'h0;
                 else if (eepromWriteByteReady)
                   eepromByte <= _eepromByte_T;
@@ -7262,13 +7269,13 @@ module MemoryMux(
               eepromByte <= 3'h0;
             end
             else if (_GEN_2) begin
-              eepromBits <= _GEN_6;
-              if (_GEN_4)
+              eepromBits <= _GEN_5;
+              if (eepromAddressDone)
                 eepromByte <= 3'h0;
             end
             else if (_eepromWriteData_T) begin
-              eepromBits <= _GEN_8;
-              if (_GEN_7)
+              eepromBits <= _GEN_7;
+              if (_GEN_6)
                 eepromByte <= 3'h0;
               else if (eepromWriteByteReady)
                 eepromByte <= _eepromByte_T;
@@ -7283,18 +7290,18 @@ module MemoryMux(
           eepromByte <= 3'h0;
         end
         else if (_GEN_2) begin
-          if (_GEN_4) begin
-            eepromMode <= _GEN_5;
+          if (eepromAddressDone) begin
+            eepromMode <= _GEN_4;
             eepromByte <= 3'h0;
           end
-          eepromBits <= _GEN_6;
+          eepromBits <= _GEN_5;
         end
         else begin
-          if (_GEN_9)
+          if (_GEN_8)
             eepromMode <= 3'h0;
           if (_eepromWriteData_T) begin
-            eepromBits <= _GEN_8;
-            if (_GEN_7)
+            eepromBits <= _GEN_7;
+            if (_GEN_6)
               eepromByte <= 3'h0;
             else if (eepromWriteByteReady)
               eepromByte <= _eepromByte_T;
@@ -7311,52 +7318,55 @@ module MemoryMux(
           eepromBuffer <= 8'h0;
         end
         else begin
-          if (~_GEN_2 | _GEN_3 | ~((|(eepromBits[6:1])) & eepromBits < 7'h8)) begin
+          if (~_GEN_2 | _GEN_3
+              | ~(eepromLongAddress
+                    ? (|(eepromBits[6:1])) & eepromBits < 7'h10
+                    : (|(eepromBits[6:1])) & eepromBits < 7'h8)) begin
           end
           else
-            eepromAddress <= {4'h0, eepromAddress[4:0], io_req_writeData[0]};
+            eepromAddress <= {eepromAddress[8:0], io_req_writeData[0]};
           if (_GEN_2) begin
-            if (_GEN_4)
+            if (eepromAddressDone)
               eepromBuffer <= 8'h0;
           end
           else if (_eepromWriteData_T)
             eepromBuffer <= {eepromBuffer[6:0], io_req_writeData[0]};
         end
       end
-      if (_GEN_25)
+      if (_GEN_24)
         flashState <= 4'h0;
-      else if (_GEN_21) begin
-        if (_GEN_10) begin
-          if (_GEN_11)
+      else if (_GEN_20) begin
+        if (_GEN_9) begin
+          if (_GEN_10)
             flashState <= 4'h1;
         end
-        else if (_GEN_12)
-          flashState <= {2'h0, _GEN_13, 1'h0};
-        else if (_GEN_14)
+        else if (_GEN_11)
+          flashState <= {2'h0, _GEN_12, 1'h0};
+        else if (_GEN_13)
           flashState <=
             saveAddr5555
               ? (saveWrite90
                    ? 4'h3
                    : saveWrite80
                        ? 4'h4
-                       : saveWriteF0 ? 4'h0 : saveWriteA0 ? 4'h7 : {_GEN_15, 3'h0})
+                       : saveWriteF0 ? 4'h0 : saveWriteA0 ? 4'h7 : {_GEN_14, 3'h0})
               : 4'h0;
+        else if (_GEN_15)
+          flashState <= saveWriteF0 ? 4'h0 : {3'h0, _GEN_10};
         else if (_GEN_16)
-          flashState <= saveWriteF0 ? 4'h0 : {3'h0, _GEN_11};
+          flashState <= _GEN_10 ? 4'h5 : 4'h0;
         else if (_GEN_17)
-          flashState <= _GEN_11 ? 4'h5 : 4'h0;
-        else if (_GEN_18)
-          flashState <= _GEN_13 ? 4'h6 : 4'h0;
-        else if (_flashEraseStart_T_1 | _GEN_24)
+          flashState <= _GEN_12 ? 4'h6 : 4'h0;
+        else if (_flashEraseStart_T_1 | _GEN_23)
           flashState <= 4'h0;
       end
-      if (~_GEN_21 | _GEN_10 | _GEN_12) begin
+      if (~_GEN_20 | _GEN_9 | _GEN_11) begin
       end
-      else if (_GEN_14) begin
+      else if (_GEN_13) begin
         if (saveAddr5555) begin
           if (saveWrite90)
             flashReadState <= 4'h3;
-          else if (saveWrite80 | ~(saveWriteF0 | ~(saveWriteA0 | _GEN_15))) begin
+          else if (saveWrite80 | ~(saveWriteF0 | ~(saveWriteA0 | _GEN_14))) begin
           end
           else
             flashReadState <= 4'h0;
@@ -7364,35 +7374,35 @@ module MemoryMux(
         else
           flashReadState <= 4'h0;
       end
+      else if (_GEN_15) begin
+        if (saveWriteF0 | ~_GEN_10)
+          flashReadState <= 4'h0;
+      end
       else if (_GEN_16) begin
-        if (saveWriteF0 | ~_GEN_11)
+        if (~_GEN_10)
           flashReadState <= 4'h0;
       end
       else if (_GEN_17) begin
-        if (~_GEN_11)
-          flashReadState <= 4'h0;
-      end
-      else if (_GEN_18) begin
-        if (~_GEN_13)
+        if (~_GEN_12)
           flashReadState <= 4'h0;
       end
       else if (_flashEraseStart_T_1)
-        flashReadState <= _GEN_19 ? 4'h3 : 4'h0;
-      else if (_GEN_24)
+        flashReadState <= _GEN_18 ? 4'h3 : 4'h0;
+      else if (_GEN_23)
         flashReadState <= 4'h0;
       flashNotSram <= firstFlashDetect | flashNotSram;
       flashSramDecided <= saveWrite & ~flashSramDecided | flashSramDecided;
-      if (~_GEN_21 | _GEN_10 | _GEN_12 | _GEN_14 | _GEN_16 | _GEN_17 | _GEN_18
+      if (~_GEN_20 | _GEN_9 | _GEN_11 | _GEN_13 | _GEN_15 | _GEN_16 | _GEN_17
           | _flashEraseStart_T_1 | _flashProgramWrite_T_1
-          | ~(_GEN_23 & saveAddr0000)) begin
+          | ~(_GEN_22 & saveAddr0000)) begin
       end
       else
         flashBank <= io_req_writeData[0];
       flashEraseActive <=
-        ~_GEN_25
-        & (_GEN_21 & ~_GEN_20 & _flashEraseStart_T_1 & _GEN_19 | flashEraseActive);
+        ~_GEN_24
+        & (_GEN_20 & ~_GEN_19 & _flashEraseStart_T_1 & _GEN_18 | flashEraseActive);
       if (~_flashEraseDone_T | _flashEraseDone_T_1) begin
-        if (_GEN_22) begin
+        if (_GEN_21) begin
         end
         else if (saveWrite30)
           flashEraseAddr <= {flashBank, io_req_addr[15:12], 12'h0};
@@ -7403,7 +7413,7 @@ module MemoryMux(
         flashEraseAddr <= flashEraseAddr + 17'h1;
       if (_flashEraseDone_T)
         flashEraseRemaining <= _flashEraseDone_T_1 ? 18'h0 : flashEraseRemaining - 18'h1;
-      else if (_GEN_22) begin
+      else if (_GEN_21) begin
       end
       else if (saveWrite30)
         flashEraseRemaining <= 18'h1000;
@@ -8547,6 +8557,7 @@ module GbaTop(
   wire [3:0]  _dma_io_busReq_byteEnable;
   wire        _dma_io_active;
   wire [15:0] _dma_io_irqFlags;
+  wire [16:0] _dma_io_eepromCount;
   wire [27:0] _cpu_io_busReq_addr;
   wire [31:0] _cpu_io_busReq_writeData;
   wire        _cpu_io_busReq_readNotWrite;
@@ -8669,6 +8680,7 @@ module GbaTop(
     .io_busResp_unread      (_memoryMux_io_resp_unread),
     .io_active              (_dma_io_active),
     .io_irqFlags            (_dma_io_irqFlags),
+    .io_eepromCount         (_dma_io_eepromCount),
     .io_debug               (io_debug_dma)
   );
   MemoryMux memoryMux (
@@ -8695,6 +8707,7 @@ module GbaTop(
     .io_saveMemory_enable       (io_externalMem_enable),
     .io_saveMemory_done         (io_externalMem_done),
     .io_cartFlash1m             (io_cartFlash1m),
+    .io_dmaEepromCount          (_dma_io_eepromCount),
     .io_biosLoad_addr           (io_biosWrite_addr),
     .io_biosLoad_data           (io_biosWrite_data),
     .io_biosLoad_write          (io_biosWrite_write),
