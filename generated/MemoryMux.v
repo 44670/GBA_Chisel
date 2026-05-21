@@ -1923,6 +1923,7 @@ module SoundRegs(
   output [31:0] io_resp_readData,
   output        io_resp_done,
   output        io_soundCntHWritten,
+  output        io_masterEnable,
   output        io_dmaAEnableRight,
   output        io_dmaAEnableLeft,
   output        io_dmaATimerSelect,
@@ -2236,6 +2237,7 @@ module SoundRegs(
   assign io_resp_done = hit;
   assign io_soundCntHWritten =
     write & _liveSoundCnt_T & (io_req_byteEnable[2] | io_req_byteEnable[3]);
+  assign io_masterEnable = regs_9[7];
   assign io_dmaAEnableRight = liveSoundCnt[6];
   assign io_dmaAEnableLeft = liveSoundCnt[7];
   assign io_dmaATimerSelect = liveSoundCnt[8];
@@ -2634,6 +2636,7 @@ module SoundDma(
   input         io_fifoWriteEnable,
   input  [3:0]  io_fifoByteEnable,
   input         io_settingsNew,
+  input         io_masterEnable,
   input         io_enableRight,
   input         io_enableLeft,
   input         io_timerSelect,
@@ -2793,15 +2796,15 @@ module SoundDma(
         fifoDinReg <= nextFifoDin;
       sampleRequestReg <=
         ~_GEN_3 & _GEN_2
-        & ((io_enableLeft | io_enableRight)
+        & (io_masterEnable & (io_enableLeft | io_enableRight)
            & (io_timerSelect ? io_timer1Tick : io_timer0Tick) | sampleRequestReg);
       dmaReqReg <=
         ~(_GEN_3 | io_fifoWriteEnable) & sampleRequestReg & fifoCountReg < 4'h4;
     end
   end // always @(posedge)
   assign io_dmaReq = dmaReqReg;
-  assign io_soundOutLeft = io_enableLeft ? _GEN : 16'h0;
-  assign io_soundOutRight = io_enableRight ? _GEN : 16'h0;
+  assign io_soundOutLeft = io_masterEnable & io_enableLeft ? _GEN : 16'h0;
+  assign io_soundOutRight = io_masterEnable & io_enableRight ? _GEN : 16'h0;
   assign io_fifoCount = fifoCountReg;
 endmodule
 
@@ -3447,6 +3450,7 @@ module MemoryMux(
   wire [31:0] _soundRegs_io_resp_readData;
   wire        _soundRegs_io_resp_done;
   wire        _soundRegs_io_soundCntHWritten;
+  wire        _soundRegs_io_masterEnable;
   wire        _soundRegs_io_dmaAEnableRight;
   wire        _soundRegs_io_dmaAEnableLeft;
   wire        _soundRegs_io_dmaATimerSelect;
@@ -3719,6 +3723,7 @@ module MemoryMux(
     .io_resp_readData    (_soundRegs_io_resp_readData),
     .io_resp_done        (_soundRegs_io_resp_done),
     .io_soundCntHWritten (_soundRegs_io_soundCntHWritten),
+    .io_masterEnable     (_soundRegs_io_masterEnable),
     .io_dmaAEnableRight  (_soundRegs_io_dmaAEnableRight),
     .io_dmaAEnableLeft   (_soundRegs_io_dmaAEnableLeft),
     .io_dmaATimerSelect  (_soundRegs_io_dmaATimerSelect),
@@ -3764,6 +3769,7 @@ module MemoryMux(
     .io_fifoWriteEnable (_soundRegs_io_fifoAWriteEnable),
     .io_fifoByteEnable  (_soundRegs_io_fifoAByteEnable),
     .io_settingsNew     (_soundRegs_io_soundCntHWritten),
+    .io_masterEnable    (_soundRegs_io_masterEnable),
     .io_enableRight     (_soundRegs_io_dmaAEnableRight),
     .io_enableLeft      (_soundRegs_io_dmaAEnableLeft),
     .io_timerSelect     (_soundRegs_io_dmaATimerSelect),
@@ -3783,6 +3789,7 @@ module MemoryMux(
     .io_fifoWriteEnable (_soundRegs_io_fifoBWriteEnable),
     .io_fifoByteEnable  (_soundRegs_io_fifoBByteEnable),
     .io_settingsNew     (_soundRegs_io_soundCntHWritten),
+    .io_masterEnable    (_soundRegs_io_masterEnable),
     .io_enableRight     (_soundRegs_io_dmaBEnableRight),
     .io_enableLeft      (_soundRegs_io_dmaBEnableLeft),
     .io_timerSelect     (_soundRegs_io_dmaBTimerSelect),

@@ -9,6 +9,7 @@ final class SoundDmaIo extends Bundle {
   val fifoWriteEnable = Input(Bool())
   val fifoByteEnable = Input(UInt(4.W))
   val settingsNew = Input(Bool())
+  val masterEnable = Input(Bool())
   val enableRight = Input(Bool())
   val enableLeft = Input(Bool())
   val timerSelect = Input(Bool())
@@ -37,7 +38,7 @@ final class SoundDma extends Module {
   val sampleRequestReg = RegInit(false.B)
   val dmaReqReg = RegInit(false.B)
 
-  val anyOn = io.enableLeft || io.enableRight
+  val anyOn = io.masterEnable && (io.enableLeft || io.enableRight)
   val selectedTimerTick = Mux(io.timerSelect, io.timer1Tick, io.timer0Tick)
   val nextFifoDin = Cat(
     Mux(io.fifoByteEnable(3), io.fifoWriteData(31, 24), fifoDinReg(31, 24)),
@@ -100,8 +101,8 @@ final class SoundDma extends Module {
   io.dmaReq := dmaReqReg
   io.soundOn := anyOn
   io.newSample := sampleRequestReg
-  io.soundOutLeft := Mux(io.enableLeft, scaledSample, 0.U)
-  io.soundOutRight := Mux(io.enableRight, scaledSample, 0.U)
+  io.soundOutLeft := Mux(io.masterEnable && io.enableLeft, scaledSample, 0.U)
+  io.soundOutRight := Mux(io.masterEnable && io.enableRight, scaledSample, 0.U)
   io.fifoCount := fifoCountReg
 }
 

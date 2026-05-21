@@ -12,6 +12,7 @@ module SoundRegs(
   output        io_resp_done,
   output        io_resp_unread,
   output        io_soundCntHWritten,
+  output        io_masterEnable,
   output        io_dmaAEnableRight,
   output        io_dmaAEnableLeft,
   output        io_dmaATimerSelect,
@@ -326,6 +327,7 @@ module SoundRegs(
   assign io_resp_unread = io_req_enable & ~hit;
   assign io_soundCntHWritten =
     write & _liveSoundCnt_T & (io_req_byteEnable[2] | io_req_byteEnable[3]);
+  assign io_masterEnable = regs_9[7];
   assign io_dmaAEnableRight = liveSoundCnt[6];
   assign io_dmaAEnableLeft = liveSoundCnt[7];
   assign io_dmaATimerSelect = liveSoundCnt[8];
@@ -358,6 +360,7 @@ module SoundRegsCheck(
   output        io_resp_done,
   output        io_resp_unread,
   output        io_soundCntHWritten,
+  output        io_masterEnable,
   output        io_dmaAEnableRight,
   output        io_dmaAEnableLeft,
   output        io_dmaATimerSelect,
@@ -389,6 +392,7 @@ module SoundRegsCheck(
     .io_resp_done        (io_resp_done),
     .io_resp_unread      (io_resp_unread),
     .io_soundCntHWritten (io_soundCntHWritten),
+    .io_masterEnable     (io_masterEnable),
     .io_dmaAEnableRight  (io_dmaAEnableRight),
     .io_dmaAEnableLeft   (io_dmaAEnableLeft),
     .io_dmaATimerSelect  (io_dmaATimerSelect),

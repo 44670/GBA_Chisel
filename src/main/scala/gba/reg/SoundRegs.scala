@@ -11,6 +11,7 @@ final class SoundRegsIo extends Bundle {
   val req = Input(new ProcBusRequest)
   val resp = Output(new ProcBusResponse)
   val soundCntHWritten = Output(Bool())
+  val masterEnable = Output(Bool())
   val dmaAEnableRight = Output(Bool())
   val dmaAEnableLeft = Output(Bool())
   val dmaATimerSelect = Output(Bool())
@@ -111,6 +112,7 @@ final class SoundRegs extends Module {
   io.resp.done := hit
   io.resp.unread := io.req.enable && !hit
   io.soundCntHWritten := write && slot === 8.U && (io.req.byteEnable(2) || io.req.byteEnable(3))
+  io.masterEnable := regs(9)(7)
   val liveSoundCnt = Mux(write && slot === 8.U, mergedWrite, regs(8))
   io.dmaAVolumeHigh := liveSoundCnt(18)
   io.dmaBVolumeHigh := liveSoundCnt(19)

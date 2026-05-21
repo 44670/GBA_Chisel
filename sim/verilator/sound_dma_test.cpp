@@ -33,6 +33,7 @@ void initialize(VSoundDmaCheck &top) {
   top.io_fifoWriteEnable = 0;
   top.io_fifoByteEnable = 0xf;
   top.io_settingsNew = 0;
+  top.io_masterEnable = 0;
   top.io_enableRight = 0;
   top.io_enableLeft = 0;
   top.io_timerSelect = 0;
@@ -94,6 +95,12 @@ int main(int argc, char **argv) {
   top.io_enableLeft = 1;
   top.io_enableRight = 1;
   writeFifo(top, 0x04fe0201);
+  expectEq("master disabled sound off", top.io_soundOn, 0);
+  requestSample(top);
+  serviceSample(top);
+  expectEq("master disabled no dma request", top.io_dmaReq, 0);
+  top.io_masterEnable = 1;
+  top.eval();
   expectEq("sound on when either side enabled", top.io_soundOn, 1);
   expectEq("fifo count before sample", top.io_fifoCount, 1);
 

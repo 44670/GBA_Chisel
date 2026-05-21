@@ -134,6 +134,7 @@ final class MemoryMux extends Module {
   soundDmaA.io.fifoWriteEnable := soundRegs.io.fifoAWriteEnable
   soundDmaA.io.fifoByteEnable := soundRegs.io.fifoAByteEnable
   soundDmaA.io.settingsNew := soundRegs.io.soundCntHWritten
+  soundDmaA.io.masterEnable := soundRegs.io.masterEnable
   soundDmaA.io.enableRight := soundRegs.io.dmaAEnableRight
   soundDmaA.io.enableLeft := soundRegs.io.dmaAEnableLeft
   soundDmaA.io.timerSelect := soundRegs.io.dmaATimerSelect
@@ -145,6 +146,7 @@ final class MemoryMux extends Module {
   soundDmaB.io.fifoWriteEnable := soundRegs.io.fifoBWriteEnable
   soundDmaB.io.fifoByteEnable := soundRegs.io.fifoBByteEnable
   soundDmaB.io.settingsNew := soundRegs.io.soundCntHWritten
+  soundDmaB.io.masterEnable := soundRegs.io.masterEnable
   soundDmaB.io.enableRight := soundRegs.io.dmaBEnableRight
   soundDmaB.io.enableLeft := soundRegs.io.dmaBEnableLeft
   soundDmaB.io.timerSelect := soundRegs.io.dmaBTimerSelect

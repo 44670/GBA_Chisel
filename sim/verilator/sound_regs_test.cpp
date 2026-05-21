@@ -111,6 +111,7 @@ int main(int argc, char **argv) {
 
   write(top, 0x04000084, 0x000000ff, 1, 0x3);
   expectEq("soundcnt_x master enable", read(top, 0x04000084, 1), 0x0080);
+  expectEq("soundcnt_x master output", top.io_masterEnable, 1);
 
   write(top, 0x04000088, 0x0000ffff, 1, 0x3);
   expectEq("soundbias read mask", read(top, 0x04000088, 1), 0xc3ff);
