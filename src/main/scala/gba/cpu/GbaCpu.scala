@@ -417,7 +417,7 @@ final class GbaCpu extends Module {
               regs.io.writeEnable := true.B
               regs.io.writeMode := CpuMode.supervisor
               regs.io.writeIndex := 14.U
-              regs.io.writeData := (pc + 2.U) | 1.U
+              regs.io.writeData := pc + 2.U
               regs.io.spsrWriteEnable := true.B
               regs.io.spsrWriteMode := CpuMode.supervisor
               regs.io.spsrWriteData := cpsrBeforeInstruction

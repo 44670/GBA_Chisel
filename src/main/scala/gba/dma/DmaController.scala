@@ -1,0 +1,154 @@
+package gba.dma
+
+import chisel3._
+import chisel3.util.Cat
+import chisel3.util.MuxLookup
+import chisel3.util.is
+import chisel3.util.switch
+import gba.common._
+import gba.mem.WorkRamWriteData
+
+final class DmaControllerIo extends Bundle {
+  val cpuReq = Input(new ProcBusRequest)
+  val busReq = Output(new ProcBusRequest)
+  val busResp = Input(new ProcBusResponse)
+  val active = Output(Bool())
+  val debug = Output(UInt(32.W))
+}
+
+final class DmaController extends Module {
+  val io = IO(new DmaControllerIo)
+
+  val srcRegs = RegInit(VecInit(Seq.fill(4)(0.U(32.W))))
+  val dstRegs = RegInit(VecInit(Seq.fill(4)(0.U(32.W))))
+  val countRegs = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
+  val controlRegs = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
+
+  val activeReg = RegInit(false.B)
+  val readPhaseReg = RegInit(true.B)
+  val requestIssuedReg = RegInit(false.B)
+  val channelReg = RegInit(0.U(2.W))
+  val srcAddrReg = RegInit(0.U(28.W))
+  val dstAddrReg = RegInit(0.U(28.W))
+  val remainingReg = RegInit(0.U(17.W))
+  val accessReg = RegInit(AccessSize.halfword)
+  val readDataReg = RegInit(0.U(32.W))
+  val srcStepReg = RegInit(0.S(4.W))
+  val dstStepReg = RegInit(0.S(4.W))
+
+  val hit = io.cpuReq.enable && io.cpuReq.addr(27, 24) === "h4".U
+  val offset = io.cpuReq.addr(11, 0)
+  val dmaHit = hit && offset >= "h0b0".U && offset < "h0e0".U
+  val dmaRelativeOffset = offset - "h0b0".U
+  val dmaChannel = Mux(
+    dmaRelativeOffset < 12.U,
+    0.U(2.W),
+    Mux(dmaRelativeOffset < 24.U, 1.U(2.W), Mux(dmaRelativeOffset < 36.U, 2.U(2.W), 3.U(2.W)))
+  )
+  val dmaRegOffset = dmaRelativeOffset - MuxLookup(dmaChannel, 36.U)(Seq(0.U -> 0.U, 1.U -> 12.U, 2.U -> 24.U, 3.U -> 36.U))
+  val dmaWrite = dmaHit && !io.cpuReq.readNotWrite
+  val alignedWriteData = WorkRamWriteData.align(io.cpuReq.writeData, io.cpuReq.addr(1, 0), io.cpuReq.access)
+  val writeBytes = Wire(Vec(4, UInt(8.W)))
+  writeBytes(0) := alignedWriteData(7, 0)
+  writeBytes(1) := alignedWriteData(15, 8)
+  writeBytes(2) := alignedWriteData(23, 16)
+  writeBytes(3) := alignedWriteData(31, 24)
+
+  def merged16(oldValue: UInt, lowByte: UInt, highByte: UInt, lowEnable: Bool, highEnable: Bool): UInt = {
+    Cat(Mux(highEnable, highByte, oldValue(15, 8)), Mux(lowEnable, lowByte, oldValue(7, 0)))
+  }
+
+  def merged32(oldValue: UInt): UInt = {
+    Cat(
+      Mux(io.cpuReq.byteEnable(3), writeBytes(3), oldValue(31, 24)),
+      Mux(io.cpuReq.byteEnable(2), writeBytes(2), oldValue(23, 16)),
+      Mux(io.cpuReq.byteEnable(1), writeBytes(1), oldValue(15, 8)),
+      Mux(io.cpuReq.byteEnable(0), writeBytes(0), oldValue(7, 0))
+    )
+  }
+
+  def stepFor(ctrl: UInt, isWord: Bool): SInt = {
+    val amount = Mux(isWord, 4.S(4.W), 2.S(4.W))
+    MuxLookup(ctrl, amount)(Seq(0.U -> amount, 1.U -> (-amount), 2.U -> 0.S(4.W), 3.U -> amount))
+  }
+
+  when(dmaWrite) {
+    switch(Mux(dmaRegOffset < 4.U, 0.U, Mux(dmaRegOffset < 8.U, 1.U, 2.U))) {
+      is(0.U) {
+        srcRegs(dmaChannel) := merged32(srcRegs(dmaChannel))
+      }
+      is(1.U) {
+        dstRegs(dmaChannel) := merged32(dstRegs(dmaChannel))
+      }
+      is(2.U) {
+        val nextCount = merged16(
+          countRegs(dmaChannel),
+          writeBytes(0),
+          writeBytes(1),
+          io.cpuReq.byteEnable(0),
+          io.cpuReq.byteEnable(1)
+        )
+        when(!io.cpuReq.addr(1)) {
+          countRegs(dmaChannel) := nextCount
+        }
+        when(io.cpuReq.addr(1) || io.cpuReq.byteEnable(2) || io.cpuReq.byteEnable(3)) {
+          val nextControl = merged16(
+            controlRegs(dmaChannel),
+            writeBytes(2),
+            writeBytes(3),
+            io.cpuReq.byteEnable(2),
+            io.cpuReq.byteEnable(3)
+          )
+          controlRegs(dmaChannel) := nextControl
+          when(nextControl(15) && nextControl(13, 12) === 0.U && !activeReg) {
+            val isWord = nextControl(10)
+            val rawCount = Mux(io.cpuReq.addr(1), countRegs(dmaChannel), nextCount)
+            val fullCount = Mux(rawCount === 0.U, Mux(dmaChannel === 3.U, "h10000".U(17.W), "h4000".U(17.W)), rawCount)
+            activeReg := true.B
+            readPhaseReg := true.B
+            requestIssuedReg := false.B
+            channelReg := dmaChannel
+            srcAddrReg := srcRegs(dmaChannel)(27, 0)
+            dstAddrReg := dstRegs(dmaChannel)(27, 0)
+            remainingReg := fullCount
+            accessReg := Mux(isWord, AccessSize.word, AccessSize.halfword)
+            srcStepReg := stepFor(nextControl(8, 7), isWord)
+            dstStepReg := stepFor(nextControl(6, 5), isWord)
+          }
+        }
+      }
+    }
+  }
+
+  when(activeReg && !requestIssuedReg) {
+    requestIssuedReg := true.B
+  }
+
+  when(activeReg && io.busResp.done) {
+    requestIssuedReg := false.B
+    when(readPhaseReg) {
+      readDataReg := io.busResp.readData
+      readPhaseReg := false.B
+    }.otherwise {
+      val nextRemaining = remainingReg - 1.U
+      remainingReg := nextRemaining
+      srcAddrReg := (srcAddrReg.asSInt + srcStepReg).asUInt
+      dstAddrReg := (dstAddrReg.asSInt + dstStepReg).asUInt
+      readPhaseReg := true.B
+      when(nextRemaining === 0.U) {
+        activeReg := false.B
+        controlRegs(channelReg) := controlRegs(channelReg) & "h7fff".U
+      }
+    }
+  }
+
+  io.busReq.addr := Mux(readPhaseReg, srcAddrReg, dstAddrReg)
+  io.busReq.writeData := readDataReg
+  io.busReq.readNotWrite := readPhaseReg
+  io.busReq.enable := activeReg && !requestIssuedReg
+  io.busReq.access := accessReg
+  io.busReq.byteEnable := AccessSize.byteEnable(Mux(readPhaseReg, srcAddrReg(1, 0), dstAddrReg(1, 0)), accessReg)
+  io.busReq.reset := false.B
+  io.active := activeReg
+  io.debug := Cat(channelReg, activeReg, readPhaseReg, remainingReg(11, 0), controlRegs(channelReg)(15, 0))
+}

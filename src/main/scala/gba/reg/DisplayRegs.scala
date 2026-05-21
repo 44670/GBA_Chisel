@@ -50,6 +50,7 @@ final class DisplayRegs extends Module {
   val hblankEnter = !hblankReg && nextHblank
   val vblankEnter = !vblankReg && nextVblank
   val vcounterEnter = !vcounterReg && nextVcounter
+  val forcedBlank = halfRegs(0)(7)
   hblankReg := nextHblank
   vblankReg := nextVblank
   vcounterReg := nextVcounter
@@ -96,7 +97,7 @@ final class DisplayRegs extends Module {
     0.U(13.W),
     vcounterEnter && halfRegs(2)(5),
     hblankEnter && halfRegs(2)(4),
-    vblankEnter && halfRegs(2)(3)
+    vblankEnter && halfRegs(2)(3) && !forcedBlank
   )
   io.debug := Cat(0.U(8.W), lineCounter, dispstat)
   io.state.dispcnt := halfRegs(0)

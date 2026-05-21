@@ -800,7 +800,7 @@ module GbaCpu(
         casez_tmp_0 = _thumbConditionPass_T_16;
     endcase
   end // always_comb
-  wire [31:0]  _regs_io_writeData_T_22 = pc + 32'h4;
+  wire [31:0]  _regs_io_writeData_T_21 = pc + 32'h4;
   wire         armBranch = ~thumbReg & executeInstruction[27:25] == 3'h5;
   wire         armBranchExchange = ~thumbReg & executeInstruction[27:4] == 24'h12FFF1;
   wire         armMrs =
@@ -1107,8 +1107,8 @@ module GbaCpu(
     (thumbReg & io_busResp_readData[15:12] == 4'hD & io_busResp_readData[11:8] != 4'hF
      | thumbReg & (&(io_busResp_readData[15:13])) & ~(io_busResp_readData[12]))
     & (thumbBranchControl_condition == 4'hE | casez_tmp_0);
-  wire [31:0]  _regs_io_writeData_T_8 =
-    _regs_io_writeData_T_22
+  wire [31:0]  _regs_io_writeData_T_7 =
+    _regs_io_writeData_T_21
     + {{9{io_busResp_readData[10]}}, io_busResp_readData[10:0], 12'h0};
   wire         _GEN_12 = io_busResp_readData[9:8] == 2'h0;
   wire         _GEN_13 = _regs_io_readIndexA_T_22 != 4'hF;
@@ -1285,8 +1285,7 @@ module GbaCpu(
   reg  [31:0]  casez_tmp_7;
   wire [3:0]   msrEffectiveSpsrMask = (|modeReg) ? executeInstruction[19:16] : 4'h0;
   wire [31:0]  _GEN_47 = {23'h0, io_busResp_readData[6:0], 2'h0};
-  wire [31:0]  _regs_io_writeData_T_5 = pc + 32'h2;
-  wire [31:0]  _regs_io_writeData_T_2 = pc + 32'h2;
+  wire [31:0]  _regs_io_writeData_T_4 = pc + 32'h2;
   wire [31:0]  _GEN_48 = _GEN_42 ? 32'h0 : longMultiplyHighDataReg;
   always_comb begin
     casez (state)
@@ -1296,16 +1295,16 @@ module GbaCpu(
         casez_tmp_7 =
           io_busResp_done
             ? (takeIrq
-                 ? _regs_io_writeData_T_22
+                 ? _regs_io_writeData_T_21
                  : thumbReg
                      ? (thumbSoftwareInterrupt
-                          ? {_regs_io_writeData_T_2[31:1], 1'h1}
+                          ? pc + 32'h2
                           : _GEN_11
                               ? 32'h0
                               : thumbLongBranchWithLink
                                   ? (io_busResp_readData[11]
-                                       ? {_regs_io_writeData_T_5[31:1], 1'h1}
-                                       : _regs_io_writeData_T_8)
+                                       ? {_regs_io_writeData_T_4[31:1], 1'h1}
+                                       : _regs_io_writeData_T_7)
                                   : thumbHighRegisterBx
                                       ? 32'h0
                                       : thumbHighRegisterData
@@ -1317,7 +1316,7 @@ module GbaCpu(
                                               : thumbLoadAddress
                                                   ? (io_busResp_readData[11]
                                                        ? _regs_io_readDataA
-                                                       : {_regs_io_writeData_T_22[31:2],
+                                                       : {_regs_io_writeData_T_21[31:2],
                                                           2'h0})
                                                     + {22'h0,
                                                        io_busResp_readData[7:0],
@@ -1335,10 +1334,10 @@ module GbaCpu(
                                                               : dataProcessingResult_value)
                      : conditionPass
                          ? (armSoftwareInterrupt
-                              ? _regs_io_writeData_T_22
+                              ? _regs_io_writeData_T_21
                               : armBranch
                                   ? (executeInstruction[24]
-                                       ? _regs_io_writeData_T_22
+                                       ? _regs_io_writeData_T_21
                                        : 32'h0)
                                   : armBranchExchange
                                       ? 32'h0
@@ -1481,7 +1480,7 @@ module GbaCpu(
   wire [31:0]  _target_T_4 =
     {thumbBlBaseReg[31:1], 1'h0} + {20'h0, io_busResp_readData[10:0], 1'h0};
   wire [31:0]  _thumbBranchResult_immediateTarget_T_1 =
-    _regs_io_writeData_T_22
+    _regs_io_writeData_T_21
     + {{7{thumbBranchResult_imm24[23]}}, thumbBranchResult_imm24, 1'h0};
   wire         _GEN_49 = _io_busReq_byteEnable_T & io_busResp_done;
   wire         _GEN_50 = _requestState_T_1 | _GEN_35;
@@ -2119,7 +2118,7 @@ module GbaCpu(
         else if (thumbReg) begin
           if (~_GEN_22) begin
             if (thumbPcRelativeLoad)
-              memAddrReg <= {_regs_io_writeData_T_22[27:2], 2'h0} + _GEN_52;
+              memAddrReg <= {_regs_io_writeData_T_21[27:2], 2'h0} + _GEN_52;
             else if (thumbRegisterOffsetTransfer)
               memAddrReg <= _regs_io_readDataA[27:0] + _regs_io_readDataC[27:0];
             else if (thumbRegisterOffsetSpecial)
@@ -2241,7 +2240,7 @@ module GbaCpu(
             | ~thumbLongBranchWithLink | io_busResp_readData[11]) begin
         end
         else
-          thumbBlBaseReg <= _regs_io_writeData_T_8;
+          thumbBlBaseReg <= _regs_io_writeData_T_7;
       end
       irqDisableReg <=
         _GEN_6
@@ -2505,6 +2504,393 @@ module GbaCpu(
      carryReg,
      zeroReg,
      1'h0};
+endmodule
+
+module DmaController(
+  input         clock,
+  input         reset,
+  input  [27:0] io_cpuReq_addr,
+  input  [31:0] io_cpuReq_writeData,
+  input         io_cpuReq_readNotWrite,
+  input         io_cpuReq_enable,
+  input  [1:0]  io_cpuReq_access,
+  input  [3:0]  io_cpuReq_byteEnable,
+  output [27:0] io_busReq_addr,
+  output [31:0] io_busReq_writeData,
+  output        io_busReq_readNotWrite,
+  output        io_busReq_enable,
+  output [1:0]  io_busReq_access,
+  output [3:0]  io_busReq_byteEnable,
+  input  [31:0] io_busResp_readData,
+  input         io_busResp_done,
+  output        io_active,
+  output [31:0] io_debug
+);
+
+  reg  [31:0] srcRegs_0;
+  reg  [31:0] srcRegs_1;
+  reg  [31:0] srcRegs_2;
+  reg  [31:0] srcRegs_3;
+  reg  [31:0] dstRegs_0;
+  reg  [31:0] dstRegs_1;
+  reg  [31:0] dstRegs_2;
+  reg  [31:0] dstRegs_3;
+  reg  [15:0] countRegs_0;
+  reg  [15:0] countRegs_1;
+  reg  [15:0] countRegs_2;
+  reg  [15:0] countRegs_3;
+  reg  [15:0] controlRegs_0;
+  reg  [15:0] controlRegs_1;
+  reg  [15:0] controlRegs_2;
+  reg  [15:0] controlRegs_3;
+  reg         activeReg;
+  reg         readPhaseReg;
+  reg         requestIssuedReg;
+  reg  [1:0]  channelReg;
+  reg  [27:0] srcAddrReg;
+  reg  [27:0] dstAddrReg;
+  reg  [16:0] remainingReg;
+  reg  [1:0]  accessReg;
+  reg  [31:0] readDataReg;
+  reg  [3:0]  srcStepReg;
+  reg  [3:0]  dstStepReg;
+  wire [11:0] _dmaRelativeOffset_T = io_cpuReq_addr[11:0] - 12'hB0;
+  wire [1:0]  dmaChannel =
+    _dmaRelativeOffset_T < 12'hC
+      ? 2'h0
+      : _dmaRelativeOffset_T < 12'h18 ? 2'h1 : {1'h1, _dmaRelativeOffset_T > 12'h23};
+  reg  [31:0] casez_tmp;
+  always_comb begin
+    casez (io_cpuReq_addr[1:0])
+      2'b00:
+        casez_tmp = {24'h0, io_cpuReq_writeData[7:0]};
+      2'b01:
+        casez_tmp = {16'h0, io_cpuReq_writeData[7:0], 8'h0};
+      2'b10:
+        casez_tmp = {8'h0, io_cpuReq_writeData[7:0], 16'h0};
+      default:
+        casez_tmp = {io_cpuReq_writeData[7:0], 24'h0};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_0;
+  always_comb begin
+    casez (io_cpuReq_access)
+      2'b00:
+        casez_tmp_0 = casez_tmp;
+      2'b01:
+        casez_tmp_0 =
+          io_cpuReq_addr[1]
+            ? {io_cpuReq_writeData[15:0], 16'h0}
+            : {16'h0, io_cpuReq_writeData[15:0]};
+      2'b10:
+        casez_tmp_0 = io_cpuReq_writeData;
+      default:
+        casez_tmp_0 = io_cpuReq_writeData;
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_1;
+  always_comb begin
+    casez (dmaChannel)
+      2'b00:
+        casez_tmp_1 = srcRegs_0;
+      2'b01:
+        casez_tmp_1 = srcRegs_1;
+      2'b10:
+        casez_tmp_1 = srcRegs_2;
+      default:
+        casez_tmp_1 = srcRegs_3;
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_2;
+  always_comb begin
+    casez (dmaChannel)
+      2'b00:
+        casez_tmp_2 = dstRegs_0;
+      2'b01:
+        casez_tmp_2 = dstRegs_1;
+      2'b10:
+        casez_tmp_2 = dstRegs_2;
+      default:
+        casez_tmp_2 = dstRegs_3;
+    endcase
+  end // always_comb
+  reg  [15:0] casez_tmp_3;
+  always_comb begin
+    casez (dmaChannel)
+      2'b00:
+        casez_tmp_3 = countRegs_0;
+      2'b01:
+        casez_tmp_3 = countRegs_1;
+      2'b10:
+        casez_tmp_3 = countRegs_2;
+      default:
+        casez_tmp_3 = countRegs_3;
+    endcase
+  end // always_comb
+  reg  [15:0] casez_tmp_4;
+  always_comb begin
+    casez (dmaChannel)
+      2'b00:
+        casez_tmp_4 = controlRegs_0;
+      2'b01:
+        casez_tmp_4 = controlRegs_1;
+      2'b10:
+        casez_tmp_4 = controlRegs_2;
+      default:
+        casez_tmp_4 = controlRegs_3;
+    endcase
+  end // always_comb
+  wire [7:0]  _nextControl_T_3 =
+    io_cpuReq_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_4[15:8];
+  wire [7:0]  _nextControl_T_5 =
+    io_cpuReq_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_4[7:0];
+  wire [3:0]  srcStepReg_amount = _nextControl_T_3[2] ? 4'h4 : 4'h2;
+  reg  [3:0]  casez_tmp_5;
+  always_comb begin
+    casez ({_nextControl_T_3[0], _nextControl_T_5[7]})
+      2'b00:
+        casez_tmp_5 = srcStepReg_amount;
+      2'b01:
+        casez_tmp_5 = 4'h0 - srcStepReg_amount;
+      2'b10:
+        casez_tmp_5 = 4'h0;
+      default:
+        casez_tmp_5 = srcStepReg_amount;
+    endcase
+  end // always_comb
+  reg  [3:0]  casez_tmp_6;
+  always_comb begin
+    casez (_nextControl_T_5[6:5])
+      2'b00:
+        casez_tmp_6 = srcStepReg_amount;
+      2'b01:
+        casez_tmp_6 = 4'h0 - srcStepReg_amount;
+      2'b10:
+        casez_tmp_6 = 4'h0;
+      default:
+        casez_tmp_6 = srcStepReg_amount;
+    endcase
+  end // always_comb
+  reg  [15:0] casez_tmp_7;
+  always_comb begin
+    casez (channelReg)
+      2'b00:
+        casez_tmp_7 = controlRegs_0;
+      2'b01:
+        casez_tmp_7 = controlRegs_1;
+      2'b10:
+        casez_tmp_7 = controlRegs_2;
+      default:
+        casez_tmp_7 = controlRegs_3;
+    endcase
+  end // always_comb
+  reg  [6:0]  casez_tmp_8;
+  wire [1:0]  _io_busReq_byteEnable_byteMask_T =
+    readPhaseReg ? srcAddrReg[1:0] : dstAddrReg[1:0];
+  always_comb begin
+    casez (accessReg)
+      2'b00:
+        casez_tmp_8 = 7'h1 << _io_busReq_byteEnable_byteMask_T;
+      2'b01:
+        casez_tmp_8 = {3'h0, _io_busReq_byteEnable_byteMask_T[1] ? 4'hC : 4'h3};
+      2'b10:
+        casez_tmp_8 = 7'hF;
+      default:
+        casez_tmp_8 = 7'hF;
+    endcase
+  end // always_comb
+  wire [11:0] _dmaRegOffset_T_6 =
+    _dmaRelativeOffset_T
+    - {6'h0,
+       (&dmaChannel)
+         ? 6'h24
+         : {1'h0, dmaChannel == 2'h2 ? 5'h18 : {1'h0, dmaChannel == 2'h1 ? 4'hC : 4'h0}}};
+  wire        dmaWrite =
+    io_cpuReq_enable & io_cpuReq_addr[27:24] == 4'h4 & io_cpuReq_addr[11:0] > 12'hAF
+    & io_cpuReq_addr[11:0] < 12'hE0 & ~io_cpuReq_readNotWrite;
+  wire [1:0]  _GEN =
+    _dmaRegOffset_T_6 < 12'h4 ? 2'h0 : _dmaRegOffset_T_6 < 12'h8 ? 2'h1 : 2'h2;
+  wire        _GEN_0 = _GEN == 2'h0;
+  wire [31:0] _srcRegs_T_12 =
+    {io_cpuReq_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_1[31:24],
+     io_cpuReq_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_1[23:16],
+     io_cpuReq_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_1[15:8],
+     io_cpuReq_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0]};
+  wire        _GEN_1 = dmaChannel == 2'h0;
+  wire        _GEN_2 = dmaChannel == 2'h1;
+  wire        _GEN_3 = dmaChannel == 2'h2;
+  wire        _GEN_4 = _GEN == 2'h1;
+  wire [31:0] _dstRegs_T_12 =
+    {io_cpuReq_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_2[31:24],
+     io_cpuReq_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_2[23:16],
+     io_cpuReq_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_2[15:8],
+     io_cpuReq_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_2[7:0]};
+  wire        _GEN_5 = _GEN == 2'h2;
+  wire [15:0] nextCount =
+    {io_cpuReq_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_3[15:8],
+     io_cpuReq_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_3[7:0]};
+  wire        _GEN_6 = _GEN_0 | _GEN_4;
+  wire        _GEN_7 =
+    io_cpuReq_addr[1] | io_cpuReq_byteEnable[2] | io_cpuReq_byteEnable[3];
+  wire [15:0] nextControl = {_nextControl_T_3, _nextControl_T_5};
+  wire        _GEN_8 =
+    _GEN_5 & _GEN_7 & _nextControl_T_3[7] & _nextControl_T_3[5:4] == 2'h0 & ~activeReg;
+  wire        _GEN_9 = dmaWrite & ~_GEN_6 & _GEN_8;
+  wire        _GEN_10 = ~dmaWrite | _GEN_6 | ~_GEN_8;
+  wire        _GEN_11 = activeReg & io_busResp_done;
+  wire [16:0] _nextRemaining_T = remainingReg - 17'h1;
+  wire        _GEN_12 = _nextRemaining_T == 17'h0;
+  wire [15:0] _GEN_13 = {1'h0, casez_tmp_7[14:0]};
+  wire [15:0] rawCount = io_cpuReq_addr[1] ? casez_tmp_3 : nextCount;
+  always @(posedge clock) begin
+    if (reset) begin
+      srcRegs_0 <= 32'h0;
+      srcRegs_1 <= 32'h0;
+      srcRegs_2 <= 32'h0;
+      srcRegs_3 <= 32'h0;
+      dstRegs_0 <= 32'h0;
+      dstRegs_1 <= 32'h0;
+      dstRegs_2 <= 32'h0;
+      dstRegs_3 <= 32'h0;
+      countRegs_0 <= 16'h0;
+      countRegs_1 <= 16'h0;
+      countRegs_2 <= 16'h0;
+      countRegs_3 <= 16'h0;
+      controlRegs_0 <= 16'h0;
+      controlRegs_1 <= 16'h0;
+      controlRegs_2 <= 16'h0;
+      controlRegs_3 <= 16'h0;
+      activeReg <= 1'h0;
+      readPhaseReg <= 1'h1;
+      requestIssuedReg <= 1'h0;
+      channelReg <= 2'h0;
+      srcAddrReg <= 28'h0;
+      dstAddrReg <= 28'h0;
+      remainingReg <= 17'h0;
+      accessReg <= 2'h1;
+      readDataReg <= 32'h0;
+      srcStepReg <= 4'h0;
+      dstStepReg <= 4'h0;
+    end
+    else begin
+      if (dmaWrite & _GEN_0 & _GEN_1)
+        srcRegs_0 <= _srcRegs_T_12;
+      if (dmaWrite & _GEN_0 & _GEN_2)
+        srcRegs_1 <= _srcRegs_T_12;
+      if (dmaWrite & _GEN_0 & _GEN_3)
+        srcRegs_2 <= _srcRegs_T_12;
+      if (dmaWrite & _GEN_0 & (&dmaChannel))
+        srcRegs_3 <= _srcRegs_T_12;
+      if (~dmaWrite | _GEN_0 | ~(_GEN_4 & _GEN_1)) begin
+      end
+      else
+        dstRegs_0 <= _dstRegs_T_12;
+      if (~dmaWrite | _GEN_0 | ~(_GEN_4 & _GEN_2)) begin
+      end
+      else
+        dstRegs_1 <= _dstRegs_T_12;
+      if (~dmaWrite | _GEN_0 | ~(_GEN_4 & _GEN_3)) begin
+      end
+      else
+        dstRegs_2 <= _dstRegs_T_12;
+      if (~dmaWrite | _GEN_0 | ~(_GEN_4 & (&dmaChannel))) begin
+      end
+      else
+        dstRegs_3 <= _dstRegs_T_12;
+      if (~dmaWrite | _GEN_6 | ~(_GEN_5 & ~(io_cpuReq_addr[1]) & _GEN_1)) begin
+      end
+      else
+        countRegs_0 <= nextCount;
+      if (~dmaWrite | _GEN_6 | ~(_GEN_5 & ~(io_cpuReq_addr[1]) & _GEN_2)) begin
+      end
+      else
+        countRegs_1 <= nextCount;
+      if (~dmaWrite | _GEN_6 | ~(_GEN_5 & ~(io_cpuReq_addr[1]) & _GEN_3)) begin
+      end
+      else
+        countRegs_2 <= nextCount;
+      if (~dmaWrite | _GEN_6 | ~(_GEN_5 & ~(io_cpuReq_addr[1]) & (&dmaChannel))) begin
+      end
+      else
+        countRegs_3 <= nextCount;
+      if (~_GEN_11 | readPhaseReg | ~(_GEN_12 & channelReg == 2'h0)) begin
+        if (~dmaWrite | _GEN_6 | ~(_GEN_5 & _GEN_7 & _GEN_1)) begin
+        end
+        else
+          controlRegs_0 <= nextControl;
+      end
+      else
+        controlRegs_0 <= _GEN_13;
+      if (~_GEN_11 | readPhaseReg | ~(_GEN_12 & channelReg == 2'h1)) begin
+        if (~dmaWrite | _GEN_6 | ~(_GEN_5 & _GEN_7 & _GEN_2)) begin
+        end
+        else
+          controlRegs_1 <= nextControl;
+      end
+      else
+        controlRegs_1 <= _GEN_13;
+      if (~_GEN_11 | readPhaseReg | ~(_GEN_12 & channelReg == 2'h2)) begin
+        if (~dmaWrite | _GEN_6 | ~(_GEN_5 & _GEN_7 & _GEN_3)) begin
+        end
+        else
+          controlRegs_2 <= nextControl;
+      end
+      else
+        controlRegs_2 <= _GEN_13;
+      if (~_GEN_11 | readPhaseReg | ~(_GEN_12 & (&channelReg))) begin
+        if (~dmaWrite | _GEN_6 | ~(_GEN_5 & _GEN_7 & (&dmaChannel))) begin
+        end
+        else
+          controlRegs_3 <= nextControl;
+      end
+      else
+        controlRegs_3 <= _GEN_13;
+      activeReg <= (~_GEN_11 | readPhaseReg | ~_GEN_12) & (_GEN_9 | activeReg);
+      readPhaseReg <= _GEN_11 ? ~readPhaseReg : _GEN_9 | readPhaseReg;
+      requestIssuedReg <=
+        ~_GEN_11 & (activeReg & ~requestIssuedReg | _GEN_10 & requestIssuedReg);
+      if (_GEN_10) begin
+      end
+      else
+        channelReg <= dmaChannel;
+      if (~_GEN_11 | readPhaseReg) begin
+        if (_GEN_10) begin
+        end
+        else begin
+          srcAddrReg <= casez_tmp_1[27:0];
+          dstAddrReg <= casez_tmp_2[27:0];
+          remainingReg <=
+            rawCount == 16'h0 ? ((&dmaChannel) ? 17'h10000 : 17'h4000) : {1'h0, rawCount};
+        end
+      end
+      else begin
+        srcAddrReg <= srcAddrReg + {{24{srcStepReg[3]}}, srcStepReg};
+        dstAddrReg <= dstAddrReg + {{24{dstStepReg[3]}}, dstStepReg};
+        remainingReg <= _nextRemaining_T;
+      end
+      if (_GEN_10) begin
+      end
+      else
+        accessReg <= _nextControl_T_3[2] ? 2'h2 : 2'h1;
+      if (_GEN_11 & readPhaseReg)
+        readDataReg <= io_busResp_readData;
+      if (_GEN_10) begin
+      end
+      else begin
+        srcStepReg <= casez_tmp_5;
+        dstStepReg <= casez_tmp_6;
+      end
+    end
+  end // always @(posedge)
+  assign io_busReq_addr = readPhaseReg ? srcAddrReg : dstAddrReg;
+  assign io_busReq_writeData = readDataReg;
+  assign io_busReq_readNotWrite = readPhaseReg;
+  assign io_busReq_enable = activeReg & ~requestIssuedReg;
+  assign io_busReq_access = accessReg;
+  assign io_busReq_byteEnable = casez_tmp_8[3:0];
+  assign io_active = activeReg;
+  assign io_debug =
+    {channelReg, activeReg, readPhaseReg, remainingReg[11:0], casez_tmp_7};
 endmodule
 
 // VCS coverage exclude_file
@@ -4404,7 +4790,7 @@ module DisplayRegs(
     {13'h0,
      ~vcounterReg & nextVcounter & halfRegs_2[5],
      ~hblankReg & nextHblank & halfRegs_2[4],
-     ~vblankReg & nextVblank & halfRegs_2[3]};
+     ~vblankReg & nextVblank & halfRegs_2[3] & ~(halfRegs_0[7])};
   assign io_state_dispcnt = halfRegs_0;
   assign io_state_vcount = lineCounter;
   assign io_state_dot = dotCounter;
@@ -4426,7 +4812,9 @@ module SystemRegs(
   output        io_resp_done,
   input  [15:0] io_irqLineFlags,
   output [15:0] io_irqFlags,
-  output        io_irqPending
+  output        io_irqPending,
+  output [15:0] io_irqEnable,
+  output        io_irqMasterEnable
 );
 
   reg  [15:0] ieReg;
@@ -4575,6 +4963,8 @@ module SystemRegs(
   assign io_resp_done = hit;
   assign io_irqFlags = ifReg;
   assign io_irqPending = imeReg & (|(ieReg & ifReg));
+  assign io_irqEnable = ieReg;
+  assign io_irqMasterEnable = imeReg;
 endmodule
 
 module MemoryMux(
@@ -4597,6 +4987,8 @@ module MemoryMux(
   input         io_biosLoad_write,
   output [15:0] io_irqFlags,
   output        io_irqPending,
+  output [15:0] io_irqEnable,
+  output        io_irqMasterEnable,
   output [15:0] io_displayState_dispcnt,
   output [7:0]  io_displayState_vcount,
   output [10:0] io_displayState_dot,
@@ -4654,9 +5046,9 @@ module MemoryMux(
   always_comb begin
     casez (io_req_access)
       2'b00:
-        casez_tmp_0 = {4{casez_tmp}};
+        casez_tmp_0 = {24'h0, casez_tmp};
       2'b01:
-        casez_tmp_0 = {2{io_req_addr[1] ? io_rom_data[31:16] : io_rom_data[15:0]}};
+        casez_tmp_0 = {16'h0, io_req_addr[1] ? io_rom_data[31:16] : io_rom_data[15:0]};
       2'b10:
         casez_tmp_0 = io_rom_data;
       default:
@@ -4757,7 +5149,9 @@ module MemoryMux(
     .io_resp_done        (_systemRegs_io_resp_done),
     .io_irqLineFlags     (_displayRegs_io_irqFlags),
     .io_irqFlags         (io_irqFlags),
-    .io_irqPending       (io_irqPending)
+    .io_irqPending       (io_irqPending),
+    .io_irqEnable        (io_irqEnable),
+    .io_irqMasterEnable  (io_irqMasterEnable)
   );
   assign io_resp_readData =
     isBios
@@ -4786,8 +5180,9 @@ module MemoryMux(
                       ? _vram_io_resp_done
                       : isOam
                           ? _oam_io_resp_done
-                          : (io_req_addr[27:24] == 4'h2 | io_req_addr[27:24] == 4'h3)
-                            & _workRam_io_resp_done;
+                          : io_req_addr[27:24] == 4'h2 | io_req_addr[27:24] == 4'h3
+                              ? _workRam_io_resp_done
+                              : io_req_enable;
   assign io_rom_enable = romRead;
   assign io_rom_addr = {io_req_addr[24:2], 2'h0};
 endmodule
@@ -5118,6 +5513,7 @@ module GbaTop(
   output [15:0] io_audio_left,
   output [15:0] io_audio_right,
   output [31:0] io_debug_irq,
+  output [31:0] io_debug_system,
   output [31:0] io_debug_dma,
   output [31:0] io_debug_mem,
   output        io_trace_valid,
@@ -5132,6 +5528,8 @@ module GbaTop(
   wire        _memoryMux_io_resp_done;
   wire [15:0] _memoryMux_io_irqFlags;
   wire        _memoryMux_io_irqPending;
+  wire [15:0] _memoryMux_io_irqEnable;
+  wire        _memoryMux_io_irqMasterEnable;
   wire [15:0] _memoryMux_io_displayState_dispcnt;
   wire [7:0]  _memoryMux_io_displayState_vcount;
   wire [10:0] _memoryMux_io_displayState_dot;
@@ -5142,6 +5540,13 @@ module GbaTop(
   wire        _memoryMux_io_vramScanReadValid;
   wire [31:0] _memoryMux_io_paletteScanReadData;
   wire        _memoryMux_io_paletteScanReadValid;
+  wire [27:0] _dma_io_busReq_addr;
+  wire [31:0] _dma_io_busReq_writeData;
+  wire        _dma_io_busReq_readNotWrite;
+  wire        _dma_io_busReq_enable;
+  wire [1:0]  _dma_io_busReq_access;
+  wire [3:0]  _dma_io_busReq_byteEnable;
+  wire        _dma_io_active;
   wire [27:0] _cpu_io_busReq_addr;
   wire [31:0] _cpu_io_busReq_writeData;
   wire        _cpu_io_busReq_readNotWrite;
@@ -5160,7 +5565,7 @@ module GbaTop(
     .io_busReq_access       (_cpu_io_busReq_access),
     .io_busReq_byteEnable   (_cpu_io_busReq_byteEnable),
     .io_busResp_readData    (_memoryMux_io_resp_readData),
-    .io_busResp_done        (_memoryMux_io_resp_done),
+    .io_busResp_done        (_memoryMux_io_resp_done & ~_dma_io_active),
     .io_lastRead            (io_debug_mem),
     .io_irqPending          (_memoryMux_io_irqPending),
     .io_trace_valid         (io_trace_valid),
@@ -5168,15 +5573,40 @@ module GbaTop(
     .io_trace_instr         (io_trace_instr),
     .io_trace_mixed         (io_trace_mixed)
   );
+  DmaController dma (
+    .clock                  (clock),
+    .reset                  (reset),
+    .io_cpuReq_addr         (_cpu_io_busReq_addr),
+    .io_cpuReq_writeData    (_cpu_io_busReq_writeData),
+    .io_cpuReq_readNotWrite (_cpu_io_busReq_readNotWrite),
+    .io_cpuReq_enable       (_cpu_io_busReq_enable),
+    .io_cpuReq_access       (_cpu_io_busReq_access),
+    .io_cpuReq_byteEnable   (_cpu_io_busReq_byteEnable),
+    .io_busReq_addr         (_dma_io_busReq_addr),
+    .io_busReq_writeData    (_dma_io_busReq_writeData),
+    .io_busReq_readNotWrite (_dma_io_busReq_readNotWrite),
+    .io_busReq_enable       (_dma_io_busReq_enable),
+    .io_busReq_access       (_dma_io_busReq_access),
+    .io_busReq_byteEnable   (_dma_io_busReq_byteEnable),
+    .io_busResp_readData    (_memoryMux_io_resp_readData),
+    .io_busResp_done        (_memoryMux_io_resp_done),
+    .io_active              (_dma_io_active),
+    .io_debug               (io_debug_dma)
+  );
   MemoryMux memoryMux (
     .clock                   (clock),
     .reset                   (reset),
-    .io_req_addr             (_cpu_io_busReq_addr),
-    .io_req_writeData        (_cpu_io_busReq_writeData),
-    .io_req_readNotWrite     (_cpu_io_busReq_readNotWrite),
-    .io_req_enable           (_cpu_io_busReq_enable),
-    .io_req_access           (_cpu_io_busReq_access),
-    .io_req_byteEnable       (_cpu_io_busReq_byteEnable),
+    .io_req_addr             (_dma_io_active ? _dma_io_busReq_addr : _cpu_io_busReq_addr),
+    .io_req_writeData
+      (_dma_io_active ? _dma_io_busReq_writeData : _cpu_io_busReq_writeData),
+    .io_req_readNotWrite
+      (_dma_io_active ? _dma_io_busReq_readNotWrite : _cpu_io_busReq_readNotWrite),
+    .io_req_enable
+      (_dma_io_active ? _dma_io_busReq_enable : _cpu_io_busReq_enable),
+    .io_req_access
+      (_dma_io_active ? _dma_io_busReq_access : _cpu_io_busReq_access),
+    .io_req_byteEnable
+      (_dma_io_active ? _dma_io_busReq_byteEnable : _cpu_io_busReq_byteEnable),
     .io_resp_readData        (_memoryMux_io_resp_readData),
     .io_resp_done            (_memoryMux_io_resp_done),
     .io_rom_enable           (io_rom_readEna),
@@ -5188,6 +5618,8 @@ module GbaTop(
     .io_biosLoad_write       (io_biosWrite_write),
     .io_irqFlags             (_memoryMux_io_irqFlags),
     .io_irqPending           (_memoryMux_io_irqPending),
+    .io_irqEnable            (_memoryMux_io_irqEnable),
+    .io_irqMasterEnable      (_memoryMux_io_irqMasterEnable),
     .io_displayState_dispcnt (_memoryMux_io_displayState_dispcnt),
     .io_displayState_vcount  (_memoryMux_io_displayState_vcount),
     .io_displayState_dot     (_memoryMux_io_displayState_dot),
@@ -5236,8 +5668,11 @@ module GbaTop(
   assign io_debugBus_readData = 32'h0;
   assign io_audio_left = 16'h0;
   assign io_audio_right = 16'h0;
-  assign io_debug_irq = {15'h0, _memoryMux_io_irqPending, _memoryMux_io_irqFlags};
-  assign io_debug_dma =
-    {_memoryMux_io_displayState_dispcnt, _memoryMux_io_displayState_bg0cnt};
+  assign io_debug_irq =
+    {14'h0,
+     _memoryMux_io_irqMasterEnable,
+     _memoryMux_io_irqPending,
+     _memoryMux_io_irqFlags};
+  assign io_debug_system = {_memoryMux_io_irqEnable, _memoryMux_io_irqFlags};
 endmodule
 

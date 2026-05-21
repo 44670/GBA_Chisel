@@ -92,6 +92,7 @@ int main(int argc, char **argv) {
   expectEq("thumb swi mixed", top.io_trace_mixed, 0xcc0);
   fetch(top, 0xe1b0f00e, 18); // MOVS PC,LR restores Thumb state
   expectEq("thumb swi return access", top.io_busReq_access, 1);
+  expectEq("thumb swi return address", top.io_busReq_addr, 0x12);
   expectEq("thumb restored mixed", top.io_trace_mixed, 0xce0);
 
   if (failures != 0) {

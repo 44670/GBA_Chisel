@@ -14,6 +14,8 @@ module SystemRegs(
   input  [15:0] io_irqLineFlags,
   output [15:0] io_irqFlags,
   output        io_irqPending,
+  output [15:0] io_irqEnable,
+  output        io_irqMasterEnable,
   output [14:0] io_waitCnt,
   output        io_halt
 );
@@ -165,6 +167,8 @@ module SystemRegs(
   assign io_resp_unread = io_req_enable & ~hit;
   assign io_irqFlags = ifReg;
   assign io_irqPending = imeReg & (|(ieReg & ifReg));
+  assign io_irqEnable = ieReg;
+  assign io_irqMasterEnable = imeReg;
   assign io_waitCnt = waitCntReg[14:0];
   assign io_halt = haltReg;
 endmodule
@@ -185,6 +189,8 @@ module SystemRegsCheck(
   input  [15:0] io_irqLineFlags,
   output [15:0] io_irqFlags,
   output        io_irqPending,
+  output [15:0] io_irqEnable,
+  output        io_irqMasterEnable,
   output [14:0] io_waitCnt,
   output        io_halt
 );
@@ -204,6 +210,8 @@ module SystemRegsCheck(
     .io_irqLineFlags     (io_irqLineFlags),
     .io_irqFlags         (io_irqFlags),
     .io_irqPending       (io_irqPending),
+    .io_irqEnable        (io_irqEnable),
+    .io_irqMasterEnable  (io_irqMasterEnable),
     .io_waitCnt          (io_waitCnt),
     .io_halt             (io_halt)
   );

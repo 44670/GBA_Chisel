@@ -25,6 +25,8 @@ final class MemoryMuxIo extends Bundle {
   val irqLineFlags = Input(UInt(16.W))
   val irqFlags = Output(UInt(16.W))
   val irqPending = Output(Bool())
+  val irqEnable = Output(UInt(16.W))
+  val irqMasterEnable = Output(Bool())
   val waitCnt = Output(UInt(15.W))
   val halt = Output(Bool())
   val displayDebug = Output(UInt(32.W))
@@ -93,8 +95,8 @@ final class MemoryMux extends Module {
   val selectedHalf = Mux(halfLane, io.rom.data(31, 16), io.rom.data(15, 0))
   val readData = MuxLookup(io.req.access, io.rom.data)(
     Seq(
-      AccessSize.byte -> Fill(4, selectedByte),
-      AccessSize.halfword -> Fill(2, selectedHalf),
+      AccessSize.byte -> Cat(0.U(24.W), selectedByte),
+      AccessSize.halfword -> Cat(0.U(16.W), selectedHalf),
       AccessSize.word -> io.rom.data
     )
   )
@@ -126,18 +128,20 @@ final class MemoryMux extends Module {
       Mux(
         isIo,
         Mux(isDisplayIo, displayRegs.io.resp.done, systemRegs.io.resp.done),
-        Mux(
-          isPalette,
-          paletteRam.io.resp.done,
-          Mux(isVram, vram.io.resp.done, Mux(isOam, oam.io.resp.done, Mux(isWorkRam, workRam.io.resp.done, false.B)))
+          Mux(
+            isPalette,
+            paletteRam.io.resp.done,
+            Mux(isVram, vram.io.resp.done, Mux(isOam, oam.io.resp.done, Mux(isWorkRam, workRam.io.resp.done, io.req.enable)))
+          )
         )
       )
     )
-  )
   io.resp.unread :=
     io.req.enable && !isBios && !isGamePakRom && !isIo && !isPalette && !isVram && !isOam && !isWorkRam
   io.irqFlags := systemRegs.io.irqFlags
   io.irqPending := systemRegs.io.irqPending
+  io.irqEnable := systemRegs.io.irqEnable
+  io.irqMasterEnable := systemRegs.io.irqMasterEnable
   io.waitCnt := systemRegs.io.waitCnt
   io.halt := systemRegs.io.halt
   io.displayDebug := displayRegs.io.debug

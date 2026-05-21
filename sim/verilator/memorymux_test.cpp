@@ -132,11 +132,11 @@ int main(int argc, char **argv) {
   expectEq("word unread", top.io_resp_unread, 0);
 
   evalRead(top, 0x08000001, 0);
-  expectEq("byte lane 1 replicated", top.io_resp_readData, 0x22222222);
+  expectEq("byte lane 1 zero extended", top.io_resp_readData, 0x00000022);
   expectEq("byte lane 1 rom addr", top.io_rom_addr, 0);
 
   evalRead(top, 0x08000002, 1);
-  expectEq("half lane 1 replicated", top.io_resp_readData, 0x44334433);
+  expectEq("half lane 1 zero extended", top.io_resp_readData, 0x00004433);
   expectEq("half lane 1 rom addr", top.io_rom_addr, 0);
 
   evalRead(top, 0x0D000004, 2);

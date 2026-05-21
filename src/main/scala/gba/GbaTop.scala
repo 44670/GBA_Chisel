@@ -4,6 +4,7 @@ import chisel3._
 import chisel3.util.Cat
 import gba.common.CpuTracePort
 import gba.cpu.GbaCpu
+import gba.dma.DmaController
 import gba.gpu.BitmapRenderer
 import gba.mem.MemoryMux
 
@@ -87,6 +88,7 @@ final class GbaTopIo extends Bundle {
   val audio_right = Output(UInt(16.W))
 
   val debug_irq = Output(UInt(32.W))
+  val debug_system = Output(UInt(32.W))
   val debug_dma = Output(UInt(32.W))
   val debug_mem = Output(UInt(32.W))
   val trace = new CpuTracePort
@@ -97,6 +99,7 @@ final class GbaTop extends Module {
 
   val coreReset = !io.resetN || !io.gbaOn
   val cpu = Module(new GbaCpu)
+  val dma = Module(new DmaController)
   val memoryMux = Module(new MemoryMux)
   val bitmapRenderer = Module(new BitmapRenderer)
 
@@ -105,7 +108,7 @@ final class GbaTop extends Module {
   cpu.io.waitCntValue := memoryMux.io.waitCnt
   cpu.io.waitCntUpdate := false.B
   cpu.io.settle := false.B
-  cpu.io.dmaOn := false.B
+  cpu.io.dmaOn := dma.io.active
   cpu.io.doStep := true.B
   cpu.io.dmaCycles.newCycles := false.B
   cpu.io.dmaCycles.firstCycles := false.B
@@ -123,7 +126,9 @@ final class GbaTop extends Module {
   cpu.io.debugIn.timer2 := 0.U
   cpu.io.debugIn.timer3 := 0.U
 
-  memoryMux.io.req := cpu.io.busReq
+  dma.io.cpuReq := cpu.io.busReq
+  memoryMux.io.req := Mux(dma.io.active, dma.io.busReq, cpu.io.busReq)
+  dma.io.busResp := memoryMux.io.resp
   memoryMux.io.irqLineFlags := 0.U
   bitmapRenderer.io.display := memoryMux.io.displayState
   bitmapRenderer.io.vramScanReadData := memoryMux.io.vramScanReadData
@@ -132,7 +137,9 @@ final class GbaTop extends Module {
   bitmapRenderer.io.paletteScanReadValid := memoryMux.io.paletteScanReadValid
   memoryMux.io.vramScanAddr := bitmapRenderer.io.vramScanAddr
   memoryMux.io.paletteScanAddr := bitmapRenderer.io.paletteScanAddr
-  cpu.io.busResp := memoryMux.io.resp
+  cpu.io.busResp.readData := memoryMux.io.resp.readData
+  cpu.io.busResp.done := memoryMux.io.resp.done && !dma.io.active
+  cpu.io.busResp.unread := memoryMux.io.resp.unread && !dma.io.active
 
   io.rom.readEna := memoryMux.io.rom.enable
   io.rom.readAddr := memoryMux.io.rom.addr
@@ -169,8 +176,9 @@ final class GbaTop extends Module {
   io.audio_left := 0.U
   io.audio_right := 0.U
 
-  io.debug_irq := Cat(0.U(15.W), memoryMux.io.irqPending, memoryMux.io.irqFlags)
-  io.debug_dma := Cat(memoryMux.io.displayState.dispcnt, memoryMux.io.displayState.bg0cnt)
+  io.debug_irq := Cat(0.U(14.W), memoryMux.io.irqMasterEnable, memoryMux.io.irqPending, memoryMux.io.irqFlags)
+  io.debug_system := Cat(memoryMux.io.irqEnable, memoryMux.io.irqFlags)
+  io.debug_dma := dma.io.debug
   io.debug_mem := cpu.io.lastRead
   io.trace <> cpu.io.trace
 }

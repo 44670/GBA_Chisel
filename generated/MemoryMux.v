@@ -1899,7 +1899,7 @@ module DisplayRegs(
     {13'h0,
      ~vcounterReg & nextVcounter & halfRegs_2[5],
      ~hblankReg & nextHblank & halfRegs_2[4],
-     ~vblankReg & nextVblank & halfRegs_2[3]};
+     ~vblankReg & nextVblank & halfRegs_2[3] & ~(halfRegs_0[7])};
   assign io_debug = io_debug_0;
   assign io_state_dispcnt = halfRegs_0;
   assign io_state_dispstat =
@@ -1927,6 +1927,8 @@ module SystemRegs(
   input  [15:0] io_irqLineFlags,
   output [15:0] io_irqFlags,
   output        io_irqPending,
+  output [15:0] io_irqEnable,
+  output        io_irqMasterEnable,
   output [14:0] io_waitCnt,
   output        io_halt
 );
@@ -2077,6 +2079,8 @@ module SystemRegs(
   assign io_resp_done = hit;
   assign io_irqFlags = ifReg;
   assign io_irqPending = imeReg & (|(ieReg & ifReg));
+  assign io_irqEnable = ieReg;
+  assign io_irqMasterEnable = imeReg;
   assign io_waitCnt = waitCntReg[14:0];
   assign io_halt = haltReg;
 endmodule
@@ -2105,6 +2109,8 @@ module MemoryMux(
   input  [15:0] io_irqLineFlags,
   output [15:0] io_irqFlags,
   output        io_irqPending,
+  output [15:0] io_irqEnable,
+  output        io_irqMasterEnable,
   output [14:0] io_waitCnt,
   output        io_halt,
   output [31:0] io_displayDebug,
@@ -2169,9 +2175,9 @@ module MemoryMux(
   always_comb begin
     casez (io_req_access)
       2'b00:
-        casez_tmp_0 = {4{casez_tmp}};
+        casez_tmp_0 = {24'h0, casez_tmp};
       2'b01:
-        casez_tmp_0 = {2{io_req_addr[1] ? io_rom_data[31:16] : io_rom_data[15:0]}};
+        casez_tmp_0 = {16'h0, io_req_addr[1] ? io_rom_data[31:16] : io_rom_data[15:0]};
       2'b10:
         casez_tmp_0 = io_rom_data;
       default:
@@ -2277,6 +2283,8 @@ module MemoryMux(
     .io_irqLineFlags     (io_irqLineFlags | _displayRegs_io_irqFlags),
     .io_irqFlags         (io_irqFlags),
     .io_irqPending       (io_irqPending),
+    .io_irqEnable        (io_irqEnable),
+    .io_irqMasterEnable  (io_irqMasterEnable),
     .io_waitCnt          (io_waitCnt),
     .io_halt             (io_halt)
   );
@@ -2305,7 +2313,9 @@ module MemoryMux(
                   ? _paletteRam_io_resp_done
                   : isVram
                       ? _vram_io_resp_done
-                      : isOam ? _oam_io_resp_done : isWorkRam & _workRam_io_resp_done;
+                      : isOam
+                          ? _oam_io_resp_done
+                          : isWorkRam ? _workRam_io_resp_done : io_req_enable;
   assign io_resp_unread =
     io_req_enable & ~isBios & ~isGamePakRom & io_req_addr[27:24] != 4'h4
     & io_req_addr[27:24] != 4'h5 & io_req_addr[27:24] != 4'h6 & io_req_addr[27:24] != 4'h7
