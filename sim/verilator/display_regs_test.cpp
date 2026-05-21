@@ -80,8 +80,8 @@ int main(int argc, char **argv) {
   write(top, 0x04000000, 0x00000100, 1, 0x3);
   expectEq("dispcnt read", read(top, 0x04000000, 1), 0x0100);
 
-  write(top, 0x04000004, 0x00003f08, 1, 0x3);
-  expectEq("dispstat writable bits", read(top, 0x04000004, 1) & 0xfff8, 0x3f08);
+  write(top, 0x04000004, 0x00000238, 1, 0x3);
+  expectEq("dispstat writable bits", read(top, 0x04000004, 1) & 0xfff8, 0x0238);
 
   expectEq("bg2pa reset", top.io_state_bg2pa, 0x0100);
   expectEq("bg2pd reset", top.io_state_bg2pd, 0x0100);
@@ -127,6 +127,8 @@ int main(int argc, char **argv) {
   bool sawVisible = false;
   bool sawVblank = false;
   bool sawVblankIrq = false;
+  bool sawHblankIrq = false;
+  bool sawVcounterIrq = false;
   for (int i = 0; i < 230000; ++i) {
     const uint32_t vcount = read(top, 0x04000006, 1) & 0xffff;
     if (vcount <= 159) {
@@ -134,6 +136,12 @@ int main(int argc, char **argv) {
     }
     if (top.io_irqFlags & 0x1) {
       sawVblankIrq = true;
+    }
+    if (top.io_irqFlags & 0x2) {
+      sawHblankIrq = true;
+    }
+    if (top.io_irqFlags & 0x4) {
+      sawVcounterIrq = true;
     }
     if (vcount > 159) {
       sawVblank = true;
@@ -144,6 +152,8 @@ int main(int argc, char **argv) {
   expectEq("visible lines observed", sawVisible ? 1 : 0, 1);
   expectEq("vblank line observed", sawVblank ? 1 : 0, 1);
   expectEq("vblank irq observed", sawVblankIrq ? 1 : 0, 1);
+  expectEq("hblank irq observed", sawHblankIrq ? 1 : 0, 1);
+  expectEq("vcounter irq observed", sawVcounterIrq ? 1 : 0, 1);
 
   if (failures != 0) {
     std::cerr << failures << " display register checks failed\n";
