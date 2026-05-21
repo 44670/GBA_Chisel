@@ -326,7 +326,7 @@ int main(int argc, char **argv) {
   const bool traceEnabled = !opts.trace.empty();
   if (traceEnabled) {
     trace.open(opts.trace);
-    trace << "cycle,valid,pc,instr,mixed\n";
+    trace << "cycle,valid,pc,instr,mixed,r7,r12\n";
   }
 
   for (uint64_t cycle = 0; cycle < cycleLimit && !context.gotFinish(); ++cycle) {
@@ -345,7 +345,8 @@ int main(int argc, char **argv) {
     if (traceEnabled && trace && top.io_trace_valid && cycle >= opts.traceStart &&
         (opts.traceLimit == 0 || traceRows < opts.traceLimit)) {
       trace << cycle << ",1,0x" << std::hex << top.io_trace_pc << ",0x"
-            << top.io_trace_instr << ",0x" << top.io_trace_mixed << std::dec << "\n";
+            << top.io_trace_instr << ",0x" << top.io_trace_mixed << ",0x"
+            << top.io_debug_cpu_r7 << ",0x" << top.io_debug_cpu_r12 << std::dec << "\n";
       ++traceRows;
     }
     if (opts.watchWriteAddr != UINT64_MAX && top.io_debug_bus_write &&
@@ -367,7 +368,8 @@ int main(int argc, char **argv) {
                 << " r12=0x" << top.io_debug_cpu_r12 << " bus_addr=0x"
                 << top.io_debug_bus_addr << " bus_write=" << std::dec
                 << static_cast<int>(top.io_debug_bus_write) << std::hex
-                << " bus_data=0x" << top.io_debug_bus_writeData << std::dec << "\n";
+                << " bus_data=0x" << top.io_debug_bus_writeData
+                << " last_read=0x" << top.io_debug_mem << std::dec << "\n";
     }
   }
 
