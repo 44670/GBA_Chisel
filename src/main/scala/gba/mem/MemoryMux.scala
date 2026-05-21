@@ -4,6 +4,7 @@ import chisel3._
 import chisel3.util.Cat
 import chisel3.util.Fill
 import chisel3.util.MuxLookup
+import gba.apu.SoundDma
 import gba.common._
 import gba.reg.DisplayRegs
 import gba.reg.DisplayState
@@ -43,6 +44,10 @@ final class MemoryMuxIo extends Bundle {
   val timerDebug3 = Output(UInt(32.W))
   val timer0Tick = Output(Bool())
   val timer1Tick = Output(Bool())
+  val soundDmaReq = Output(UInt(2.W))
+  val soundFifoCount = Output(UInt(8.W))
+  val audioLeft = Output(UInt(16.W))
+  val audioRight = Output(UInt(16.W))
   val displayState = Output(new DisplayState)
   val vramScanAddr = Input(UInt(15.W))
   val vramScanReadData = Output(UInt(32.W))
@@ -115,13 +120,37 @@ final class MemoryMux extends Module {
   displayRegs.io.req := io.req
   val soundRegs = Module(new SoundRegs)
   soundRegs.io.req := io.req
-  val keypadRegs = Module(new KeypadRegs)
-  keypadRegs.io.req := io.req
-  keypadRegs.io.keypad := io.keypad
   val timerBlock = Module(new TimerBlock)
   timerBlock.io.req := io.req
   timerBlock.io.newCycles := io.timerNewCycles
   timerBlock.io.newCyclesValid := io.timerNewCyclesValid
+  val soundDmaA = Module(new SoundDma)
+  val soundDmaB = Module(new SoundDma)
+  soundDmaA.io.fifoWriteData := soundRegs.io.fifoAWriteData
+  soundDmaA.io.fifoWriteEnable := soundRegs.io.fifoAWriteEnable
+  soundDmaA.io.fifoByteEnable := soundRegs.io.fifoAByteEnable
+  soundDmaA.io.settingsNew := soundRegs.io.soundCntHWritten
+  soundDmaA.io.enableRight := soundRegs.io.dmaAEnableRight
+  soundDmaA.io.enableLeft := soundRegs.io.dmaAEnableLeft
+  soundDmaA.io.timerSelect := soundRegs.io.dmaATimerSelect
+  soundDmaA.io.resetFifo := soundRegs.io.dmaAResetFifo
+  soundDmaA.io.volumeHigh := soundRegs.io.dmaAVolumeHigh
+  soundDmaA.io.timer0Tick := timerBlock.io.timer0Tick
+  soundDmaA.io.timer1Tick := timerBlock.io.timer1Tick
+  soundDmaB.io.fifoWriteData := soundRegs.io.fifoBWriteData
+  soundDmaB.io.fifoWriteEnable := soundRegs.io.fifoBWriteEnable
+  soundDmaB.io.fifoByteEnable := soundRegs.io.fifoBByteEnable
+  soundDmaB.io.settingsNew := soundRegs.io.soundCntHWritten
+  soundDmaB.io.enableRight := soundRegs.io.dmaBEnableRight
+  soundDmaB.io.enableLeft := soundRegs.io.dmaBEnableLeft
+  soundDmaB.io.timerSelect := soundRegs.io.dmaBTimerSelect
+  soundDmaB.io.resetFifo := soundRegs.io.dmaBResetFifo
+  soundDmaB.io.volumeHigh := soundRegs.io.dmaBVolumeHigh
+  soundDmaB.io.timer0Tick := timerBlock.io.timer0Tick
+  soundDmaB.io.timer1Tick := timerBlock.io.timer1Tick
+  val keypadRegs = Module(new KeypadRegs)
+  keypadRegs.io.req := io.req
+  keypadRegs.io.keypad := io.keypad
   val serialBlock = Module(new SerialBlock)
   serialBlock.io.req := io.req
   serialBlock.io.newCycles := io.timerNewCycles
@@ -237,6 +266,12 @@ final class MemoryMux extends Module {
   io.timerDebug3 := timerBlock.io.debug3
   io.timer0Tick := timerBlock.io.timer0Tick
   io.timer1Tick := timerBlock.io.timer1Tick
+  io.soundDmaReq := Cat(soundDmaB.io.dmaReq, soundDmaA.io.dmaReq)
+  io.soundFifoCount := Cat(soundDmaB.io.fifoCount, soundDmaA.io.fifoCount)
+  val audioLeftMixed = soundDmaA.io.soundOutLeft.asSInt +& soundDmaB.io.soundOutLeft.asSInt
+  val audioRightMixed = soundDmaA.io.soundOutRight.asSInt +& soundDmaB.io.soundOutRight.asSInt
+  io.audioLeft := audioLeftMixed.asUInt(15, 0)
+  io.audioRight := audioRightMixed.asUInt(15, 0)
   io.displayState := displayRegs.io.state
   io.vramScanReadData := vram.io.scanReadData
   io.vramScanReadValid := vram.io.scanReadValid

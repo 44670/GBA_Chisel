@@ -200,6 +200,12 @@ int main(int argc, char **argv) {
   expectEq("soundbias through memory mux", readRam(top, 0x04000088, 1), 0x0200);
   writeRam(top, 0x04000090, 0x11223344, 2);
   expectEq("wave ram through memory mux", readRam(top, 0x04000090, 2), 0x11223344);
+  writeRam(top, 0x040000a0, 0x01020304, 2);
+  expectEq("fifo a count through sound dma", top.io_soundFifoCount & 0xf, 1);
+  writeRam(top, 0x040000a4, 0x05060708, 2);
+  expectEq("fifo b count through sound dma", (top.io_soundFifoCount >> 4) & 0xf, 1);
+  writeRam(top, 0x04000080, 0x08000000, 2);
+  expectEq("fifo a reset through sound control", top.io_soundFifoCount & 0xf, 0);
 
   writeRam(top, 0x04000120, 0x11223344, 2);
   expectEq("serial data through memory mux", readRam(top, 0x04000120, 2), 0x11223344);

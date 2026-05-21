@@ -4946,7 +4946,22 @@ module SoundRegs(
   input  [1:0]  io_req_access,
   input  [3:0]  io_req_byteEnable,
   output [31:0] io_resp_readData,
-  output        io_resp_done
+  output        io_resp_done,
+  output        io_soundCntHWritten,
+  output        io_dmaAEnableRight,
+  output        io_dmaAEnableLeft,
+  output        io_dmaAResetFifo,
+  output        io_dmaAVolumeHigh,
+  output        io_dmaBEnableRight,
+  output        io_dmaBEnableLeft,
+  output        io_dmaBResetFifo,
+  output        io_dmaBVolumeHigh,
+  output [31:0] io_fifoAWriteData,
+  output        io_fifoAWriteEnable,
+  output [3:0]  io_fifoAByteEnable,
+  output [31:0] io_fifoBWriteData,
+  output        io_fifoBWriteEnable,
+  output [3:0]  io_fifoBByteEnable
 );
 
   reg  [31:0] regs_0;
@@ -4970,6 +4985,7 @@ module SoundRegs(
   wire        hit =
     io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:0] > 12'h5F
     & io_req_addr[11:0] < 12'hA8;
+  wire        write = hit & ~io_req_readNotWrite;
   wire [4:0]  _slot_T_2 = io_req_addr[6:2] + 5'h8;
   reg  [31:0] casez_tmp;
   always_comb begin
@@ -5069,10 +5085,15 @@ module SoundRegs(
         casez_tmp_1 = regs_0;
     endcase
   end // always_comb
+  wire [7:0]  _mergedWrite_T_2 =
+    io_req_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_1[31:24];
+  wire [7:0]  _mergedWrite_T_5 =
+    io_req_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_1[23:16];
   wire        _readMask_T_18 = _slot_T_2 == 5'h9;
   wire        _readMask_T_22 = _slot_T_2 == 5'hB;
   wire        _io_fifoAWriteEnable_T = _slot_T_2 == 5'h10;
   wire        _io_fifoBWriteEnable_T = _slot_T_2 == 5'h11;
+  wire        _liveSoundCnt_T = _slot_T_2 == 5'h8;
   wire [31:0] readMask =
     _io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T | _readMask_T_22
       ? 32'h0
@@ -5080,7 +5101,7 @@ module SoundRegs(
           ? 32'hC3FF
           : _readMask_T_18
               ? 32'h80
-              : _slot_T_2 == 5'h8
+              : _liveSoundCnt_T
                   ? 32'h770FFFFF
                   : _slot_T_2 == 5'h7
                       ? 32'h40FF
@@ -5162,14 +5183,15 @@ module SoundRegs(
         casez_tmp_5 = casez_tmp_4;
     endcase
   end // always_comb
-  wire        write = hit & ~io_req_readNotWrite;
+  wire [13:0] liveSoundCnt =
+    write & _liveSoundCnt_T ? {_mergedWrite_T_2, _mergedWrite_T_5[7:2]} : regs_8[31:18];
   wire [31:0] writeMask =
     _io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T
       ? 32'hFFFFFFFF
       : _readMask_T_22 ? 32'h0 : _readMask_T_18 ? 32'h80 : 32'hFFFFFFFF;
   wire [31:0] _regs_T_3 =
-    {io_req_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_1[31:24],
-     io_req_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_1[23:16],
+    {_mergedWrite_T_2,
+     _mergedWrite_T_5,
      io_req_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_1[15:8],
      io_req_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0]} & writeMask | casez_tmp_1
     & ~writeMask;
@@ -5235,131 +5257,22 @@ module SoundRegs(
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_5;
   assign io_resp_done = hit;
-endmodule
-
-module KeypadRegs(
-  input         clock,
-  input         reset,
-  input  [27:0] io_req_addr,
-  input  [31:0] io_req_writeData,
-  input         io_req_readNotWrite,
-  input         io_req_enable,
-  input  [1:0]  io_req_access,
-  input  [3:0]  io_req_byteEnable,
-  output [31:0] io_resp_readData,
-  output        io_resp_done,
-  input  [9:0]  io_keypad,
-  output [15:0] io_irqFlags
-);
-
-  reg  [15:0] keyCntReg;
-  reg         irqConditionReg;
-  wire        hit =
-    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:2] == 10'h4C;
-  reg  [31:0] casez_tmp;
-  always_comb begin
-    casez (io_req_addr[1:0])
-      2'b00:
-        casez_tmp = {24'h0, io_req_writeData[7:0]};
-      2'b01:
-        casez_tmp = {16'h0, io_req_writeData[7:0], 8'h0};
-      2'b10:
-        casez_tmp = {8'h0, io_req_writeData[7:0], 16'h0};
-      default:
-        casez_tmp = {io_req_writeData[7:0], 24'h0};
-    endcase
-  end // always_comb
-  reg  [31:0] casez_tmp_0;
-  always_comb begin
-    casez (io_req_access)
-      2'b00:
-        casez_tmp_0 = casez_tmp;
-      2'b01:
-        casez_tmp_0 =
-          io_req_addr[1]
-            ? {io_req_writeData[15:0], 16'h0}
-            : {16'h0, io_req_writeData[15:0]};
-      2'b10:
-        casez_tmp_0 = io_req_writeData;
-      default:
-        casez_tmp_0 = io_req_writeData;
-    endcase
-  end // always_comb
-  wire [9:0]  pressedMask = io_keypad & keyCntReg[9:0];
-  wire        irqCondition =
-    keyCntReg[14]
-    & (keyCntReg[15]
-         ? pressedMask == keyCntReg[9:0] & (|(keyCntReg[9:0]))
-         : (|pressedMask));
-  wire [9:0]  _keyInput_T_1 = ~io_keypad;
-  reg  [7:0]  casez_tmp_1;
-  always_comb begin
-    casez (io_req_addr[1:0])
-      2'b00:
-        casez_tmp_1 = _keyInput_T_1[7:0];
-      2'b01:
-        casez_tmp_1 = {6'h3F, _keyInput_T_1[9:8]};
-      2'b10:
-        casez_tmp_1 = keyCntReg[7:0];
-      default:
-        casez_tmp_1 = keyCntReg[15:8];
-    endcase
-  end // always_comb
-  reg  [31:0] casez_tmp_2;
-  always_comb begin
-    casez (io_req_addr[1:0])
-      2'b00:
-        casez_tmp_2 = {22'h3F, _keyInput_T_1};
-      2'b01:
-        casez_tmp_2 = {_keyInput_T_1[7:0], 22'h3F, _keyInput_T_1[9:8]};
-      2'b10:
-        casez_tmp_2 = {16'h0, keyCntReg};
-      default:
-        casez_tmp_2 = {keyCntReg[7:0], 16'h0, keyCntReg[15:8]};
-    endcase
-  end // always_comb
-  reg  [31:0] casez_tmp_3;
-  always_comb begin
-    casez (io_req_addr[1:0])
-      2'b00:
-        casez_tmp_3 = {keyCntReg, 6'h3F, _keyInput_T_1};
-      2'b01:
-        casez_tmp_3 = {_keyInput_T_1[7:0], keyCntReg, 6'h3F, _keyInput_T_1[9:8]};
-      2'b10:
-        casez_tmp_3 = {6'h3F, _keyInput_T_1, keyCntReg};
-      default:
-        casez_tmp_3 = {keyCntReg[7:0], 6'h3F, _keyInput_T_1, keyCntReg[15:8]};
-    endcase
-  end // always_comb
-  reg  [31:0] casez_tmp_4;
-  always_comb begin
-    casez (io_req_access)
-      2'b00:
-        casez_tmp_4 = {24'h0, casez_tmp_1};
-      2'b01:
-        casez_tmp_4 = casez_tmp_2;
-      2'b10:
-        casez_tmp_4 = casez_tmp_3;
-      default:
-        casez_tmp_4 = casez_tmp_3;
-    endcase
-  end // always_comb
-  always @(posedge clock) begin
-    if (reset) begin
-      keyCntReg <= 16'h0;
-      irqConditionReg <= 1'h0;
-    end
-    else begin
-      if (hit & ~io_req_readNotWrite)
-        keyCntReg <=
-          {io_req_byteEnable[3] ? casez_tmp_0[31:24] : keyCntReg[15:8],
-           io_req_byteEnable[2] ? casez_tmp_0[23:16] : keyCntReg[7:0]};
-      irqConditionReg <= irqCondition;
-    end
-  end // always @(posedge)
-  assign io_resp_readData = casez_tmp_4;
-  assign io_resp_done = hit;
-  assign io_irqFlags = {3'h0, irqCondition & ~irqConditionReg, 12'h0};
+  assign io_soundCntHWritten =
+    write & _liveSoundCnt_T & (io_req_byteEnable[2] | io_req_byteEnable[3]);
+  assign io_dmaAEnableRight = liveSoundCnt[6];
+  assign io_dmaAEnableLeft = liveSoundCnt[7];
+  assign io_dmaAResetFifo = liveSoundCnt[9];
+  assign io_dmaAVolumeHigh = liveSoundCnt[0];
+  assign io_dmaBEnableRight = liveSoundCnt[10];
+  assign io_dmaBEnableLeft = liveSoundCnt[11];
+  assign io_dmaBResetFifo = liveSoundCnt[13];
+  assign io_dmaBVolumeHigh = liveSoundCnt[1];
+  assign io_fifoAWriteData = casez_tmp_0;
+  assign io_fifoAWriteEnable = write & _io_fifoAWriteEnable_T;
+  assign io_fifoAByteEnable = io_req_byteEnable;
+  assign io_fifoBWriteData = casez_tmp_0;
+  assign io_fifoBWriteEnable = write & _io_fifoBWriteEnable_T;
+  assign io_fifoBByteEnable = io_req_byteEnable;
 endmodule
 
 module TimerBlock(
@@ -5567,6 +5480,294 @@ module TimerBlock(
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_7;
   assign io_resp_done = hit;
+endmodule
+
+module SoundDma(
+  input         clock,
+  input         reset,
+  input  [31:0] io_fifoWriteData,
+  input         io_fifoWriteEnable,
+  input  [3:0]  io_fifoByteEnable,
+  input         io_settingsNew,
+  input         io_enableRight,
+  input         io_enableLeft,
+  input         io_resetFifo,
+  input         io_volumeHigh,
+  output [15:0] io_soundOutLeft,
+  output [15:0] io_soundOutRight
+);
+
+  reg  [31:0] fifo_0;
+  reg  [31:0] fifo_1;
+  reg  [31:0] fifo_2;
+  reg  [31:0] fifo_3;
+  reg  [31:0] fifo_4;
+  reg  [31:0] fifo_5;
+  reg  [31:0] fifo_6;
+  reg  [31:0] fifo_7;
+  reg  [2:0]  writePtrReg;
+  reg  [2:0]  readPtrReg;
+  reg  [3:0]  fifoCountReg;
+  reg  [31:0] fifoDinReg;
+  reg  [1:0]  afterFifoCountReg;
+  reg  [31:0] afterFifoDataReg;
+  reg         sampleRequestReg;
+  reg  [7:0]  casez_tmp;
+  always_comb begin
+    casez (afterFifoCountReg)
+      2'b00:
+        casez_tmp = afterFifoDataReg[7:0];
+      2'b01:
+        casez_tmp = afterFifoDataReg[15:8];
+      2'b10:
+        casez_tmp = afterFifoDataReg[23:16];
+      default:
+        casez_tmp = afterFifoDataReg[31:24];
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_0;
+  always_comb begin
+    casez (readPtrReg)
+      3'b000:
+        casez_tmp_0 = fifo_0;
+      3'b001:
+        casez_tmp_0 = fifo_1;
+      3'b010:
+        casez_tmp_0 = fifo_2;
+      3'b011:
+        casez_tmp_0 = fifo_3;
+      3'b100:
+        casez_tmp_0 = fifo_4;
+      3'b101:
+        casez_tmp_0 = fifo_5;
+      3'b110:
+        casez_tmp_0 = fifo_6;
+      default:
+        casez_tmp_0 = fifo_7;
+    endcase
+  end // always_comb
+  wire [15:0] _GEN =
+    {{6{casez_tmp[7]}},
+     io_volumeHigh ? {casez_tmp, 2'h0} : {casez_tmp[7], casez_tmp, 1'h0}};
+  wire        _GEN_0 = afterFifoCountReg != 2'h3;
+  wire        _GEN_1 = io_fifoWriteEnable | ~sampleRequestReg | _GEN_0 | ~(|fifoCountReg);
+  wire [31:0] nextFifoDin =
+    {io_fifoByteEnable[3] ? io_fifoWriteData[31:24] : fifoDinReg[31:24],
+     io_fifoByteEnable[2] ? io_fifoWriteData[23:16] : fifoDinReg[23:16],
+     io_fifoByteEnable[1] ? io_fifoWriteData[15:8] : fifoDinReg[15:8],
+     io_fifoByteEnable[0] ? io_fifoWriteData[7:0] : fifoDinReg[7:0]};
+  wire        _GEN_2 = io_settingsNew & io_resetFifo;
+  wire        _GEN_3 = fifoCountReg < 4'h7;
+  always @(posedge clock) begin
+    if (_GEN_2 | ~(io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h0)) begin
+    end
+    else
+      fifo_0 <= nextFifoDin;
+    if (_GEN_2 | ~(io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h1)) begin
+    end
+    else
+      fifo_1 <= nextFifoDin;
+    if (_GEN_2 | ~(io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h2)) begin
+    end
+    else
+      fifo_2 <= nextFifoDin;
+    if (_GEN_2 | ~(io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h3)) begin
+    end
+    else
+      fifo_3 <= nextFifoDin;
+    if (_GEN_2 | ~(io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h4)) begin
+    end
+    else
+      fifo_4 <= nextFifoDin;
+    if (_GEN_2 | ~(io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h5)) begin
+    end
+    else
+      fifo_5 <= nextFifoDin;
+    if (_GEN_2 | ~(io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h6)) begin
+    end
+    else
+      fifo_6 <= nextFifoDin;
+    if (_GEN_2 | ~(io_fifoWriteEnable & _GEN_3 & (&writePtrReg))) begin
+    end
+    else
+      fifo_7 <= nextFifoDin;
+    if (reset) begin
+      writePtrReg <= 3'h0;
+      readPtrReg <= 3'h0;
+      fifoCountReg <= 4'h0;
+      fifoDinReg <= 32'h0;
+      afterFifoCountReg <= 2'h0;
+      afterFifoDataReg <= 32'h0;
+      sampleRequestReg <= 1'h0;
+    end
+    else begin
+      if (_GEN_2) begin
+        writePtrReg <= 3'h0;
+        readPtrReg <= 3'h0;
+        fifoCountReg <= 4'h0;
+        afterFifoCountReg <= 2'h0;
+        afterFifoDataReg <= 32'h0;
+      end
+      else begin
+        if (io_fifoWriteEnable & _GEN_3)
+          writePtrReg <= writePtrReg + 3'h1;
+        if (_GEN_1) begin
+        end
+        else
+          readPtrReg <= readPtrReg + 3'h1;
+        if (io_fifoWriteEnable) begin
+          if (_GEN_3)
+            fifoCountReg <= fifoCountReg + 4'h1;
+        end
+        else if (~sampleRequestReg | _GEN_0 | ~(|fifoCountReg)) begin
+        end
+        else
+          fifoCountReg <= fifoCountReg - 4'h1;
+        if (io_fifoWriteEnable | ~sampleRequestReg) begin
+        end
+        else if (_GEN_0)
+          afterFifoCountReg <= afterFifoCountReg + 2'h1;
+        else if (|fifoCountReg)
+          afterFifoCountReg <= 2'h0;
+        if (_GEN_1) begin
+        end
+        else
+          afterFifoDataReg <= casez_tmp_0;
+      end
+      if (_GEN_2 | ~io_fifoWriteEnable) begin
+      end
+      else
+        fifoDinReg <= nextFifoDin;
+      sampleRequestReg <= ~_GEN_2 & io_fifoWriteEnable & sampleRequestReg;
+    end
+  end // always @(posedge)
+  assign io_soundOutLeft = io_enableLeft ? _GEN : 16'h0;
+  assign io_soundOutRight = io_enableRight ? _GEN : 16'h0;
+endmodule
+
+module KeypadRegs(
+  input         clock,
+  input         reset,
+  input  [27:0] io_req_addr,
+  input  [31:0] io_req_writeData,
+  input         io_req_readNotWrite,
+  input         io_req_enable,
+  input  [1:0]  io_req_access,
+  input  [3:0]  io_req_byteEnable,
+  output [31:0] io_resp_readData,
+  output        io_resp_done,
+  input  [9:0]  io_keypad,
+  output [15:0] io_irqFlags
+);
+
+  reg  [15:0] keyCntReg;
+  reg         irqConditionReg;
+  wire        hit =
+    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:2] == 10'h4C;
+  reg  [31:0] casez_tmp;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp = {24'h0, io_req_writeData[7:0]};
+      2'b01:
+        casez_tmp = {16'h0, io_req_writeData[7:0], 8'h0};
+      2'b10:
+        casez_tmp = {8'h0, io_req_writeData[7:0], 16'h0};
+      default:
+        casez_tmp = {io_req_writeData[7:0], 24'h0};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_0;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_0 = casez_tmp;
+      2'b01:
+        casez_tmp_0 =
+          io_req_addr[1]
+            ? {io_req_writeData[15:0], 16'h0}
+            : {16'h0, io_req_writeData[15:0]};
+      2'b10:
+        casez_tmp_0 = io_req_writeData;
+      default:
+        casez_tmp_0 = io_req_writeData;
+    endcase
+  end // always_comb
+  wire [9:0]  pressedMask = io_keypad & keyCntReg[9:0];
+  wire        irqCondition =
+    keyCntReg[14]
+    & (keyCntReg[15]
+         ? pressedMask == keyCntReg[9:0] & (|(keyCntReg[9:0]))
+         : (|pressedMask));
+  wire [9:0]  _keyInput_T_1 = ~io_keypad;
+  reg  [7:0]  casez_tmp_1;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_1 = _keyInput_T_1[7:0];
+      2'b01:
+        casez_tmp_1 = {6'h3F, _keyInput_T_1[9:8]};
+      2'b10:
+        casez_tmp_1 = keyCntReg[7:0];
+      default:
+        casez_tmp_1 = keyCntReg[15:8];
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_2;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_2 = {22'h3F, _keyInput_T_1};
+      2'b01:
+        casez_tmp_2 = {_keyInput_T_1[7:0], 22'h3F, _keyInput_T_1[9:8]};
+      2'b10:
+        casez_tmp_2 = {16'h0, keyCntReg};
+      default:
+        casez_tmp_2 = {keyCntReg[7:0], 16'h0, keyCntReg[15:8]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_3;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_3 = {keyCntReg, 6'h3F, _keyInput_T_1};
+      2'b01:
+        casez_tmp_3 = {_keyInput_T_1[7:0], keyCntReg, 6'h3F, _keyInput_T_1[9:8]};
+      2'b10:
+        casez_tmp_3 = {6'h3F, _keyInput_T_1, keyCntReg};
+      default:
+        casez_tmp_3 = {keyCntReg[7:0], 6'h3F, _keyInput_T_1, keyCntReg[15:8]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_4;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_4 = {24'h0, casez_tmp_1};
+      2'b01:
+        casez_tmp_4 = casez_tmp_2;
+      2'b10:
+        casez_tmp_4 = casez_tmp_3;
+      default:
+        casez_tmp_4 = casez_tmp_3;
+    endcase
+  end // always_comb
+  always @(posedge clock) begin
+    if (reset) begin
+      keyCntReg <= 16'h0;
+      irqConditionReg <= 1'h0;
+    end
+    else begin
+      if (hit & ~io_req_readNotWrite)
+        keyCntReg <=
+          {io_req_byteEnable[3] ? casez_tmp_0[31:24] : keyCntReg[15:8],
+           io_req_byteEnable[2] ? casez_tmp_0[23:16] : keyCntReg[7:0]};
+      irqConditionReg <= irqCondition;
+    end
+  end // always @(posedge)
+  assign io_resp_readData = casez_tmp_4;
+  assign io_resp_done = hit;
+  assign io_irqFlags = {3'h0, irqCondition & ~irqConditionReg, 12'h0};
 endmodule
 
 module SerialBlock(
@@ -6004,6 +6205,8 @@ module MemoryMux(
   output        io_halt,
   input  [9:0]  io_keypad,
   output [31:0] io_displayDebug,
+  output [15:0] io_audioLeft,
+  output [15:0] io_audioRight,
   output [15:0] io_displayState_dispcnt,
   output [7:0]  io_displayState_vcount,
   output [10:0] io_displayState_dot,
@@ -6032,13 +6235,32 @@ module MemoryMux(
   wire [31:0] _serialBlock_io_resp_readData;
   wire        _serialBlock_io_resp_done;
   wire [15:0] _serialBlock_io_irqFlags;
-  wire [31:0] _timerBlock_io_resp_readData;
-  wire        _timerBlock_io_resp_done;
   wire [31:0] _keypadRegs_io_resp_readData;
   wire        _keypadRegs_io_resp_done;
   wire [15:0] _keypadRegs_io_irqFlags;
+  wire [15:0] _soundDmaB_io_soundOutLeft;
+  wire [15:0] _soundDmaB_io_soundOutRight;
+  wire [15:0] _soundDmaA_io_soundOutLeft;
+  wire [15:0] _soundDmaA_io_soundOutRight;
+  wire [31:0] _timerBlock_io_resp_readData;
+  wire        _timerBlock_io_resp_done;
   wire [31:0] _soundRegs_io_resp_readData;
   wire        _soundRegs_io_resp_done;
+  wire        _soundRegs_io_soundCntHWritten;
+  wire        _soundRegs_io_dmaAEnableRight;
+  wire        _soundRegs_io_dmaAEnableLeft;
+  wire        _soundRegs_io_dmaAResetFifo;
+  wire        _soundRegs_io_dmaAVolumeHigh;
+  wire        _soundRegs_io_dmaBEnableRight;
+  wire        _soundRegs_io_dmaBEnableLeft;
+  wire        _soundRegs_io_dmaBResetFifo;
+  wire        _soundRegs_io_dmaBVolumeHigh;
+  wire [31:0] _soundRegs_io_fifoAWriteData;
+  wire        _soundRegs_io_fifoAWriteEnable;
+  wire [3:0]  _soundRegs_io_fifoAByteEnable;
+  wire [31:0] _soundRegs_io_fifoBWriteData;
+  wire        _soundRegs_io_fifoBWriteEnable;
+  wire [3:0]  _soundRegs_io_fifoBByteEnable;
   wire [31:0] _displayRegs_io_resp_readData;
   wire        _displayRegs_io_resp_done;
   wire [15:0] _displayRegs_io_irqFlags;
@@ -6267,7 +6489,62 @@ module MemoryMux(
     .io_req_access       (io_req_access),
     .io_req_byteEnable   (io_req_byteEnable),
     .io_resp_readData    (_soundRegs_io_resp_readData),
-    .io_resp_done        (_soundRegs_io_resp_done)
+    .io_resp_done        (_soundRegs_io_resp_done),
+    .io_soundCntHWritten (_soundRegs_io_soundCntHWritten),
+    .io_dmaAEnableRight  (_soundRegs_io_dmaAEnableRight),
+    .io_dmaAEnableLeft   (_soundRegs_io_dmaAEnableLeft),
+    .io_dmaAResetFifo    (_soundRegs_io_dmaAResetFifo),
+    .io_dmaAVolumeHigh   (_soundRegs_io_dmaAVolumeHigh),
+    .io_dmaBEnableRight  (_soundRegs_io_dmaBEnableRight),
+    .io_dmaBEnableLeft   (_soundRegs_io_dmaBEnableLeft),
+    .io_dmaBResetFifo    (_soundRegs_io_dmaBResetFifo),
+    .io_dmaBVolumeHigh   (_soundRegs_io_dmaBVolumeHigh),
+    .io_fifoAWriteData   (_soundRegs_io_fifoAWriteData),
+    .io_fifoAWriteEnable (_soundRegs_io_fifoAWriteEnable),
+    .io_fifoAByteEnable  (_soundRegs_io_fifoAByteEnable),
+    .io_fifoBWriteData   (_soundRegs_io_fifoBWriteData),
+    .io_fifoBWriteEnable (_soundRegs_io_fifoBWriteEnable),
+    .io_fifoBByteEnable  (_soundRegs_io_fifoBByteEnable)
+  );
+  TimerBlock timerBlock (
+    .clock               (clock),
+    .reset               (reset),
+    .io_req_addr         (io_req_addr),
+    .io_req_writeData    (io_req_writeData),
+    .io_req_readNotWrite (io_req_readNotWrite),
+    .io_req_enable       (io_req_enable),
+    .io_req_access       (io_req_access),
+    .io_req_byteEnable   (io_req_byteEnable),
+    .io_resp_readData    (_timerBlock_io_resp_readData),
+    .io_resp_done        (_timerBlock_io_resp_done)
+  );
+  SoundDma soundDmaA (
+    .clock              (clock),
+    .reset              (reset),
+    .io_fifoWriteData   (_soundRegs_io_fifoAWriteData),
+    .io_fifoWriteEnable (_soundRegs_io_fifoAWriteEnable),
+    .io_fifoByteEnable  (_soundRegs_io_fifoAByteEnable),
+    .io_settingsNew     (_soundRegs_io_soundCntHWritten),
+    .io_enableRight     (_soundRegs_io_dmaAEnableRight),
+    .io_enableLeft      (_soundRegs_io_dmaAEnableLeft),
+    .io_resetFifo       (_soundRegs_io_dmaAResetFifo),
+    .io_volumeHigh      (_soundRegs_io_dmaAVolumeHigh),
+    .io_soundOutLeft    (_soundDmaA_io_soundOutLeft),
+    .io_soundOutRight   (_soundDmaA_io_soundOutRight)
+  );
+  SoundDma soundDmaB (
+    .clock              (clock),
+    .reset              (reset),
+    .io_fifoWriteData   (_soundRegs_io_fifoBWriteData),
+    .io_fifoWriteEnable (_soundRegs_io_fifoBWriteEnable),
+    .io_fifoByteEnable  (_soundRegs_io_fifoBByteEnable),
+    .io_settingsNew     (_soundRegs_io_soundCntHWritten),
+    .io_enableRight     (_soundRegs_io_dmaBEnableRight),
+    .io_enableLeft      (_soundRegs_io_dmaBEnableLeft),
+    .io_resetFifo       (_soundRegs_io_dmaBResetFifo),
+    .io_volumeHigh      (_soundRegs_io_dmaBVolumeHigh),
+    .io_soundOutLeft    (_soundDmaB_io_soundOutLeft),
+    .io_soundOutRight   (_soundDmaB_io_soundOutRight)
   );
   KeypadRegs keypadRegs (
     .clock               (clock),
@@ -6282,18 +6559,6 @@ module MemoryMux(
     .io_resp_done        (_keypadRegs_io_resp_done),
     .io_keypad           (io_keypad),
     .io_irqFlags         (_keypadRegs_io_irqFlags)
-  );
-  TimerBlock timerBlock (
-    .clock               (clock),
-    .reset               (reset),
-    .io_req_addr         (io_req_addr),
-    .io_req_writeData    (io_req_writeData),
-    .io_req_readNotWrite (io_req_readNotWrite),
-    .io_req_enable       (io_req_enable),
-    .io_req_access       (io_req_access),
-    .io_req_byteEnable   (io_req_byteEnable),
-    .io_resp_readData    (_timerBlock_io_resp_readData),
-    .io_resp_done        (_timerBlock_io_resp_done)
   );
   SerialBlock serialBlock (
     .clock               (clock),
@@ -6332,6 +6597,8 @@ module MemoryMux(
   assign io_resp_done = io_resp_done_0;
   assign io_rom_enable = romRead;
   assign io_rom_addr = {io_req_addr[24:2], 2'h0};
+  assign io_audioLeft = _soundDmaA_io_soundOutLeft + _soundDmaB_io_soundOutLeft;
+  assign io_audioRight = _soundDmaA_io_soundOutRight + _soundDmaB_io_soundOutRight;
 endmodule
 
 module BitmapRenderer(
@@ -7266,6 +7533,8 @@ module GbaTop(
     .io_halt                    (_memoryMux_io_halt),
     .io_keypad                  (io_keypad),
     .io_displayDebug            (io_debug_display),
+    .io_audioLeft               (io_audio_left),
+    .io_audioRight              (io_audio_right),
     .io_displayState_dispcnt    (_memoryMux_io_displayState_dispcnt),
     .io_displayState_vcount     (_memoryMux_io_displayState_vcount),
     .io_displayState_dot        (_memoryMux_io_displayState_dot),
@@ -7359,8 +7628,6 @@ module GbaTop(
   assign io_pixel_out_data =
     _objOverlay_ext_R0_data[18] ? _objOverlay_ext_R0_data[17:0] : bitmapPixelReg_data;
   assign io_pixel_out_we = bitmapPixelReg_we & ~overlayClearing;
-  assign io_audio_left = 16'h0;
-  assign io_audio_right = 16'h0;
   assign io_debug_irq =
     {14'h0,
      _memoryMux_io_irqMasterEnable,

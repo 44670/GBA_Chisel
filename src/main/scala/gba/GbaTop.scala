@@ -135,7 +135,7 @@ final class GbaTop extends Module {
   cpu.io.irqPending := memoryMux.io.irqPending
   cpu.io.newHalt := memoryMux.io.halt
   cpu.io.debugIn.dispstat := memoryMux.io.displayDebug
-  cpu.io.debugIn.fifoCount := 0.U
+  cpu.io.debugIn.fifoCount := Cat(0.U(8.W), memoryMux.io.soundFifoCount)
   cpu.io.debugIn.timer0 := memoryMux.io.timerDebug0
   cpu.io.debugIn.timer1 := memoryMux.io.timerDebug1
   cpu.io.debugIn.timer2 := memoryMux.io.timerDebug2
@@ -227,8 +227,8 @@ final class GbaTop extends Module {
   io.pixel_out_data := selectedPixel.data
   io.pixel_out_we := selectedPixel.we && !overlayClearing
 
-  io.audio_left := 0.U
-  io.audio_right := 0.U
+  io.audio_left := memoryMux.io.audioLeft
+  io.audio_right := memoryMux.io.audioRight
 
   io.debug_irq := Cat(0.U(14.W), memoryMux.io.irqMasterEnable, memoryMux.io.irqPending, memoryMux.io.irqFlags)
   io.debug_system := Cat(memoryMux.io.irqEnable, memoryMux.io.irqFlags)

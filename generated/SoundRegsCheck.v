@@ -151,11 +151,15 @@ module SoundRegs(
         casez_tmp_1 = regs_0;
     endcase
   end // always_comb
+  wire [7:0]  _mergedWrite_T_2 =
+    io_req_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_1[31:24];
+  wire [7:0]  _mergedWrite_T_5 =
+    io_req_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_1[23:16];
   wire        _readMask_T_18 = _slot_T_2 == 5'h9;
   wire        _readMask_T_22 = _slot_T_2 == 5'hB;
   wire        _io_fifoAWriteEnable_T = _slot_T_2 == 5'h10;
   wire        _io_fifoBWriteEnable_T = _slot_T_2 == 5'h11;
-  wire        _io_soundCntHWritten_T = _slot_T_2 == 5'h8;
+  wire        _liveSoundCnt_T = _slot_T_2 == 5'h8;
   wire [31:0] readMask =
     _io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T | _readMask_T_22
       ? 32'h0
@@ -163,7 +167,7 @@ module SoundRegs(
           ? 32'hC3FF
           : _readMask_T_18
               ? 32'h80
-              : _io_soundCntHWritten_T
+              : _liveSoundCnt_T
                   ? 32'h770FFFFF
                   : _slot_T_2 == 5'h7
                       ? 32'h40FF
@@ -245,13 +249,15 @@ module SoundRegs(
         casez_tmp_5 = casez_tmp_4;
     endcase
   end // always_comb
+  wire [13:0] liveSoundCnt =
+    write & _liveSoundCnt_T ? {_mergedWrite_T_2, _mergedWrite_T_5[7:2]} : regs_8[31:18];
   wire [31:0] writeMask =
     _io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T
       ? 32'hFFFFFFFF
       : _readMask_T_22 ? 32'h0 : _readMask_T_18 ? 32'h80 : 32'hFFFFFFFF;
   wire [31:0] _regs_T_3 =
-    {io_req_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_1[31:24],
-     io_req_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_1[23:16],
+    {_mergedWrite_T_2,
+     _mergedWrite_T_5,
      io_req_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_1[15:8],
      io_req_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0]} & writeMask | casez_tmp_1
     & ~writeMask;
@@ -319,17 +325,17 @@ module SoundRegs(
   assign io_resp_done = hit;
   assign io_resp_unread = io_req_enable & ~hit;
   assign io_soundCntHWritten =
-    write & _io_soundCntHWritten_T & (io_req_byteEnable[2] | io_req_byteEnable[3]);
-  assign io_dmaAEnableRight = regs_8[24];
-  assign io_dmaAEnableLeft = regs_8[25];
-  assign io_dmaATimerSelect = regs_8[26];
-  assign io_dmaAResetFifo = regs_8[27];
-  assign io_dmaAVolumeHigh = regs_8[18];
-  assign io_dmaBEnableRight = regs_8[28];
-  assign io_dmaBEnableLeft = regs_8[29];
-  assign io_dmaBTimerSelect = regs_8[30];
-  assign io_dmaBResetFifo = regs_8[31];
-  assign io_dmaBVolumeHigh = regs_8[19];
+    write & _liveSoundCnt_T & (io_req_byteEnable[2] | io_req_byteEnable[3]);
+  assign io_dmaAEnableRight = liveSoundCnt[6];
+  assign io_dmaAEnableLeft = liveSoundCnt[7];
+  assign io_dmaATimerSelect = liveSoundCnt[8];
+  assign io_dmaAResetFifo = liveSoundCnt[9];
+  assign io_dmaAVolumeHigh = liveSoundCnt[0];
+  assign io_dmaBEnableRight = liveSoundCnt[10];
+  assign io_dmaBEnableLeft = liveSoundCnt[11];
+  assign io_dmaBTimerSelect = liveSoundCnt[12];
+  assign io_dmaBResetFifo = liveSoundCnt[13];
+  assign io_dmaBVolumeHigh = liveSoundCnt[1];
   assign io_fifoAWriteData = casez_tmp_0;
   assign io_fifoAWriteEnable = write & _io_fifoAWriteEnable_T;
   assign io_fifoAByteEnable = io_req_byteEnable;

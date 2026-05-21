@@ -111,16 +111,17 @@ final class SoundRegs extends Module {
   io.resp.done := hit
   io.resp.unread := io.req.enable && !hit
   io.soundCntHWritten := write && slot === 8.U && (io.req.byteEnable(2) || io.req.byteEnable(3))
-  io.dmaAVolumeHigh := regs(8)(18)
-  io.dmaBVolumeHigh := regs(8)(19)
-  io.dmaAEnableRight := regs(8)(24)
-  io.dmaAEnableLeft := regs(8)(25)
-  io.dmaATimerSelect := regs(8)(26)
-  io.dmaAResetFifo := regs(8)(27)
-  io.dmaBEnableRight := regs(8)(28)
-  io.dmaBEnableLeft := regs(8)(29)
-  io.dmaBTimerSelect := regs(8)(30)
-  io.dmaBResetFifo := regs(8)(31)
+  val liveSoundCnt = Mux(write && slot === 8.U, mergedWrite, regs(8))
+  io.dmaAVolumeHigh := liveSoundCnt(18)
+  io.dmaBVolumeHigh := liveSoundCnt(19)
+  io.dmaAEnableRight := liveSoundCnt(24)
+  io.dmaAEnableLeft := liveSoundCnt(25)
+  io.dmaATimerSelect := liveSoundCnt(26)
+  io.dmaAResetFifo := liveSoundCnt(27)
+  io.dmaBEnableRight := liveSoundCnt(28)
+  io.dmaBEnableLeft := liveSoundCnt(29)
+  io.dmaBTimerSelect := liveSoundCnt(30)
+  io.dmaBResetFifo := liveSoundCnt(31)
   io.fifoAWriteData := alignedWriteData
   io.fifoAWriteEnable := write && slot === 16.U
   io.fifoAByteEnable := io.req.byteEnable
