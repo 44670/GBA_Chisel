@@ -174,6 +174,25 @@ int main(int argc, char **argv) {
   expectEq("vflip object pixel data", top.io_pixel_data, expandRgb15(0x7c00));
 
   initialize(top);
+  top.io_display_dispcnt = (1u << 12); // OBJ enabled, two-dimensional mapping.
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  tick(top);
+  top.io_oamScanReadData = (((1u << 14) | 0x0007u) << 16) | 0x00f8u; // 16x16 OBJ wrapping from y=-8.
+  waitUntil(top, "2d object attr2 address", [&] { return top.io_oamScanAddr == 1; });
+  top.io_oamScanReadData = 0x2003u;
+  waitUntil(top, "2d object second tile row address", [&] { return top.io_vramScanAddr == 0x4118; });
+  expectEq("2d object second tile row address", top.io_vramScanAddr, 0x4118);
+  top.io_vramScanReadData = 0x00000005u;
+  waitUntil(top, "2d object palette address", [&] { return top.io_paletteScanAddr == 0x92; });
+  top.io_paletteScanReadData = 0x7c00001fu;
+  waitUntil(top, "2d object pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("2d object pixel x", top.io_pixel_x, 7);
+  expectEq("2d object pixel y", top.io_pixel_y, 0);
+  expectEq("2d object pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
   top.io_display_dispcnt = (1u << 12) | (1u << 6);
   top.io_display_bldcnt = (2u << 6) | (1u << 4);
   top.io_display_bldy = 16;
