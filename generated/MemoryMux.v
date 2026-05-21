@@ -2036,6 +2036,375 @@ module KeypadRegs(
   assign io_irqFlags = {3'h0, irqCondition & ~irqConditionReg, 12'h0};
 endmodule
 
+module TimerBlock(
+  input         clock,
+  input         reset,
+  input  [27:0] io_req_addr,
+  input  [31:0] io_req_writeData,
+  input         io_req_readNotWrite,
+  input         io_req_enable,
+  input  [1:0]  io_req_access,
+  input  [3:0]  io_req_byteEnable,
+  output [31:0] io_resp_readData,
+  output        io_resp_done,
+  input  [7:0]  io_newCycles,
+  input         io_newCyclesValid,
+  output [15:0] io_irqFlags,
+  output [31:0] io_debug0,
+  output [31:0] io_debug1,
+  output [31:0] io_debug2,
+  output [31:0] io_debug3
+);
+
+  reg  [15:0] reloadRegs_0;
+  reg  [15:0] reloadRegs_1;
+  reg  [15:0] reloadRegs_2;
+  reg  [15:0] reloadRegs_3;
+  reg  [15:0] controlRegs_0;
+  reg  [15:0] controlRegs_1;
+  reg  [15:0] controlRegs_2;
+  reg  [15:0] controlRegs_3;
+  reg  [15:0] counterRegs_0;
+  reg  [15:0] counterRegs_1;
+  reg  [15:0] counterRegs_2;
+  reg  [15:0] counterRegs_3;
+  reg  [9:0]  prescaleRegs_0;
+  reg  [9:0]  prescaleRegs_1;
+  reg  [9:0]  prescaleRegs_2;
+  reg  [9:0]  prescaleRegs_3;
+  wire        hit =
+    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:4] == 8'h10;
+  reg  [31:0] casez_tmp;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp = {24'h0, io_req_writeData[7:0]};
+      2'b01:
+        casez_tmp = {16'h0, io_req_writeData[7:0], 8'h0};
+      2'b10:
+        casez_tmp = {8'h0, io_req_writeData[7:0], 16'h0};
+      default:
+        casez_tmp = {io_req_writeData[7:0], 24'h0};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_0;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_0 = casez_tmp;
+      2'b01:
+        casez_tmp_0 =
+          io_req_addr[1]
+            ? {io_req_writeData[15:0], 16'h0}
+            : {16'h0, io_req_writeData[15:0]};
+      2'b10:
+        casez_tmp_0 = io_req_writeData;
+      default:
+        casez_tmp_0 = io_req_writeData;
+    endcase
+  end // always_comb
+  reg  [15:0] casez_tmp_1;
+  always_comb begin
+    casez (io_req_addr[3:2])
+      2'b00:
+        casez_tmp_1 = reloadRegs_0;
+      2'b01:
+        casez_tmp_1 = reloadRegs_1;
+      2'b10:
+        casez_tmp_1 = reloadRegs_2;
+      default:
+        casez_tmp_1 = reloadRegs_3;
+    endcase
+  end // always_comb
+  reg  [15:0] casez_tmp_2;
+  always_comb begin
+    casez (io_req_addr[3:2])
+      2'b00:
+        casez_tmp_2 = controlRegs_0;
+      2'b01:
+        casez_tmp_2 = controlRegs_1;
+      2'b10:
+        casez_tmp_2 = controlRegs_2;
+      default:
+        casez_tmp_2 = controlRegs_3;
+    endcase
+  end // always_comb
+  wire        normalCycle = io_newCyclesValid & controlRegs_0[7];
+  reg  [10:0] casez_tmp_3;
+  always_comb begin
+    casez (controlRegs_0[1:0])
+      2'b00:
+        casez_tmp_3 = 11'h1;
+      2'b01:
+        casez_tmp_3 = 11'h40;
+      2'b10:
+        casez_tmp_3 = 11'h100;
+      default:
+        casez_tmp_3 = 11'h400;
+    endcase
+  end // always_comb
+  wire [10:0] _GEN = {3'h0, io_newCycles};
+  wire [10:0] prescaleTotal = {1'h0, prescaleRegs_0} + _GEN;
+  wire [10:0] _prescaleIncrements_T_2 = prescaleTotal / casez_tmp_3;
+  wire [16:0] counterTotal =
+    {1'h0, counterRegs_0}
+    + {9'h0, (|(controlRegs_0[1:0])) ? _prescaleIncrements_T_2[7:0] : io_newCycles};
+  wire        tickWires_0 = normalCycle & counterTotal[16];
+  reg  [10:0] casez_tmp_4;
+  always_comb begin
+    casez (controlRegs_1[1:0])
+      2'b00:
+        casez_tmp_4 = 11'h1;
+      2'b01:
+        casez_tmp_4 = 11'h40;
+      2'b10:
+        casez_tmp_4 = 11'h100;
+      default:
+        casez_tmp_4 = 11'h400;
+    endcase
+  end // always_comb
+  wire [10:0] prescaleTotal_1 = {1'h0, prescaleRegs_1} + _GEN;
+  wire [10:0] _prescaleIncrements_T_6 = prescaleTotal_1 / casez_tmp_4;
+  wire [16:0] counterTotal_1 =
+    {1'h0, counterRegs_1}
+    + {9'h0,
+       controlRegs_1[2]
+         ? 8'h1
+         : (|(controlRegs_1[1:0])) ? _prescaleIncrements_T_6[7:0] : io_newCycles};
+  wire        _tickWires_1_T =
+    io_newCyclesValid & controlRegs_1[7] & ~(controlRegs_1[2]) | controlRegs_1[7]
+    & controlRegs_1[2] & tickWires_0;
+  wire        tickWires_1 = _tickWires_1_T & counterTotal_1[16];
+  reg  [10:0] casez_tmp_5;
+  always_comb begin
+    casez (controlRegs_2[1:0])
+      2'b00:
+        casez_tmp_5 = 11'h1;
+      2'b01:
+        casez_tmp_5 = 11'h40;
+      2'b10:
+        casez_tmp_5 = 11'h100;
+      default:
+        casez_tmp_5 = 11'h400;
+    endcase
+  end // always_comb
+  wire [10:0] prescaleTotal_2 = {1'h0, prescaleRegs_2} + _GEN;
+  wire [10:0] _prescaleIncrements_T_10 = prescaleTotal_2 / casez_tmp_5;
+  wire [16:0] counterTotal_2 =
+    {1'h0, counterRegs_2}
+    + {9'h0,
+       controlRegs_2[2]
+         ? 8'h1
+         : (|(controlRegs_2[1:0])) ? _prescaleIncrements_T_10[7:0] : io_newCycles};
+  wire        _tickWires_2_T =
+    io_newCyclesValid & controlRegs_2[7] & ~(controlRegs_2[2]) | controlRegs_2[7]
+    & controlRegs_2[2] & tickWires_1;
+  wire        tickWires_2 = _tickWires_2_T & counterTotal_2[16];
+  reg  [10:0] casez_tmp_6;
+  always_comb begin
+    casez (controlRegs_3[1:0])
+      2'b00:
+        casez_tmp_6 = 11'h1;
+      2'b01:
+        casez_tmp_6 = 11'h40;
+      2'b10:
+        casez_tmp_6 = 11'h100;
+      default:
+        casez_tmp_6 = 11'h400;
+    endcase
+  end // always_comb
+  wire [10:0] prescaleTotal_3 = {1'h0, prescaleRegs_3} + _GEN;
+  wire [10:0] _prescaleIncrements_T_14 = prescaleTotal_3 / casez_tmp_6;
+  wire [16:0] counterTotal_3 =
+    {1'h0, counterRegs_3}
+    + {9'h0,
+       controlRegs_3[2]
+         ? 8'h1
+         : (|(controlRegs_3[1:0])) ? _prescaleIncrements_T_14[7:0] : io_newCycles};
+  wire        _tickWires_3_T =
+    io_newCyclesValid & controlRegs_3[7] & ~(controlRegs_3[2]) | controlRegs_3[7]
+    & controlRegs_3[2] & tickWires_2;
+  reg  [23:0] casez_tmp_7;
+  always_comb begin
+    casez (io_req_addr[3:2])
+      2'b00:
+        casez_tmp_7 = {controlRegs_0[7:0], counterRegs_0};
+      2'b01:
+        casez_tmp_7 = {controlRegs_1[7:0], counterRegs_1};
+      2'b10:
+        casez_tmp_7 = {controlRegs_2[7:0], counterRegs_2};
+      default:
+        casez_tmp_7 = {controlRegs_3[7:0], counterRegs_3};
+    endcase
+  end // always_comb
+  reg  [7:0]  casez_tmp_8;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_8 = casez_tmp_7[7:0];
+      2'b01:
+        casez_tmp_8 = casez_tmp_7[15:8];
+      2'b10:
+        casez_tmp_8 = casez_tmp_7[23:16];
+      default:
+        casez_tmp_8 = 8'h0;
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_9;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_9 = {16'h0, casez_tmp_7[15:0]};
+      2'b01:
+        casez_tmp_9 = {casez_tmp_7[7:0], 16'h0, casez_tmp_7[15:8]};
+      2'b10:
+        casez_tmp_9 = {24'h0, casez_tmp_7[23:16]};
+      default:
+        casez_tmp_9 = {casez_tmp_7[23:16], 24'h0};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_10;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_10 = {8'h0, casez_tmp_7};
+      2'b01:
+        casez_tmp_10 = {casez_tmp_7[7:0], 8'h0, casez_tmp_7[23:8]};
+      2'b10:
+        casez_tmp_10 = {casez_tmp_7[15:0], 8'h0, casez_tmp_7[23:16]};
+      default:
+        casez_tmp_10 = {casez_tmp_7, 8'h0};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_11;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_11 = {24'h0, casez_tmp_8};
+      2'b01:
+        casez_tmp_11 = casez_tmp_9;
+      2'b10:
+        casez_tmp_11 = casez_tmp_10;
+      default:
+        casez_tmp_11 = casez_tmp_10;
+    endcase
+  end // always_comb
+  wire [10:0] _prescaleNext_T_2 = prescaleTotal % casez_tmp_3;
+  wire [10:0] _prescaleNext_T_6 = prescaleTotal_1 % casez_tmp_4;
+  wire [10:0] _prescaleNext_T_10 = prescaleTotal_2 % casez_tmp_5;
+  wire [10:0] _prescaleNext_T_14 = prescaleTotal_3 % casez_tmp_6;
+  wire        write = hit & ~io_req_readNotWrite;
+  wire        writeReload = write & (io_req_byteEnable[0] | io_req_byteEnable[1]);
+  wire        writeControl = write & (io_req_byteEnable[2] | io_req_byteEnable[3]);
+  wire [15:0] nextReload =
+    {io_req_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_1[15:8],
+     io_req_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0]};
+  wire [7:0]  _nextControlRaw_T_5 =
+    io_req_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_2[7:0];
+  wire [15:0] _GEN_0 = {8'h0, _nextControlRaw_T_5 & 8'hC7};
+  wire        _GEN_1 = io_req_addr[3:2] == 2'h0;
+  wire        _GEN_2 = io_req_addr[3:2] == 2'h1;
+  wire        _GEN_3 = io_req_addr[3:2] == 2'h2;
+  wire        _GEN_4 = _nextControlRaw_T_5[7] & ~(casez_tmp_2[7]);
+  wire [15:0] _counterRegs_T = writeReload ? nextReload : casez_tmp_1;
+  always @(posedge clock) begin
+    if (reset) begin
+      reloadRegs_0 <= 16'h0;
+      reloadRegs_1 <= 16'h0;
+      reloadRegs_2 <= 16'h0;
+      reloadRegs_3 <= 16'h0;
+      controlRegs_0 <= 16'h0;
+      controlRegs_1 <= 16'h0;
+      controlRegs_2 <= 16'h0;
+      controlRegs_3 <= 16'h0;
+      counterRegs_0 <= 16'h0;
+      counterRegs_1 <= 16'h0;
+      counterRegs_2 <= 16'h0;
+      counterRegs_3 <= 16'h0;
+      prescaleRegs_0 <= 10'h0;
+      prescaleRegs_1 <= 10'h0;
+      prescaleRegs_2 <= 10'h0;
+      prescaleRegs_3 <= 10'h0;
+    end
+    else begin
+      if (writeReload & _GEN_1)
+        reloadRegs_0 <= nextReload;
+      if (writeReload & _GEN_2)
+        reloadRegs_1 <= nextReload;
+      if (writeReload & _GEN_3)
+        reloadRegs_2 <= nextReload;
+      if (writeReload & (&(io_req_addr[3:2])))
+        reloadRegs_3 <= nextReload;
+      if (writeControl & _GEN_1)
+        controlRegs_0 <= _GEN_0;
+      if (writeControl & _GEN_2)
+        controlRegs_1 <= _GEN_0;
+      if (writeControl & _GEN_3)
+        controlRegs_2 <= _GEN_0;
+      if (writeControl & (&(io_req_addr[3:2])))
+        controlRegs_3 <= _GEN_0;
+      if (normalCycle) begin
+        counterRegs_0 <=
+          counterTotal[16] ? reloadRegs_0 + counterTotal[15:0] : counterTotal[15:0];
+        prescaleRegs_0 <= (|(controlRegs_0[1:0])) ? _prescaleNext_T_2[9:0] : 10'h0;
+      end
+      else if (writeControl & _GEN_4 & _GEN_1) begin
+        counterRegs_0 <= _counterRegs_T;
+        prescaleRegs_0 <= 10'h0;
+      end
+      if (_tickWires_1_T) begin
+        counterRegs_1 <=
+          counterTotal_1[16] ? reloadRegs_1 + counterTotal_1[15:0] : counterTotal_1[15:0];
+        if (controlRegs_1[2]) begin
+        end
+        else
+          prescaleRegs_1 <= (|(controlRegs_1[1:0])) ? _prescaleNext_T_6[9:0] : 10'h0;
+      end
+      else if (writeControl & _GEN_4 & _GEN_2) begin
+        counterRegs_1 <= _counterRegs_T;
+        prescaleRegs_1 <= 10'h0;
+      end
+      if (_tickWires_2_T) begin
+        counterRegs_2 <=
+          counterTotal_2[16] ? reloadRegs_2 + counterTotal_2[15:0] : counterTotal_2[15:0];
+        if (controlRegs_2[2]) begin
+        end
+        else
+          prescaleRegs_2 <= (|(controlRegs_2[1:0])) ? _prescaleNext_T_10[9:0] : 10'h0;
+      end
+      else if (writeControl & _GEN_4 & _GEN_3) begin
+        counterRegs_2 <= _counterRegs_T;
+        prescaleRegs_2 <= 10'h0;
+      end
+      if (_tickWires_3_T) begin
+        counterRegs_3 <=
+          counterTotal_3[16] ? reloadRegs_3 + counterTotal_3[15:0] : counterTotal_3[15:0];
+        if (controlRegs_3[2]) begin
+        end
+        else
+          prescaleRegs_3 <= (|(controlRegs_3[1:0])) ? _prescaleNext_T_14[9:0] : 10'h0;
+      end
+      else if (writeControl & _GEN_4 & (&(io_req_addr[3:2]))) begin
+        counterRegs_3 <= _counterRegs_T;
+        prescaleRegs_3 <= 10'h0;
+      end
+    end
+  end // always @(posedge)
+  assign io_resp_readData = casez_tmp_11;
+  assign io_resp_done = hit;
+  assign io_irqFlags =
+    {9'h0,
+     _tickWires_3_T & counterTotal_3[16] & controlRegs_3[6],
+     tickWires_2 & controlRegs_2[6],
+     tickWires_1 & controlRegs_1[6],
+     tickWires_0 & controlRegs_0[6],
+     3'h0};
+  assign io_debug0 = {8'h0, controlRegs_0[7:0], counterRegs_0};
+  assign io_debug1 = {8'h0, controlRegs_1[7:0], counterRegs_1};
+  assign io_debug2 = {8'h0, controlRegs_2[7:0], counterRegs_2};
+  assign io_debug3 = {8'h0, controlRegs_3[7:0], counterRegs_3};
+endmodule
+
 module SystemRegs(
   input         clock,
   input         reset,
@@ -2235,7 +2604,13 @@ module MemoryMux(
   output [14:0] io_waitCnt,
   output        io_halt,
   input  [9:0]  io_keypad,
+  input  [7:0]  io_timerNewCycles,
+  input         io_timerNewCyclesValid,
   output [31:0] io_displayDebug,
+  output [31:0] io_timerDebug0,
+  output [31:0] io_timerDebug1,
+  output [31:0] io_timerDebug2,
+  output [31:0] io_timerDebug3,
   output [15:0] io_displayState_dispcnt,
   output [15:0] io_displayState_dispstat,
   output [7:0]  io_displayState_vcount,
@@ -2264,6 +2639,9 @@ module MemoryMux(
 
   wire [31:0] _systemRegs_io_resp_readData;
   wire        _systemRegs_io_resp_done;
+  wire [31:0] _timerBlock_io_resp_readData;
+  wire        _timerBlock_io_resp_done;
+  wire [15:0] _timerBlock_io_irqFlags;
   wire [31:0] _keypadRegs_io_resp_readData;
   wire        _keypadRegs_io_resp_done;
   wire [15:0] _keypadRegs_io_irqFlags;
@@ -2288,6 +2666,7 @@ module MemoryMux(
   wire        isBios = io_req_addr[27:24] == 4'h0 & io_req_addr[27:14] == 14'h0;
   wire        isIo = io_req_addr[27:24] == 4'h4;
   wire        isDisplayIo = isIo & io_req_addr[11:8] == 4'h0 & io_req_addr[7:0] < 8'h60;
+  wire        isTimerIo = isIo & io_req_addr[11:4] == 8'h10;
   wire        isKeypadIo = isIo & io_req_addr[11:2] == 10'h4C;
   wire        isPalette = io_req_addr[27:24] == 4'h5;
   wire        isVram = io_req_addr[27:24] == 4'h6;
@@ -2334,9 +2713,11 @@ module MemoryMux(
           : isIo
               ? (isDisplayIo
                    ? _displayRegs_io_resp_readData
-                   : isKeypadIo
-                       ? _keypadRegs_io_resp_readData
-                       : _systemRegs_io_resp_readData)
+                   : isTimerIo
+                       ? _timerBlock_io_resp_readData
+                       : isKeypadIo
+                           ? _keypadRegs_io_resp_readData
+                           : _systemRegs_io_resp_readData)
               : isPalette
                   ? _paletteRam_io_resp_readData
                   : isVram
@@ -2350,7 +2731,9 @@ module MemoryMux(
           : isIo
               ? (isDisplayIo
                    ? _displayRegs_io_resp_done
-                   : isKeypadIo ? _keypadRegs_io_resp_done : _systemRegs_io_resp_done)
+                   : isTimerIo
+                       ? _timerBlock_io_resp_done
+                       : isKeypadIo ? _keypadRegs_io_resp_done : _systemRegs_io_resp_done)
               : isPalette
                   ? _paletteRam_io_resp_done
                   : isVram
@@ -2480,6 +2863,25 @@ module MemoryMux(
     .io_keypad           (io_keypad),
     .io_irqFlags         (_keypadRegs_io_irqFlags)
   );
+  TimerBlock timerBlock (
+    .clock               (clock),
+    .reset               (reset),
+    .io_req_addr         (io_req_addr),
+    .io_req_writeData    (io_req_writeData),
+    .io_req_readNotWrite (io_req_readNotWrite),
+    .io_req_enable       (io_req_enable),
+    .io_req_access       (io_req_access),
+    .io_req_byteEnable   (io_req_byteEnable),
+    .io_resp_readData    (_timerBlock_io_resp_readData),
+    .io_resp_done        (_timerBlock_io_resp_done),
+    .io_newCycles        (io_timerNewCycles),
+    .io_newCyclesValid   (io_timerNewCyclesValid),
+    .io_irqFlags         (_timerBlock_io_irqFlags),
+    .io_debug0           (io_timerDebug0),
+    .io_debug1           (io_timerDebug1),
+    .io_debug2           (io_timerDebug2),
+    .io_debug3           (io_timerDebug3)
+  );
   SystemRegs systemRegs (
     .clock               (clock),
     .reset               (reset),
@@ -2492,7 +2894,8 @@ module MemoryMux(
     .io_resp_readData    (_systemRegs_io_resp_readData),
     .io_resp_done        (_systemRegs_io_resp_done),
     .io_irqLineFlags
-      (io_irqLineFlags | _displayRegs_io_irqFlags | _keypadRegs_io_irqFlags),
+      (io_irqLineFlags | _displayRegs_io_irqFlags | _keypadRegs_io_irqFlags
+       | _timerBlock_io_irqFlags),
     .io_irqFlags         (io_irqFlags),
     .io_irqPending       (io_irqPending),
     .io_irqEnable        (io_irqEnable),

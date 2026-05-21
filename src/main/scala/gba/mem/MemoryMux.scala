@@ -9,6 +9,7 @@ import gba.reg.DisplayRegs
 import gba.reg.DisplayState
 import gba.reg.KeypadRegs
 import gba.reg.SystemRegs
+import gba.timer.TimerBlock
 
 final class RomReadBus extends Bundle {
   val enable = Output(Bool())
@@ -31,7 +32,13 @@ final class MemoryMuxIo extends Bundle {
   val waitCnt = Output(UInt(15.W))
   val halt = Output(Bool())
   val keypad = Input(UInt(10.W))
+  val timerNewCycles = Input(UInt(8.W))
+  val timerNewCyclesValid = Input(Bool())
   val displayDebug = Output(UInt(32.W))
+  val timerDebug0 = Output(UInt(32.W))
+  val timerDebug1 = Output(UInt(32.W))
+  val timerDebug2 = Output(UInt(32.W))
+  val timerDebug3 = Output(UInt(32.W))
   val displayState = Output(new DisplayState)
   val vramScanAddr = Input(UInt(15.W))
   val vramScanReadData = Output(UInt(32.W))
@@ -62,6 +69,7 @@ final class MemoryMux extends Module {
   val isBios = region === "h0".U && io.req.addr(27, 14) === 0.U
   val isIo = region === "h4".U
   val isDisplayIo = isIo && io.req.addr(11, 8) === 0.U && io.req.addr(7, 0) < "h60".U
+  val isTimerIo = isIo && io.req.addr(11, 4) === "h10".U
   val isKeypadIo = isIo && io.req.addr(11, 2) === "h04C".U
   val isPalette = region === "h5".U
   val isVram = region === "h6".U
@@ -97,9 +105,13 @@ final class MemoryMux extends Module {
   val keypadRegs = Module(new KeypadRegs)
   keypadRegs.io.req := io.req
   keypadRegs.io.keypad := io.keypad
+  val timerBlock = Module(new TimerBlock)
+  timerBlock.io.req := io.req
+  timerBlock.io.newCycles := io.timerNewCycles
+  timerBlock.io.newCyclesValid := io.timerNewCyclesValid
   val systemRegs = Module(new SystemRegs)
   systemRegs.io.req := io.req
-  systemRegs.io.irqLineFlags := io.irqLineFlags | displayRegs.io.irqFlags | keypadRegs.io.irqFlags
+  systemRegs.io.irqLineFlags := io.irqLineFlags | displayRegs.io.irqFlags | keypadRegs.io.irqFlags | timerBlock.io.irqFlags
 
   io.rom.enable := romRead
   io.rom.addr := Cat(io.req.addr(24, 2), 0.U(2.W))
@@ -135,7 +147,7 @@ final class MemoryMux extends Module {
           Mux(
             isDisplayIo,
             displayRegs.io.resp.readData,
-            Mux(isKeypadIo, keypadRegs.io.resp.readData, systemRegs.io.resp.readData)
+            Mux(isTimerIo, timerBlock.io.resp.readData, Mux(isKeypadIo, keypadRegs.io.resp.readData, systemRegs.io.resp.readData))
           ),
           Mux(
             isPalette,
@@ -154,7 +166,11 @@ final class MemoryMux extends Module {
       romRead && io.rom.done,
       Mux(
         isIo,
-        Mux(isDisplayIo, displayRegs.io.resp.done, Mux(isKeypadIo, keypadRegs.io.resp.done, systemRegs.io.resp.done)),
+        Mux(
+          isDisplayIo,
+          displayRegs.io.resp.done,
+          Mux(isTimerIo, timerBlock.io.resp.done, Mux(isKeypadIo, keypadRegs.io.resp.done, systemRegs.io.resp.done))
+        ),
         Mux(
           isPalette,
           paletteRam.io.resp.done,
@@ -177,6 +193,10 @@ final class MemoryMux extends Module {
   io.waitCnt := systemRegs.io.waitCnt
   io.halt := systemRegs.io.halt
   io.displayDebug := displayRegs.io.debug
+  io.timerDebug0 := timerBlock.io.debug0
+  io.timerDebug1 := timerBlock.io.debug1
+  io.timerDebug2 := timerBlock.io.debug2
+  io.timerDebug3 := timerBlock.io.debug3
   io.displayState := displayRegs.io.state
   io.vramScanReadData := vram.io.scanReadData
   io.vramScanReadValid := vram.io.scanReadValid

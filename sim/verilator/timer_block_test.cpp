@@ -1,0 +1,137 @@
+#include "VTimerBlockCheck.h"
+#include "verilated.h"
+
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void tick(VTimerBlockCheck &top) {
+  top.clock = 0;
+  top.eval();
+  top.clock = 1;
+  top.eval();
+  top.clock = 0;
+  top.eval();
+}
+
+void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
+  if (actual != expected) {
+    std::cerr << name << ": expected 0x" << std::hex << expected
+              << ", got 0x" << actual << std::dec << "\n";
+    ++failures;
+  }
+}
+
+void initialize(VTimerBlockCheck &top) {
+  top.clock = 0;
+  top.reset = 1;
+  top.io_req_addr = 0;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 0;
+  top.io_req_access = 2;
+  top.io_req_byteEnable = 0xf;
+  top.io_req_reset = 0;
+  top.io_newCycles = 0;
+  top.io_newCyclesValid = 0;
+  tick(top);
+  top.reset = 0;
+  tick(top);
+}
+
+uint32_t read(VTimerBlockCheck &top, uint32_t addr, uint8_t access) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = access;
+  top.io_req_byteEnable = 0xf;
+  top.eval();
+  expectEq("read done", top.io_resp_done, 1);
+  const uint32_t value = top.io_resp_readData;
+  top.io_req_enable = 0;
+  top.eval();
+  return value;
+}
+
+void write(VTimerBlockCheck &top, uint32_t addr, uint32_t data, uint8_t access, uint8_t byteEnable) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = data;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = access;
+  top.io_req_byteEnable = byteEnable;
+  top.eval();
+  expectEq("write done", top.io_resp_done, 1);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+}
+
+void advance(VTimerBlockCheck &top, uint8_t cycles) {
+  top.io_newCycles = cycles;
+  top.io_newCyclesValid = 1;
+  top.eval();
+}
+
+void finishAdvance(VTimerBlockCheck &top) {
+  tick(top);
+  top.io_newCyclesValid = 0;
+  top.io_newCycles = 0;
+  top.eval();
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  VerilatedContext context;
+  context.commandArgs(argc, argv);
+  VTimerBlockCheck top{&context};
+  initialize(top);
+
+  write(top, 0x04000100, 0x0000fffe, 1, 0x3);
+  write(top, 0x04000102, 0x000000c0, 1, 0xc);
+  expectEq("timer0 reload on start", read(top, 0x04000100, 1), 0xfffe);
+  expectEq("timer0 control read", read(top, 0x04000102, 1), 0x00c0);
+
+  advance(top, 1);
+  expectEq("timer0 no irq before overflow", top.io_irqFlags, 0);
+  finishAdvance(top);
+  expectEq("timer0 increment", read(top, 0x04000100, 1), 0xffff);
+
+  advance(top, 1);
+  expectEq("timer0 irq pulse", top.io_irqFlags, 0x0008);
+  finishAdvance(top);
+  expectEq("timer0 reload after overflow", read(top, 0x04000100, 1), 0xfffe);
+
+  write(top, 0x04000104, 0x00001234, 1, 0x3);
+  write(top, 0x04000106, 0x00000084, 1, 0xc);
+  advance(top, 2);
+  expectEq("timer1 count-up ignores direct cycles", top.io_irqFlags, 0x0008);
+  finishAdvance(top);
+  expectEq("timer1 increments from timer0 overflow", read(top, 0x04000104, 1), 0x1235);
+
+  write(top, 0x04000102, 0x00000000, 1, 0xc);
+  write(top, 0x04000100, 0x00000000, 1, 0x3);
+  write(top, 0x04000102, 0x00000081, 1, 0xc);
+  advance(top, 63);
+  expectEq("timer0 prescale waits", top.io_irqFlags, 0);
+  finishAdvance(top);
+  expectEq("timer0 prescale before border", read(top, 0x04000100, 1), 0x0000);
+  advance(top, 1);
+  expectEq("timer0 prescale border no irq", top.io_irqFlags, 0);
+  finishAdvance(top);
+  expectEq("timer0 prescale increment", read(top, 0x04000100, 1), 0x0001);
+
+  if (failures != 0) {
+    std::cerr << failures << " timer block checks failed\n";
+    return 1;
+  }
+
+  std::cout << "Timer block checks passed\n";
+  return 0;
+}
