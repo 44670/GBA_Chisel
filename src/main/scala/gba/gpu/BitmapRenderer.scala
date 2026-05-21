@@ -167,6 +167,7 @@ final class BitmapRenderer extends Module {
       io.display.bg2cnt,
       Mux(bg3AffineEnabled, io.display.bg3cnt, Mux(useBg1, io.display.bg1cnt, Mux(useBg2, io.display.bg2cnt, Mux(useBg3, io.display.bg3cnt, io.display.bg0cnt))))
     )
+  val tileMosaic = selectedBgCnt(6)
   val selectedBgHofs =
     Mux(useBg1, io.display.bg1hofs, Mux(useBg2, io.display.bg2hofs, Mux(useBg3, io.display.bg3hofs, io.display.bg0hofs)))
   val selectedBgVofs =
@@ -177,8 +178,10 @@ final class BitmapRenderer extends Module {
   val selectedBgFourBpp = !selectedBgCnt(7) && !tileAffineActive
   val selectedBgSize = selectedBgCnt(15, 14)
   val tileCanRun = tileMode0Active || tileAffineActive
-  val screenX = tileX + selectedBgHofs
-  val screenY = tileY + selectedBgVofs
+  val regularSourceX = Mux(!tileAffineActive && tileMosaic && io.display.mosaic(3, 0) =/= 0.U, tileX - (tileX % mosaicHPeriod), tileX)
+  val regularSourceY = Mux(!tileAffineActive && tileMosaic && io.display.mosaic(7, 4) =/= 0.U, tileY - (tileY % mosaicVPeriod), tileY)
+  val screenX = regularSourceX + selectedBgHofs
+  val screenY = regularSourceY + selectedBgVofs
   val screenTileIndex = screenY(7, 3) * 32.U(10.W) + screenX(7, 3)
   val screenBlockOffset = MuxLookup(selectedBgSize, 0.U(11.W))(
     Seq(
@@ -196,7 +199,6 @@ final class BitmapRenderer extends Module {
   val selectedAffinePb = Mux(bg3AffineEnabled, io.display.bg3pb, io.display.bg2pb)
   val selectedAffinePc = Mux(bg3AffineEnabled, io.display.bg3pc, io.display.bg2pc)
   val selectedAffinePd = Mux(bg3AffineEnabled, io.display.bg3pd, io.display.bg2pd)
-  val tileMosaic = selectedBgCnt(6)
   val affineSourceX = Mux(tileMosaic && io.display.mosaic(3, 0) =/= 0.U, tileX - (tileX % mosaicHPeriod), tileX)
   val affineSourceY = Mux(tileMosaic && io.display.mosaic(7, 4) =/= 0.U, tileY - (tileY % mosaicVPeriod), tileY)
   val affineTileXRaw = (selectedAffineX.asSInt + (selectedAffinePa.asSInt * affineSourceX.zext) +

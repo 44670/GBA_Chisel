@@ -157,15 +157,23 @@ module BitmapRenderer(
     (_bg3RegularEnabled_T | io_display_dispcnt[2:0] == 3'h1)
     & (io_display_dispcnt[8] | io_display_dispcnt[9] | bg2RegularEnabled
        | bg3RegularEnabled) & ~(io_display_dispcnt[7]) | tileAffineActive;
+  wire [7:0]  _affineSourceX_T_3 = tileX % _mosaicHPeriod_T_2;
+  wire [7:0]  _affineSourceY_T_3 = tileY % _mosaicVPeriod_T_2;
   wire [8:0]  _screenX_T =
-    {1'h0, tileX}
+    {1'h0,
+     ~tileAffineActive & selectedBgCnt[6] & (|(io_display_mosaic[3:0]))
+       ? tileX - _affineSourceX_T_3
+       : tileX}
     + (useBg1
          ? io_display_bg1hofs
          : useBg2
              ? io_display_bg2hofs
              : useBg3 ? io_display_bg3hofs : io_display_bg0hofs);
   wire [8:0]  _screenY_T =
-    {1'h0, tileY}
+    {1'h0,
+     ~tileAffineActive & selectedBgCnt[6] & (|(io_display_mosaic[7:4]))
+       ? tileY - _affineSourceY_T_3
+       : tileY}
     + (useBg1
          ? io_display_bg1vofs
          : useBg2
@@ -190,16 +198,12 @@ module BitmapRenderer(
   wire [15:0] selectedAffinePd = bg3AffineEnabled ? io_display_bg3pd : io_display_bg2pd;
   wire [24:0] _GEN_2 =
     {17'h0,
-     selectedBgCnt[6] & (|(io_display_mosaic[3:0]))
-       ? tileX - tileX % _mosaicHPeriod_T_2
-       : tileX};
+     selectedBgCnt[6] & (|(io_display_mosaic[3:0])) ? tileX - _affineSourceX_T_3 : tileX};
   wire [24:0] _affineTileXRaw_T_3 =
     {{9{selectedAffinePa[15]}}, selectedAffinePa} * _GEN_2;
   wire [24:0] _GEN_3 =
     {17'h0,
-     selectedBgCnt[6] & (|(io_display_mosaic[7:4]))
-       ? tileY - tileY % _mosaicVPeriod_T_2
-       : tileY};
+     selectedBgCnt[6] & (|(io_display_mosaic[7:4])) ? tileY - _affineSourceY_T_3 : tileY};
   wire [24:0] _affineTileXRaw_T_9 =
     {{9{selectedAffinePb[15]}}, selectedAffinePb} * _GEN_3;
   wire [27:0] _affineTileXRaw_T_10 =

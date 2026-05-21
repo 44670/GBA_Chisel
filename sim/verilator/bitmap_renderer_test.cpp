@@ -244,6 +244,28 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_display_dispcnt = (1u << 8);
+  top.io_display_bg0cnt = (1u << 6) | (2u << 8); // BG0 mosaic, screen block 2, char block 0, 4bpp.
+  top.io_display_mosaic = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  auto driveMode0Mosaic = [&] {
+    if (top.io_vramScanAddr == 0x400) {
+      top.io_vramScanReadData = 0x00000001; // Tile 1, palette bank 0.
+    } else if (top.io_vramScanAddr == 8) {
+      top.io_vramScanReadData = 0x00000021; // Source x0 is index 1, x1 would be index 2 without mosaic.
+    } else {
+      top.io_vramScanReadData = 0;
+    }
+    top.io_paletteScanReadData = 0x03e0001f;
+  };
+  waitUntilDriven(top, "mode0 mosaic pixel x0", driveMode0Mosaic, [&] { return top.io_pixel_we == 1 && top.io_pixel_x == 0; });
+  expectEq("mode0 mosaic pixel x0 data", top.io_pixel_data, expandRgb15(0x03e0));
+  waitUntilDriven(top, "mode0 mosaic pixel x1", driveMode0Mosaic, [&] { return top.io_pixel_we == 1 && top.io_pixel_x == 1; });
+  expectEq("mode0 mosaic pixel x1 data", top.io_pixel_data, expandRgb15(0x03e0));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 8);
   top.io_display_bg0cnt = (2u << 8); // screen block 2, char block 0, 4bpp, 256x256.
   top.io_vramScanReadValid = 1;
   top.io_paletteScanReadValid = 1;
