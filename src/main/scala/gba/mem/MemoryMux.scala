@@ -37,6 +37,7 @@ final class MemoryMux extends Module {
   val isWorkRam = region === "h2".U || region === "h3".U
   val isBios = region === "h0".U && io.req.addr(27, 14) === 0.U
   val isIo = region === "h4".U
+  val isPalette = region === "h5".U
   val isRead = io.req.enable && io.req.readNotWrite
   val romRead = isRead && isGamePakRom
   val bios = Module(new Bios)
@@ -51,6 +52,9 @@ final class MemoryMux extends Module {
   val systemRegs = Module(new SystemRegs)
   systemRegs.io.req := io.req
   systemRegs.io.irqLineFlags := io.irqLineFlags
+
+  val paletteRam = Module(new PaletteRam)
+  paletteRam.io.req := io.req
 
   io.rom.enable := romRead
   io.rom.addr := io.req.addr(24, 0)
@@ -75,13 +79,25 @@ final class MemoryMux extends Module {
   )
 
   io.resp.readData :=
-    Mux(isBios, bios.io.resp.readData, Mux(isGamePakRom, readData, Mux(isIo, systemRegs.io.resp.readData, workRam.io.resp.readData)))
+    Mux(
+      isBios,
+      bios.io.resp.readData,
+      Mux(
+        isGamePakRom,
+        readData,
+        Mux(isIo, systemRegs.io.resp.readData, Mux(isPalette, paletteRam.io.resp.readData, workRam.io.resp.readData))
+      )
+    )
   io.resp.done := Mux(
     isBios,
     bios.io.resp.done,
-    Mux(isGamePakRom, romRead && io.rom.done, Mux(isIo, systemRegs.io.resp.done, Mux(isWorkRam, workRam.io.resp.done, false.B)))
+    Mux(
+      isGamePakRom,
+      romRead && io.rom.done,
+      Mux(isIo, systemRegs.io.resp.done, Mux(isPalette, paletteRam.io.resp.done, Mux(isWorkRam, workRam.io.resp.done, false.B)))
+    )
   )
-  io.resp.unread := io.req.enable && !isBios && !isGamePakRom && !isIo && !isWorkRam
+  io.resp.unread := io.req.enable && !isBios && !isGamePakRom && !isIo && !isPalette && !isWorkRam
   io.irqFlags := systemRegs.io.irqFlags
   io.irqPending := systemRegs.io.irqPending
   io.waitCnt := systemRegs.io.waitCnt

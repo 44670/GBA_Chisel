@@ -3088,6 +3088,227 @@ module SystemRegs(
   assign io_irqPending = imeReg & (|(ieReg & ifReg));
 endmodule
 
+// VCS coverage exclude_file
+module mem_256x32(
+  input  [7:0]  RW0_addr,
+  input         RW0_en,
+  input         RW0_clk,
+  input         RW0_wmode,
+  input  [31:0] RW0_wdata,
+  output [31:0] RW0_rdata,
+  input  [3:0]  RW0_wmask
+);
+
+  reg [31:0] Memory[0:255];
+  reg [7:0]  _RW0_raddr_d0;
+  reg        _RW0_ren_d0;
+  reg        _RW0_rmode_d0;
+  always @(posedge RW0_clk) begin
+    _RW0_raddr_d0 <= RW0_addr;
+    _RW0_ren_d0 <= RW0_en;
+    _RW0_rmode_d0 <= RW0_wmode;
+    if (RW0_en & RW0_wmask[0] & RW0_wmode)
+      Memory[RW0_addr][32'h0 +: 8] <= RW0_wdata[7:0];
+    if (RW0_en & RW0_wmask[1] & RW0_wmode)
+      Memory[RW0_addr][32'h8 +: 8] <= RW0_wdata[15:8];
+    if (RW0_en & RW0_wmask[2] & RW0_wmode)
+      Memory[RW0_addr][32'h10 +: 8] <= RW0_wdata[23:16];
+    if (RW0_en & RW0_wmask[3] & RW0_wmode)
+      Memory[RW0_addr][32'h18 +: 8] <= RW0_wdata[31:24];
+  end // always @(posedge)
+  assign RW0_rdata = _RW0_ren_d0 & ~_RW0_rmode_d0 ? Memory[_RW0_raddr_d0] : 32'bx;
+endmodule
+
+module MaskedRam_2(
+  input         clock,
+  input         reset,
+  input         io_enable,
+  input         io_write,
+  input  [7:0]  io_addr,
+  input  [31:0] io_writeData,
+  input  [3:0]  io_byteEnable,
+  output [31:0] io_readData,
+  output        io_done
+);
+
+  wire        mem_MPORT_en;
+  wire        mem_readBytes_en;
+  wire [31:0] _mem_ext_RW0_rdata;
+  assign mem_readBytes_en = io_enable & ~io_write;
+  assign mem_MPORT_en = io_enable & io_write;
+  reg  [31:0] readReg;
+  reg         REG;
+  reg         io_done_REG;
+  always @(posedge clock) begin
+    if (reset) begin
+      readReg <= 32'h0;
+      REG <= 1'h0;
+      io_done_REG <= 1'h0;
+    end
+    else begin
+      if (REG)
+        readReg <= _mem_ext_RW0_rdata;
+      REG <= io_enable & ~io_write;
+      io_done_REG <= io_enable;
+    end
+  end // always @(posedge)
+  mem_256x32 mem_ext (
+    .RW0_addr  (io_addr),
+    .RW0_en    (mem_readBytes_en | mem_MPORT_en),
+    .RW0_clk   (clock),
+    .RW0_wmode (io_write),
+    .RW0_wdata (io_writeData),
+    .RW0_rdata (_mem_ext_RW0_rdata),
+    .RW0_wmask (io_byteEnable)
+  );
+  assign io_readData = readReg;
+  assign io_done = io_done_REG;
+endmodule
+
+module PaletteRam(
+  input         clock,
+  input         reset,
+  input  [27:0] io_req_addr,
+  input  [31:0] io_req_writeData,
+  input         io_req_readNotWrite,
+  input         io_req_enable,
+  input  [1:0]  io_req_access,
+  output [31:0] io_resp_readData,
+  output        io_resp_done
+);
+
+  wire [31:0] _ram_io_readData;
+  wire        _ram_io_done;
+  reg  [31:0] casez_tmp;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp = {24'h0, io_req_writeData[7:0]};
+      2'b01:
+        casez_tmp = {16'h0, io_req_writeData[7:0], 8'h0};
+      2'b10:
+        casez_tmp = {8'h0, io_req_writeData[7:0], 16'h0};
+      default:
+        casez_tmp = {io_req_writeData[7:0], 24'h0};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_0;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_0 = casez_tmp;
+      2'b01:
+        casez_tmp_0 =
+          io_req_addr[1]
+            ? {io_req_writeData[15:0], 16'h0}
+            : {16'h0, io_req_writeData[15:0]};
+      2'b10:
+        casez_tmp_0 = io_req_writeData;
+      default:
+        casez_tmp_0 = io_req_writeData;
+    endcase
+  end // always_comb
+  reg  [6:0]  casez_tmp_1;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_1 = 7'h1 << io_req_addr[1:0];
+      2'b01:
+        casez_tmp_1 = {3'h0, io_req_addr[1] ? 4'hC : 4'h3};
+      2'b10:
+        casez_tmp_1 = 7'hF;
+      default:
+        casez_tmp_1 = 7'hF;
+    endcase
+  end // always_comb
+  reg  [1:0]  accessReg;
+  reg  [1:0]  addrLowReg;
+  reg  [1:0]  accessReg2;
+  reg  [1:0]  addrLowReg2;
+  reg         doneReg;
+  reg  [7:0]  casez_tmp_2;
+  always_comb begin
+    casez (addrLowReg2)
+      2'b00:
+        casez_tmp_2 = _ram_io_readData[7:0];
+      2'b01:
+        casez_tmp_2 = _ram_io_readData[15:8];
+      2'b10:
+        casez_tmp_2 = _ram_io_readData[23:16];
+      default:
+        casez_tmp_2 = _ram_io_readData[31:24];
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_3;
+  always_comb begin
+    casez (addrLowReg2)
+      2'b00:
+        casez_tmp_3 = {16'h0, _ram_io_readData[15:0]};
+      2'b01:
+        casez_tmp_3 = {_ram_io_readData[7:0], 16'h0, _ram_io_readData[15:8]};
+      2'b10:
+        casez_tmp_3 = {16'h0, _ram_io_readData[31:16]};
+      default:
+        casez_tmp_3 = {_ram_io_readData[23:16], 16'h0, _ram_io_readData[31:24]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_4;
+  always_comb begin
+    casez (addrLowReg2)
+      2'b00:
+        casez_tmp_4 = _ram_io_readData;
+      2'b01:
+        casez_tmp_4 = {_ram_io_readData[7:0], _ram_io_readData[31:8]};
+      2'b10:
+        casez_tmp_4 = {_ram_io_readData[15:0], _ram_io_readData[31:16]};
+      default:
+        casez_tmp_4 = {_ram_io_readData[23:0], _ram_io_readData[31:24]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_5;
+  always_comb begin
+    casez (accessReg2)
+      2'b00:
+        casez_tmp_5 = {24'h0, casez_tmp_2};
+      2'b01:
+        casez_tmp_5 = casez_tmp_3;
+      2'b10:
+        casez_tmp_5 = casez_tmp_4;
+      default:
+        casez_tmp_5 = casez_tmp_4;
+    endcase
+  end // always_comb
+  always @(posedge clock) begin
+    if (reset) begin
+      accessReg <= 2'h2;
+      addrLowReg <= 2'h0;
+      accessReg2 <= 2'h2;
+      addrLowReg2 <= 2'h0;
+      doneReg <= 1'h0;
+    end
+    else begin
+      accessReg <= io_req_access;
+      addrLowReg <= io_req_addr[1:0];
+      accessReg2 <= accessReg;
+      addrLowReg2 <= addrLowReg;
+      doneReg <= _ram_io_done;
+    end
+  end // always @(posedge)
+  MaskedRam_2 ram (
+    .clock         (clock),
+    .reset         (reset),
+    .io_enable     (io_req_enable & io_req_addr[27:24] == 4'h5),
+    .io_write      (~io_req_readNotWrite),
+    .io_addr       (io_req_addr[9:2]),
+    .io_writeData  (casez_tmp_0),
+    .io_byteEnable (casez_tmp_1[3:0]),
+    .io_readData   (_ram_io_readData),
+    .io_done       (_ram_io_done)
+  );
+  assign io_resp_readData = casez_tmp_5;
+  assign io_resp_done = doneReg;
+endmodule
+
 module MemoryMux(
   input         clock,
   input         reset,
@@ -3110,6 +3331,8 @@ module MemoryMux(
   output        io_irqPending
 );
 
+  wire [31:0] _paletteRam_io_resp_readData;
+  wire        _paletteRam_io_resp_done;
   wire [31:0] _systemRegs_io_resp_readData;
   wire        _systemRegs_io_resp_done;
   wire [31:0] _workRam_io_resp_readData;
@@ -3122,6 +3345,7 @@ module MemoryMux(
     | io_req_addr[27:24] == 4'hD;
   wire        isBios = io_req_addr[27:24] == 4'h0 & io_req_addr[27:14] == 14'h0;
   wire        isIo = io_req_addr[27:24] == 4'h4;
+  wire        isPalette = io_req_addr[27:24] == 4'h5;
   wire        romRead = io_req_enable & io_req_readNotWrite & isGamePakRom;
   reg  [7:0]  casez_tmp;
   always_comb begin
@@ -3186,12 +3410,25 @@ module MemoryMux(
     .io_irqFlags         (io_irqFlags),
     .io_irqPending       (io_irqPending)
   );
+  PaletteRam paletteRam (
+    .clock               (clock),
+    .reset               (reset),
+    .io_req_addr         (io_req_addr),
+    .io_req_writeData    (io_req_writeData),
+    .io_req_readNotWrite (io_req_readNotWrite),
+    .io_req_enable       (io_req_enable),
+    .io_req_access       (io_req_access),
+    .io_resp_readData    (_paletteRam_io_resp_readData),
+    .io_resp_done        (_paletteRam_io_resp_done)
+  );
   assign io_resp_readData =
     isBios
       ? _bios_io_resp_readData
       : isGamePakRom
           ? casez_tmp_0
-          : isIo ? _systemRegs_io_resp_readData : _workRam_io_resp_readData;
+          : isIo
+              ? _systemRegs_io_resp_readData
+              : isPalette ? _paletteRam_io_resp_readData : _workRam_io_resp_readData;
   assign io_resp_done =
     isBios
       ? _bios_io_resp_done
@@ -3199,8 +3436,10 @@ module MemoryMux(
           ? romRead & io_rom_done
           : isIo
               ? _systemRegs_io_resp_done
-              : (io_req_addr[27:24] == 4'h2 | io_req_addr[27:24] == 4'h3)
-                & _workRam_io_resp_done;
+              : isPalette
+                  ? _paletteRam_io_resp_done
+                  : (io_req_addr[27:24] == 4'h2 | io_req_addr[27:24] == 4'h3)
+                    & _workRam_io_resp_done;
   assign io_rom_enable = romRead;
   assign io_rom_addr = io_req_addr[24:0];
 endmodule

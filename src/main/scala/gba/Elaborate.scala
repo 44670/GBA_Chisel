@@ -15,6 +15,7 @@ import gba.cpu.GbaCpu
 import gba.cpu.CpuRegisterFileCheck
 import gba.mem.MemoryMux
 import gba.mem.MaskedRamCheck
+import gba.mem.PaletteRamCheck
 import gba.mem.WorkRamCheck
 import gba.cpu.ThumbAluDecodeCheck
 import gba.cpu.ThumbBranchDecodeCheck
@@ -38,6 +39,8 @@ object Elaborate extends App {
   val maskedRamVerilogPath = generatedDir.resolve("MaskedRamCheck.v")
   val workRamFirrtlPath = intermediateDir.resolve("WorkRamCheck.fir")
   val workRamVerilogPath = generatedDir.resolve("WorkRamCheck.v")
+  val paletteRamFirrtlPath = intermediateDir.resolve("PaletteRamCheck.fir")
+  val paletteRamVerilogPath = generatedDir.resolve("PaletteRamCheck.v")
   val biosFirrtlPath = intermediateDir.resolve("BiosCheck.fir")
   val biosVerilogPath = generatedDir.resolve("BiosCheck.v")
   val cpuFirrtlPath = intermediateDir.resolve("GbaCpu.fir")
@@ -74,6 +77,7 @@ object Elaborate extends App {
   Files.writeString(memoryFirrtlPath, ChiselStage.emitCHIRRTL(new MemoryMux), StandardCharsets.UTF_8)
   Files.writeString(maskedRamFirrtlPath, ChiselStage.emitCHIRRTL(new MaskedRamCheck), StandardCharsets.UTF_8)
   Files.writeString(workRamFirrtlPath, ChiselStage.emitCHIRRTL(new WorkRamCheck), StandardCharsets.UTF_8)
+  Files.writeString(paletteRamFirrtlPath, ChiselStage.emitCHIRRTL(new PaletteRamCheck), StandardCharsets.UTF_8)
   Files.writeString(biosFirrtlPath, ChiselStage.emitCHIRRTL(new BiosCheck), StandardCharsets.UTF_8)
   Files.writeString(cpuFirrtlPath, ChiselStage.emitCHIRRTL(new GbaCpu), StandardCharsets.UTF_8)
   Files.writeString(cpuRegisterFileFirrtlPath, ChiselStage.emitCHIRRTL(new CpuRegisterFileCheck), StandardCharsets.UTF_8)
@@ -129,6 +133,7 @@ object Elaborate extends App {
   runFirtool(memoryFirrtlPath, memoryVerilogPath)
   runFirtool(maskedRamFirrtlPath, maskedRamVerilogPath)
   runFirtool(workRamFirrtlPath, workRamVerilogPath)
+  runFirtool(paletteRamFirrtlPath, paletteRamVerilogPath)
   runFirtool(biosFirrtlPath, biosVerilogPath)
   runFirtool(cpuFirrtlPath, cpuVerilogPath)
   runFirtool(cpuRegisterFileFirrtlPath, cpuRegisterFileVerilogPath)

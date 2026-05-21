@@ -19,6 +19,11 @@ WORKRAM_OBJ_DIR := obj_dir_workram
 WORKRAM_VERILOG := ../../generated/WorkRamCheck.v
 WORKRAM_TEST := workram_test.cpp
 
+PALETTE_TOP := PaletteRamCheck
+PALETTE_OBJ_DIR := obj_dir_palette_ram
+PALETTE_VERILOG := ../../generated/PaletteRamCheck.v
+PALETTE_TEST := palette_ram_test.cpp
+
 BIOS_TOP := BiosCheck
 BIOS_OBJ_DIR := obj_dir_bios
 BIOS_VERILOG := ../../generated/BiosCheck.v
@@ -123,7 +128,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-masked-ram test-memorymux test-system-regs test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-stack test-workram
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-masked-ram test-memorymux test-palette-ram test-system-regs test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-stack test-workram
 
 all: $(BIN)
 
@@ -151,6 +156,12 @@ test-workram: $(WORKRAM_VERILOG) $(WORKRAM_TEST)
 		--Mdir $(WORKRAM_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(WORKRAM_OBJ_DIR) -f V$(WORKRAM_TOP).mk
 	$(WORKRAM_OBJ_DIR)/V$(WORKRAM_TOP)
+
+test-palette-ram: $(PALETTE_VERILOG) $(PALETTE_TEST)
+	verilator --cc $(PALETTE_VERILOG) --exe $(PALETTE_TEST) --top-module $(PALETTE_TOP) \
+		--Mdir $(PALETTE_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(PALETTE_OBJ_DIR) -f V$(PALETTE_TOP).mk
+	$(PALETTE_OBJ_DIR)/V$(PALETTE_TOP)
 
 test-bios: $(BIOS_VERILOG) $(BIOS_TEST)
 	verilator --cc $(BIOS_VERILOG) --exe $(BIOS_TEST) --top-module $(BIOS_TOP) \
