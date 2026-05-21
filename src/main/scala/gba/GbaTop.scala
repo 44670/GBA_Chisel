@@ -202,6 +202,7 @@ final class GbaTop extends Module {
   memoryMux.io.cartGpioEnable := io.cartGpioEnable
   gpio.io.gpio <> memoryMux.io.gpio
   gpio.io.solarIn := io.solarIn
+  gpio.io.analogX := Mux(io.tiltEnable, io.analogTiltX, 0.S)
   memoryMux.io.biosLoad.addr := io.biosWrite.addr
   memoryMux.io.biosLoad.data := io.biosWrite.data
   memoryMux.io.biosLoad.write := io.biosWrite.write

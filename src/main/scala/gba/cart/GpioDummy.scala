@@ -54,6 +54,7 @@ final class GpioPeripheral extends Module {
   val io = IO(new Bundle {
     val gpio = new GpioPeripheralBus
     val solarIn = Input(UInt(3.W))
+    val analogX = Input(SInt(8.W))
     val rumble = Output(Bool())
   })
 
@@ -77,7 +78,22 @@ final class GpioPeripheral extends Module {
     )
   )
   val solarHigh = selectedReg === 7.U && clockSlowReg >= solarThreshold
-  val gpioDataRead = Mux(enableReg, Mux(solarHigh, 8.U(4.W), 0.U(4.W)), 0.U(4.W))
+  val analogPositiveHalf = Cat(0.U(9.W), io.analogX.asUInt(7, 1))
+  val analogMagnitudeHalf = Cat(0.U(9.W), (-io.analogX).asUInt(7, 1))
+  val gyroValue = Wire(UInt(16.W))
+  when(io.analogX < -110.S) {
+    gyroValue := "h0bc1".U
+  }.elsewhen(io.analogX > 110.S) {
+    gyroValue := "h0eff".U
+  }.elsewhen(io.analogX > 5.S) {
+    gyroValue := "h0d80".U(16.W) + analogPositiveHalf
+  }.elsewhen(io.analogX < -5.S) {
+    gyroValue := "h0d80".U(16.W) - analogMagnitudeHalf
+  }.otherwise {
+    gyroValue := "h0d80".U
+  }
+  val gyroHigh = selectedReg === "hb".U && gyroValue(clockSlowReg(3, 0))
+  val gpioDataRead = Mux(enableReg, Cat(Mux(solarHigh, 1.U, 0.U), Mux(gyroHigh, 1.U, 0.U), 0.U(2.W)), 0.U(4.W))
 
   doneReg := false.B
 
@@ -92,6 +108,13 @@ final class GpioPeripheral extends Module {
             clockSlowReg := 0.U
           }.elsewhen(io.gpio.dout(0)) {
             clockSlowReg := clockSlowReg + 1.U
+          }
+        }
+        when(selectedReg === "hb".U) {
+          when(io.gpio.dout(0)) {
+            clockSlowReg := 15.U
+          }.elsewhen(io.gpio.dout(1)) {
+            clockSlowReg := clockSlowReg - 1.U
           }
         }
       }
@@ -127,6 +150,7 @@ final class GpioPeripheralCheck extends Module {
   val io = IO(new Bundle {
     val gpio = new GpioPeripheralBus
     val solarIn = Input(UInt(3.W))
+    val analogX = Input(SInt(8.W))
     val rumble = Output(Bool())
   })
   val peripheral = Module(new GpioPeripheral)

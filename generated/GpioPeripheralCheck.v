@@ -9,16 +9,17 @@ module GpioPeripheral(
   input        io_gpio_writeEna,
   input  [1:0] io_gpio_addr,
   input  [2:0] io_solarIn,
+  input  [7:0] io_analogX,
   output       io_rumble
 );
 
-  reg        enableReg;
-  reg  [3:0] selectedReg;
-  reg  [7:0] clockSlowReg;
-  reg        rumbleReg;
-  reg        doneReg;
-  reg  [3:0] dinReg;
-  reg  [7:0] casez_tmp;
+  reg         enableReg;
+  reg  [3:0]  selectedReg;
+  reg  [7:0]  clockSlowReg;
+  reg         rumbleReg;
+  reg         doneReg;
+  reg  [3:0]  dinReg;
+  reg  [7:0]  casez_tmp;
   always_comb begin
     casez (io_solarIn)
       3'b000:
@@ -39,8 +40,21 @@ module GpioPeripheral(
         casez_tmp = 8'h44;
     endcase
   end // always_comb
-  wire       _solarHigh_T = selectedReg == 4'h7;
-  wire       _GEN = io_gpio_addr == 2'h1;
+  wire [7:0]  _clockSlowReg_T = clockSlowReg + 8'h1;
+  wire [7:0]  _analogMagnitudeHalf_T = 8'h0 - io_analogX;
+  wire [15:0] _gyroHigh_T_2 =
+    ($signed(io_analogX) < -8'sh6E
+       ? 16'hBC1
+       : $signed(io_analogX) > 8'sh6E
+           ? 16'hEFF
+           : $signed(io_analogX) > 8'sh5
+               ? {9'h0, io_analogX[7:1]} + 16'hD80
+               : $signed(io_analogX) < -8'sh5
+                   ? 16'hD80 - {9'h0, _analogMagnitudeHalf_T[7:1]}
+                   : 16'hD80) >> clockSlowReg[3:0];
+  wire        _solarHigh_T = selectedReg == 4'h7;
+  wire        _gyroHigh_T = selectedReg == 4'hB;
+  wire        _GEN = io_gpio_addr == 2'h1;
   always @(posedge clock) begin
     if (reset) begin
       enableReg <= 1'h0;
@@ -57,11 +71,25 @@ module GpioPeripheral(
         enableReg <= io_gpio_dout[0];
       if (io_gpio_writeEna & (|io_gpio_addr) & _GEN)
         selectedReg <= io_gpio_dout;
-      if (io_gpio_writeEna & ~(|io_gpio_addr) & _solarHigh_T) begin
-        if (io_gpio_dout[1])
-          clockSlowReg <= 8'h0;
-        else if (io_gpio_dout[0])
-          clockSlowReg <= clockSlowReg + 8'h1;
+      if (io_gpio_writeEna & ~(|io_gpio_addr)) begin
+        if (_gyroHigh_T) begin
+          if (io_gpio_dout[0])
+            clockSlowReg <= 8'hF;
+          else if (io_gpio_dout[1])
+            clockSlowReg <= clockSlowReg - 8'h1;
+          else if (_solarHigh_T) begin
+            if (io_gpio_dout[1])
+              clockSlowReg <= 8'h0;
+            else if (io_gpio_dout[0])
+              clockSlowReg <= _clockSlowReg_T;
+          end
+        end
+        else if (_solarHigh_T) begin
+          if (io_gpio_dout[1])
+            clockSlowReg <= 8'h0;
+          else if (io_gpio_dout[0])
+            clockSlowReg <= _clockSlowReg_T;
+        end
       end
       if (io_gpio_writeEna) begin
         if (|io_gpio_addr)
@@ -76,9 +104,11 @@ module GpioPeripheral(
             ? {3'h0, enableReg}
             : io_gpio_addr == 2'h1
                 ? selectedReg
-                : {~(|io_gpio_addr) & enableReg & _solarHigh_T
-                     & clockSlowReg >= casez_tmp,
-                   3'h0};
+                : ~(|io_gpio_addr) & enableReg
+                    ? {_solarHigh_T & clockSlowReg >= casez_tmp,
+                       _gyroHigh_T & _gyroHigh_T_2[0],
+                       2'h0}
+                    : 4'h0;
     end
   end // always @(posedge)
   assign io_gpio_done = doneReg;
@@ -96,6 +126,7 @@ module GpioPeripheralCheck(
   input        io_gpio_writeEna,
   input  [1:0] io_gpio_addr,
   input  [2:0] io_solarIn,
+  input  [7:0] io_analogX,
   output       io_rumble
 );
 
@@ -109,6 +140,7 @@ module GpioPeripheralCheck(
     .io_gpio_writeEna (io_gpio_writeEna),
     .io_gpio_addr     (io_gpio_addr),
     .io_solarIn       (io_solarIn),
+    .io_analogX       (io_analogX),
     .io_rumble        (io_rumble)
   );
 endmodule

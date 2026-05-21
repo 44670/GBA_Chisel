@@ -34,6 +34,7 @@ void initialize(VGpioPeripheralCheck &top) {
   top.io_gpio_writeEna = 0;
   top.io_gpio_addr = 0;
   top.io_solarIn = 0;
+  top.io_analogX = 0;
   tick(top);
   top.reset = 0;
   tick(top);
@@ -85,6 +86,15 @@ int main(int argc, char **argv) {
   expectEq("solar below threshold", readGpio(top, 0), 0);
   writeGpio(top, 0, 0x1);
   expectEq("solar reaches threshold", readGpio(top, 0), 0x8);
+
+  initialize(top);
+  writeGpio(top, 2, 1);
+  writeGpio(top, 1, 0xb);
+  writeGpio(top, 0, 0x1);
+  for (int i = 0; i < 4; ++i) {
+    writeGpio(top, 0, 0x2);
+  }
+  expectEq("gyro middle bit read", readGpio(top, 0), 0x4);
 
   if (failures != 0) {
     std::cerr << failures << " GPIO peripheral checks failed\n";
