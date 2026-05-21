@@ -115,7 +115,7 @@ int main(int argc, char **argv) {
   top.io_paletteScanReadValid = 1;
   top.eval();
   tick(top);
-  expectEq("mode0 map address", top.io_vramScanAddr, 0x200);
+  expectEq("mode0 map address", top.io_vramScanAddr, 0x400);
 
   top.io_vramScanReadData = 0x00002001; // tile 1, palette bank 2.
   tick(top);
@@ -151,7 +151,7 @@ int main(int argc, char **argv) {
   top.io_paletteScanReadValid = 1;
   top.eval();
   tick(top);
-  expectEq("mode1 bg0 map address", top.io_vramScanAddr, 0x1800);
+  expectEq("mode1 bg0 map address", top.io_vramScanAddr, 0x3000);
 
   top.io_vramScanReadData = 0x00000002; // tile 2.
   tick(top);

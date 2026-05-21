@@ -122,7 +122,7 @@ final class BitmapRenderer extends Module {
   val screenX = tileX + io.display.bg0hofs
   val screenY = tileY + io.display.bg0vofs
   val screenTileIndex = screenY(7, 3) * 32.U(10.W) + screenX(7, 3)
-  val screenBlockWordBase = Cat(io.display.bg0cnt(12, 8), 0.U(8.W))
+  val screenBlockWordBase = Cat(io.display.bg0cnt(12, 8), 0.U(9.W))
   val mapWordAddr = screenBlockWordBase + screenTileIndex(9, 1)
   val charBlockWordBase = Cat(io.display.bg0cnt(3, 2), 0.U(12.W))
   val mapEntry = Mux(screenTileIndex(0), io.vramScanReadData(31, 16), io.vramScanReadData(15, 0))

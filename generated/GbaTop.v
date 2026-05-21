@@ -5471,7 +5471,7 @@ module BitmapRenderer(
           tileY <= tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
         if (_GEN_3)
           tileVramAddr <=
-            {2'h0, {io_display_bg0cnt[12:8], 8'h0} + {4'h0, _screenTileIndex_T_3[9:1]}};
+            {1'h0, {io_display_bg0cnt[12:8], 9'h0} + {5'h0, _screenTileIndex_T_3[9:1]}};
         else if (_GEN_4 | ~_GEN_6) begin
         end
         else
