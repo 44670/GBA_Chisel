@@ -77,6 +77,7 @@ int main(int argc, char **argv) {
   VDisplayRegsCheck top{&context};
   initialize(top);
 
+  expectEq("dispcnt reset forced blank", read(top, 0x04000000, 1), 0x0080);
   write(top, 0x04000000, 0x00000100, 1, 0x3);
   expectEq("dispcnt read", read(top, 0x04000000, 1), 0x0100);
 

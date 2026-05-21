@@ -1661,7 +1661,7 @@ module DisplayRegs(
   wire        write = hit & ~io_req_readNotWrite;
   always @(posedge clock) begin
     if (reset) begin
-      halfRegs_0 <= 16'h0;
+      halfRegs_0 <= 16'h80;
       halfRegs_1 <= 16'h0;
       halfRegs_2 <= 16'h0;
       halfRegs_4 <= 16'h0;

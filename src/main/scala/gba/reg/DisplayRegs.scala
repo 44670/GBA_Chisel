@@ -62,6 +62,7 @@ final class DisplayRegs extends Module {
   val io = IO(new DisplayRegsIo)
 
   val halfRegInit = Seq.tabulate(48) {
+    case 0 => "h0080".U(16.W)
     case 16 | 19 | 24 | 27 => "h0100".U(16.W)
     case _ => 0.U(16.W)
   }

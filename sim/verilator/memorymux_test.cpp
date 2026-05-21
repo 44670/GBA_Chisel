@@ -650,6 +650,7 @@ int main(int argc, char **argv) {
   writeRam(top, 0x04000202, 0x00080000, 2);
   expectEq("timer0 irq cleared", readRam(top, 0x04000202, 1), 0);
 
+  writeRam(top, 0x04000000, 0x00000000, 1);
   writeRam(top, 0x04000004, 0x00000008, 1);
   writeRam(top, 0x04000200, 0x00000001, 1);
   writeRam(top, 0x04000208, 0x00000001, 1);
