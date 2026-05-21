@@ -48,6 +48,10 @@ module SoundSquareChannel(
   wire [4:0]  _volume_T = _GEN + envelopeAdd;
   wire [3:0]  nextVolume =
     io_envelopeIncrease ? _volume_T[3:0] : io_initialVolume - envelopeAdd[3:0];
+  wire        frequencyWritten = io_frequencyLowWritten | io_frequencyHighWritten;
+  wire [11:0] nextFreqDivider =
+    {io_frequencyHighWritten ? {1'h0, io_frequency[10:8]} : freqDivider[11:8],
+     io_frequencyLowWritten ? io_frequency[7:0] : freqDivider[7:0]};
   wire        _GEN_0 = freqCount == 12'h7FF;
   wire        _GEN_1 =
     (|io_envelopeStepTime) & envelopeCount >= {3'h0, io_envelopeStepTime};
@@ -139,17 +143,15 @@ module SoundSquareChannel(
                 ? (_volume_T[4] ? 4'hF : nextVolume)
                 : _GEN >= envelopeAdd ? nextVolume : 4'h0;
           if (~channelOn | io_newCyclesValid | ~_GEN_4) begin
-            if (io_frequencyHighWritten)
-              freqDivider <= {1'h0, io_frequency[10:8], freqDivider[7:0]};
-            else if (io_frequencyLowWritten)
-              freqDivider <= {freqDivider[11:8], io_frequency[7:0]};
+            if (frequencyWritten)
+              freqDivider <= nextFreqDivider;
           end
           else
             freqDivider <=
               io_sweepDecrease ? freqDivider - sweepDelta : _sweepOverflow_T_1;
           if (~channelOn | io_newCyclesValid | ~(|(soundCyclesFreq[7:2]))) begin
             if (_GEN_2)
-              freqCount <= freqDivider;
+              freqCount <= frequencyWritten ? nextFreqDivider : freqDivider;
           end
           else
             freqCount <= _GEN_0 ? freqDivider : freqCount + 12'h1;
@@ -251,6 +253,10 @@ module SoundSquareChannel_1(
   wire        _GEN_0 = freqCount == 12'h7FF;
   wire        _GEN_1 =
     (|io_envelopeStepTime) & envelopeCount >= {3'h0, io_envelopeStepTime};
+  wire        frequencyWritten = io_frequencyLowWritten | io_frequencyHighWritten;
+  wire [11:0] nextFreqDivider =
+    {io_frequencyHighWritten ? {1'h0, io_frequency[10:8]} : freqDivider[11:8],
+     io_frequencyLowWritten ? io_frequency[7:0] : freqDivider[7:0]};
   wire        _GEN_2 = io_initialWritten & io_initial;
   wire        _GEN_3 = (|lengthLeft) & lengthOn;
   wire [4:0]  _GEN_4 = {1'h0, volume};
@@ -319,17 +325,17 @@ module SoundSquareChannel_1(
               io_envelopeIncrease
                 ? (_volume_T[4] ? 4'hF : nextVolume)
                 : _GEN >= envelopeAdd ? nextVolume : 4'h0;
-          if (io_frequencyHighWritten)
-            freqDivider <= {1'h0, io_frequency[10:8], freqDivider[7:0]};
-          else if (io_frequencyLowWritten)
-            freqDivider <= {freqDivider[11:8], io_frequency[7:0]};
           if (~channelOn | io_newCyclesValid | ~(|(soundCyclesFreq[7:2]))) begin
             if (_GEN_2)
-              freqCount <= freqDivider;
+              freqCount <= frequencyWritten ? nextFreqDivider : freqDivider;
           end
           else
             freqCount <= _GEN_0 ? freqDivider : freqCount + 12'h1;
         end
+        if (io_coreReset | ~frequencyWritten) begin
+        end
+        else
+          freqDivider <= nextFreqDivider;
         if (io_coreReset | ~channelOn) begin
         end
         else if (io_newCyclesValid) begin

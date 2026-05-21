@@ -261,11 +261,19 @@ final class MemoryMux extends Module {
   soundDmaB.io.volumeHigh := soundRegs.io.dmaBVolumeHigh
   soundDmaB.io.timer0Tick := timerBlock.io.timer0Tick
   soundDmaB.io.timer1Tick := timerBlock.io.timer1Tick
+  val psgCycleSum = RegInit(0.U(10.W))
+  val psgNewCyclesValid = WireDefault(false.B)
+  when(io.timerNewCyclesValid) {
+    psgCycleSum := psgCycleSum + io.timerNewCycles
+  }.elsewhen(psgCycleSum >= 4.U) {
+    psgCycleSum := psgCycleSum - 4.U
+    psgNewCyclesValid := true.B
+  }
   soundCh1.io.gbOn := soundRegs.io.masterEnable
   soundCh1.io.coreReset := false.B
   soundCh1.io.chOnSaveState := false.B
   soundCh1.io.loadingSaveState := false.B
-  soundCh1.io.newCyclesValid := io.timerNewCyclesValid
+  soundCh1.io.newCyclesValid := psgNewCyclesValid
   soundCh1.io.sweepShift := soundRegs.io.ch1SweepShift
   soundCh1.io.sweepDecrease := soundRegs.io.ch1SweepDecrease
   soundCh1.io.sweepTime := soundRegs.io.ch1SweepTime
@@ -287,7 +295,7 @@ final class MemoryMux extends Module {
   soundCh2.io.coreReset := false.B
   soundCh2.io.chOnSaveState := false.B
   soundCh2.io.loadingSaveState := false.B
-  soundCh2.io.newCyclesValid := io.timerNewCyclesValid
+  soundCh2.io.newCyclesValid := psgNewCyclesValid
   soundCh2.io.sweepShift := 0.U
   soundCh2.io.sweepDecrease := false.B
   soundCh2.io.sweepTime := 0.U
@@ -309,7 +317,7 @@ final class MemoryMux extends Module {
   soundCh3.io.coreReset := false.B
   soundCh3.io.chOnSaveState := false.B
   soundCh3.io.loadingSaveState := false.B
-  soundCh3.io.newCyclesValid := io.timerNewCyclesValid
+  soundCh3.io.newCyclesValid := psgNewCyclesValid
   soundCh3.io.waveRamDimension := soundRegs.io.ch3WaveRamDimension
   soundCh3.io.waveRamBank := soundRegs.io.ch3WaveRamBank
   soundCh3.io.channelEnable := soundRegs.io.ch3Enable
@@ -336,7 +344,7 @@ final class MemoryMux extends Module {
   soundCh4.io.coreReset := false.B
   soundCh4.io.chOnSaveState := false.B
   soundCh4.io.loadingSaveState := false.B
-  soundCh4.io.newCyclesValid := io.timerNewCyclesValid
+  soundCh4.io.newCyclesValid := psgNewCyclesValid
   soundCh4.io.soundLength := soundRegs.io.ch4SoundLength
   soundCh4.io.envelopeStepTime := soundRegs.io.ch4EnvelopeStepTime
   soundCh4.io.envelopeIncrease := soundRegs.io.ch4EnvelopeIncrease

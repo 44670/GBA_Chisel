@@ -3105,6 +3105,10 @@ module SoundSquareChannel(
   wire [4:0]  _volume_T = _GEN + envelopeAdd;
   wire [3:0]  nextVolume =
     io_envelopeIncrease ? _volume_T[3:0] : io_initialVolume - envelopeAdd[3:0];
+  wire        frequencyWritten = io_frequencyLowWritten | io_frequencyHighWritten;
+  wire [11:0] nextFreqDivider =
+    {io_frequencyHighWritten ? {1'h0, io_frequency[10:8]} : freqDivider[11:8],
+     io_frequencyLowWritten ? io_frequency[7:0] : freqDivider[7:0]};
   wire        _GEN_0 = freqCount == 12'h7FF;
   wire        _GEN_1 =
     (|io_envelopeStepTime) & envelopeCount >= {3'h0, io_envelopeStepTime};
@@ -3192,16 +3196,14 @@ module SoundSquareChannel(
               ? (_volume_T[4] ? 4'hF : nextVolume)
               : _GEN >= envelopeAdd ? nextVolume : 4'h0;
         if (~channelOn | io_newCyclesValid | ~_GEN_4) begin
-          if (io_frequencyHighWritten)
-            freqDivider <= {1'h0, io_frequency[10:8], freqDivider[7:0]};
-          else if (io_frequencyLowWritten)
-            freqDivider <= {freqDivider[11:8], io_frequency[7:0]};
+          if (frequencyWritten)
+            freqDivider <= nextFreqDivider;
         end
         else
           freqDivider <= io_sweepDecrease ? freqDivider - sweepDelta : _sweepOverflow_T_1;
         if (~channelOn | io_newCyclesValid | ~(|(soundCyclesFreq[7:2]))) begin
           if (_GEN_2)
-            freqCount <= freqDivider;
+            freqCount <= frequencyWritten ? nextFreqDivider : freqDivider;
         end
         else
           freqCount <= _GEN_0 ? freqDivider : freqCount + 12'h1;
@@ -3291,6 +3293,10 @@ module SoundSquareChannel_1(
   wire [4:0]  _volume_T = _GEN + envelopeAdd;
   wire [3:0]  nextVolume =
     io_envelopeIncrease ? _volume_T[3:0] : io_initialVolume - envelopeAdd[3:0];
+  wire        frequencyWritten = io_frequencyLowWritten | io_frequencyHighWritten;
+  wire [11:0] nextFreqDivider =
+    {io_frequencyHighWritten ? {1'h0, io_frequency[10:8]} : freqDivider[11:8],
+     io_frequencyLowWritten ? io_frequency[7:0] : freqDivider[7:0]};
   wire        _GEN_0 = freqCount == 12'h7FF;
   wire        _GEN_1 =
     (|io_envelopeStepTime) & envelopeCount >= {3'h0, io_envelopeStepTime};
@@ -3358,13 +3364,11 @@ module SoundSquareChannel_1(
             io_envelopeIncrease
               ? (_volume_T[4] ? 4'hF : nextVolume)
               : _GEN >= envelopeAdd ? nextVolume : 4'h0;
-        if (io_frequencyHighWritten)
-          freqDivider <= {1'h0, io_frequency[10:8], freqDivider[7:0]};
-        else if (io_frequencyLowWritten)
-          freqDivider <= {freqDivider[11:8], io_frequency[7:0]};
+        if (frequencyWritten)
+          freqDivider <= nextFreqDivider;
         if (~channelOn | io_newCyclesValid | ~(|(soundCyclesFreq[7:2]))) begin
           if (_GEN_2)
-            freqCount <= freqDivider;
+            freqCount <= frequencyWritten ? nextFreqDivider : freqDivider;
         end
         else
           freqCount <= _GEN_0 ? freqDivider : freqCount + 12'h1;
@@ -4946,6 +4950,8 @@ module MemoryMux(
     & ~flashEraseStart;
   reg  [31:0] openBusReg;
   reg         pendingOpenBusUpdateReg;
+  reg  [9:0]  psgCycleSum;
+  wire        psgNewCyclesValid = ~io_timerNewCyclesValid & (|(psgCycleSum[9:2]));
   wire [31:0] romReadWord =
     romAfterPak ? {io_req_addr[16:2], 1'h1, io_req_addr[16:2], 1'h0} : io_rom_data;
   reg  [7:0]  casez_tmp;
@@ -5178,6 +5184,7 @@ module MemoryMux(
       flashEraseRemaining <= 18'h0;
       openBusReg <= 32'h0;
       pendingOpenBusUpdateReg <= 1'h0;
+      psgCycleSum <= 10'h0;
     end
     else begin
       if (_eepromReadData_T & eepromDone) begin
@@ -5406,6 +5413,10 @@ module MemoryMux(
       pendingOpenBusUpdateReg <=
         isRead & ~io_resp_done_0 & ~isUnmapped & ~isReservedIo | pendingOpenBusUpdateReg
         & ~io_resp_done_0;
+      if (io_timerNewCyclesValid)
+        psgCycleSum <= psgCycleSum + {2'h0, io_timerNewCycles};
+      else if (|(psgCycleSum[9:2]))
+        psgCycleSum <= psgCycleSum - 10'h4;
     end
   end // always @(posedge)
   Bios bios (
@@ -5711,7 +5722,7 @@ module MemoryMux(
     .clock                   (clock),
     .reset                   (reset),
     .io_gbOn                 (_soundRegs_io_masterEnable),
-    .io_newCyclesValid       (io_timerNewCyclesValid),
+    .io_newCyclesValid       (psgNewCyclesValid),
     .io_sweepShift           (_soundRegs_io_ch1SweepShift),
     .io_sweepDecrease        (_soundRegs_io_ch1SweepDecrease),
     .io_sweepTime            (_soundRegs_io_ch1SweepTime),
@@ -5736,7 +5747,7 @@ module MemoryMux(
     .clock                   (clock),
     .reset                   (reset),
     .io_gbOn                 (_soundRegs_io_masterEnable),
-    .io_newCyclesValid       (io_timerNewCyclesValid),
+    .io_newCyclesValid       (psgNewCyclesValid),
     .io_soundLength          (_soundRegs_io_ch2SoundLength),
     .io_waveDuty             (_soundRegs_io_ch2WaveDuty),
     .io_envelopeStepTime     (_soundRegs_io_ch2EnvelopeStepTime),
@@ -5757,7 +5768,7 @@ module MemoryMux(
     .clock                   (clock),
     .reset                   (reset),
     .io_gbOn                 (_soundRegs_io_masterEnable),
-    .io_newCyclesValid       (io_timerNewCyclesValid),
+    .io_newCyclesValid       (psgNewCyclesValid),
     .io_waveRamDimension     (_soundRegs_io_ch3WaveRamDimension),
     .io_waveRamBank          (_soundRegs_io_ch3WaveRamBank),
     .io_channelEnable        (_soundRegs_io_ch3Enable),
@@ -5787,7 +5798,7 @@ module MemoryMux(
     .clock                   (clock),
     .reset                   (reset),
     .io_gbOn                 (_soundRegs_io_masterEnable),
-    .io_newCyclesValid       (io_timerNewCyclesValid),
+    .io_newCyclesValid       (psgNewCyclesValid),
     .io_soundLength          (_soundRegs_io_ch4SoundLength),
     .io_envelopeStepTime     (_soundRegs_io_ch4EnvelopeStepTime),
     .io_envelopeIncrease     (_soundRegs_io_ch4EnvelopeIncrease),

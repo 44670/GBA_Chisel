@@ -146,6 +146,17 @@ void advanceTimer(VMemoryMux &top, uint8_t cycles) {
   top.eval();
 }
 
+void advancePsgSourceCycle(VMemoryMux &top) {
+  advanceTimer(top, 1);
+  tick(top);
+}
+
+void advancePsgSourceCycles(VMemoryMux &top, int cycles) {
+  for (int i = 0; i < cycles; ++i) {
+    advancePsgSourceCycle(top);
+  }
+}
+
 void expectFlashErase(VMemoryMux &top, uint32_t firstExpected, uint32_t countExpected) {
   uint32_t firstAddr = 0;
   uint32_t lastAddr = 0;
@@ -525,6 +536,11 @@ int main(int argc, char **argv) {
   expectEq("soundcnt_x ch1 status through memory mux", readRam(top, 0x04000084, 1), 0x0081);
   expectEq("square channel left audio through mixer", top.io_audioLeft, 0xfac0);
   expectEq("square channel right audio through mixer", top.io_audioRight, 0xfac0);
+  advancePsgSourceCycles(top, 28);
+  expectEq("square channel still low before divided PSG steps", top.io_audioLeft, 0xfac0);
+  advancePsgSourceCycles(top, 88);
+  tick(top);
+  expectEq("square channel high after divided PSG steps", top.io_audioLeft, 0x0540);
   writeRam(top, 0x04000080, 0x00022277, 2);
   writeRam(top, 0x04000068, 0x0000c000, 1);
   writeRam(top, 0x0400006c, 0x0000c7ff, 1);
