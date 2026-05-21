@@ -12,6 +12,7 @@ import gba.mem.WorkRamWriteData
 final class DmaControllerIo extends Bundle {
   val cpuReq = Input(new ProcBusRequest)
   val cpuResp = Output(new ProcBusResponse)
+  val soundDmaReq = Input(UInt(2.W))
   val busReq = Output(new ProcBusRequest)
   val busResp = Input(new ProcBusResponse)
   val active = Output(Bool())
@@ -122,6 +123,32 @@ final class DmaController extends Module {
           }
         }
       }
+    }
+  }
+
+  when(!activeReg) {
+    when(controlRegs(1)(15) && controlRegs(1)(13, 12) === 3.U && io.soundDmaReq(0)) {
+      activeReg := true.B
+      readPhaseReg := true.B
+      requestIssuedReg := false.B
+      channelReg := 1.U
+      srcAddrReg := srcRegs(1)(27, 0)
+      dstAddrReg := dstRegs(1)(27, 0)
+      remainingReg := 4.U
+      accessReg := AccessSize.word
+      srcStepReg := stepFor(controlRegs(1)(8, 7), true.B)
+      dstStepReg := 0.S
+    }.elsewhen(controlRegs(2)(15) && controlRegs(2)(13, 12) === 3.U && io.soundDmaReq(1)) {
+      activeReg := true.B
+      readPhaseReg := true.B
+      requestIssuedReg := false.B
+      channelReg := 2.U
+      srcAddrReg := srcRegs(2)(27, 0)
+      dstAddrReg := dstRegs(2)(27, 0)
+      remainingReg := 4.U
+      accessReg := AccessSize.word
+      srcStepReg := stepFor(controlRegs(2)(8, 7), true.B)
+      dstStepReg := 0.S
     }
   }
 

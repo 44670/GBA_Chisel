@@ -2603,6 +2603,7 @@ module DmaController(
   input  [3:0]  io_cpuReq_byteEnable,
   output [31:0] io_cpuResp_readData,
   output        io_cpuResp_done,
+  input  [1:0]  io_soundDmaReq,
   output [27:0] io_busReq_addr,
   output [31:0] io_busReq_writeData,
   output        io_busReq_readNotWrite,
@@ -2874,7 +2875,10 @@ module DmaController(
     _GEN_7 & _GEN_9 & _nextControl_T_3[7] & _nextControl_T_3[5:4] == 2'h0 & ~activeReg;
   wire        _GEN_11 = dmaWrite & ~_GEN_8 & _GEN_10;
   wire        _GEN_12 = ~dmaWrite | _GEN_8 | ~_GEN_10;
-  wire [15:0] _GEN_13 = {1'h0, casez_tmp_7[14:0]};
+  wire        _GEN_13 = controlRegs_1[15] & (&(controlRegs_1[13:12])) & io_soundDmaReq[0];
+  wire        _GEN_14 = controlRegs_2[15] & (&(controlRegs_2[13:12])) & io_soundDmaReq[1];
+  wire        _GEN_15 = ~activeReg & (_GEN_13 | _GEN_14);
+  wire [15:0] _GEN_16 = {1'h0, casez_tmp_7[14:0]};
   wire [15:0] rawCount = io_cpuReq_addr[1] ? casez_tmp_3 : nextCount;
   always @(posedge clock) begin
     if (reset) begin
@@ -2954,7 +2958,7 @@ module DmaController(
           controlRegs_0 <= nextControl;
       end
       else
-        controlRegs_0 <= _GEN_13;
+        controlRegs_0 <= _GEN_16;
       if (~_GEN | readPhaseReg | ~(_GEN_0 & channelReg == 2'h1)) begin
         if (~dmaWrite | _GEN_8 | ~(_GEN_7 & _GEN_9 & _GEN_4)) begin
         end
@@ -2962,7 +2966,7 @@ module DmaController(
           controlRegs_1 <= nextControl;
       end
       else
-        controlRegs_1 <= _GEN_13;
+        controlRegs_1 <= _GEN_16;
       if (~_GEN | readPhaseReg | ~(_GEN_0 & channelReg == 2'h2)) begin
         if (~dmaWrite | _GEN_8 | ~(_GEN_7 & _GEN_9 & _GEN_5)) begin
         end
@@ -2970,7 +2974,7 @@ module DmaController(
           controlRegs_2 <= nextControl;
       end
       else
-        controlRegs_2 <= _GEN_13;
+        controlRegs_2 <= _GEN_16;
       if (~_GEN | readPhaseReg | ~(_GEN_0 & (&channelReg))) begin
         if (~dmaWrite | _GEN_8 | ~(_GEN_7 & _GEN_9 & (&dmaChannel))) begin
         end
@@ -2978,42 +2982,87 @@ module DmaController(
           controlRegs_3 <= nextControl;
       end
       else
-        controlRegs_3 <= _GEN_13;
-      activeReg <= (~_GEN | readPhaseReg | ~_GEN_0) & (_GEN_11 | activeReg);
-      readPhaseReg <= _GEN ? ~readPhaseReg : _GEN_11 | readPhaseReg;
+        controlRegs_3 <= _GEN_16;
+      activeReg <= (~_GEN | readPhaseReg | ~_GEN_0) & (_GEN_15 | _GEN_11 | activeReg);
+      readPhaseReg <= _GEN ? ~readPhaseReg : _GEN_15 | _GEN_11 | readPhaseReg;
       requestIssuedReg <=
-        ~_GEN & (activeReg & ~requestIssuedReg | _GEN_12 & requestIssuedReg);
-      if (_GEN_12) begin
-      end
-      else
-        channelReg <= dmaChannel;
-      if (~_GEN | readPhaseReg) begin
+        ~_GEN & (activeReg & ~requestIssuedReg | ~_GEN_15 & _GEN_12 & requestIssuedReg);
+      if (activeReg) begin
         if (_GEN_12) begin
+        end
+        else begin
+          channelReg <= dmaChannel;
+          srcStepReg <= casez_tmp_5;
+        end
+      end
+      else if (_GEN_13) begin
+        channelReg <= 2'h1;
+        srcStepReg <=
+          (&(controlRegs_1[8:7]))
+            ? 4'h4
+            : controlRegs_1[8:7] == 2'h2 ? 4'h0 : {controlRegs_1[8:7] == 2'h1, 3'h4};
+      end
+      else if (_GEN_14) begin
+        channelReg <= 2'h2;
+        srcStepReg <=
+          (&(controlRegs_2[8:7]))
+            ? 4'h4
+            : controlRegs_2[8:7] == 2'h2 ? 4'h0 : {controlRegs_2[8:7] == 2'h1, 3'h4};
+      end
+      else if (_GEN_12) begin
+      end
+      else begin
+        channelReg <= dmaChannel;
+        srcStepReg <= casez_tmp_5;
+      end
+      if (~_GEN | readPhaseReg) begin
+        if (activeReg) begin
+          if (_GEN_12) begin
+          end
+          else begin
+            srcAddrReg <= casez_tmp_1[27:0];
+            dstAddrReg <= casez_tmp_2[27:0];
+          end
+        end
+        else if (_GEN_13) begin
+          srcAddrReg <= srcRegs_1[27:0];
+          dstAddrReg <= dstRegs_1[27:0];
+        end
+        else if (_GEN_14) begin
+          srcAddrReg <= srcRegs_2[27:0];
+          dstAddrReg <= dstRegs_2[27:0];
+        end
+        else if (_GEN_12) begin
         end
         else begin
           srcAddrReg <= casez_tmp_1[27:0];
           dstAddrReg <= casez_tmp_2[27:0];
+        end
+        if (_GEN_15)
+          remainingReg <= 17'h4;
+        else if (_GEN_12) begin
+        end
+        else
           remainingReg <=
             rawCount == 16'h0 ? ((&dmaChannel) ? 17'h10000 : 17'h4000) : {1'h0, rawCount};
-        end
       end
       else begin
         srcAddrReg <= srcAddrReg + {{24{srcStepReg[3]}}, srcStepReg};
         dstAddrReg <= dstAddrReg + {{24{dstStepReg[3]}}, dstStepReg};
         remainingReg <= _nextRemaining_T;
       end
-      if (_GEN_12) begin
+      if (_GEN_15) begin
+        accessReg <= 2'h2;
+        dstStepReg <= 4'h0;
       end
-      else
-        accessReg <= _nextControl_T_3[2] ? 2'h2 : 2'h1;
-      if (_GEN & readPhaseReg)
-        readDataReg <= io_busResp_readData;
-      if (_GEN_12) begin
+      else if (_GEN_12) begin
       end
       else begin
-        srcStepReg <= casez_tmp_5;
+        accessReg <= _nextControl_T_3[2] ? 2'h2 : 2'h1;
         dstStepReg <= casez_tmp_6;
       end
+      if (_GEN & readPhaseReg)
+        readDataReg <= io_busResp_readData;
     end
   end // always @(posedge)
   assign io_cpuResp_readData = casez_tmp_10;
@@ -5493,6 +5542,7 @@ module SoundDma(
   input         io_enableLeft,
   input         io_resetFifo,
   input         io_volumeHigh,
+  output        io_dmaReq,
   output [15:0] io_soundOutLeft,
   output [15:0] io_soundOutRight
 );
@@ -5512,6 +5562,7 @@ module SoundDma(
   reg  [1:0]  afterFifoCountReg;
   reg  [31:0] afterFifoDataReg;
   reg         sampleRequestReg;
+  reg         dmaReqReg;
   reg  [7:0]  casez_tmp;
   always_comb begin
     casez (afterFifoCountReg)
@@ -5599,6 +5650,7 @@ module SoundDma(
       afterFifoCountReg <= 2'h0;
       afterFifoDataReg <= 32'h0;
       sampleRequestReg <= 1'h0;
+      dmaReqReg <= 1'h0;
     end
     else begin
       if (_GEN_2) begin
@@ -5639,8 +5691,11 @@ module SoundDma(
       else
         fifoDinReg <= nextFifoDin;
       sampleRequestReg <= ~_GEN_2 & io_fifoWriteEnable & sampleRequestReg;
+      dmaReqReg <=
+        ~(_GEN_2 | io_fifoWriteEnable) & sampleRequestReg & fifoCountReg < 4'h4;
     end
   end // always @(posedge)
+  assign io_dmaReq = dmaReqReg;
   assign io_soundOutLeft = io_enableLeft ? _GEN : 16'h0;
   assign io_soundOutRight = io_enableRight ? _GEN : 16'h0;
 endmodule
@@ -6205,6 +6260,7 @@ module MemoryMux(
   output        io_halt,
   input  [9:0]  io_keypad,
   output [31:0] io_displayDebug,
+  output [1:0]  io_soundDmaReq,
   output [15:0] io_audioLeft,
   output [15:0] io_audioRight,
   output [15:0] io_displayState_dispcnt,
@@ -6238,8 +6294,10 @@ module MemoryMux(
   wire [31:0] _keypadRegs_io_resp_readData;
   wire        _keypadRegs_io_resp_done;
   wire [15:0] _keypadRegs_io_irqFlags;
+  wire        _soundDmaB_io_dmaReq;
   wire [15:0] _soundDmaB_io_soundOutLeft;
   wire [15:0] _soundDmaB_io_soundOutRight;
+  wire        _soundDmaA_io_dmaReq;
   wire [15:0] _soundDmaA_io_soundOutLeft;
   wire [15:0] _soundDmaA_io_soundOutRight;
   wire [31:0] _timerBlock_io_resp_readData;
@@ -6529,6 +6587,7 @@ module MemoryMux(
     .io_enableLeft      (_soundRegs_io_dmaAEnableLeft),
     .io_resetFifo       (_soundRegs_io_dmaAResetFifo),
     .io_volumeHigh      (_soundRegs_io_dmaAVolumeHigh),
+    .io_dmaReq          (_soundDmaA_io_dmaReq),
     .io_soundOutLeft    (_soundDmaA_io_soundOutLeft),
     .io_soundOutRight   (_soundDmaA_io_soundOutRight)
   );
@@ -6543,6 +6602,7 @@ module MemoryMux(
     .io_enableLeft      (_soundRegs_io_dmaBEnableLeft),
     .io_resetFifo       (_soundRegs_io_dmaBResetFifo),
     .io_volumeHigh      (_soundRegs_io_dmaBVolumeHigh),
+    .io_dmaReq          (_soundDmaB_io_dmaReq),
     .io_soundOutLeft    (_soundDmaB_io_soundOutLeft),
     .io_soundOutRight   (_soundDmaB_io_soundOutRight)
   );
@@ -6597,6 +6657,7 @@ module MemoryMux(
   assign io_resp_done = io_resp_done_0;
   assign io_rom_enable = romRead;
   assign io_rom_addr = {io_req_addr[24:2], 2'h0};
+  assign io_soundDmaReq = {_soundDmaB_io_dmaReq, _soundDmaA_io_dmaReq};
   assign io_audioLeft = _soundDmaA_io_soundOutLeft + _soundDmaB_io_soundOutLeft;
   assign io_audioRight = _soundDmaA_io_soundOutRight + _soundDmaB_io_soundOutRight;
 endmodule
@@ -7381,6 +7442,7 @@ module GbaTop(
   wire [15:0] _memoryMux_io_irqEnable;
   wire        _memoryMux_io_irqMasterEnable;
   wire        _memoryMux_io_halt;
+  wire [1:0]  _memoryMux_io_soundDmaReq;
   wire [15:0] _memoryMux_io_displayState_dispcnt;
   wire [7:0]  _memoryMux_io_displayState_vcount;
   wire [10:0] _memoryMux_io_displayState_dot;
@@ -7495,6 +7557,7 @@ module GbaTop(
     .io_cpuReq_byteEnable   (_cpu_io_busReq_byteEnable),
     .io_cpuResp_readData    (_dma_io_cpuResp_readData),
     .io_cpuResp_done        (_dma_io_cpuResp_done),
+    .io_soundDmaReq         (_memoryMux_io_soundDmaReq),
     .io_busReq_addr         (_dma_io_busReq_addr),
     .io_busReq_writeData    (_dma_io_busReq_writeData),
     .io_busReq_readNotWrite (_dma_io_busReq_readNotWrite),
@@ -7533,6 +7596,7 @@ module GbaTop(
     .io_halt                    (_memoryMux_io_halt),
     .io_keypad                  (io_keypad),
     .io_displayDebug            (io_debug_display),
+    .io_soundDmaReq             (_memoryMux_io_soundDmaReq),
     .io_audioLeft               (io_audio_left),
     .io_audioRight              (io_audio_right),
     .io_displayState_dispcnt    (_memoryMux_io_displayState_dispcnt),

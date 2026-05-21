@@ -142,6 +142,7 @@ final class GbaTop extends Module {
   cpu.io.debugIn.timer3 := memoryMux.io.timerDebug3
 
   dma.io.cpuReq := cpu.io.busReq
+  dma.io.soundDmaReq := memoryMux.io.soundDmaReq
   memoryMux.io.req := Mux(dma.io.active, dma.io.busReq, cpu.io.busReq)
   memoryMux.io.keypad := io.keypad
   memoryMux.io.timerNewCycles := cpu.io.newCycles

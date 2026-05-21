@@ -36,6 +36,7 @@ void initialize(VDmaControllerCheck &top) {
   top.io_cpuReq_access = 2;
   top.io_cpuReq_byteEnable = 0xf;
   top.io_cpuReq_reset = 0;
+  top.io_soundDmaReq = 0;
   top.io_busResp_readData = 0;
   top.io_busResp_done = 0;
   top.io_busResp_unread = 0;
@@ -110,6 +111,34 @@ int main(int argc, char **argv) {
   expectEq("control read done", top.io_cpuResp_done, 1);
   expectEq("count/control word read returns masked control", readReg(top, 0x040000b8, 2), 0x44000000);
   expectEq("count/control word read done", top.io_cpuResp_done, 1);
+
+  top.io_cpuReq_enable = 0;
+  top.io_busResp_done = 0;
+  writeReg(top, 0x040000bc, 0x02000100);
+  writeReg(top, 0x040000c0, 0x040000a0);
+  writeReg(top, 0x040000c4, 0xb4000000);
+  expectEq("sound dma waits for request", top.io_active, 0);
+  top.io_soundDmaReq = 1;
+  tick(top);
+  top.io_soundDmaReq = 0;
+  top.io_busResp_done = 1;
+  for (uint32_t i = 0; i < 4; ++i) {
+    top.io_busResp_readData = 0xa0000000 | i;
+    top.eval();
+    expectEq("sound dma read request", top.io_busReq_readNotWrite, 1);
+    expectEq("sound dma read address", top.io_busReq_addr, 0x02000100 + i * 4);
+    expectEq("sound dma word access", top.io_busReq_access, 2);
+    tick(top);
+    top.io_busResp_readData = 0;
+    top.eval();
+    expectEq("sound dma write request", top.io_busReq_readNotWrite, 0);
+    expectEq("sound dma fixed fifo address", top.io_busReq_addr, 0x040000a0);
+    expectEq("sound dma write data", top.io_busReq_writeData, 0xa0000000 | i);
+    tick(top);
+  }
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("sound dma clears enable without repeat", readReg(top, 0x040000c6, 1), 0x3400);
 
   if (failures != 0) {
     std::cerr << failures << " DMA controller checks failed\n";
