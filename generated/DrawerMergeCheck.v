@@ -25,6 +25,7 @@ module DrawerMerge(
   input  [15:0] io_win1v,
   input  [15:0] io_winin,
   input  [15:0] io_winout,
+  input         io_objWindow,
   output [14:0] io_outColor,
   output [17:0] io_outRgb18,
   output [1:0]  io_outLayer
@@ -56,7 +57,7 @@ module DrawerMerge(
                   ? _inWin1_T_17 & _inWin1_T_18
                   : _inWin1_T_17 | _inWin1_T_18)
                ? io_winin[13:8]
-               : io_winout[5:0])
+               : io_dispcnt[15] & io_objWindow ? io_winout[13:8] : io_winout[5:0])
       : 6'h3F;
   wire        bgVisible =
     io_bg_valid
@@ -180,6 +181,7 @@ module DrawerMergeCheck(
   input  [15:0] io_win1v,
   input  [15:0] io_winin,
   input  [15:0] io_winout,
+  input         io_objWindow,
   output [14:0] io_outColor,
   output [17:0] io_outRgb18,
   output [1:0]  io_outLayer
@@ -211,6 +213,7 @@ module DrawerMergeCheck(
     .io_win1v               (io_win1v),
     .io_winin               (io_winin),
     .io_winout              (io_winout),
+    .io_objWindow           (io_objWindow),
     .io_outColor            (io_outColor),
     .io_outRgb18            (io_outRgb18),
     .io_outLayer            (io_outLayer)

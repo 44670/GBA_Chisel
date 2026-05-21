@@ -11927,6 +11927,7 @@ module DrawerMerge(
   input  [15:0] io_win1v,
   input  [15:0] io_winin,
   input  [15:0] io_winout,
+  input         io_objWindow,
   output [17:0] io_outRgb18
 );
 
@@ -11956,7 +11957,7 @@ module DrawerMerge(
                   ? _inWin1_T_17 & _inWin1_T_18
                   : _inWin1_T_17 | _inWin1_T_18)
                ? io_winin[13:8]
-               : io_winout[5:0])
+               : io_dispcnt[15] & io_objWindow ? io_winout[13:8] : io_winout[5:0])
       : 6'h3F;
   wire        bgVisible =
     io_bg_valid
@@ -12070,6 +12071,7 @@ module ObjRenderer(
   output        io_pixel_firstTarget,
   output        io_pixel_secondTarget,
   output        io_pixel_semiTransparent,
+  output        io_pixel_objWindow,
   output        io_pixel_we,
   output [31:0] io_debug
 );
@@ -12091,6 +12093,7 @@ module ObjRenderer(
   reg  [7:0]  objPaletteAddr;
   reg         objPixelValid;
   reg  [14:0] objPixelColor;
+  reg         objPixelWindow;
   reg  [7:0]  objPixelX;
   reg  [7:0]  objPixelY;
   reg  [14:0] objVramAddr;
@@ -12098,9 +12101,10 @@ module ObjRenderer(
   reg  [7:0]  nonzeroCount;
   reg  [7:0]  pixelOutCount;
   wire        enabled = io_display_dispcnt[12] & ~(io_display_dispcnt[7]);
+  wire        _normalSemiOrWindow_T_3 = attr0[11:10] == 2'h2;
   wire        supportedObj =
-    enabled & (attr0[11:10] == 2'h0 | attr0[11:10] == 2'h1) & attr0[15:14] != 2'h3
-    & (~(attr0[8]) & ~(~(attr0[8]) & attr0[9]) | attr0[8]);
+    enabled & (attr0[11:10] == 2'h0 | attr0[11:10] == 2'h1 | _normalSemiOrWindow_T_3)
+    & attr0[15:14] != 2'h3 & (~(attr0[8]) & ~(~(attr0[8]) & attr0[9]) | attr0[8]);
   wire        affineDouble = attr0[8] & attr0[9];
   wire [7:0]  fieldWidth = affineDouble ? {objWidth, 1'h0} : {1'h0, objWidth};
   wire [7:0]  fieldHeight = affineDouble ? {objHeight, 1'h0} : {1'h0, objHeight};
@@ -12293,7 +12297,10 @@ module ObjRenderer(
       5'b10101:
         casez_tmp_2 = 5'h16;
       5'b10110:
-        casez_tmp_2 = io_vramScanReadValid ? ((|nextColorIndex) ? 5'h17 : 5'h1A) : state;
+        casez_tmp_2 =
+          io_vramScanReadValid
+            ? (~(|nextColorIndex) | _normalSemiOrWindow_T_3 ? 5'h1A : 5'h17)
+            : state;
       5'b10111:
         casez_tmp_2 = 5'h18;
       5'b11000:
@@ -12351,20 +12358,18 @@ module ObjRenderer(
   wire        _GEN_41 = state == 5'h14;
   wire        _GEN_42 = state == 5'h15;
   wire        _GEN_43 = state == 5'h16;
-  wire        _GEN_44 =
+  wire        _GEN_44 = _GEN_43 & io_vramScanReadValid;
+  wire        _GEN_45 =
     ~enabled | _GEN_12 | _GEN_13 | _GEN_14 | _GEN_15 | _GEN_17 | _GEN_18 | _GEN_19
     | _GEN_23 | _GEN_24 | _GEN_25 | _GEN_27 | _GEN_28 | _GEN_29 | _GEN_31 | _GEN_32
     | _GEN_33 | _GEN_36 | _GEN_37 | _GEN_38 | _GEN_39 | _GEN_41 | _GEN_42;
-  wire        _GEN_45 = state == 5'h17;
-  wire        _GEN_46 = state == 5'h18;
-  wire        _GEN_47 = state == 5'h19;
-  wire        _GEN_48 =
-    ~enabled | _GEN_12 | _GEN_13 | _GEN_14 | _GEN_15 | _GEN_17 | _GEN_18 | _GEN_19
-    | _GEN_23 | _GEN_24 | _GEN_25 | _GEN_27 | _GEN_28 | _GEN_29 | _GEN_31 | _GEN_32
-    | _GEN_33 | _GEN_36 | _GEN_37 | _GEN_38 | _GEN_39 | _GEN_41 | _GEN_42 | _GEN_43
-    | _GEN_45 | _GEN_46;
-  wire        _GEN_49 = _GEN_48 | ~(_GEN_47 & io_paletteScanReadValid);
-  wire        _GEN_50 = _GEN_41 | _GEN_42 | _GEN_43 | _GEN_45 | _GEN_46 | _GEN_47;
+  wire        _GEN_46 = (|nextColorIndex) & _normalSemiOrWindow_T_3;
+  wire        _GEN_47 = state == 5'h17;
+  wire        _GEN_48 = state == 5'h18;
+  wire        _GEN_49 = state == 5'h19;
+  wire        _GEN_50 = _GEN_49 & io_paletteScanReadValid;
+  wire        _GEN_51 = _GEN_47 | _GEN_48;
+  wire        _GEN_52 = _GEN_41 | _GEN_42 | _GEN_43 | _GEN_47 | _GEN_48 | _GEN_49;
   always @(posedge clock) begin
     if (reset) begin
       state <= 5'h0;
@@ -12384,6 +12389,7 @@ module ObjRenderer(
       objPaletteAddr <= 8'h0;
       objPixelValid <= 1'h0;
       objPixelColor <= 15'h0;
+      objPixelWindow <= 1'h0;
       objPixelX <= 8'h0;
       objPixelY <= 8'h0;
       objVramAddr <= 15'h0;
@@ -12417,15 +12423,15 @@ module ObjRenderer(
                 pixelY <= _GEN_7 ? 7'h0 : pixelY + 7'h1;
             end
             else begin
-              if (_GEN_50 | ~(_GEN_10 & _GEN_8)) begin
+              if (_GEN_52 | ~(_GEN_10 & _GEN_8)) begin
               end
               else
                 objIndex <= objIndex + 7'h1;
-              if (_GEN_50 | ~_GEN_10) begin
+              if (_GEN_52 | ~_GEN_10) begin
               end
               else
                 pixelX <= _GEN_6 ? 7'h0 : pixelX + 7'h1;
-              if (_GEN_50 | ~(_GEN_10 & _GEN_6)) begin
+              if (_GEN_52 | ~(_GEN_10 & _GEN_6)) begin
               end
               else
                 pixelY <= _GEN_7 ? 7'h0 : pixelY + 7'h1;
@@ -12508,18 +12514,26 @@ module ObjRenderer(
         objWidth <= casez_tmp_0;
         objHeight <= casez_tmp_1;
       end
-      if (_GEN_44 | ~(_GEN_43 & io_vramScanReadValid)) begin
+      if (_GEN_45 | ~_GEN_44) begin
       end
       else begin
         objPaletteHalf <= nextPaletteIndex[0];
         objPaletteAddr <= {1'h0, nextPaletteIndex[7:1]} - 8'h80;
       end
-      objPixelValid <= ~_GEN_48 & _GEN_47 & io_paletteScanReadValid;
-      if (_GEN_49) begin
+      objPixelValid <=
+        ~_GEN_45
+        & (_GEN_43
+             ? io_vramScanReadValid & _GEN_46
+             : ~_GEN_51 & _GEN_49 & io_paletteScanReadValid);
+      if (~enabled | _GEN_12 | _GEN_13 | _GEN_14 | _GEN_15 | _GEN_17 | _GEN_18 | _GEN_19
+          | _GEN_23 | _GEN_24 | _GEN_25 | _GEN_27 | _GEN_28 | _GEN_29 | _GEN_31 | _GEN_32
+          | _GEN_33 | _GEN_36 | _GEN_37 | _GEN_38 | _GEN_39 | _GEN_41 | _GEN_42 | _GEN_43
+          | _GEN_51 | ~_GEN_50) begin
       end
       else
         objPixelColor <=
           objPaletteHalf ? io_paletteScanReadData[30:16] : io_paletteScanReadData[14:0];
+      objPixelWindow <= ~_GEN_45 & _GEN_44 & _GEN_46;
       if (~enabled | _GEN_12 | _GEN_13 | _GEN_14 | _GEN_15 | _GEN_17 | _GEN_18 | _GEN_19
           | _GEN_40 | ~(_GEN_39 & _GEN_5)) begin
       end
@@ -12528,14 +12542,20 @@ module ObjRenderer(
         objPixelY <= _screenYFull_T;
         objVramAddr <= {2'h0, tileByteOffset[14:2]} - 15'h4000;
       end
-      if (_GEN_44 | ~(_GEN_43 & io_vramScanReadValid & (|nextColorIndex))) begin
+      if (_GEN_45 | ~(_GEN_43 & io_vramScanReadValid & (|nextColorIndex))) begin
       end
       else
         nonzeroCount <= nonzeroCount + 8'h1;
-      if (_GEN_49) begin
+      if (~_GEN_45) begin
+        if (_GEN_43) begin
+          if (io_vramScanReadValid & (|nextColorIndex) & _normalSemiOrWindow_T_3)
+            pixelOutCount <= pixelOutCount + 8'h1;
+        end
+        else if (_GEN_51 | ~_GEN_50) begin
+        end
+        else
+          pixelOutCount <= pixelOutCount + 8'h1;
       end
-      else
-        pixelOutCount <= pixelOutCount + 8'h1;
     end
   end // always @(posedge)
   assign io_oamScanAddr = objOamAddr;
@@ -12547,6 +12567,7 @@ module ObjRenderer(
   assign io_pixel_firstTarget = io_display_bldcnt[4] | attr0[11:10] == 2'h1;
   assign io_pixel_secondTarget = io_display_bldcnt[12];
   assign io_pixel_semiTransparent = attr0[11:10] == 2'h1;
+  assign io_pixel_objWindow = objPixelWindow;
   assign io_pixel_we = objPixelValid;
   assign io_debug = {nonzeroCount, pixelOutCount, objPixelX, objPixelY};
 endmodule
@@ -12592,6 +12613,38 @@ module objOverlay_38400x21(
   end // always @(posedge)
   assign R0_data = _R0_en_d0 ? Memory[_R0_addr_d0] : 21'bx;
   assign R1_data = _R1_en_d0 ? Memory[_R1_addr_d0] : 21'bx;
+endmodule
+
+// VCS coverage exclude_file
+module objWindowOverlay_38400x1(
+  input  [15:0] R0_addr,
+  input         R0_en,
+  input         R0_clk,
+  output        R0_data,
+  input  [15:0] W0_addr,
+  input         W0_en,
+  input         W0_clk,
+  input         W0_data,
+  input  [15:0] W1_addr,
+  input         W1_en,
+  input         W1_clk,
+  input         W1_data
+);
+
+  reg        Memory[0:38399];
+  reg        _R0_en_d0;
+  reg [15:0] _R0_addr_d0;
+  always @(posedge R0_clk) begin
+    _R0_en_d0 <= R0_en;
+    _R0_addr_d0 <= R0_addr;
+  end // always @(posedge)
+  always @(posedge W0_clk) begin
+    if (W0_en)
+      Memory[W0_addr] <= W0_data;
+    if (W1_en)
+      Memory[W1_addr] <= W1_data;
+  end // always @(posedge)
+  assign R0_data = _R0_en_d0 ? Memory[_R0_addr_d0] : 1'bx;
 endmodule
 
 module GbaTop(
@@ -12668,6 +12721,7 @@ module GbaTop(
   output [31:0] io_trace_mixed
 );
 
+  wire        _objWindowOverlay_ext_R0_data;
   wire [20:0] _objOverlay_ext_R0_data;
   wire [20:0] _objOverlay_ext_R1_data;
   wire [7:0]  _objRenderer_io_oamScanAddr;
@@ -12679,6 +12733,7 @@ module GbaTop(
   wire        _objRenderer_io_pixel_firstTarget;
   wire        _objRenderer_io_pixel_secondTarget;
   wire        _objRenderer_io_pixel_semiTransparent;
+  wire        _objRenderer_io_pixel_objWindow;
   wire        _objRenderer_io_pixel_we;
   wire [17:0] _drawerMerge_io_outRgb18;
   wire [14:0] _bitmapRenderer_io_vramScanAddr;
@@ -12820,9 +12875,12 @@ module GbaTop(
   reg         objPixelWriteReg_firstTarget;
   reg         objPixelWriteReg_secondTarget;
   reg         objPixelWriteReg_semiTransparent;
+  reg         objPixelWriteReg_objWindow;
   reg         objPixelWriteReg_we;
   reg  [20:0] objOverlayReadDataReg;
-  wire        _GEN = overlayClearAddr == 16'h95FF;
+  wire        objWindowShouldWrite = objPixelWriteReg_we & objPixelWriteReg_objWindow;
+  wire        _GEN = ~displayVblankEnter & overlayClearing;
+  wire        _GEN_0 = overlayClearAddr == 16'h95FF;
   always @(posedge clock) begin
     if (reset) begin
       overlayClearAddr <= 16'h0;
@@ -12843,17 +12901,19 @@ module GbaTop(
       objPixelWriteReg_firstTarget <= 1'h0;
       objPixelWriteReg_secondTarget <= 1'h0;
       objPixelWriteReg_semiTransparent <= 1'h0;
+      objPixelWriteReg_objWindow <= 1'h0;
       objPixelWriteReg_we <= 1'h0;
       objOverlayReadDataReg <= 21'h0;
     end
     else begin
       if (displayVblankEnter)
         overlayClearAddr <= 16'h0;
-      else if (~overlayClearing | _GEN) begin
+      else if (~overlayClearing | _GEN_0) begin
       end
       else
         overlayClearAddr <= overlayClearAddr + 16'h1;
-      overlayClearing <= displayVblankEnter | ~(overlayClearing & _GEN) & overlayClearing;
+      overlayClearing <=
+        displayVblankEnter | ~(overlayClearing & _GEN_0) & overlayClearing;
       displayVblankPrev <= _memoryMux_io_displayState_vblank;
       bitmapPixelReg_x <= _bitmapRenderer_io_pixel_x;
       bitmapPixelReg_y <= _bitmapRenderer_io_pixel_y;
@@ -12870,6 +12930,7 @@ module GbaTop(
       objPixelWriteReg_firstTarget <= _objRenderer_io_pixel_firstTarget;
       objPixelWriteReg_secondTarget <= _objRenderer_io_pixel_secondTarget;
       objPixelWriteReg_semiTransparent <= _objRenderer_io_pixel_semiTransparent;
+      objPixelWriteReg_objWindow <= _objRenderer_io_pixel_objWindow;
       objPixelWriteReg_we <= _objRenderer_io_pixel_we;
       objOverlayReadDataReg <= _objOverlay_ext_R1_data;
     end
@@ -13197,6 +13258,7 @@ module GbaTop(
     .io_win1v               (_memoryMux_io_displayState_win1v),
     .io_winin               (_memoryMux_io_displayState_winin),
     .io_winout              (_memoryMux_io_displayState_winout),
+    .io_objWindow           (_objWindowOverlay_ext_R0_data),
     .io_outRgb18            (_drawerMerge_io_outRgb18)
   );
   ObjRenderer objRenderer (
@@ -13220,6 +13282,7 @@ module GbaTop(
     .io_pixel_firstTarget     (_objRenderer_io_pixel_firstTarget),
     .io_pixel_secondTarget    (_objRenderer_io_pixel_secondTarget),
     .io_pixel_semiTransparent (_objRenderer_io_pixel_semiTransparent),
+    .io_pixel_objWindow       (_objRenderer_io_pixel_objWindow),
     .io_pixel_we              (_objRenderer_io_pixel_we),
     .io_debug                 (io_debug_obj)
   );
@@ -13234,7 +13297,8 @@ module GbaTop(
     .R1_data (_objOverlay_ext_R1_data),
     .W0_addr (objPixelWriteReg_addr),
     .W0_en
-      (~(displayVblankEnter | overlayClearing) & objPixelWriteReg_we
+      (~(displayVblankEnter | overlayClearing | objWindowShouldWrite)
+       & objPixelWriteReg_we & ~objPixelWriteReg_objWindow
        & (~(objOverlayReadDataReg[20])
           | objPixelWriteReg_priority < objOverlayReadDataReg[16:15])),
     .W0_clk  (clock),
@@ -13246,9 +13310,23 @@ module GbaTop(
         objPixelWriteReg_priority,
         objPixelWriteReg_color15}),
     .W1_addr (overlayClearAddr),
-    .W1_en   (~displayVblankEnter & overlayClearing),
+    .W1_en   (_GEN),
     .W1_clk  (clock),
     .W1_data (21'h0)
+  );
+  objWindowOverlay_38400x1 objWindowOverlay_ext (
+    .R0_addr (_bitmapRenderer_io_pixel_addr),
+    .R0_en   (_bitmapRenderer_io_pixel_we & ~overlayClearing),
+    .R0_clk  (clock),
+    .R0_data (_objWindowOverlay_ext_R0_data),
+    .W0_addr (objPixelWriteReg_addr),
+    .W0_en   (~(displayVblankEnter | overlayClearing) & objWindowShouldWrite),
+    .W0_clk  (clock),
+    .W0_data (1'h1),
+    .W1_addr (overlayClearAddr),
+    .W1_en   (_GEN),
+    .W1_clk  (clock),
+    .W1_data (1'h0)
   );
   assign io_rom_readAddr = {_romCache_io_memReadAddr[22:0], 2'h0};
   assign io_debugBus_readData = 32'h0;

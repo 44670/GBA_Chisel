@@ -18,6 +18,7 @@ final class PixelOut extends Bundle {
   val firstTarget = Bool()
   val secondTarget = Bool()
   val semiTransparent = Bool()
+  val objWindow = Bool()
   val data = UInt(18.W)
   val we = Bool()
 }
@@ -418,6 +419,7 @@ final class BitmapRenderer extends Module {
   tilePixel.firstTarget := tilePixelFirstTarget
   tilePixel.secondTarget := tilePixelSecondTarget
   tilePixel.semiTransparent := false.B
+  tilePixel.objWindow := false.B
   tilePixel.data := rgb15ToRgb18(tilePixelColor)
   tilePixel.we := tilePixelValid
 
@@ -431,6 +433,7 @@ final class BitmapRenderer extends Module {
   bitmapPixel.firstTarget := io.display.bldcnt(2)
   bitmapPixel.secondTarget := io.display.bldcnt(10)
   bitmapPixel.semiTransparent := false.B
+  bitmapPixel.objWindow := false.B
   bitmapPixel.data := rgb15ToRgb18(color15)
   bitmapPixel.we := activeReg2 && vramValidReg2 && Mux(modeReg2 === 4.U, paletteValidReg, true.B)
 
@@ -444,6 +447,7 @@ final class BitmapRenderer extends Module {
   forcedBlankPixel.firstTarget := false.B
   forcedBlankPixel.secondTarget := false.B
   forcedBlankPixel.semiTransparent := false.B
+  forcedBlankPixel.objWindow := false.B
   forcedBlankPixel.data := rgb15ToRgb18("h7fff".U)
   forcedBlankPixel.we := forcedBlankReg2
 

@@ -30,6 +30,7 @@ final class DrawerMergeIo extends Bundle {
   val win1v = Input(UInt(16.W))
   val winin = Input(UInt(16.W))
   val winout = Input(UInt(16.W))
+  val objWindow = Input(Bool())
   val outColor = Output(UInt(15.W))
   val outRgb18 = Output(UInt(18.W))
   val outLayer = Output(UInt(2.W))
@@ -58,7 +59,7 @@ final class DrawerMerge extends Module {
       inWindow(io.y, io.win1v(15, 8), io.win1v(7, 0))
   val windowEnables = Mux(
     anyWindow,
-    Mux(inWin0, io.winin(5, 0), Mux(inWin1, io.winin(13, 8), io.winout(5, 0))),
+    Mux(inWin0, io.winin(5, 0), Mux(inWin1, io.winin(13, 8), Mux(io.dispcnt(15) && io.objWindow, io.winout(13, 8), io.winout(5, 0)))),
     "h3f".U
   )
   val specialEffectsEnabled = windowEnables(5)
@@ -125,6 +126,7 @@ final class DrawerMergeCheck extends Module {
     val win1v = Input(UInt(16.W))
     val winin = Input(UInt(16.W))
     val winout = Input(UInt(16.W))
+    val objWindow = Input(Bool())
     val outColor = Output(UInt(15.W))
     val outRgb18 = Output(UInt(18.W))
     val outLayer = Output(UInt(2.W))
@@ -158,6 +160,7 @@ final class DrawerMergeCheck extends Module {
   merge.io.win1v := io.win1v
   merge.io.winin := io.winin
   merge.io.winout := io.winout
+  merge.io.objWindow := io.objWindow
   io.outColor := merge.io.outColor
   io.outRgb18 := merge.io.outRgb18
   io.outLayer := merge.io.outLayer

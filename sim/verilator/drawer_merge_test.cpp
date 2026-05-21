@@ -69,6 +69,7 @@ void setDefaults(VDrawerMergeCheck &top) {
   top.io_win1v = 0;
   top.io_winin = 0;
   top.io_winout = 0;
+  top.io_objWindow = 0;
 }
 
 }  // namespace
@@ -236,6 +237,29 @@ int main(int argc, char **argv) {
   top.io_y = 4;
   top.eval();
   expectEq("winout disables special effects", top.io_outColor, 0x4210);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x03e0;
+  top.io_bgLayer = 0;
+  top.io_bgPriority = 0;
+  top.io_dispcnt = 1u << 15;
+  top.io_winout = 0x3000;
+  top.io_objWindow = 1;
+  top.eval();
+  expectEq("obj window uses obj-window enables", top.io_outLayer, 2);
+  expectEq("obj window disables bg layer", top.io_outColor, 0x001f);
+
+  setDefaults(top);
+  top.io_objValid = 1;
+  top.io_objColor = 0x7c00;
+  top.io_objPriority = 0;
+  top.io_dispcnt = 1u << 15;
+  top.io_winout = 0x1000;
+  top.io_objWindow = 1;
+  top.eval();
+  expectEq("obj window enables obj layer", top.io_outLayer, 1);
+  expectEq("obj window obj color", top.io_outColor, 0x7c00);
 
   if (failures != 0) {
     std::cerr << failures << " drawer merge checks failed\n";

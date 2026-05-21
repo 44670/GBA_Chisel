@@ -22,6 +22,7 @@ module ObjRenderer(
   output        io_pixel_firstTarget,
   output        io_pixel_secondTarget,
   output        io_pixel_semiTransparent,
+  output        io_pixel_objWindow,
   output [17:0] io_pixel_data,
   output        io_pixel_we,
   output [31:0] io_debug
@@ -44,6 +45,7 @@ module ObjRenderer(
   reg  [7:0]  objPaletteAddr;
   reg         objPixelValid;
   reg  [14:0] objPixelColor;
+  reg         objPixelWindow;
   reg  [7:0]  objPixelX;
   reg  [7:0]  objPixelY;
   reg  [14:0] objVramAddr;
@@ -51,9 +53,10 @@ module ObjRenderer(
   reg  [7:0]  nonzeroCount;
   reg  [7:0]  pixelOutCount;
   wire        enabled = io_display_dispcnt[12] & ~(io_display_dispcnt[7]);
+  wire        _normalSemiOrWindow_T_3 = attr0[11:10] == 2'h2;
   wire        supportedObj =
-    enabled & (attr0[11:10] == 2'h0 | attr0[11:10] == 2'h1) & attr0[15:14] != 2'h3
-    & (~(attr0[8]) & ~(~(attr0[8]) & attr0[9]) | attr0[8]);
+    enabled & (attr0[11:10] == 2'h0 | attr0[11:10] == 2'h1 | _normalSemiOrWindow_T_3)
+    & attr0[15:14] != 2'h3 & (~(attr0[8]) & ~(~(attr0[8]) & attr0[9]) | attr0[8]);
   wire        affineDouble = attr0[8] & attr0[9];
   wire [7:0]  fieldWidth = affineDouble ? {objWidth, 1'h0} : {1'h0, objWidth};
   wire [7:0]  fieldHeight = affineDouble ? {objHeight, 1'h0} : {1'h0, objHeight};
@@ -246,7 +249,10 @@ module ObjRenderer(
       5'b10101:
         casez_tmp_2 = 5'h16;
       5'b10110:
-        casez_tmp_2 = io_vramScanReadValid ? ((|nextColorIndex) ? 5'h17 : 5'h1A) : state;
+        casez_tmp_2 =
+          io_vramScanReadValid
+            ? (~(|nextColorIndex) | _normalSemiOrWindow_T_3 ? 5'h1A : 5'h17)
+            : state;
       5'b10111:
         casez_tmp_2 = 5'h18;
       5'b11000:
@@ -304,20 +310,18 @@ module ObjRenderer(
   wire        _GEN_41 = state == 5'h14;
   wire        _GEN_42 = state == 5'h15;
   wire        _GEN_43 = state == 5'h16;
-  wire        _GEN_44 =
+  wire        _GEN_44 = _GEN_43 & io_vramScanReadValid;
+  wire        _GEN_45 =
     ~enabled | _GEN_12 | _GEN_13 | _GEN_14 | _GEN_15 | _GEN_17 | _GEN_18 | _GEN_19
     | _GEN_23 | _GEN_24 | _GEN_25 | _GEN_27 | _GEN_28 | _GEN_29 | _GEN_31 | _GEN_32
     | _GEN_33 | _GEN_36 | _GEN_37 | _GEN_38 | _GEN_39 | _GEN_41 | _GEN_42;
-  wire        _GEN_45 = state == 5'h17;
-  wire        _GEN_46 = state == 5'h18;
-  wire        _GEN_47 = state == 5'h19;
-  wire        _GEN_48 =
-    ~enabled | _GEN_12 | _GEN_13 | _GEN_14 | _GEN_15 | _GEN_17 | _GEN_18 | _GEN_19
-    | _GEN_23 | _GEN_24 | _GEN_25 | _GEN_27 | _GEN_28 | _GEN_29 | _GEN_31 | _GEN_32
-    | _GEN_33 | _GEN_36 | _GEN_37 | _GEN_38 | _GEN_39 | _GEN_41 | _GEN_42 | _GEN_43
-    | _GEN_45 | _GEN_46;
-  wire        _GEN_49 = _GEN_48 | ~(_GEN_47 & io_paletteScanReadValid);
-  wire        _GEN_50 = _GEN_41 | _GEN_42 | _GEN_43 | _GEN_45 | _GEN_46 | _GEN_47;
+  wire        _GEN_46 = (|nextColorIndex) & _normalSemiOrWindow_T_3;
+  wire        _GEN_47 = state == 5'h17;
+  wire        _GEN_48 = state == 5'h18;
+  wire        _GEN_49 = state == 5'h19;
+  wire        _GEN_50 = _GEN_49 & io_paletteScanReadValid;
+  wire        _GEN_51 = _GEN_47 | _GEN_48;
+  wire        _GEN_52 = _GEN_41 | _GEN_42 | _GEN_43 | _GEN_47 | _GEN_48 | _GEN_49;
   always @(posedge clock) begin
     if (reset) begin
       state <= 5'h0;
@@ -337,6 +341,7 @@ module ObjRenderer(
       objPaletteAddr <= 8'h0;
       objPixelValid <= 1'h0;
       objPixelColor <= 15'h0;
+      objPixelWindow <= 1'h0;
       objPixelX <= 8'h0;
       objPixelY <= 8'h0;
       objVramAddr <= 15'h0;
@@ -370,15 +375,15 @@ module ObjRenderer(
                 pixelY <= _GEN_7 ? 7'h0 : pixelY + 7'h1;
             end
             else begin
-              if (_GEN_50 | ~(_GEN_10 & _GEN_8)) begin
+              if (_GEN_52 | ~(_GEN_10 & _GEN_8)) begin
               end
               else
                 objIndex <= objIndex + 7'h1;
-              if (_GEN_50 | ~_GEN_10) begin
+              if (_GEN_52 | ~_GEN_10) begin
               end
               else
                 pixelX <= _GEN_6 ? 7'h0 : pixelX + 7'h1;
-              if (_GEN_50 | ~(_GEN_10 & _GEN_6)) begin
+              if (_GEN_52 | ~(_GEN_10 & _GEN_6)) begin
               end
               else
                 pixelY <= _GEN_7 ? 7'h0 : pixelY + 7'h1;
@@ -461,18 +466,26 @@ module ObjRenderer(
         objWidth <= casez_tmp_0;
         objHeight <= casez_tmp_1;
       end
-      if (_GEN_44 | ~(_GEN_43 & io_vramScanReadValid)) begin
+      if (_GEN_45 | ~_GEN_44) begin
       end
       else begin
         objPaletteHalf <= nextPaletteIndex[0];
         objPaletteAddr <= {1'h0, nextPaletteIndex[7:1]} - 8'h80;
       end
-      objPixelValid <= ~_GEN_48 & _GEN_47 & io_paletteScanReadValid;
-      if (_GEN_49) begin
+      objPixelValid <=
+        ~_GEN_45
+        & (_GEN_43
+             ? io_vramScanReadValid & _GEN_46
+             : ~_GEN_51 & _GEN_49 & io_paletteScanReadValid);
+      if (~enabled | _GEN_12 | _GEN_13 | _GEN_14 | _GEN_15 | _GEN_17 | _GEN_18 | _GEN_19
+          | _GEN_23 | _GEN_24 | _GEN_25 | _GEN_27 | _GEN_28 | _GEN_29 | _GEN_31 | _GEN_32
+          | _GEN_33 | _GEN_36 | _GEN_37 | _GEN_38 | _GEN_39 | _GEN_41 | _GEN_42 | _GEN_43
+          | _GEN_51 | ~_GEN_50) begin
       end
       else
         objPixelColor <=
           objPaletteHalf ? io_paletteScanReadData[30:16] : io_paletteScanReadData[14:0];
+      objPixelWindow <= ~_GEN_45 & _GEN_44 & _GEN_46;
       if (~enabled | _GEN_12 | _GEN_13 | _GEN_14 | _GEN_15 | _GEN_17 | _GEN_18 | _GEN_19
           | _GEN_40 | ~(_GEN_39 & _GEN_5)) begin
       end
@@ -481,14 +494,20 @@ module ObjRenderer(
         objPixelY <= _screenYFull_T;
         objVramAddr <= {2'h0, tileByteOffset[14:2]} - 15'h4000;
       end
-      if (_GEN_44 | ~(_GEN_43 & io_vramScanReadValid & (|nextColorIndex))) begin
+      if (_GEN_45 | ~(_GEN_43 & io_vramScanReadValid & (|nextColorIndex))) begin
       end
       else
         nonzeroCount <= nonzeroCount + 8'h1;
-      if (_GEN_49) begin
+      if (~_GEN_45) begin
+        if (_GEN_43) begin
+          if (io_vramScanReadValid & (|nextColorIndex) & _normalSemiOrWindow_T_3)
+            pixelOutCount <= pixelOutCount + 8'h1;
+        end
+        else if (_GEN_51 | ~_GEN_50) begin
+        end
+        else
+          pixelOutCount <= pixelOutCount + 8'h1;
       end
-      else
-        pixelOutCount <= pixelOutCount + 8'h1;
     end
   end // always @(posedge)
   assign io_oamScanAddr = objOamAddr;
@@ -502,6 +521,7 @@ module ObjRenderer(
   assign io_pixel_firstTarget = io_display_bldcnt[4] | attr0[11:10] == 2'h1;
   assign io_pixel_secondTarget = io_display_bldcnt[12];
   assign io_pixel_semiTransparent = attr0[11:10] == 2'h1;
+  assign io_pixel_objWindow = objPixelWindow;
   assign io_pixel_data =
     {objPixelColor[14:10],
      objPixelColor[14],
@@ -574,6 +594,7 @@ module ObjRendererCheck(
   output        io_pixel_firstTarget,
   output        io_pixel_secondTarget,
   output        io_pixel_semiTransparent,
+  output        io_pixel_objWindow,
   output [17:0] io_pixel_data,
   output        io_pixel_we,
   output [31:0] io_debug
@@ -602,6 +623,7 @@ module ObjRendererCheck(
     .io_pixel_firstTarget     (io_pixel_firstTarget),
     .io_pixel_secondTarget    (io_pixel_secondTarget),
     .io_pixel_semiTransparent (io_pixel_semiTransparent),
+    .io_pixel_objWindow       (io_pixel_objWindow),
     .io_pixel_data            (io_pixel_data),
     .io_pixel_we              (io_pixel_we),
     .io_debug                 (io_debug)

@@ -365,6 +365,24 @@ int main(int argc, char **argv) {
   expectEq("semi-transparent object first target", top.io_pixel_firstTarget, 1);
   expectEq("semi-transparent object color", top.io_pixel_color15, 0x7c00);
 
+  initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_display_bldcnt = 0;
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 0;
+  tick(top);
+  top.io_oamScanReadData = (0x0007u << 16) | 0x0805u; // OBJ mode 2, OBJ window.
+  waitUntil(top, "obj-window attr2 address", [&] { return top.io_oamScanAddr == 1; });
+  top.io_oamScanReadData = 0x2003u;
+  waitUntil(top, "obj-window tile address", [&] { return top.io_vramScanAddr == 0x4018; });
+  top.io_vramScanReadData = 0x00000005u;
+  waitUntil(top, "obj-window pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("obj-window pixel x", top.io_pixel_x, 7);
+  expectEq("obj-window pixel y", top.io_pixel_y, 5);
+  expectEq("obj-window metadata", top.io_pixel_objWindow, 1);
+  expectEq("obj-window is not semi-transparent", top.io_pixel_semiTransparent, 0);
+
   if (failures != 0) {
     std::cerr << failures << " OBJ renderer checks failed\n";
     return 1;

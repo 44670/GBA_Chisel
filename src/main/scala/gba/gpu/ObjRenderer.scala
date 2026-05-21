@@ -114,6 +114,7 @@ final class ObjRenderer extends Module {
   val objPaletteAddr = RegInit(0.U(8.W))
   val objPixelValid = RegInit(false.B)
   val objPixelColor = RegInit(0.U(15.W))
+  val objPixelWindow = RegInit(false.B)
   val objPixelX = RegInit(0.U(8.W))
   val objPixelY = RegInit(0.U(8.W))
   val objVramAddr = RegInit(0.U(15.W))
@@ -137,8 +138,8 @@ final class ObjRenderer extends Module {
   val rawX = attr1(8, 0)
   val tileNumber = attr2(9, 0)
   val paletteBank = attr2(15, 12)
-  val normalOrSemiTransparent = objMode === 0.U || objMode === 1.U
-  val supportedObj = enabled && normalOrSemiTransparent && shape =/= 3.U && ((!affine && !disabled) || affine)
+  val normalSemiOrWindow = objMode === 0.U || objMode === 1.U || objMode === 2.U
+  val supportedObj = enabled && normalSemiOrWindow && shape =/= 3.U && ((!affine && !disabled) || affine)
   val affineDouble = affine && attr0(9)
   val fieldWidth = Mux(affineDouble, Cat(objWidth, 0.U(1.W)), Cat(0.U(1.W), objWidth))
   val fieldHeight = Mux(affineDouble, Cat(objHeight, 0.U(1.W)), Cat(0.U(1.W), objHeight))
@@ -207,6 +208,7 @@ final class ObjRenderer extends Module {
   }
 
   objPixelValid := false.B
+  objPixelWindow := false.B
   when(!enabled) {
     state := idle
     objIndex := 0.U
@@ -335,7 +337,16 @@ final class ObjRenderer extends Module {
           when(nextColorIndex =/= 0.U) {
             nonzeroCount := nonzeroCount + 1.U
           }
-          state := Mux(nextColorIndex === 0.U, nextPixel, paletteReq)
+          when(nextColorIndex === 0.U) {
+            state := nextPixel
+          }.elsewhen(objMode === 2.U) {
+            objPixelWindow := true.B
+            objPixelValid := true.B
+            pixelOutCount := pixelOutCount + 1.U
+            state := nextPixel
+          }.otherwise {
+            state := paletteReq
+          }
         }
       }
       is(paletteReq) {
@@ -371,6 +382,7 @@ final class ObjRenderer extends Module {
   io.pixel.firstTarget := io.display.bldcnt(4) || attr0(11, 10) === 1.U
   io.pixel.secondTarget := io.display.bldcnt(12)
   io.pixel.semiTransparent := attr0(11, 10) === 1.U
+  io.pixel.objWindow := objPixelWindow
   io.pixel.data := rgb15ToRgb18(objPixelColor)
   io.pixel.we := objPixelValid
   io.debug := Cat(nonzeroCount, pixelOutCount, objPixelX, objPixelY)

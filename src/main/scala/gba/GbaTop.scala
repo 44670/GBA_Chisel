@@ -228,29 +228,35 @@ final class GbaTop extends Module {
 
   val overlayWords = 240 * 160
   val objOverlay = SyncReadMem(overlayWords, UInt(21.W))
+  val objWindowOverlay = SyncReadMem(overlayWords, Bool())
   val overlayClearAddr = RegInit(0.U(16.W))
   val overlayClearing = RegInit(true.B)
   val displayVblankPrev = RegNext(memoryMux.io.displayState.vblank, false.B)
   val displayVblankEnter = memoryMux.io.displayState.vblank && !displayVblankPrev
   val overlayReadData = objOverlay.read(bitmapRenderer.io.pixel.addr, bitmapRenderer.io.pixel.we && !overlayClearing)
+  val objWindowReadData = objWindowOverlay.read(bitmapRenderer.io.pixel.addr, bitmapRenderer.io.pixel.we && !overlayClearing)
   val objOverlayReadData = objOverlay.read(objRenderer.io.pixel.addr, objRenderer.io.pixel.we && !overlayClearing)
   val bitmapPixelReg = RegNext(bitmapRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
   val objPixelWriteReg = RegNext(objRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
   val objOverlayReadDataReg = RegNext(objOverlayReadData, 0.U(21.W))
   val objOverlayOccupied = objOverlayReadDataReg(20)
   val objOverlayPriority = objOverlayReadDataReg(16, 15)
-  val objOverlayShouldWrite = objPixelWriteReg.we && (!objOverlayOccupied || objPixelWriteReg.priority < objOverlayPriority)
+  val objWindowShouldWrite = objPixelWriteReg.we && objPixelWriteReg.objWindow
+  val objOverlayShouldWrite = objPixelWriteReg.we && !objPixelWriteReg.objWindow && (!objOverlayOccupied || objPixelWriteReg.priority < objOverlayPriority)
 
   when(displayVblankEnter) {
     overlayClearing := true.B
     overlayClearAddr := 0.U
   }.elsewhen(overlayClearing) {
     objOverlay.write(overlayClearAddr, 0.U)
+    objWindowOverlay.write(overlayClearAddr, false.B)
     when(overlayClearAddr === (overlayWords - 1).U) {
       overlayClearing := false.B
     }.otherwise {
       overlayClearAddr := overlayClearAddr + 1.U
     }
+  }.elsewhen(objWindowShouldWrite) {
+    objWindowOverlay.write(objPixelWriteReg.addr, true.B)
   }.elsewhen(objOverlayShouldWrite) {
     objOverlay.write(
       objPixelWriteReg.addr,
@@ -292,6 +298,7 @@ final class GbaTop extends Module {
   drawerMerge.io.win1v := memoryMux.io.displayState.win1v
   drawerMerge.io.winin := memoryMux.io.displayState.winin
   drawerMerge.io.winout := memoryMux.io.displayState.winout
+  drawerMerge.io.objWindow := objWindowReadData
 
   io.pixel_out_x := bitmapPixelReg.x
   io.pixel_out_y := bitmapPixelReg.y
