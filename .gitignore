@@ -10,6 +10,7 @@
 /sim/verilator/obj_dir_arm_immediate/
 /sim/verilator/obj_dir_arm_shifter/
 /sim/verilator/obj_dir_bios/
+/sim/verilator/obj_dir_system_regs/
 /sim/verilator/obj_dir_cpu/
 /sim/verilator/obj_dir_cpu_arm_halfword/
 /sim/verilator/obj_dir_cpu_arm_block/

@@ -4,6 +4,7 @@ import chisel3._
 import chisel3.util.Fill
 import chisel3.util.MuxLookup
 import gba.common._
+import gba.reg.SystemRegs
 
 final class RomReadBus extends Bundle {
   val enable = Output(Bool())
@@ -18,6 +19,11 @@ final class MemoryMuxIo extends Bundle {
   val resp = Output(new ProcBusResponse)
   val rom = new RomReadBus
   val biosLoad = new BiosLoadPort
+  val irqLineFlags = Input(UInt(16.W))
+  val irqFlags = Output(UInt(16.W))
+  val irqPending = Output(Bool())
+  val waitCnt = Output(UInt(15.W))
+  val halt = Output(Bool())
 }
 
 final class MemoryMux extends Module {
@@ -30,6 +36,7 @@ final class MemoryMux extends Module {
       region === "hC".U || region === "hD".U
   val isWorkRam = region === "h2".U || region === "h3".U
   val isBios = region === "h0".U && io.req.addr(27, 14) === 0.U
+  val isIo = region === "h4".U
   val isRead = io.req.enable && io.req.readNotWrite
   val romRead = isRead && isGamePakRom
   val bios = Module(new Bios)
@@ -40,6 +47,10 @@ final class MemoryMux extends Module {
 
   val workRam = Module(new WorkRam)
   workRam.io.req := io.req
+
+  val systemRegs = Module(new SystemRegs)
+  systemRegs.io.req := io.req
+  systemRegs.io.irqLineFlags := io.irqLineFlags
 
   io.rom.enable := romRead
   io.rom.addr := io.req.addr(24, 0)
@@ -63,11 +74,16 @@ final class MemoryMux extends Module {
     )
   )
 
-  io.resp.readData := Mux(isBios, bios.io.resp.readData, Mux(isGamePakRom, readData, workRam.io.resp.readData))
+  io.resp.readData :=
+    Mux(isBios, bios.io.resp.readData, Mux(isGamePakRom, readData, Mux(isIo, systemRegs.io.resp.readData, workRam.io.resp.readData)))
   io.resp.done := Mux(
     isBios,
     bios.io.resp.done,
-    Mux(isGamePakRom, romRead && io.rom.done, Mux(isWorkRam, workRam.io.resp.done, false.B))
+    Mux(isGamePakRom, romRead && io.rom.done, Mux(isIo, systemRegs.io.resp.done, Mux(isWorkRam, workRam.io.resp.done, false.B)))
   )
-  io.resp.unread := io.req.enable && !isBios && !isGamePakRom && !isWorkRam
+  io.resp.unread := io.req.enable && !isBios && !isGamePakRom && !isIo && !isWorkRam
+  io.irqFlags := systemRegs.io.irqFlags
+  io.irqPending := systemRegs.io.irqPending
+  io.waitCnt := systemRegs.io.waitCnt
+  io.halt := systemRegs.io.halt
 }

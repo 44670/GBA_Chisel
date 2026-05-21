@@ -1,6 +1,7 @@
 package gba
 
 import chisel3._
+import chisel3.util.Cat
 import gba.common.CpuTracePort
 import gba.cpu.GbaCpu
 import gba.mem.MemoryMux
@@ -99,7 +100,7 @@ final class GbaTop extends Module {
 
   cpu.io.gbaOn := io.gbaOn
   cpu.io.coreReset := coreReset
-  cpu.io.waitCntValue := 0.U
+  cpu.io.waitCntValue := memoryMux.io.waitCnt
   cpu.io.waitCntUpdate := false.B
   cpu.io.settle := false.B
   cpu.io.dmaOn := false.B
@@ -110,8 +111,8 @@ final class GbaTop extends Module {
   cpu.io.dmaCycles.toRom := false.B
   cpu.io.dmaCycles.initCycles := false.B
   cpu.io.dmaCycles.addrUp := 0.U
-  cpu.io.irqFlags := 0.U
-  cpu.io.irqPending := false.B
+  cpu.io.irqFlags := memoryMux.io.irqFlags
+  cpu.io.irqPending := memoryMux.io.irqPending
   cpu.io.newHalt := false.B
   cpu.io.debugIn.dispstat := 0.U
   cpu.io.debugIn.fifoCount := 0.U
@@ -121,6 +122,7 @@ final class GbaTop extends Module {
   cpu.io.debugIn.timer3 := 0.U
 
   memoryMux.io.req := cpu.io.busReq
+  memoryMux.io.irqLineFlags := 0.U
   cpu.io.busResp := memoryMux.io.resp
 
   io.rom.readEna := memoryMux.io.rom.enable
@@ -158,7 +160,7 @@ final class GbaTop extends Module {
   io.audio_left := 0.U
   io.audio_right := 0.U
 
-  io.debug_irq := 0.U
+  io.debug_irq := Cat(0.U(15.W), memoryMux.io.irqPending, memoryMux.io.irqFlags)
   io.debug_dma := 0.U
   io.debug_mem := cpu.io.lastRead
   io.trace <> cpu.io.trace

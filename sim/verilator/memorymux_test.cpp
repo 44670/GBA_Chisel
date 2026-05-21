@@ -36,6 +36,7 @@ void initialize(VMemoryMux &top) {
   top.io_biosLoad_addr = 0;
   top.io_biosLoad_data = 0;
   top.io_biosLoad_write = 0;
+  top.io_irqLineFlags = 0;
   tick(top);
   top.reset = 0;
   tick(top);
@@ -154,10 +155,11 @@ int main(int argc, char **argv) {
   expectEq("iwram word read", readRam(top, 0x03000000, 2), 0x55667788);
   expectEq("iwram mirror read", readRam(top, 0x03008000, 2), 0x55667788);
 
-  evalRead(top, 0x04000400, 2);
-  expectEq("unmapped rom disabled", top.io_rom_enable, 0);
-  expectEq("unmapped done", top.io_resp_done, 0);
-  expectEq("unmapped unread", top.io_resp_unread, 1);
+  evalRead(top, 0x04000208, 2);
+  expectEq("io rom disabled", top.io_rom_enable, 0);
+  expectEq("io done", top.io_resp_done, 1);
+  expectEq("io unread", top.io_resp_unread, 0);
+  expectEq("io ime reset", top.io_resp_readData, 0);
 
   top.io_req_enable = 0;
   top.eval();

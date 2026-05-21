@@ -461,6 +461,145 @@ module WorkRam(
   assign io_resp_done = doneReg & ~(io_req_enable & ~(hitEwram | hitIwram));
 endmodule
 
+module SystemRegs(
+  input         clock,
+  input         reset,
+  input  [27:0] io_req_addr,
+  input  [31:0] io_req_writeData,
+  input         io_req_readNotWrite,
+  input         io_req_enable,
+  input  [1:0]  io_req_access,
+  input  [3:0]  io_req_byteEnable,
+  output [31:0] io_resp_readData,
+  output        io_resp_done,
+  input  [15:0] io_irqLineFlags,
+  output [15:0] io_irqFlags,
+  output        io_irqPending,
+  output [14:0] io_waitCnt,
+  output        io_halt
+);
+
+  reg  [15:0] ieReg;
+  reg  [15:0] ifReg;
+  reg  [15:0] waitCntReg;
+  reg         imeReg;
+  reg         postFlagReg;
+  reg         haltReg;
+  wire        hit = io_req_enable & io_req_addr[27:24] == 4'h4;
+  wire [31:0] readWord =
+    io_req_addr[11:2] == 10'hC0
+      ? {23'h0, haltReg, 7'h0, postFlagReg}
+      : io_req_addr[11:2] == 10'h82
+          ? {31'h0, imeReg}
+          : io_req_addr[11:2] == 10'h81
+              ? {16'h0, waitCntReg}
+              : io_req_addr[11:2] == 10'h80 ? {ifReg, ieReg} : 32'h0;
+  reg  [7:0]  casez_tmp;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp = readWord[7:0];
+      2'b01:
+        casez_tmp = readWord[15:8];
+      2'b10:
+        casez_tmp = readWord[23:16];
+      default:
+        casez_tmp = readWord[31:24];
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_0;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_0 = {16'h0, readWord[15:0]};
+      2'b01:
+        casez_tmp_0 = {readWord[7:0], 16'h0, readWord[15:8]};
+      2'b10:
+        casez_tmp_0 = {16'h0, readWord[31:16]};
+      default:
+        casez_tmp_0 = {readWord[23:16], 16'h0, readWord[31:24]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_1;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_1 = readWord;
+      2'b01:
+        casez_tmp_1 = {readWord[7:0], readWord[31:8]};
+      2'b10:
+        casez_tmp_1 = {readWord[15:0], readWord[31:16]};
+      default:
+        casez_tmp_1 = {readWord[23:0], readWord[31:24]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_2;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_2 = {24'h0, casez_tmp};
+      2'b01:
+        casez_tmp_2 = casez_tmp_0;
+      2'b10:
+        casez_tmp_2 = casez_tmp_1;
+      default:
+        casez_tmp_2 = casez_tmp_1;
+    endcase
+  end // always_comb
+  wire        write = hit & ~io_req_readNotWrite;
+  wire        _GEN = io_req_addr[11:2] == 10'h80;
+  wire        _GEN_0 = write & _GEN;
+  wire        _GEN_1 = io_req_addr[11:2] == 10'h81;
+  wire        _GEN_2 = io_req_addr[11:2] == 10'h82;
+  wire        _GEN_3 = io_req_addr[11:2] == 10'hC0;
+  wire        _GEN_4 = _GEN | _GEN_1 | _GEN_2;
+  always @(posedge clock) begin
+    if (reset) begin
+      ieReg <= 16'h0;
+      ifReg <= 16'h0;
+      waitCntReg <= 16'h0;
+      imeReg <= 1'h0;
+      postFlagReg <= 1'h0;
+      haltReg <= 1'h0;
+    end
+    else begin
+      if (_GEN_0)
+        ieReg <=
+          {io_req_byteEnable[1] ? io_req_writeData[15:8] : ieReg[15:8],
+           io_req_byteEnable[0] ? io_req_writeData[7:0] : ieReg[7:0]};
+      ifReg <=
+        ({16{~_GEN_0}}
+         | ~{io_req_byteEnable[3] ? io_req_writeData[31:24] : 8'h0,
+             io_req_byteEnable[2] ? io_req_writeData[23:16] : 8'h0})
+        & (ifReg | io_irqLineFlags);
+      if (~write | _GEN | ~_GEN_1) begin
+      end
+      else
+        waitCntReg <=
+          {io_req_byteEnable[1] ? io_req_writeData[15:8] : waitCntReg[15:8],
+           io_req_byteEnable[0] ? io_req_writeData[7:0] : waitCntReg[7:0]};
+      if (~write | _GEN | _GEN_1 | ~(_GEN_2 & io_req_byteEnable[0])) begin
+      end
+      else
+        imeReg <= io_req_writeData[0];
+      if (~write | _GEN_4 | ~(_GEN_3 & io_req_byteEnable[0])) begin
+      end
+      else
+        postFlagReg <= io_req_writeData[0];
+      if (~write | _GEN_4 | ~(_GEN_3 & io_req_byteEnable[1])) begin
+      end
+      else
+        haltReg <= io_req_writeData[15];
+    end
+  end // always @(posedge)
+  assign io_resp_readData = casez_tmp_2;
+  assign io_resp_done = hit;
+  assign io_irqFlags = ifReg;
+  assign io_irqPending = imeReg & (|(ieReg & ifReg));
+  assign io_waitCnt = waitCntReg[14:0];
+  assign io_halt = haltReg;
+endmodule
+
 module MemoryMux(
   input         clock,
   input         reset,
@@ -481,9 +620,16 @@ module MemoryMux(
   input         io_rom_done,
   input  [11:0] io_biosLoad_addr,
   input  [31:0] io_biosLoad_data,
-  input         io_biosLoad_write
+  input         io_biosLoad_write,
+  input  [15:0] io_irqLineFlags,
+  output [15:0] io_irqFlags,
+  output        io_irqPending,
+  output [14:0] io_waitCnt,
+  output        io_halt
 );
 
+  wire [31:0] _systemRegs_io_resp_readData;
+  wire        _systemRegs_io_resp_done;
   wire [31:0] _workRam_io_resp_readData;
   wire        _workRam_io_resp_done;
   wire [31:0] _bios_io_resp_readData;
@@ -494,6 +640,7 @@ module MemoryMux(
     | io_req_addr[27:24] == 4'hD;
   wire        isWorkRam = io_req_addr[27:24] == 4'h2 | io_req_addr[27:24] == 4'h3;
   wire        isBios = io_req_addr[27:24] == 4'h0 & io_req_addr[27:14] == 14'h0;
+  wire        isIo = io_req_addr[27:24] == 4'h4;
   wire        romRead = io_req_enable & io_req_readNotWrite & isGamePakRom;
   reg  [7:0]  casez_tmp;
   always_comb begin
@@ -544,15 +691,37 @@ module MemoryMux(
     .io_resp_readData    (_workRam_io_resp_readData),
     .io_resp_done        (_workRam_io_resp_done)
   );
+  SystemRegs systemRegs (
+    .clock               (clock),
+    .reset               (reset),
+    .io_req_addr         (io_req_addr),
+    .io_req_writeData    (io_req_writeData),
+    .io_req_readNotWrite (io_req_readNotWrite),
+    .io_req_enable       (io_req_enable),
+    .io_req_access       (io_req_access),
+    .io_req_byteEnable   (io_req_byteEnable),
+    .io_resp_readData    (_systemRegs_io_resp_readData),
+    .io_resp_done        (_systemRegs_io_resp_done),
+    .io_irqLineFlags     (io_irqLineFlags),
+    .io_irqFlags         (io_irqFlags),
+    .io_irqPending       (io_irqPending),
+    .io_waitCnt          (io_waitCnt),
+    .io_halt             (io_halt)
+  );
   assign io_resp_readData =
     isBios
       ? _bios_io_resp_readData
-      : isGamePakRom ? casez_tmp_0 : _workRam_io_resp_readData;
+      : isGamePakRom
+          ? casez_tmp_0
+          : isIo ? _systemRegs_io_resp_readData : _workRam_io_resp_readData;
   assign io_resp_done =
     isBios
       ? _bios_io_resp_done
-      : isGamePakRom ? romRead & io_rom_done : isWorkRam & _workRam_io_resp_done;
-  assign io_resp_unread = io_req_enable & ~isBios & ~isGamePakRom & ~isWorkRam;
+      : isGamePakRom
+          ? romRead & io_rom_done
+          : isIo ? _systemRegs_io_resp_done : isWorkRam & _workRam_io_resp_done;
+  assign io_resp_unread =
+    io_req_enable & ~isBios & ~isGamePakRom & io_req_addr[27:24] != 4'h4 & ~isWorkRam;
   assign io_rom_enable = romRead;
   assign io_rom_addr = io_req_addr[24:0];
 endmodule

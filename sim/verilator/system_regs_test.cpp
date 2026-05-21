@@ -1,0 +1,115 @@
+#include "VSystemRegsCheck.h"
+#include "verilated.h"
+
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void tick(VSystemRegsCheck &top) {
+  top.clock = 0;
+  top.eval();
+  top.clock = 1;
+  top.eval();
+  top.clock = 0;
+  top.eval();
+}
+
+void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
+  if (actual != expected) {
+    std::cerr << name << ": expected 0x" << std::hex << expected
+              << ", got 0x" << actual << std::dec << "\n";
+    ++failures;
+  }
+}
+
+void initialize(VSystemRegsCheck &top) {
+  top.clock = 0;
+  top.reset = 1;
+  top.io_req_addr = 0;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 0;
+  top.io_req_access = 2;
+  top.io_req_byteEnable = 0xf;
+  top.io_req_reset = 0;
+  top.io_irqLineFlags = 0;
+  tick(top);
+  top.reset = 0;
+  tick(top);
+}
+
+uint32_t read(VSystemRegsCheck &top, uint32_t addr, uint8_t access) {
+  top.io_req_addr = addr;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = access;
+  top.io_req_byteEnable = 0xf;
+  top.eval();
+  expectEq("read done", top.io_resp_done, 1);
+  const uint32_t value = top.io_resp_readData;
+  top.io_req_enable = 0;
+  top.eval();
+  return value;
+}
+
+void write(VSystemRegsCheck &top, uint32_t addr, uint32_t data, uint8_t access, uint8_t byteEnable) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = data;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = access;
+  top.io_req_byteEnable = byteEnable;
+  top.eval();
+  expectEq("write done", top.io_resp_done, 1);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  VerilatedContext context;
+  context.commandArgs(argc, argv);
+  VSystemRegsCheck top{&context};
+  initialize(top);
+
+  write(top, 0x04000200, 0x00000005, 1, 0x3); // IE = VBlank | Timer0
+  expectEq("ie read", read(top, 0x04000200, 1), 0x00000005);
+  expectEq("waitcnt reset", top.io_waitCnt, 0);
+
+  top.io_irqLineFlags = 0x0001;
+  tick(top);
+  expectEq("if latched", read(top, 0x04000202, 1), 0x00000001);
+  expectEq("irq disabled by ime", top.io_irqPending, 0);
+
+  write(top, 0x04000208, 0x00000001, 1, 0x3); // IME = 1
+  expectEq("ime read", read(top, 0x04000208, 1), 1);
+  expectEq("irq pending", top.io_irqPending, 1);
+
+  write(top, 0x04000202, 0x00010000, 2, 0xf); // IF write-one-to-clear bit 0.
+  top.io_irqLineFlags = 0;
+  tick(top);
+  expectEq("if cleared", read(top, 0x04000202, 1), 0);
+  expectEq("irq no longer pending", top.io_irqPending, 0);
+
+  write(top, 0x04000204, 0x00004317, 1, 0x3);
+  expectEq("waitcnt read", read(top, 0x04000204, 1), 0x4317);
+  expectEq("waitcnt output", top.io_waitCnt, 0x4317 & 0x7fff);
+
+  write(top, 0x04000300, 0x00008001, 2, 0xf);
+  expectEq("postflg read", read(top, 0x04000300, 0), 1);
+  expectEq("halt output", top.io_halt, 1);
+
+  if (failures != 0) {
+    std::cerr << failures << " system register checks failed\n";
+    return 1;
+  }
+
+  std::cout << "System register checks passed\n";
+  return 0;
+}

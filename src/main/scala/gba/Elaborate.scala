@@ -21,6 +21,7 @@ import gba.cpu.ThumbBranchDecodeCheck
 import gba.cpu.ThumbFormat0DecodeCheck
 import gba.cpu.ThumbImmediateDecodeCheck
 import gba.mem.BiosCheck
+import gba.reg.SystemRegsCheck
 import scala.sys.process.Process
 
 object Elaborate extends App {
@@ -65,6 +66,8 @@ object Elaborate extends App {
   val armAluVerilogPath = generatedDir.resolve("ArmAluCheck.v")
   val armShifterFirrtlPath = intermediateDir.resolve("ArmShifterCheck.fir")
   val armShifterVerilogPath = generatedDir.resolve("ArmShifterCheck.v")
+  val systemRegsFirrtlPath = intermediateDir.resolve("SystemRegsCheck.fir")
+  val systemRegsVerilogPath = generatedDir.resolve("SystemRegsCheck.v")
 
   val firrtl = ChiselStage.emitCHIRRTL(new GbaTop)
   Files.writeString(firrtlPath, firrtl, StandardCharsets.UTF_8)
@@ -101,6 +104,7 @@ object Elaborate extends App {
   Files.writeString(armImmediateFirrtlPath, ChiselStage.emitCHIRRTL(new ArmImmediateCheck), StandardCharsets.UTF_8)
   Files.writeString(armAluFirrtlPath, ChiselStage.emitCHIRRTL(new ArmAluCheck), StandardCharsets.UTF_8)
   Files.writeString(armShifterFirrtlPath, ChiselStage.emitCHIRRTL(new ArmShifterCheck), StandardCharsets.UTF_8)
+  Files.writeString(systemRegsFirrtlPath, ChiselStage.emitCHIRRTL(new SystemRegsCheck), StandardCharsets.UTF_8)
 
   def runFirtool(input: Path, output: Path): Unit = {
     val firtoolCommand = Seq(
@@ -139,4 +143,5 @@ object Elaborate extends App {
   runFirtool(armImmediateFirrtlPath, armImmediateVerilogPath)
   runFirtool(armAluFirrtlPath, armAluVerilogPath)
   runFirtool(armShifterFirrtlPath, armShifterVerilogPath)
+  runFirtool(systemRegsFirrtlPath, systemRegsVerilogPath)
 }
