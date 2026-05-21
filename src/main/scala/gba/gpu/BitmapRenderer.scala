@@ -122,6 +122,8 @@ final class BitmapRenderer extends Module {
   val useBg1 = !bg0Enabled && bg1Enabled
   val useBg2 = !bg0Enabled && !bg1Enabled && bg2RegularEnabled
   val useBg3 = !bg0Enabled && !bg1Enabled && !bg2RegularEnabled && bg3RegularEnabled
+  val selectedBgFirstTarget =
+    Mux(useBg1, io.display.bldcnt(1), Mux(useBg2, io.display.bldcnt(2), Mux(useBg3, io.display.bldcnt(3), io.display.bldcnt(0))))
   val selectedBgCnt =
     Mux(useBg1, io.display.bg1cnt, Mux(useBg2, io.display.bg2cnt, Mux(useBg3, io.display.bg3cnt, io.display.bg0cnt)))
   val selectedBgHofs =
@@ -242,14 +244,15 @@ final class BitmapRenderer extends Module {
   tilePixel.x := tilePixelX
   tilePixel.y := tilePixelY
   tilePixel.addr := tilePixelAddr
-  tilePixel.data := rgb15ToRgb18(tilePixelColor)
+  tilePixel.data := rgb15ToRgb18(ColorEffects.applyBrightness(tilePixelColor, io.display.bldcnt, io.display.bldy, selectedBgFirstTarget))
   tilePixel.we := tilePixelValid
 
   val bitmapPixel = Wire(new PixelOut)
+  val bitmapColor15 = ColorEffects.applyBrightness(color15, io.display.bldcnt, io.display.bldy, io.display.bldcnt(2))
   bitmapPixel.x := xReg2
   bitmapPixel.y := yReg2
   bitmapPixel.addr := pixelIndexReg2
-  bitmapPixel.data := rgb15ToRgb18(color15)
+  bitmapPixel.data := rgb15ToRgb18(bitmapColor15)
   bitmapPixel.we := activeReg2 && vramValidReg2 && Mux(modeReg2 === 4.U, paletteValidReg, true.B)
 
   io.vramScanAddr := Mux(tileCanRun, tileVramAddr, bitmapVramScanAddr)

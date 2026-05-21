@@ -36,6 +36,9 @@ void initialize(VBitmapRendererCheck &top) {
   top.io_display_bg3cnt = 0;
   top.io_display_bg3hofs = 0;
   top.io_display_bg3vofs = 0;
+  top.io_display_bldcnt = 0;
+  top.io_display_bldalpha = 0;
+  top.io_display_bldy = 0;
   top.io_vramScanReadData = 0;
   top.io_vramScanReadValid = 0;
   top.io_paletteScanReadData = 0;
@@ -126,8 +129,22 @@ int main(int argc, char **argv) {
   expectEq("mode5 pixel x", top.io_pixel_x, 4);
   expectEq("mode5 pixel data", top.io_pixel_data, expandRgb15(0x001f));
 
+  initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 3u;
+  top.io_display_vcount = 0;
+  top.io_display_dot = 0;
+  top.io_display_bldcnt = (2u << 6) | (1u << 2);
+  top.io_display_bldy = 16;
+  top.io_vramScanReadData = 0x00000000;
+  top.io_vramScanReadValid = 1;
+  top.eval();
+  tick(top);
+  expectEq("mode3 brightness increase", top.io_pixel_data, expandRgb15(0x7fff));
+
   top.io_display_dispcnt = (1u << 8);
   top.io_display_bg0cnt = (2u << 8); // screen block 2, char block 0, 4bpp, 256x256.
+  top.io_display_bldcnt = 0;
+  top.io_display_bldy = 0;
   top.io_display_bg0hofs = 0;
   top.io_display_bg0vofs = 0;
   top.io_vramScanReadData = 0;
@@ -152,6 +169,22 @@ int main(int argc, char **argv) {
   expectEq("mode0 pixel x", top.io_pixel_x, 0);
   expectEq("mode0 pixel y", top.io_pixel_y, 0);
   expectEq("mode0 pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  top.io_display_dispcnt = 0;
+  top.eval();
+  tick(top);
+  top.io_display_dispcnt = (1u << 8);
+  top.io_display_bg0cnt = (2u << 8);
+  top.io_display_bldcnt = (3u << 6) | 1u;
+  top.io_display_bldy = 16;
+  top.io_display_bg0hofs = 0;
+  top.io_display_bg0vofs = 0;
+  top.io_vramScanReadData = 0x00002001;
+  top.io_paletteScanReadData = 0x00007fff;
+  waitUntil(top, "mode0 darken pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("mode0 brightness decrease", top.io_pixel_data, expandRgb15(0x0000));
+  top.io_display_bldcnt = 0;
+  top.io_display_bldy = 0;
 
   top.io_display_dispcnt = 0;
   top.eval();
