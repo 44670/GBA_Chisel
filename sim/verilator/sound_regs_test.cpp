@@ -116,6 +116,34 @@ int main(int argc, char **argv) {
   expectEq("sound1 stored length enable", top.io_ch1LengthEnable, 1);
   expectEq("sound1 stored initial", top.io_ch1Initial, 1);
 
+  write(top, 0x04000068, 0x0000cda1, 1, 0x3);
+  expectEq("sound2 read mask", read(top, 0x04000068, 1), 0xcd80);
+  expectEq("sound2 length output", top.io_ch2SoundLength, 0x21);
+  expectEq("sound2 duty output", top.io_ch2WaveDuty, 2);
+  expectEq("sound2 envelope step output", top.io_ch2EnvelopeStepTime, 5);
+  expectEq("sound2 envelope increase output", top.io_ch2EnvelopeIncrease, 1);
+  expectEq("sound2 initial volume output", top.io_ch2InitialVolume, 12);
+
+  top.io_req_addr = 0x0400006c;
+  top.io_req_writeData = 0x0000c471;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 1;
+  top.io_req_byteEnable = 0x3;
+  top.eval();
+  expectEq("sound2 frequency low write pulse", top.io_ch2FrequencyLowWritten, 1);
+  expectEq("sound2 frequency high write pulse", top.io_ch2FrequencyHighWritten, 1);
+  expectEq("sound2 initial write pulse", top.io_ch2InitialWritten, 1);
+  expectEq("sound2 live frequency output", top.io_ch2Frequency, 0x471);
+  expectEq("sound2 live length enable", top.io_ch2LengthEnable, 1);
+  expectEq("sound2 live initial", top.io_ch2Initial, 1);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+  expectEq("sound2 stored frequency output", top.io_ch2Frequency, 0x471);
+  expectEq("sound2 stored length enable", top.io_ch2LengthEnable, 1);
+  expectEq("sound2 stored initial", top.io_ch2Initial, 1);
+
   top.io_req_addr = 0x04000080;
   top.io_req_writeData = 0xffffffff;
   top.io_req_readNotWrite = 0;
@@ -132,6 +160,8 @@ int main(int argc, char **argv) {
   expectEq("psg left master volume", top.io_psgVolumeLeft, 7);
   expectEq("psg ch1 right enable", top.io_psgCh1EnableRight, 1);
   expectEq("psg ch1 left enable", top.io_psgCh1EnableLeft, 1);
+  expectEq("psg ch2 right enable", top.io_psgCh2EnableRight, 1);
+  expectEq("psg ch2 left enable", top.io_psgCh2EnableLeft, 1);
   expectEq("psg mix volume", top.io_psgMixVolume, 3);
   expectEq("dma a volume high", top.io_dmaAVolumeHigh, 1);
   expectEq("dma b volume high", top.io_dmaBVolumeHigh, 1);
