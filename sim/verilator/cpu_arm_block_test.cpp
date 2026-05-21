@@ -227,6 +227,14 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("post pop fetch", top.io_busReq_addr, 144);
 
+  fetch(top, 0xe3a08080, 148); // MOV r8,#0x80
+  top.io_busResp_readData = 0xe8a80101;  // STMIA r8!,{r0,r8}
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, "stm base-in-list first lower", 0x00000080, 0xc0);
+  completeStore(top, "stm base-in-list updated base", 0x00000084, 0x88);
+  expectEq("post stm base-in-list fetch", top.io_busReq_addr, 152);
+
   fetch(top, 0xe12fff1e, 0x44);  // BX lr
 
   if (failures != 0) {

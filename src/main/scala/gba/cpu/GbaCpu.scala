@@ -106,6 +106,7 @@ final class GbaCpu extends Module {
   val blockLoadReg = RegInit(false.B)
   val blockWritebackReg = RegInit(false.B)
   val blockBaseIndexReg = RegInit(0.U(4.W))
+  val blockFirstAccessReg = RegInit(false.B)
   val blockRestoreStatusReg = RegInit(false.B)
   val blockRestoreStatusValueReg = RegInit(0.U(32.W))
   val blockUserBankReg = RegInit(false.B)
@@ -390,6 +391,7 @@ final class GbaCpu extends Module {
     blockLoadReg := false.B
     blockWritebackReg := false.B
     blockBaseIndexReg := 0.U
+    blockFirstAccessReg := false.B
     blockRestoreStatusReg := false.B
     blockRestoreStatusValueReg := 0.U
     blockUserBankReg := false.B
@@ -608,6 +610,7 @@ final class GbaCpu extends Module {
               blockLoadReg := load
               blockWritebackReg := true.B
               blockBaseIndexReg := 13.U
+              blockFirstAccessReg := true.B
               blockRestoreStatusReg := false.B
               blockRestoreStatusValueReg := 0.U
               blockUserBankReg := false.B
@@ -625,6 +628,7 @@ final class GbaCpu extends Module {
               blockLoadReg := fetchedThumbInstruction(11)
               blockWritebackReg := !(fetchedThumbInstruction(11) && rawRegList(Cat(0.U(1.W), fetchedThumbInstruction(10, 8))))
               blockBaseIndexReg := fetchedThumbInstruction(10, 8)
+              blockFirstAccessReg := true.B
               blockRestoreStatusReg := false.B
               blockRestoreStatusValueReg := 0.U
               blockUserBankReg := false.B
@@ -793,6 +797,7 @@ final class GbaCpu extends Module {
               blockLoadReg := fetchedInstruction(20)
               blockWritebackReg := fetchedInstruction(21) && !(fetchedInstruction(20) && fetchedInstruction(15, 0)(fetchedInstruction(19, 16)))
               blockBaseIndexReg := fetchedInstruction(19, 16)
+              blockFirstAccessReg := true.B
               blockRestoreStatusReg := fetchedInstruction(22) && fetchedInstruction(20) && fetchedInstruction(15)
               blockRestoreStatusValueReg := regs.io.readDataC
               blockUserBankReg := fetchedInstruction(22) && (!fetchedInstruction(20) || !fetchedInstruction(15))
@@ -949,6 +954,7 @@ final class GbaCpu extends Module {
               }
             }
             blockRegListReg := 0.U
+            blockFirstAccessReg := false.B
             blockRestoreStatusReg := false.B
             blockUserBankReg := false.B
             state := Mux(blockLoadReg && blockWritebackReg && blockBaseIndexReg =/= 15.U, sWriteback, sFetch)
@@ -956,6 +962,7 @@ final class GbaCpu extends Module {
             blockRegListReg := nextList
             blockRegIndexReg := PriorityEncoder(nextList)
             blockAddrReg := blockAddrReg + 4.U
+            blockFirstAccessReg := false.B
             state := sBlockGap
           }
         }
@@ -980,7 +987,13 @@ final class GbaCpu extends Module {
     }
   }
 
-  val blockWriteData = Mux(blockRegIndexReg === 15.U, pc + Mux(thumbReg, 4.U, 8.U), regs.io.readDataB)
+  val blockBaseStoreValue =
+    !blockLoadReg && !blockFirstAccessReg && blockRegIndexReg === blockBaseIndexReg
+  val blockWriteData = Mux(
+    blockRegIndexReg === 15.U,
+    pc + Mux(thumbReg, 4.U, 8.U),
+    Mux(blockBaseStoreValue, blockEndAddrReg, regs.io.readDataB)
+  )
   val memoryState = state === sMem || state === sSwapStore
   io.busReq.addr := Mux(state === sBlock, blockAddrReg, Mux(memoryState, memAddrReg, pc(27, 0)))
   io.busReq.writeData := Mux(state === sBlock, blockWriteData, Mux(memoryState, memWriteDataReg, 0.U))
