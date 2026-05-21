@@ -159,6 +159,7 @@ final class SoundRegs extends Module {
 
   val writeMask = MuxLookup(slot, "hffffffff".U(32.W))(
       Seq(
+        8.U -> "h770fffff".U(32.W),
         9.U -> "h00000080".U(32.W),
         11.U -> 0.U(32.W),
         16.U -> "hffffffff".U(32.W),
@@ -285,11 +286,11 @@ final class SoundRegs extends Module {
   io.dmaAEnableRight := liveSoundCnt(24)
   io.dmaAEnableLeft := liveSoundCnt(25)
   io.dmaATimerSelect := liveSoundCnt(26)
-  io.dmaAResetFifo := liveSoundCnt(27)
+  io.dmaAResetFifo := write && slot === 8.U && io.req.byteEnable(3) && mergedWrite(27)
   io.dmaBEnableRight := liveSoundCnt(28)
   io.dmaBEnableLeft := liveSoundCnt(29)
   io.dmaBTimerSelect := liveSoundCnt(30)
-  io.dmaBResetFifo := liveSoundCnt(31)
+  io.dmaBResetFifo := write && slot === 8.U && io.req.byteEnable(3) && mergedWrite(31)
   io.fifoAWriteData := alignedWriteData
   io.fifoAWriteEnable := write && slot === 16.U
   io.fifoAByteEnable := io.req.byteEnable

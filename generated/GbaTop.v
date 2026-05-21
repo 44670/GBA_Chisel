@@ -6094,6 +6094,7 @@ module SoundRegs(
     io_req_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0];
   wire [31:0] mergedWrite =
     {_mergedWrite_T_2, _mergedWrite_T_5, _mergedWrite_T_8, _mergedWrite_T_11};
+  wire        _io_dmaBResetFifo_T = _slot_T_2 == 5'h8;
   wire        _readWord_T = _slot_T_2 == 5'h9;
   wire        _readMask_T_22 = _slot_T_2 == 5'hB;
   wire        _io_fifoAWriteEnable_T = _slot_T_2 == 5'h10;
@@ -6105,7 +6106,6 @@ module SoundRegs(
   wire        _io_ch3InitialWritten_T = _slot_T_2 == 5'h5;
   wire        _io_ch4InitialVolumeWritten_T = _slot_T_2 == 5'h6;
   wire        _io_ch4InitialWritten_T = _slot_T_2 == 5'h7;
-  wire        _liveSoundCnt_T = _slot_T_2 == 5'h8;
   wire [31:0] readWord =
     _readWord_T
       ? {24'h0,
@@ -6122,7 +6122,7 @@ module SoundRegs(
                  ? 32'hC3FF
                  : _readWord_T
                      ? 32'h80
-                     : _liveSoundCnt_T
+                     : _io_dmaBResetFifo_T
                          ? 32'h770FFFFF
                          : _io_ch4InitialWritten_T
                              ? 32'h40FF
@@ -6205,7 +6205,10 @@ module SoundRegs(
   wire [15:0] liveSound3CntX = write & _io_ch3InitialWritten_T ? _GEN : regs_5[15:0];
   wire [15:0] liveSound4Cnt = write & _io_ch4InitialVolumeWritten_T ? _GEN : regs_6[15:0];
   wire [15:0] liveSound4CntH = write & _io_ch4InitialWritten_T ? _GEN : regs_7[15:0];
-  wire [31:0] liveSoundCnt = write & _liveSoundCnt_T ? mergedWrite : regs_8;
+  wire [30:0] liveSoundCnt =
+    write & _io_dmaBResetFifo_T
+      ? {_mergedWrite_T_2[6:0], _mergedWrite_T_5, _mergedWrite_T_8, _mergedWrite_T_11}
+      : regs_8[30:0];
   wire        _io_waveRam0Written_T = _slot_T_2 == 5'hC;
   wire        _io_waveRam1Written_T = _slot_T_2 == 5'hD;
   wire        _io_waveRam2Written_T = _slot_T_2 == 5'hE;
@@ -6213,7 +6216,9 @@ module SoundRegs(
   wire [31:0] writeMask =
     _io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T
       ? 32'hFFFFFFFF
-      : _readMask_T_22 ? 32'h0 : _readWord_T ? 32'h80 : 32'hFFFFFFFF;
+      : _readMask_T_22
+          ? 32'h0
+          : _readWord_T ? 32'h80 : _io_dmaBResetFifo_T ? 32'h770FFFFF : 32'hFFFFFFFF;
   wire [31:0] _regs_T_3 = mergedWrite & writeMask | casez_tmp_1 & ~writeMask;
   always @(posedge clock) begin
     if (reset) begin
@@ -6278,7 +6283,7 @@ module SoundRegs(
   assign io_resp_readData = casez_tmp_5;
   assign io_resp_done = hit;
   assign io_soundCntHWritten =
-    write & _liveSoundCnt_T & (io_req_byteEnable[2] | io_req_byteEnable[3]);
+    write & _io_dmaBResetFifo_T & (io_req_byteEnable[2] | io_req_byteEnable[3]);
   assign io_masterEnable = regs_9[7];
   assign io_ch1SweepShift = liveSound1Cnt[2:0];
   assign io_ch1SweepDecrease = liveSound1Cnt[3];
@@ -6364,12 +6369,14 @@ module SoundRegs(
   assign io_dmaAEnableRight = liveSoundCnt[24];
   assign io_dmaAEnableLeft = liveSoundCnt[25];
   assign io_dmaATimerSelect = liveSoundCnt[26];
-  assign io_dmaAResetFifo = liveSoundCnt[27];
+  assign io_dmaAResetFifo =
+    write & _io_dmaBResetFifo_T & io_req_byteEnable[3] & _mergedWrite_T_2[3];
   assign io_dmaAVolumeHigh = liveSoundCnt[18];
   assign io_dmaBEnableRight = liveSoundCnt[28];
   assign io_dmaBEnableLeft = liveSoundCnt[29];
   assign io_dmaBTimerSelect = liveSoundCnt[30];
-  assign io_dmaBResetFifo = liveSoundCnt[31];
+  assign io_dmaBResetFifo =
+    write & _io_dmaBResetFifo_T & io_req_byteEnable[3] & _mergedWrite_T_2[7];
   assign io_dmaBVolumeHigh = liveSoundCnt[19];
   assign io_fifoAWriteData = casez_tmp_0;
   assign io_fifoAWriteEnable = write & _io_fifoAWriteEnable_T;

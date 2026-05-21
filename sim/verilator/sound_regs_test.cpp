@@ -214,9 +214,13 @@ int main(int argc, char **argv) {
   top.io_req_byteEnable = 0xf;
   top.eval();
   expectEq("soundcnt_h write pulse", top.io_soundCntHWritten, 1);
+  expectEq("dma a reset fifo write pulse", top.io_dmaAResetFifo, 1);
+  expectEq("dma b reset fifo write pulse", top.io_dmaBResetFifo, 1);
   tick(top);
   top.io_req_enable = 0;
   top.eval();
+  expectEq("dma a reset fifo clears after write", top.io_dmaAResetFifo, 0);
+  expectEq("dma b reset fifo clears after write", top.io_dmaBResetFifo, 0);
   expectEq("soundcnt read mask", read(top, 0x04000080, 2), 0x770fffff);
   expectEq("psg right master volume", top.io_psgVolumeRight, 7);
   expectEq("psg left master volume", top.io_psgVolumeLeft, 7);
@@ -234,11 +238,9 @@ int main(int argc, char **argv) {
   expectEq("dma a right enable", top.io_dmaAEnableRight, 1);
   expectEq("dma a left enable", top.io_dmaAEnableLeft, 1);
   expectEq("dma a timer select", top.io_dmaATimerSelect, 1);
-  expectEq("dma a reset fifo", top.io_dmaAResetFifo, 1);
   expectEq("dma b right enable", top.io_dmaBEnableRight, 1);
   expectEq("dma b left enable", top.io_dmaBEnableLeft, 1);
   expectEq("dma b timer select", top.io_dmaBTimerSelect, 1);
-  expectEq("dma b reset fifo", top.io_dmaBResetFifo, 1);
 
   write(top, 0x04000084, 0x000000ff, 1, 0x3);
   expectEq("soundcnt_x master enable", read(top, 0x04000084, 1), 0x0080);
