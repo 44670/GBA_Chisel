@@ -207,7 +207,10 @@ final class GbaTop extends Module {
   val displayVblankPrev = RegNext(memoryMux.io.displayState.vblank, false.B)
   val displayVblankEnter = memoryMux.io.displayState.vblank && !displayVblankPrev
   val overlayReadData = objOverlay.read(bitmapRenderer.io.pixel.addr, bitmapRenderer.io.pixel.we && !overlayClearing)
+  val objOverlayReadData = objOverlay.read(objRenderer.io.pixel.addr, objRenderer.io.pixel.we && !overlayClearing)
   val bitmapPixelReg = RegNext(bitmapRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
+  val objPixelWriteReg = RegNext(objRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
+  val objOverlayReadDataReg = RegNext(objOverlayReadData, 0.U(19.W))
 
   when(displayVblankEnter) {
     overlayClearing := true.B
@@ -219,8 +222,8 @@ final class GbaTop extends Module {
     }.otherwise {
       overlayClearAddr := overlayClearAddr + 1.U
     }
-  }.elsewhen(objRenderer.io.pixel.we) {
-    objOverlay.write(objRenderer.io.pixel.addr, Cat(1.U(1.W), objRenderer.io.pixel.data))
+  }.elsewhen(objPixelWriteReg.we && !objOverlayReadDataReg(18)) {
+    objOverlay.write(objPixelWriteReg.addr, Cat(1.U(1.W), objPixelWriteReg.data))
   }
 
   val composedPixel = Wire(new PixelOut)

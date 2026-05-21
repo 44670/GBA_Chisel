@@ -7998,6 +7998,10 @@ module objOverlay_38400x19(
   input         R0_en,
   input         R0_clk,
   output [18:0] R0_data,
+  input  [15:0] R1_addr,
+  input         R1_en,
+  input         R1_clk,
+  output [18:0] R1_data,
   input  [15:0] W0_addr,
   input         W0_en,
   input         W0_clk,
@@ -8015,6 +8019,12 @@ module objOverlay_38400x19(
     _R0_en_d0 <= R0_en;
     _R0_addr_d0 <= R0_addr;
   end // always @(posedge)
+  reg        _R1_en_d0;
+  reg [15:0] _R1_addr_d0;
+  always @(posedge R1_clk) begin
+    _R1_en_d0 <= R1_en;
+    _R1_addr_d0 <= R1_addr;
+  end // always @(posedge)
   always @(posedge W0_clk) begin
     if (W0_en)
       Memory[W0_addr] <= W0_data;
@@ -8022,6 +8032,7 @@ module objOverlay_38400x19(
       Memory[W1_addr] <= W1_data;
   end // always @(posedge)
   assign R0_data = _R0_en_d0 ? Memory[_R0_addr_d0] : 19'bx;
+  assign R1_data = _R1_en_d0 ? Memory[_R1_addr_d0] : 19'bx;
 endmodule
 
 module GbaTop(
@@ -8099,6 +8110,7 @@ module GbaTop(
 );
 
   wire [18:0] _objOverlay_ext_R0_data;
+  wire [18:0] _objOverlay_ext_R1_data;
   wire [7:0]  _objRenderer_io_oamScanAddr;
   wire [14:0] _objRenderer_io_vramScanAddr;
   wire [7:0]  _objRenderer_io_paletteScanAddr;
@@ -8186,6 +8198,10 @@ module GbaTop(
   reg  [15:0] bitmapPixelReg_addr;
   reg  [17:0] bitmapPixelReg_data;
   reg         bitmapPixelReg_we;
+  reg  [15:0] objPixelWriteReg_addr;
+  reg  [17:0] objPixelWriteReg_data;
+  reg         objPixelWriteReg_we;
+  reg  [18:0] objOverlayReadDataReg;
   wire        _GEN = overlayClearAddr == 16'h95FF;
   always @(posedge clock) begin
     if (reset) begin
@@ -8197,6 +8213,10 @@ module GbaTop(
       bitmapPixelReg_addr <= 16'h0;
       bitmapPixelReg_data <= 18'h0;
       bitmapPixelReg_we <= 1'h0;
+      objPixelWriteReg_addr <= 16'h0;
+      objPixelWriteReg_data <= 18'h0;
+      objPixelWriteReg_we <= 1'h0;
+      objOverlayReadDataReg <= 19'h0;
     end
     else begin
       if (displayVblankEnter)
@@ -8212,6 +8232,10 @@ module GbaTop(
       bitmapPixelReg_addr <= _bitmapRenderer_io_pixel_addr;
       bitmapPixelReg_data <= _bitmapRenderer_io_pixel_data;
       bitmapPixelReg_we <= _bitmapRenderer_io_pixel_we;
+      objPixelWriteReg_addr <= _objRenderer_io_pixel_addr;
+      objPixelWriteReg_data <= _objRenderer_io_pixel_data;
+      objPixelWriteReg_we <= _objRenderer_io_pixel_we;
+      objOverlayReadDataReg <= _objOverlay_ext_R1_data;
     end
   end // always @(posedge)
   GbaCpu cpu (
@@ -8387,10 +8411,16 @@ module GbaTop(
     .R0_en   (_bitmapRenderer_io_pixel_we & ~overlayClearing),
     .R0_clk  (clock),
     .R0_data (_objOverlay_ext_R0_data),
-    .W0_addr (_objRenderer_io_pixel_addr),
-    .W0_en   (~(displayVblankEnter | overlayClearing) & _objRenderer_io_pixel_we),
+    .R1_addr (_objRenderer_io_pixel_addr),
+    .R1_en   (_objRenderer_io_pixel_we & ~overlayClearing),
+    .R1_clk  (clock),
+    .R1_data (_objOverlay_ext_R1_data),
+    .W0_addr (objPixelWriteReg_addr),
+    .W0_en
+      (~(displayVblankEnter | overlayClearing) & objPixelWriteReg_we
+       & ~(objOverlayReadDataReg[18])),
     .W0_clk  (clock),
-    .W0_data ({1'h1, _objRenderer_io_pixel_data}),
+    .W0_data ({1'h1, objPixelWriteReg_data}),
     .W1_addr (overlayClearAddr),
     .W1_en   (~displayVblankEnter & overlayClearing),
     .W1_clk  (clock),
