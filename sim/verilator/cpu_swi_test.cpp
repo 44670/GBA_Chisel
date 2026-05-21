@@ -104,6 +104,18 @@ int main(int argc, char **argv) {
   fetch(top, 0xe1b0f00e, 4);  // MOVS PC,LR restores SPSR_und.
   expectEq("arm undefined restored mixed", top.io_trace_mixed, 0xcc0);
 
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  fetch(top, 0xe3a03011, 4);  // MOV r3,#0x11
+  fetch(top, 0xe12fff13, 16); // BX r3 -> Thumb 0x10
+  fetch(top, 0x0000de00, 4);  // Thumb undefined instruction class.
+  expectEq("thumb undefined mixed", top.io_trace_mixed, 0xec0);
+  fetch(top, 0xe1b0f00e, 18); // MOVS PC,LR restores Thumb state.
+  expectEq("thumb undefined return access", top.io_busReq_access, 1);
+  expectEq("thumb undefined restored mixed", top.io_trace_mixed, 0xce0);
+
   if (failures != 0) {
     std::cerr << failures << " SWI checks failed\n";
     return 1;

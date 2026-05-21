@@ -159,6 +159,8 @@ final class GbaCpu extends Module {
     thumbReg && fetchedThumbInstruction(15, 12) === "b1111".U
   val thumbSoftwareInterrupt =
     thumbReg && fetchedThumbInstruction(15, 8) === "b11011111".U
+  val thumbUndefined =
+    thumbReg && fetchedThumbInstruction(15, 8) === "b11011110".U
   val thumbConditionPass = ArmCondition.shouldExecute(thumbBranchControl.condition, status)
   val thumbBranchResult = ArmBranch.execute(
     thumbBranchControl.armInstruction,
@@ -458,6 +460,18 @@ final class GbaCpu extends Module {
               thumbReg := false.B
               irqDisableReg := true.B
               pc := 8.U
+            }.elsewhen(thumbUndefined) {
+              regs.io.writeEnable := true.B
+              regs.io.writeMode := CpuMode.undefined
+              regs.io.writeIndex := 14.U
+              regs.io.writeData := pc + 2.U
+              regs.io.spsrWriteEnable := true.B
+              regs.io.spsrWriteMode := CpuMode.undefined
+              regs.io.spsrWriteData := cpsrBeforeInstruction
+              modeReg := CpuMode.undefined
+              thumbReg := false.B
+              irqDisableReg := true.B
+              pc := 4.U
             }.elsewhen(thumbBranch && thumbConditionPass) {
               pc := thumbBranchResult.target
             }.elsewhen(thumbLongBranchWithLink) {
