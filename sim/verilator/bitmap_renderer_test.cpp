@@ -137,6 +137,19 @@ int main(int argc, char **argv) {
   expectEq("mode3 pixel addr", top.io_pixel_addr, 242);
   expectEq("mode3 pixel data", top.io_pixel_data, expandRgb15(0x03e0));
 
+  initialize(top);
+  top.io_display_dispcnt = 1u << 7;
+  top.io_display_vcount = 2;
+  top.io_display_dot = 4;
+  top.io_vramScanReadValid = 0;
+  top.io_paletteScanReadValid = 0;
+  top.eval();
+  waitUntil(top, "forced blank pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("forced blank pixel x", top.io_pixel_x, 4);
+  expectEq("forced blank pixel y", top.io_pixel_y, 2);
+  expectEq("forced blank pixel data", top.io_pixel_data, expandRgb15(0x7fff));
+
+  initialize(top);
   top.io_display_dispcnt = (1u << 10) | 4u;
   top.io_display_vcount = 0;
   top.io_display_dot = 3;

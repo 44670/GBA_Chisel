@@ -112,6 +112,7 @@ final class BitmapRenderer extends Module {
   val yReg2 = RegNext(yReg, 0.U)
   val modeReg2 = RegNext(modeReg, 0.U)
   val activeReg2 = RegNext(activeReg, false.B)
+  val forcedBlankReg2 = RegNext(RegNext(forcedBlank && visible, false.B), false.B)
   val pixelIndexReg2 = RegNext(pixelIndexReg, 0.U)
   val directColorReg = RegNext(directColor, 0.U)
   val vramValidReg2 = RegNext(vramValidReg, false.B)
@@ -373,9 +374,21 @@ final class BitmapRenderer extends Module {
   bitmapPixel.data := rgb15ToRgb18(color15)
   bitmapPixel.we := activeReg2 && vramValidReg2 && Mux(modeReg2 === 4.U, paletteValidReg, true.B)
 
+  val forcedBlankPixel = Wire(new PixelOut)
+  forcedBlankPixel.x := xReg2
+  forcedBlankPixel.y := yReg2
+  forcedBlankPixel.addr := pixelIndexReg2
+  forcedBlankPixel.color15 := "h7fff".U
+  forcedBlankPixel.priority := 0.U
+  forcedBlankPixel.firstTarget := false.B
+  forcedBlankPixel.secondTarget := false.B
+  forcedBlankPixel.semiTransparent := false.B
+  forcedBlankPixel.data := rgb15ToRgb18("h7fff".U)
+  forcedBlankPixel.we := forcedBlankReg2
+
   io.vramScanAddr := Mux(tileCanRun, tileVramAddr, bitmapVramScanAddr)
   io.paletteScanAddr := Mux(tileCanRun, tilePaletteAddr, bitmapPaletteScanAddr)
-  io.pixel := Mux(tilePixel.we, tilePixel, bitmapPixel)
+  io.pixel := Mux(forcedBlankPixel.we, forcedBlankPixel, Mux(tilePixel.we, tilePixel, bitmapPixel))
 }
 
 final class BitmapRendererCheck extends Module {

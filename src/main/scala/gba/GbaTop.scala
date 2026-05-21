@@ -285,7 +285,7 @@ final class GbaTop extends Module {
   io.pixel_out_x := bitmapPixelReg.x
   io.pixel_out_y := bitmapPixelReg.y
   io.pixel_out_addr := bitmapPixelReg.addr
-  io.pixel_out_data := drawerMerge.io.outRgb18
+  io.pixel_out_data := Mux(memoryMux.io.displayState.dispcnt(7), "h3FFFF".U, drawerMerge.io.outRgb18)
   io.pixel_out_we := bitmapPixelReg.we && !overlayClearing
 
   io.audio_left := memoryMux.io.audioLeft
