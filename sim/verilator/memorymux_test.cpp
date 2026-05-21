@@ -598,6 +598,8 @@ int main(int argc, char **argv) {
   for (int i = 0; i < 4; ++i) {
     advanceTimer(top, 1);
     tick(top);
+    tick(top);
+    tick(top);
   }
   expectEq("dma a left subtracts through mixer", top.io_audioLeft, 0xfffe);
   expectEq("dma a right subtracts through mixer", top.io_audioRight, 0xfffe);
@@ -642,6 +644,7 @@ int main(int argc, char **argv) {
   expectEq("timer0 no pending irq", top.io_irqPending, 0);
   advanceTimer(top, 1);
   expectEq("timer0 reload through memory mux", readRam(top, 0x04000100, 1), 0xfffe);
+  tick(top);
   expectEq("timer0 irq flag latched", readRam(top, 0x04000202, 1), 0x0008);
   expectEq("timer0 irq pending", top.io_irqPending, 1);
   writeRam(top, 0x04000202, 0x00080000, 2);

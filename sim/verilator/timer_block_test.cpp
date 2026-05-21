@@ -104,17 +104,34 @@ int main(int argc, char **argv) {
   expectEq("timer0 increment", read(top, 0x04000100, 1), 0xffff);
 
   advance(top, 1);
+  expectEq("timer0 no combinational irq on overflow", top.io_irqFlags, 0);
+  expectEq("timer0 no combinational tick on overflow", top.io_timer0Tick, 0);
+  finishAdvance(top);
+  expectEq("timer0 overflow pending before reload", read(top, 0x04000100, 1), 0x0000);
+  tick(top);
   expectEq("timer0 irq pulse", top.io_irqFlags, 0x0008);
   expectEq("timer0 tick pulse", top.io_timer0Tick, 1);
-  finishAdvance(top);
   expectEq("timer0 reload after overflow", read(top, 0x04000100, 1), 0xfffe);
+  tick(top);
+  expectEq("timer0 tick pulse clears", top.io_timer0Tick, 0);
 
+  write(top, 0x04000102, 0x00000000, 1, 0xc);
   write(top, 0x04000104, 0x00001234, 1, 0x3);
   write(top, 0x04000106, 0x00000084, 1, 0xc);
   advance(top, 2);
-  expectEq("timer1 count-up ignores direct cycles", top.io_irqFlags, 0x0008);
+  expectEq("timer1 count-up ignores direct cycles", top.io_irqFlags, 0);
   finishAdvance(top);
-  expectEq("timer1 increments from timer0 overflow", read(top, 0x04000104, 1), 0x1235);
+  expectEq("timer1 waits for registered timer0 tick", read(top, 0x04000104, 1), 0x1234);
+  write(top, 0x04000102, 0x00000000, 1, 0xc);
+  write(top, 0x04000100, 0x0000ffff, 1, 0x3);
+  write(top, 0x04000102, 0x000000c0, 1, 0xc);
+  advance(top, 1);
+  finishAdvance(top);
+  tick(top);
+  expectEq("timer0 tick before count-up cascade", top.io_timer0Tick, 1);
+  expectEq("timer1 still waits during timer0 tick edge", read(top, 0x04000104, 1), 0x1234);
+  tick(top);
+  expectEq("timer1 increments from registered timer0 tick", read(top, 0x04000104, 1), 0x1235);
 
   write(top, 0x04000102, 0x00000000, 1, 0xc);
   write(top, 0x04000100, 0x00000000, 1, 0x3);
@@ -126,6 +143,8 @@ int main(int argc, char **argv) {
   advance(top, 1);
   expectEq("timer0 prescale border no irq", top.io_irqFlags, 0);
   finishAdvance(top);
+  expectEq("timer0 prescale border pending", read(top, 0x04000100, 1), 0x0000);
+  tick(top);
   expectEq("timer0 prescale increment", read(top, 0x04000100, 1), 0x0001);
 
   if (failures != 0) {

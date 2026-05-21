@@ -26,10 +26,10 @@ final class TimerBlock extends Module {
 
   val reloadRegs = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
   val controlRegs = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
-  val counterRegs = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
-  val prescaleRegs = RegInit(VecInit(Seq.fill(4)(0.U(10.W))))
-  val tickWires = Wire(Vec(4, Bool()))
-  tickWires.foreach(_ := false.B)
+  val counterRegs = RegInit(VecInit(Seq.fill(4)(0.U(17.W))))
+  val prescaleRegs = RegInit(VecInit(Seq.fill(4)(0.U(11.W))))
+  val tickRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
+  tickRegs.foreach(_ := false.B)
 
   val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && io.req.addr(11, 4) === "h10".U
   val write = hit && !io.req.readNotWrite
@@ -70,7 +70,7 @@ final class TimerBlock extends Module {
     val wasStopped = !controlRegs(timerIndex)(7)
     controlRegs(timerIndex) := nextControl
     when(nextControl(7) && wasStopped) {
-      counterRegs(timerIndex) := Mux(writeReload, nextReload, reloadRegs(timerIndex))
+      counterRegs(timerIndex) := Cat(0.U(1.W), Mux(writeReload, nextReload, reloadRegs(timerIndex)))
       prescaleRegs(timerIndex) := 0.U
     }
   }
@@ -90,38 +90,46 @@ final class TimerBlock extends Module {
     val control = controlRegs(i)
     val enabled = control(7)
     val countUp = control(2) && i.U =/= 0.U
-    val previousTick = if (i == 0) false.B else tickWires(i - 1)
+    val previousTick = if (i == 0) false.B else tickRegs(i - 1)
     val normalCycle = io.newCyclesValid && enabled && !countUp
     val countUpCycle = enabled && countUp && previousTick
     val border = prescaleBorder(control)
-    val prescaleTotal = prescaleRegs(i) +& io.newCycles
-    val prescaleIncrements = Mux(control(1, 0) === 0.U, io.newCycles, (prescaleTotal / border)(7, 0))
-    val prescaleNext = Mux(control(1, 0) === 0.U, 0.U(10.W), (prescaleTotal % border)(9, 0))
-    val increments = Mux(countUp, 1.U(8.W), prescaleIncrements)
-    val counterTotal = counterRegs(i) +& increments
-    val overflow = counterTotal(16)
-    val overflowRemainder = counterTotal(15, 0)
-    val nextCounter = Mux(overflow, (reloadRegs(i) + overflowRemainder)(15, 0), counterTotal(15, 0))
+    val counterPlusCycles = counterRegs(i) +& io.newCycles
+    val counterPlusOne = counterRegs(i) + 1.U
+    val prescalePlusCycles = prescaleRegs(i) +& io.newCycles
+    val reloadAfterOverflow = counterRegs(i) - "h10000".U +& reloadRegs(i)
 
-    when(normalCycle || countUpCycle) {
-      counterRegs(i) := nextCounter
-      prescaleRegs(i) := Mux(countUp, prescaleRegs(i), prescaleNext)
+    when(enabled) {
+      when(countUpCycle) {
+        counterRegs(i) := counterPlusOne(16, 0)
+      }.elsewhen(normalCycle) {
+        when(control(1, 0) === 0.U) {
+          counterRegs(i) := counterPlusCycles(16, 0)
+        }.otherwise {
+          prescaleRegs(i) := prescalePlusCycles(10, 0)
+        }
+      }.elsewhen(!countUp && prescaleRegs(i) >= border) {
+        prescaleRegs(i) := prescaleRegs(i) - border
+        counterRegs(i) := counterPlusOne(16, 0)
+      }.elsewhen(counterRegs(i)(16)) {
+        counterRegs(i) := reloadAfterOverflow(16, 0)
+        tickRegs(i) := true.B
+      }
     }
-    tickWires(i) := (normalCycle || countUpCycle) && overflow
   }
 
   val readWords = Wire(Vec(4, UInt(32.W)))
   for (i <- 0 until 4) {
-    readWords(i) := Cat(0.U(8.W), controlRegs(i)(7, 0), counterRegs(i))
+    readWords(i) := Cat(0.U(8.W), controlRegs(i)(7, 0), counterRegs(i)(15, 0))
   }
   val readWord = MuxLookup(timerIndex, readWords(0))(Seq(0.U -> readWords(0), 1.U -> readWords(1), 2.U -> readWords(2), 3.U -> readWords(3)))
 
   io.resp.readData := WorkRamReadData.rotate(readWord, io.req.addr(1, 0), io.req.access)
   io.resp.done := hit
   io.resp.unread := io.req.enable && !hit
-  io.irqFlags := Cat(0.U(9.W), tickWires(3) && controlRegs(3)(6), tickWires(2) && controlRegs(2)(6), tickWires(1) && controlRegs(1)(6), tickWires(0) && controlRegs(0)(6), 0.U(3.W))
-  io.timer0Tick := tickWires(0)
-  io.timer1Tick := tickWires(1)
+  io.irqFlags := Cat(0.U(9.W), tickRegs(3) && controlRegs(3)(6), tickRegs(2) && controlRegs(2)(6), tickRegs(1) && controlRegs(1)(6), tickRegs(0) && controlRegs(0)(6), 0.U(3.W))
+  io.timer0Tick := tickRegs(0)
+  io.timer1Tick := tickRegs(1)
   io.debug0 := readWords(0)
   io.debug1 := readWords(1)
   io.debug2 := readWords(2)

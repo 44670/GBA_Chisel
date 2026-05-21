@@ -30,14 +30,18 @@ module TimerBlock(
   reg  [15:0] controlRegs_1;
   reg  [15:0] controlRegs_2;
   reg  [15:0] controlRegs_3;
-  reg  [15:0] counterRegs_0;
-  reg  [15:0] counterRegs_1;
-  reg  [15:0] counterRegs_2;
-  reg  [15:0] counterRegs_3;
-  reg  [9:0]  prescaleRegs_0;
-  reg  [9:0]  prescaleRegs_1;
-  reg  [9:0]  prescaleRegs_2;
-  reg  [9:0]  prescaleRegs_3;
+  reg  [16:0] counterRegs_0;
+  reg  [16:0] counterRegs_1;
+  reg  [16:0] counterRegs_2;
+  reg  [16:0] counterRegs_3;
+  reg  [10:0] prescaleRegs_0;
+  reg  [10:0] prescaleRegs_1;
+  reg  [10:0] prescaleRegs_2;
+  reg  [10:0] prescaleRegs_3;
+  reg         tickRegs_0;
+  reg         tickRegs_1;
+  reg         tickRegs_2;
+  reg         tickRegs_3;
   wire        hit =
     io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:4] == 8'h10;
   reg  [31:0] casez_tmp;
@@ -95,7 +99,6 @@ module TimerBlock(
         casez_tmp_2 = controlRegs_3;
     endcase
   end // always_comb
-  wire        normalCycle = io_newCyclesValid & controlRegs_0[7];
   reg  [10:0] casez_tmp_3;
   always_comb begin
     casez (controlRegs_0[1:0])
@@ -109,13 +112,6 @@ module TimerBlock(
         casez_tmp_3 = 11'h400;
     endcase
   end // always_comb
-  wire [10:0] _GEN = {3'h0, io_newCycles};
-  wire [10:0] prescaleTotal = {1'h0, prescaleRegs_0} + _GEN;
-  wire [10:0] _prescaleIncrements_T_2 = prescaleTotal / casez_tmp_3;
-  wire [16:0] counterTotal =
-    {1'h0, counterRegs_0}
-    + {9'h0, (|(controlRegs_0[1:0])) ? _prescaleIncrements_T_2[7:0] : io_newCycles};
-  wire        tickWires_0 = normalCycle & counterTotal[16];
   reg  [10:0] casez_tmp_4;
   always_comb begin
     casez (controlRegs_1[1:0])
@@ -129,18 +125,6 @@ module TimerBlock(
         casez_tmp_4 = 11'h400;
     endcase
   end // always_comb
-  wire [10:0] prescaleTotal_1 = {1'h0, prescaleRegs_1} + _GEN;
-  wire [10:0] _prescaleIncrements_T_6 = prescaleTotal_1 / casez_tmp_4;
-  wire [16:0] counterTotal_1 =
-    {1'h0, counterRegs_1}
-    + {9'h0,
-       controlRegs_1[2]
-         ? 8'h1
-         : (|(controlRegs_1[1:0])) ? _prescaleIncrements_T_6[7:0] : io_newCycles};
-  wire        _tickWires_1_T =
-    io_newCyclesValid & controlRegs_1[7] & ~(controlRegs_1[2]) | controlRegs_1[7]
-    & controlRegs_1[2] & tickWires_0;
-  wire        tickWires_1 = _tickWires_1_T & counterTotal_1[16];
   reg  [10:0] casez_tmp_5;
   always_comb begin
     casez (controlRegs_2[1:0])
@@ -154,18 +138,6 @@ module TimerBlock(
         casez_tmp_5 = 11'h400;
     endcase
   end // always_comb
-  wire [10:0] prescaleTotal_2 = {1'h0, prescaleRegs_2} + _GEN;
-  wire [10:0] _prescaleIncrements_T_10 = prescaleTotal_2 / casez_tmp_5;
-  wire [16:0] counterTotal_2 =
-    {1'h0, counterRegs_2}
-    + {9'h0,
-       controlRegs_2[2]
-         ? 8'h1
-         : (|(controlRegs_2[1:0])) ? _prescaleIncrements_T_10[7:0] : io_newCycles};
-  wire        _tickWires_2_T =
-    io_newCyclesValid & controlRegs_2[7] & ~(controlRegs_2[2]) | controlRegs_2[7]
-    & controlRegs_2[2] & tickWires_1;
-  wire        tickWires_2 = _tickWires_2_T & counterTotal_2[16];
   reg  [10:0] casez_tmp_6;
   always_comb begin
     casez (controlRegs_3[1:0])
@@ -179,28 +151,17 @@ module TimerBlock(
         casez_tmp_6 = 11'h400;
     endcase
   end // always_comb
-  wire [10:0] prescaleTotal_3 = {1'h0, prescaleRegs_3} + _GEN;
-  wire [10:0] _prescaleIncrements_T_14 = prescaleTotal_3 / casez_tmp_6;
-  wire [16:0] counterTotal_3 =
-    {1'h0, counterRegs_3}
-    + {9'h0,
-       controlRegs_3[2]
-         ? 8'h1
-         : (|(controlRegs_3[1:0])) ? _prescaleIncrements_T_14[7:0] : io_newCycles};
-  wire        _tickWires_3_T =
-    io_newCyclesValid & controlRegs_3[7] & ~(controlRegs_3[2]) | controlRegs_3[7]
-    & controlRegs_3[2] & tickWires_2;
   reg  [23:0] casez_tmp_7;
   always_comb begin
     casez (io_req_addr[3:2])
       2'b00:
-        casez_tmp_7 = {controlRegs_0[7:0], counterRegs_0};
+        casez_tmp_7 = {controlRegs_0[7:0], counterRegs_0[15:0]};
       2'b01:
-        casez_tmp_7 = {controlRegs_1[7:0], counterRegs_1};
+        casez_tmp_7 = {controlRegs_1[7:0], counterRegs_1[15:0]};
       2'b10:
-        casez_tmp_7 = {controlRegs_2[7:0], counterRegs_2};
+        casez_tmp_7 = {controlRegs_2[7:0], counterRegs_2[15:0]};
       default:
-        casez_tmp_7 = {controlRegs_3[7:0], counterRegs_3};
+        casez_tmp_7 = {controlRegs_3[7:0], counterRegs_3[15:0]};
     endcase
   end // always_comb
   reg  [7:0]  casez_tmp_8;
@@ -255,10 +216,9 @@ module TimerBlock(
         casez_tmp_11 = casez_tmp_10;
     endcase
   end // always_comb
-  wire [10:0] _prescaleNext_T_2 = prescaleTotal % casez_tmp_3;
-  wire [10:0] _prescaleNext_T_6 = prescaleTotal_1 % casez_tmp_4;
-  wire [10:0] _prescaleNext_T_10 = prescaleTotal_2 % casez_tmp_5;
-  wire [10:0] _prescaleNext_T_14 = prescaleTotal_3 % casez_tmp_6;
+  wire [16:0] _counterPlusOne_T_1 = counterRegs_1 + 17'h1;
+  wire [16:0] _counterPlusOne_T_2 = counterRegs_2 + 17'h1;
+  wire [16:0] _counterPlusOne_T_3 = counterRegs_3 + 17'h1;
   wire        write = hit & ~io_req_readNotWrite;
   wire        writeReload = write & (io_req_byteEnable[0] | io_req_byteEnable[1]);
   wire        writeControl = write & (io_req_byteEnable[2] | io_req_byteEnable[3]);
@@ -267,12 +227,32 @@ module TimerBlock(
      io_req_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0]};
   wire [7:0]  _nextControlRaw_T_5 =
     io_req_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_2[7:0];
-  wire [15:0] _GEN_0 = {8'h0, _nextControlRaw_T_5 & 8'hC7};
-  wire        _GEN_1 = io_req_addr[3:2] == 2'h0;
-  wire        _GEN_2 = io_req_addr[3:2] == 2'h1;
-  wire        _GEN_3 = io_req_addr[3:2] == 2'h2;
-  wire        _GEN_4 = _nextControlRaw_T_5[7] & ~(casez_tmp_2[7]);
-  wire [15:0] _counterRegs_T = writeReload ? nextReload : casez_tmp_1;
+  wire [15:0] _GEN = {8'h0, _nextControlRaw_T_5 & 8'hC7};
+  wire        _GEN_0 = io_req_addr[3:2] == 2'h0;
+  wire        _GEN_1 = io_req_addr[3:2] == 2'h1;
+  wire        _GEN_2 = io_req_addr[3:2] == 2'h2;
+  wire        _GEN_3 = _nextControlRaw_T_5[7] & ~(casez_tmp_2[7]);
+  wire [16:0] _counterRegs_T_1 = {1'h0, writeReload ? nextReload : casez_tmp_1};
+  wire        _GEN_4 = writeControl & _GEN_3 & _GEN_0;
+  wire        _GEN_5 = writeControl & _GEN_3 & _GEN_1;
+  wire        _GEN_6 = writeControl & _GEN_3 & _GEN_2;
+  wire        _GEN_7 = writeControl & _GEN_3 & (&(io_req_addr[3:2]));
+  wire        normalCycle = io_newCyclesValid & controlRegs_0[7];
+  wire [16:0] _GEN_8 = {9'h0, io_newCycles};
+  wire [10:0] _GEN_9 = {3'h0, io_newCycles};
+  wire        _GEN_10 = prescaleRegs_0 >= casez_tmp_3;
+  wire        normalCycle_1 = io_newCyclesValid & controlRegs_1[7] & ~(controlRegs_1[2]);
+  wire        countUpCycle_1 = controlRegs_1[7] & controlRegs_1[2] & tickRegs_0;
+  wire        _GEN_11 = controlRegs_1[1:0] == 2'h0;
+  wire        _GEN_12 = ~(controlRegs_1[2]) & prescaleRegs_1 >= casez_tmp_4;
+  wire        normalCycle_2 = io_newCyclesValid & controlRegs_2[7] & ~(controlRegs_2[2]);
+  wire        countUpCycle_2 = controlRegs_2[7] & controlRegs_2[2] & tickRegs_1;
+  wire        _GEN_13 = controlRegs_2[1:0] == 2'h0;
+  wire        _GEN_14 = ~(controlRegs_2[2]) & prescaleRegs_2 >= casez_tmp_5;
+  wire        normalCycle_3 = io_newCyclesValid & controlRegs_3[7] & ~(controlRegs_3[2]);
+  wire        countUpCycle_3 = controlRegs_3[7] & controlRegs_3[2] & tickRegs_2;
+  wire        _GEN_15 = controlRegs_3[1:0] == 2'h0;
+  wire        _GEN_16 = ~(controlRegs_3[2]) & prescaleRegs_3 >= casez_tmp_6;
   always @(posedge clock) begin
     if (reset) begin
       reloadRegs_0 <= 16'h0;
@@ -283,77 +263,178 @@ module TimerBlock(
       controlRegs_1 <= 16'h0;
       controlRegs_2 <= 16'h0;
       controlRegs_3 <= 16'h0;
-      counterRegs_0 <= 16'h0;
-      counterRegs_1 <= 16'h0;
-      counterRegs_2 <= 16'h0;
-      counterRegs_3 <= 16'h0;
-      prescaleRegs_0 <= 10'h0;
-      prescaleRegs_1 <= 10'h0;
-      prescaleRegs_2 <= 10'h0;
-      prescaleRegs_3 <= 10'h0;
+      counterRegs_0 <= 17'h0;
+      counterRegs_1 <= 17'h0;
+      counterRegs_2 <= 17'h0;
+      counterRegs_3 <= 17'h0;
+      prescaleRegs_0 <= 11'h0;
+      prescaleRegs_1 <= 11'h0;
+      prescaleRegs_2 <= 11'h0;
+      prescaleRegs_3 <= 11'h0;
+      tickRegs_0 <= 1'h0;
+      tickRegs_1 <= 1'h0;
+      tickRegs_2 <= 1'h0;
+      tickRegs_3 <= 1'h0;
     end
     else begin
-      if (writeReload & _GEN_1)
+      if (writeReload & _GEN_0)
         reloadRegs_0 <= nextReload;
-      if (writeReload & _GEN_2)
+      if (writeReload & _GEN_1)
         reloadRegs_1 <= nextReload;
-      if (writeReload & _GEN_3)
+      if (writeReload & _GEN_2)
         reloadRegs_2 <= nextReload;
       if (writeReload & (&(io_req_addr[3:2])))
         reloadRegs_3 <= nextReload;
+      if (writeControl & _GEN_0)
+        controlRegs_0 <= _GEN;
       if (writeControl & _GEN_1)
-        controlRegs_0 <= _GEN_0;
+        controlRegs_1 <= _GEN;
       if (writeControl & _GEN_2)
-        controlRegs_1 <= _GEN_0;
-      if (writeControl & _GEN_3)
-        controlRegs_2 <= _GEN_0;
+        controlRegs_2 <= _GEN;
       if (writeControl & (&(io_req_addr[3:2])))
-        controlRegs_3 <= _GEN_0;
-      if (normalCycle) begin
-        counterRegs_0 <=
-          counterTotal[16] ? reloadRegs_0 + counterTotal[15:0] : counterTotal[15:0];
-        prescaleRegs_0 <= (|(controlRegs_0[1:0])) ? _prescaleNext_T_2[9:0] : 10'h0;
+        controlRegs_3 <= _GEN;
+      if (controlRegs_0[7]) begin
+        if (normalCycle) begin
+          if (controlRegs_0[1:0] == 2'h0) begin
+            counterRegs_0 <= counterRegs_0 + _GEN_8;
+            if (_GEN_4)
+              prescaleRegs_0 <= 11'h0;
+          end
+          else begin
+            if (_GEN_4)
+              counterRegs_0 <= _counterRegs_T_1;
+            prescaleRegs_0 <= prescaleRegs_0 + _GEN_9;
+          end
+        end
+        else if (_GEN_10) begin
+          counterRegs_0 <= counterRegs_0 + 17'h1;
+          prescaleRegs_0 <= prescaleRegs_0 - casez_tmp_3;
+        end
+        else begin
+          if (counterRegs_0[16])
+            counterRegs_0 <= counterRegs_0 + {1'h0, reloadRegs_0} - 17'h10000;
+          else if (_GEN_4)
+            counterRegs_0 <= _counterRegs_T_1;
+          if (_GEN_4)
+            prescaleRegs_0 <= 11'h0;
+        end
       end
-      else if (writeControl & _GEN_4 & _GEN_1) begin
-        counterRegs_0 <= _counterRegs_T;
-        prescaleRegs_0 <= 10'h0;
+      else if (_GEN_4) begin
+        counterRegs_0 <= _counterRegs_T_1;
+        prescaleRegs_0 <= 11'h0;
       end
-      if (_tickWires_1_T) begin
-        counterRegs_1 <=
-          counterTotal_1[16] ? reloadRegs_1 + counterTotal_1[15:0] : counterTotal_1[15:0];
-        if (controlRegs_1[2]) begin
+      if (controlRegs_1[7]) begin
+        if (countUpCycle_1)
+          counterRegs_1 <= _counterPlusOne_T_1;
+        else if (normalCycle_1) begin
+          if (_GEN_11)
+            counterRegs_1 <= counterRegs_1 + _GEN_8;
+          else if (_GEN_5)
+            counterRegs_1 <= _counterRegs_T_1;
+        end
+        else if (_GEN_12)
+          counterRegs_1 <= _counterPlusOne_T_1;
+        else if (counterRegs_1[16])
+          counterRegs_1 <= counterRegs_1 + {1'h0, reloadRegs_1} - 17'h10000;
+        else if (_GEN_5)
+          counterRegs_1 <= _counterRegs_T_1;
+      end
+      else if (_GEN_5)
+        counterRegs_1 <= _counterRegs_T_1;
+      if (controlRegs_2[7]) begin
+        if (countUpCycle_2)
+          counterRegs_2 <= _counterPlusOne_T_2;
+        else if (normalCycle_2) begin
+          if (_GEN_13)
+            counterRegs_2 <= counterRegs_2 + _GEN_8;
+          else if (_GEN_6)
+            counterRegs_2 <= _counterRegs_T_1;
+        end
+        else if (_GEN_14)
+          counterRegs_2 <= _counterPlusOne_T_2;
+        else if (counterRegs_2[16])
+          counterRegs_2 <= counterRegs_2 + {1'h0, reloadRegs_2} - 17'h10000;
+        else if (_GEN_6)
+          counterRegs_2 <= _counterRegs_T_1;
+      end
+      else if (_GEN_6)
+        counterRegs_2 <= _counterRegs_T_1;
+      if (controlRegs_3[7]) begin
+        if (countUpCycle_3)
+          counterRegs_3 <= _counterPlusOne_T_3;
+        else if (normalCycle_3) begin
+          if (_GEN_15)
+            counterRegs_3 <= counterRegs_3 + _GEN_8;
+          else if (_GEN_7)
+            counterRegs_3 <= _counterRegs_T_1;
+        end
+        else if (_GEN_16)
+          counterRegs_3 <= _counterPlusOne_T_3;
+        else if (counterRegs_3[16])
+          counterRegs_3 <= counterRegs_3 + {1'h0, reloadRegs_3} - 17'h10000;
+        else if (_GEN_7)
+          counterRegs_3 <= _counterRegs_T_1;
+      end
+      else if (_GEN_7)
+        counterRegs_3 <= _counterRegs_T_1;
+      if (~(controlRegs_1[7]) | countUpCycle_1) begin
+        if (_GEN_5)
+          prescaleRegs_1 <= 11'h0;
+      end
+      else if (normalCycle_1) begin
+        if (_GEN_11) begin
+          if (_GEN_5)
+            prescaleRegs_1 <= 11'h0;
         end
         else
-          prescaleRegs_1 <= (|(controlRegs_1[1:0])) ? _prescaleNext_T_6[9:0] : 10'h0;
+          prescaleRegs_1 <= prescaleRegs_1 + _GEN_9;
       end
-      else if (writeControl & _GEN_4 & _GEN_2) begin
-        counterRegs_1 <= _counterRegs_T;
-        prescaleRegs_1 <= 10'h0;
+      else if (_GEN_12)
+        prescaleRegs_1 <= prescaleRegs_1 - casez_tmp_4;
+      else if (_GEN_5)
+        prescaleRegs_1 <= 11'h0;
+      if (~(controlRegs_2[7]) | countUpCycle_2) begin
+        if (_GEN_6)
+          prescaleRegs_2 <= 11'h0;
       end
-      if (_tickWires_2_T) begin
-        counterRegs_2 <=
-          counterTotal_2[16] ? reloadRegs_2 + counterTotal_2[15:0] : counterTotal_2[15:0];
-        if (controlRegs_2[2]) begin
+      else if (normalCycle_2) begin
+        if (_GEN_13) begin
+          if (_GEN_6)
+            prescaleRegs_2 <= 11'h0;
         end
         else
-          prescaleRegs_2 <= (|(controlRegs_2[1:0])) ? _prescaleNext_T_10[9:0] : 10'h0;
+          prescaleRegs_2 <= prescaleRegs_2 + _GEN_9;
       end
-      else if (writeControl & _GEN_4 & _GEN_3) begin
-        counterRegs_2 <= _counterRegs_T;
-        prescaleRegs_2 <= 10'h0;
+      else if (_GEN_14)
+        prescaleRegs_2 <= prescaleRegs_2 - casez_tmp_5;
+      else if (_GEN_6)
+        prescaleRegs_2 <= 11'h0;
+      if (~(controlRegs_3[7]) | countUpCycle_3) begin
+        if (_GEN_7)
+          prescaleRegs_3 <= 11'h0;
       end
-      if (_tickWires_3_T) begin
-        counterRegs_3 <=
-          counterTotal_3[16] ? reloadRegs_3 + counterTotal_3[15:0] : counterTotal_3[15:0];
-        if (controlRegs_3[2]) begin
+      else if (normalCycle_3) begin
+        if (_GEN_15) begin
+          if (_GEN_7)
+            prescaleRegs_3 <= 11'h0;
         end
         else
-          prescaleRegs_3 <= (|(controlRegs_3[1:0])) ? _prescaleNext_T_14[9:0] : 10'h0;
+          prescaleRegs_3 <= prescaleRegs_3 + _GEN_9;
       end
-      else if (writeControl & _GEN_4 & (&(io_req_addr[3:2]))) begin
-        counterRegs_3 <= _counterRegs_T;
-        prescaleRegs_3 <= 10'h0;
-      end
+      else if (_GEN_16)
+        prescaleRegs_3 <= prescaleRegs_3 - casez_tmp_6;
+      else if (_GEN_7)
+        prescaleRegs_3 <= 11'h0;
+      tickRegs_0 <= controlRegs_0[7] & ~(normalCycle | _GEN_10) & counterRegs_0[16];
+      tickRegs_1 <=
+        controlRegs_1[7] & ~(countUpCycle_1 | normalCycle_1 | _GEN_12)
+        & counterRegs_1[16];
+      tickRegs_2 <=
+        controlRegs_2[7] & ~(countUpCycle_2 | normalCycle_2 | _GEN_14)
+        & counterRegs_2[16];
+      tickRegs_3 <=
+        controlRegs_3[7] & ~(countUpCycle_3 | normalCycle_3 | _GEN_16)
+        & counterRegs_3[16];
     end
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_11;
@@ -361,17 +442,17 @@ module TimerBlock(
   assign io_resp_unread = io_req_enable & ~hit;
   assign io_irqFlags =
     {9'h0,
-     _tickWires_3_T & counterTotal_3[16] & controlRegs_3[6],
-     tickWires_2 & controlRegs_2[6],
-     tickWires_1 & controlRegs_1[6],
-     tickWires_0 & controlRegs_0[6],
+     tickRegs_3 & controlRegs_3[6],
+     tickRegs_2 & controlRegs_2[6],
+     tickRegs_1 & controlRegs_1[6],
+     tickRegs_0 & controlRegs_0[6],
      3'h0};
-  assign io_timer0Tick = tickWires_0;
-  assign io_timer1Tick = tickWires_1;
-  assign io_debug0 = {8'h0, controlRegs_0[7:0], counterRegs_0};
-  assign io_debug1 = {8'h0, controlRegs_1[7:0], counterRegs_1};
-  assign io_debug2 = {8'h0, controlRegs_2[7:0], counterRegs_2};
-  assign io_debug3 = {8'h0, controlRegs_3[7:0], counterRegs_3};
+  assign io_timer0Tick = tickRegs_0;
+  assign io_timer1Tick = tickRegs_1;
+  assign io_debug0 = {8'h0, controlRegs_0[7:0], counterRegs_0[15:0]};
+  assign io_debug1 = {8'h0, controlRegs_1[7:0], counterRegs_1[15:0]};
+  assign io_debug2 = {8'h0, controlRegs_2[7:0], counterRegs_2[15:0]};
+  assign io_debug3 = {8'h0, controlRegs_3[7:0], counterRegs_3[15:0]};
 endmodule
 
 module TimerBlockCheck(
