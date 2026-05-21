@@ -626,6 +626,7 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_keypad = 1;
   tick(top);
+  tick(top);
   expectEq("keypad irq flag latched", readRam(top, 0x04000202, 1), 0x1000);
   expectEq("keypad irq pending", top.io_irqPending, 1);
   writeRam(top, 0x04000202, 0x00001000, 1);

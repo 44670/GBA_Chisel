@@ -82,6 +82,7 @@ int main(int argc, char **argv) {
   top.io_keypad = 0x000;
   expectEq("keyinput no buttons", read(top, 0x04000130, 1), 0xffff);
   top.io_keypad = 0x003;
+  tick(top);
   expectEq("keyinput a b pressed", read(top, 0x04000130, 1), 0xfffc);
 
   write(top, 0x04000132, 0x00004003, 1, 0xc);
@@ -90,7 +91,9 @@ int main(int argc, char **argv) {
   top.io_keypad = 0x000;
   tick(top);
   top.io_keypad = 0x001;
-  top.eval();
+  tick(top);
+  expectEq("keypad irq or waits for sampled key", top.io_irqFlags, 0);
+  tick(top);
   expectEq("keypad irq or pulse", top.io_irqFlags, 0x1000);
   tick(top);
   expectEq("keypad irq pulse clears", top.io_irqFlags, 0);
@@ -99,11 +102,14 @@ int main(int argc, char **argv) {
   top.io_keypad = 0x000;
   tick(top);
   top.io_keypad = 0x001;
-  top.eval();
+  tick(top);
+  tick(top);
   expectEq("keypad irq and waits for all", top.io_irqFlags, 0);
   tick(top);
   top.io_keypad = 0x003;
-  top.eval();
+  tick(top);
+  expectEq("keypad irq and waits for sampled all", top.io_irqFlags, 0);
+  tick(top);
   expectEq("keypad irq and pulse", top.io_irqFlags, 0x1000);
 
   if (failures != 0) {

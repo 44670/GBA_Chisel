@@ -7941,7 +7941,10 @@ module KeypadRegs(
 );
 
   reg  [15:0] keyCntReg;
-  reg         irqConditionReg;
+  reg  [9:0]  keysReg;
+  reg  [9:0]  keysPrevReg;
+  reg  [15:0] keyCntPrevReg;
+  reg         irqPulseReg;
   wire        hit =
     io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:2] == 10'h4C;
   reg  [31:0] casez_tmp;
@@ -7973,13 +7976,7 @@ module KeypadRegs(
         casez_tmp_0 = io_req_writeData;
     endcase
   end // always_comb
-  wire [9:0]  pressedMask = io_keypad & keyCntReg[9:0];
-  wire        irqCondition =
-    keyCntReg[14]
-    & (keyCntReg[15]
-         ? pressedMask == keyCntReg[9:0] & (|(keyCntReg[9:0]))
-         : (|pressedMask));
-  wire [9:0]  _keyInput_T_1 = ~io_keypad;
+  wire [9:0]  _keyInput_T_1 = ~keysReg;
   reg  [7:0]  casez_tmp_1;
   always_comb begin
     casez (io_req_addr[1:0])
@@ -8032,22 +8029,33 @@ module KeypadRegs(
         casez_tmp_4 = casez_tmp_3;
     endcase
   end // always_comb
+  wire [9:0]  pressedMask = keysReg & keyCntReg[9:0];
   always @(posedge clock) begin
     if (reset) begin
       keyCntReg <= 16'h0;
-      irqConditionReg <= 1'h0;
+      keysReg <= 10'h0;
+      keysPrevReg <= 10'h0;
+      keyCntPrevReg <= 16'h0;
+      irqPulseReg <= 1'h0;
     end
     else begin
       if (hit & ~io_req_readNotWrite)
         keyCntReg <=
           {io_req_byteEnable[3] ? casez_tmp_0[31:24] : keyCntReg[15:8],
            io_req_byteEnable[2] ? casez_tmp_0[23:16] : keyCntReg[7:0]};
-      irqConditionReg <= irqCondition;
+      keysReg <= io_keypad;
+      keysPrevReg <= keysReg;
+      keyCntPrevReg <= keyCntReg;
+      irqPulseReg <=
+        (keysPrevReg != keysReg | keyCntPrevReg != keyCntReg) & keyCntReg[14]
+        & (keyCntReg[15]
+             ? pressedMask == keyCntReg[9:0] & (|(keyCntReg[9:0]))
+             : (|pressedMask));
     end
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_4;
   assign io_resp_done = hit;
-  assign io_irqFlags = {3'h0, irqCondition & ~irqConditionReg, 12'h0};
+  assign io_irqFlags = {3'h0, irqPulseReg, 12'h0};
 endmodule
 
 module SerialBlock(

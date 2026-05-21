@@ -18,7 +18,10 @@ final class KeypadRegs extends Module {
   val io = IO(new KeypadRegsIo)
 
   val keyCntReg = RegInit(0.U(16.W))
-  val irqConditionReg = RegInit(false.B)
+  val keysReg = RegInit(0.U(10.W))
+  val keysPrevReg = RegInit(0.U(10.W))
+  val keyCntPrevReg = RegInit(0.U(16.W))
+  val irqPulseReg = RegInit(false.B)
 
   val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && io.req.addr(11, 2) === "h04C".U
   val write = hit && !io.req.readNotWrite
@@ -35,19 +38,26 @@ final class KeypadRegs extends Module {
     keyCntReg := Cat(high, low)
   }
 
-  val pressedMask = io.keypad & keyCntReg(9, 0)
+  irqPulseReg := false.B
+  keysPrevReg := keysReg
+  keyCntPrevReg := keyCntReg
+  keysReg := io.keypad
+
+  val pressedMask = keysReg & keyCntReg(9, 0)
   val anySelectedPressed = pressedMask =/= 0.U
   val allSelectedPressed = pressedMask === keyCntReg(9, 0) && keyCntReg(9, 0) =/= 0.U
   val irqCondition = keyCntReg(14) && Mux(keyCntReg(15), allSelectedPressed, anySelectedPressed)
-  irqConditionReg := irqCondition
+  when((keysPrevReg =/= keysReg || keyCntPrevReg =/= keyCntReg) && irqCondition) {
+    irqPulseReg := true.B
+  }
 
-  val keyInput = Cat(Fill(6, 1.U), io.keypad ^ "h3ff".U(10.W))
+  val keyInput = Cat(Fill(6, 1.U), keysReg ^ "h3ff".U(10.W))
   val readWord = Cat(keyCntReg, keyInput)
 
   io.resp.readData := WorkRamReadData.rotate(readWord, io.req.addr(1, 0), io.req.access)
   io.resp.done := hit
   io.resp.unread := io.req.enable && !hit
-  io.irqFlags := Cat(0.U(3.W), irqCondition && !irqConditionReg, 0.U(12.W))
+  io.irqFlags := Cat(0.U(3.W), irqPulseReg, 0.U(12.W))
 }
 
 final class KeypadRegsCheck extends Module {
