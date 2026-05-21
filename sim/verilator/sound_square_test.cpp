@@ -157,6 +157,33 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("envelope increments volume", (top.io_debug >> 25) & 0xf, 3);
 
+  initialize(top);
+  top.io_gbOn = 1;
+  top.io_initialVolume = 2;
+  top.io_initialVolumeWritten = 1;
+  tick(top);
+  top.io_initialVolumeWritten = 0;
+  top.io_frequency = 2040;
+  top.io_frequencyLowWritten = 1;
+  tick(top);
+  top.io_frequencyLowWritten = 0;
+  top.io_frequencyHighWritten = 1;
+  tick(top);
+  top.io_frequencyHighWritten = 0;
+  top.io_sweepShift = 3;
+  top.io_sweepTime = 1;
+  top.io_sweepDecrease = 0;
+  top.io_initial = 1;
+  top.io_initialWritten = 1;
+  tick(top);
+  top.io_initialWritten = 0;
+  top.io_initial = 0;
+  expectEq("sweep overflow test starts", top.io_soundOn, 1);
+  pulseCpuCycles(top, 32768);
+  tick(top);
+  tick(top);
+  expectEq("sweep overflow disables channel", top.io_soundOn, 0);
+
   if (failures != 0) {
     std::cerr << failures << " sound square checks failed\n";
     return 1;
