@@ -7679,9 +7679,7 @@ module ObjRenderer(
     & attr0[15:14] != 2'h3;
   wire [8:0]  _screenXFull_T = attr1[8:0] + {2'h0, pixelX};
   wire [7:0]  _screenYFull_T = attr0[7:0] + {1'h0, pixelY};
-  wire        pixelVisible =
-    attr1[8:0] < 9'hF0 & attr0[7:0] < 8'hA0 & _screenXFull_T < 9'hF0
-    & _screenYFull_T < 8'hA0;
+  wire        pixelVisible = _screenXFull_T < 9'hF0 & _screenYFull_T < 8'hA0;
   wire [6:0]  _localX_T = objWidth - 7'h1;
   wire [6:0]  localX = ~(attr0[8]) & attr1[12] ? _localX_T - pixelX : pixelX;
   wire [6:0]  _localY_T = objHeight - 7'h1;

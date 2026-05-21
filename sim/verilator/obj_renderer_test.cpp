@@ -56,7 +56,7 @@ void expectEq(const char *name, uint64_t got, uint64_t want) {
 
 template <typename Predicate>
 void waitUntil(VObjRendererCheck &top, const char *name, Predicate pred) {
-  for (int i = 0; i < 64; ++i) {
+  for (int i = 0; i < 256; ++i) {
     if (pred()) {
       return;
     }
@@ -107,6 +107,34 @@ int main(int argc, char **argv) {
   expectEq("first object pixel x", top.io_pixel_x, 7);
   expectEq("first object pixel y", top.io_pixel_y, 5);
   expectEq("first object pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  top.io_display_dispcnt = 0;
+  tick(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_oamScanReadData = 0;
+  top.io_vramScanReadData = 0;
+  top.io_paletteScanReadData = 0;
+  top.eval();
+  waitUntil(top, "wrapped object attr01 address", [&] { return top.io_oamScanAddr == 0; });
+
+  top.io_oamScanReadData = (0x01fcu << 16) | 0x00fcu; // 8x8 OBJ wrapping from x=-4, y=-4.
+  waitUntil(top, "wrapped object attr2 address", [&] { return top.io_oamScanAddr == 1; });
+  expectEq("wrapped object attr2 address", top.io_oamScanAddr, 1);
+
+  top.io_oamScanReadData = 0x2003u; // Tile 3, palette bank 2.
+  waitUntil(top, "wrapped object tile address", [&] { return top.io_vramScanAddr == 0x401c; });
+  expectEq("wrapped object tile address", top.io_vramScanAddr, 0x401c);
+
+  top.io_vramScanReadData = 0x00050000u; // Pixel at local x=4,y=4 has palette index 5.
+  waitUntil(top, "wrapped object palette address", [&] { return top.io_paletteScanAddr == 0x92; });
+  expectEq("wrapped object palette address", top.io_paletteScanAddr, 0x92);
+
+  top.io_paletteScanReadData = 0x7c00001fu;
+  waitUntil(top, "wrapped object pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("wrapped object pixel we", top.io_pixel_we, 1);
+  expectEq("wrapped object pixel x", top.io_pixel_x, 0);
+  expectEq("wrapped object pixel y", top.io_pixel_y, 0);
+  expectEq("wrapped object pixel data", top.io_pixel_data, expandRgb15(0x7c00));
 
   if (failures != 0) {
     std::cerr << failures << " OBJ renderer checks failed\n";

@@ -110,7 +110,9 @@ final class ObjRenderer extends Module {
 
   val screenXFull = rawX + pixelX
   val screenYFull = rawY + pixelY
-  val pixelVisible = rawX < 240.U && rawY < 160.U && screenXFull < 240.U && screenYFull < 160.U
+  val screenXWrapped = screenXFull(8, 0)
+  val screenYWrapped = screenYFull(7, 0)
+  val pixelVisible = screenXWrapped < 240.U && screenYWrapped < 160.U
   val localX = Mux(hFlip, objWidth - 1.U - pixelX, pixelX)
   val localY = Mux(vFlip, objHeight - 1.U - pixelY, pixelY)
   val tilesPerRow = objWidth(6, 3)
@@ -205,8 +207,8 @@ final class ObjRenderer extends Module {
       is(pixelSetup) {
         when(pixelVisible) {
           visibleCount := visibleCount + 1.U
-          objPixelX := screenXFull(7, 0)
-          objPixelY := screenYFull(7, 0)
+          objPixelX := screenXWrapped(7, 0)
+          objPixelY := screenYWrapped
           objVramAddr := tileWordAddr
           state := tileReq
         }.otherwise {
