@@ -11837,7 +11837,10 @@ module ObjRenderer(
   wire        enabled = io_display_dispcnt[12] & ~(io_display_dispcnt[7]);
   wire        supportedObj =
     enabled & (attr0[11:10] == 2'h0 | attr0[11:10] == 2'h1) & attr0[15:14] != 2'h3
-    & (~(attr0[8]) & ~(~(attr0[8]) & attr0[9]) | attr0[8] & ~(attr0[9]));
+    & (~(attr0[8]) & ~(~(attr0[8]) & attr0[9]) | attr0[8]);
+  wire        affineDouble = attr0[8] & attr0[9];
+  wire [7:0]  fieldWidth = affineDouble ? {objWidth, 1'h0} : {1'h0, objWidth};
+  wire [7:0]  fieldHeight = affineDouble ? {objHeight, 1'h0} : {1'h0, objHeight};
   wire [7:0]  _GEN = {1'h0, pixelX};
   wire [7:0]  _sourcePixelX_T_3 = _GEN % ({4'h0, io_display_mosaic[11:8]} + 8'h1);
   wire [6:0]  sourcePixelX =
@@ -11846,8 +11849,8 @@ module ObjRenderer(
   wire [7:0]  _sourcePixelY_T_3 = _GEN_0 % ({4'h0, io_display_mosaic[15:12]} + 8'h1);
   wire [6:0]  sourcePixelY =
     attr0[12] & (|(io_display_mosaic[15:12])) ? pixelY - _sourcePixelY_T_3[6:0] : pixelY;
-  wire [7:0]  _affineRelX_T_3 = _GEN - {2'h0, objWidth[6:1]};
-  wire [7:0]  _affineRelY_T_3 = _GEN_0 - {2'h0, objHeight[6:1]};
+  wire [7:0]  _affineRelX_T_3 = _GEN - {1'h0, fieldWidth[7:1]};
+  wire [7:0]  _affineRelY_T_3 = _GEN_0 - {1'h0, fieldHeight[7:1]};
   wire [23:0] _GEN_1 = {{16{_affineRelX_T_3[7]}}, _affineRelX_T_3};
   wire [23:0] _GEN_2 = {{16{_affineRelY_T_3[7]}}, _affineRelY_T_3};
   wire [23:0] _affineSourceXRaw_T_9 =
@@ -11858,16 +11861,14 @@ module ObjRenderer(
     + {10'h0, objHeight, 7'h0};
   wire [8:0]  _screenXFull_T = attr1[8:0] + {2'h0, pixelX};
   wire [7:0]  _screenYFull_T = attr0[7:0] + _GEN_0;
-  wire [6:0]  _localX_T_2 = objWidth - 7'h1;
   wire [6:0]  localX =
     attr0[8]
       ? _affineSourceXRaw_T_9[14:8]
-      : ~(attr0[8]) & attr1[12] ? _localX_T_2 - sourcePixelX : sourcePixelX;
-  wire [6:0]  _localY_T_2 = objHeight - 7'h1;
+      : ~(attr0[8]) & attr1[12] ? objWidth - 7'h1 - sourcePixelX : sourcePixelX;
   wire [6:0]  localY =
     attr0[8]
       ? _affineSourceYRaw_T_9[14:8]
-      : ~(attr0[8]) & attr1[13] ? _localY_T_2 - sourcePixelY : sourcePixelY;
+      : ~(attr0[8]) & attr1[13] ? objHeight - 7'h1 - sourcePixelY : sourcePixelY;
   wire [9:0]  tileStep = attr0[13] ? 10'h2 : 10'h1;
   wire [14:0] _GEN_3 =
     {attr2[9:0]
@@ -11976,8 +11977,8 @@ module ObjRenderer(
        & $signed(_affineSourceYRaw_T_9[23:8]) > -16'sh1
        & $signed(_affineSourceXRaw_T_9[23:8]) < $signed({9'h0, objWidth})
        & $signed(_affineSourceYRaw_T_9[23:8]) < $signed({9'h0, objHeight}));
-  wire        _GEN_6 = pixelX == _localX_T_2;
-  wire        _GEN_7 = pixelY == _localY_T_2;
+  wire        _GEN_6 = _GEN == fieldWidth - 8'h1;
+  wire        _GEN_7 = _GEN_0 == fieldHeight - 8'h1;
   wire        _GEN_8 = _GEN_6 & _GEN_7;
   reg  [4:0]  casez_tmp_2;
   wire [4:0]  _GEN_9 = _GEN_8 ? 5'h0 : 5'h13;

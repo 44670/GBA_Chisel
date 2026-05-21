@@ -138,15 +138,18 @@ final class ObjRenderer extends Module {
   val tileNumber = attr2(9, 0)
   val paletteBank = attr2(15, 12)
   val normalOrSemiTransparent = objMode === 0.U || objMode === 1.U
-  val supportedObj = enabled && normalOrSemiTransparent && shape =/= 3.U && ((!affine && !disabled) || (affine && !attr0(9)))
+  val supportedObj = enabled && normalOrSemiTransparent && shape =/= 3.U && ((!affine && !disabled) || affine)
+  val affineDouble = affine && attr0(9)
+  val fieldWidth = Mux(affineDouble, Cat(objWidth, 0.U(1.W)), Cat(0.U(1.W), objWidth))
+  val fieldHeight = Mux(affineDouble, Cat(objHeight, 0.U(1.W)), Cat(0.U(1.W), objHeight))
 
   val objMosaic = attr0(12)
   val mosaicHPeriod = Cat(0.U(4.W), io.display.mosaic(11, 8)) + 1.U
   val mosaicVPeriod = Cat(0.U(4.W), io.display.mosaic(15, 12)) + 1.U
   val sourcePixelX = Mux(objMosaic && io.display.mosaic(11, 8) =/= 0.U, pixelX - (pixelX % mosaicHPeriod), pixelX)
   val sourcePixelY = Mux(objMosaic && io.display.mosaic(15, 12) =/= 0.U, pixelY - (pixelY % mosaicVPeriod), pixelY)
-  val affineRelX = pixelX.zext - (objWidth >> 1).zext
-  val affineRelY = pixelY.zext - (objHeight >> 1).zext
+  val affineRelX = pixelX.zext - (fieldWidth >> 1).zext
+  val affineRelY = pixelY.zext - (fieldHeight >> 1).zext
   val affineSourceXRaw =
     ((affinePa.asSInt * affineRelX) + (affinePb.asSInt * affineRelY) + Cat(objWidth, 0.U(7.W)).zext) >> 8
   val affineSourceYRaw =
@@ -187,9 +190,9 @@ final class ObjRenderer extends Module {
   val affineMatrixBase = Cat(attr1(13, 9), 0.U(3.W))
 
   def advancePixel(): Unit = {
-    when(pixelX === objWidth - 1.U) {
+    when(pixelX === fieldWidth - 1.U) {
       pixelX := 0.U
-      when(pixelY === objHeight - 1.U) {
+      when(pixelY === fieldHeight - 1.U) {
         pixelY := 0.U
         objIndex := objIndex + 1.U
         state := idle
