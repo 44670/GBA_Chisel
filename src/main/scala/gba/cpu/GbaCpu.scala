@@ -205,6 +205,7 @@ final class GbaCpu extends Module {
       executeInstruction(6, 5) =/= 0.U
   val armBlockTransfer = !thumbReg && executeInstruction(27, 25) === "b100".U
   val armSoftwareInterrupt = !thumbReg && executeInstruction(27, 24) === "b1111".U
+  val armUndefined = !thumbReg && executeInstruction(27, 25) === "b011".U && executeInstruction(4)
   val armDataProcessing =
     !thumbReg && executeInstruction(27, 26) === "b00".U &&
       (executeInstruction(25) || executeInstruction(7, 4) =/= "b1001".U) &&
@@ -658,6 +659,18 @@ final class GbaCpu extends Module {
               thumbReg := false.B
               irqDisableReg := true.B
               pc := 8.U
+            }.elsewhen(armUndefined) {
+              regs.io.writeEnable := true.B
+              regs.io.writeMode := CpuMode.undefined
+              regs.io.writeIndex := 14.U
+              regs.io.writeData := pc + 4.U
+              regs.io.spsrWriteEnable := true.B
+              regs.io.spsrWriteMode := CpuMode.undefined
+              regs.io.spsrWriteData := cpsrBeforeInstruction
+              modeReg := CpuMode.undefined
+              thumbReg := false.B
+              irqDisableReg := true.B
+              pc := 4.U
             }.elsewhen(armBranch) {
               when(executeInstruction(24)) {
                 regs.io.writeEnable := true.B

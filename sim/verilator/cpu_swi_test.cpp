@@ -95,6 +95,15 @@ int main(int argc, char **argv) {
   expectEq("thumb swi return address", top.io_busReq_addr, 0x12);
   expectEq("thumb restored mixed", top.io_trace_mixed, 0xce0);
 
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  fetch(top, 0xe6000010, 4);  // ARM undefined instruction class.
+  expectEq("arm undefined mixed", top.io_trace_mixed, 0xec0);
+  fetch(top, 0xe1b0f00e, 4);  // MOVS PC,LR restores SPSR_und.
+  expectEq("arm undefined restored mixed", top.io_trace_mixed, 0xcc0);
+
   if (failures != 0) {
     std::cerr << failures << " SWI checks failed\n";
     return 1;
