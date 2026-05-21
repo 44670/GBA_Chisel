@@ -26,13 +26,16 @@ struct Options {
   std::string trace;
   uint64_t frames = 0;
   uint64_t cycles = 0;
+  uint64_t traceStart = 0;
+  uint64_t traceLimit = 0;
 };
 
 void usage(const char *argv0) {
   std::cerr << "usage: " << argv0
             << " --rom samples/goodBoyAdv.gba --frames 180"
             << " --screenshot out/goodboy.png --state out/goodboy.json"
-            << " [--bios gba_bios.bin] [--trace out/goodboy_trace.csv] [--cycles N]\n";
+            << " [--bios gba_bios.bin] [--trace out/goodboy_trace.csv]"
+            << " [--trace-start N] [--trace-limit N] [--cycles N]\n";
 }
 
 bool parseUint64(const std::string &text, uint64_t *out) {
@@ -73,6 +76,12 @@ bool parseArgs(int argc, char **argv, Options *opts) {
     } else if (arg == "--cycles") {
       std::string value;
       if (!needValue(&value) || !parseUint64(value, &opts->cycles)) return false;
+    } else if (arg == "--trace-start") {
+      std::string value;
+      if (!needValue(&value) || !parseUint64(value, &opts->traceStart)) return false;
+    } else if (arg == "--trace-limit") {
+      std::string value;
+      if (!needValue(&value) || !parseUint64(value, &opts->traceLimit)) return false;
     } else {
       std::cerr << "unknown argument: " << arg << "\n";
       return false;
@@ -290,6 +299,7 @@ int main(int argc, char **argv) {
   top.io_gbaOn = 1;
 
   std::ofstream trace;
+  uint64_t traceRows = 0;
   if (!opts.trace.empty()) {
     trace.open(opts.trace);
     trace << "cycle,valid,pc,instr,mixed\n";
@@ -308,9 +318,11 @@ int main(int argc, char **argv) {
       }
     }
 
-    if (trace && top.io_trace_valid) {
+    if (trace && top.io_trace_valid && cycle >= opts.traceStart &&
+        (opts.traceLimit == 0 || traceRows < opts.traceLimit)) {
       trace << cycle << ",1,0x" << std::hex << top.io_trace_pc << ",0x"
             << top.io_trace_instr << ",0x" << top.io_trace_mixed << std::dec << "\n";
+      ++traceRows;
     }
   }
 
@@ -334,6 +346,8 @@ int main(int argc, char **argv) {
         << "  \"rom_bytes\": " << rom.size() << ",\n"
         << "  \"bios_bytes\": " << bios.size() << ",\n"
         << "  \"cycles_requested\": " << cycleLimit << ",\n"
+        << "  \"trace_start\": " << opts.traceStart << ",\n"
+        << "  \"trace_rows\": " << traceRows << ",\n"
         << "  \"pixels_observed\": " << (sawPixel ? "true" : "false") << ",\n"
         << "  \"rom_read_enable\": " << (top.io_rom_readEna ? "true" : "false") << ",\n"
         << "  \"rom_read_addr\": " << top.io_rom_readAddr << ",\n"

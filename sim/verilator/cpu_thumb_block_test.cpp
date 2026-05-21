@@ -74,6 +74,12 @@ void completeStore(VGbaCpu &top, const std::string &name, uint32_t address,
   tick(top);
 }
 
+void fetchOnly(VGbaCpu &top, uint32_t instruction) {
+  top.io_busResp_readData = instruction;
+  top.io_busResp_done = 1;
+  tick(top);
+}
+
 void completeLoad(VGbaCpu &top, const std::string &name, uint32_t address,
                   uint32_t value) {
   top.io_busResp_done = 0;
@@ -127,6 +133,33 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 1;
   tick(top);
   completeStore(top, "thumb store loaded r4", 0x88, 0x77);
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  expectEq("loop initial fetch address", top.io_busReq_addr, 0);
+
+  fetch(top, 0xe3a00080, 4); // MOV r0,#0x80
+  fetch(top, 0xe3a01003, 8); // MOV r1,#3
+  fetch(top, 0xe3a02055, 12); // MOV r2,#0x55
+  fetch(top, 0xe3a03011, 16); // MOV r3,#0x11
+  fetch(top, 0xe12fff13, 16); // BX r3 -> Thumb 0x10
+
+  fetchOnly(top, 0x0000c004); // STMIA r0!,{r2}
+  completeStore(top, "thumb loop store 0", 0x80, 0x55);
+  fetch(top, 0x00003901, 20); // SUB r1,#1
+  fetch(top, 0x0000d1fc, 16); // BNE 0x10
+
+  fetchOnly(top, 0x0000c004);
+  completeStore(top, "thumb loop store 1", 0x84, 0x55);
+  fetch(top, 0x00003901, 20);
+  fetch(top, 0x0000d1fc, 16);
+
+  fetchOnly(top, 0x0000c004);
+  completeStore(top, "thumb loop store 2", 0x88, 0x55);
+  fetch(top, 0x00003901, 20);
+  fetch(top, 0x0000d1fc, 22); // Z set, branch not taken.
 
   if (failures != 0) {
     std::cerr << failures << " Thumb block transfer checks failed\n";
