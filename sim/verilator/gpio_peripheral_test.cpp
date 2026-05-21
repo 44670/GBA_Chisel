@@ -18,12 +18,29 @@ void tick(VGpioPeripheralCheck &top) {
   top.eval();
 }
 
+void tickMany(VGpioPeripheralCheck &top, int cycles) {
+  for (int i = 0; i < cycles; ++i) {
+    tick(top);
+  }
+}
+
 void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
   if (actual != expected) {
     std::cerr << name << ": expected 0x" << std::hex << expected
               << ", got 0x" << actual << std::dec << "\n";
     ++failures;
   }
+}
+
+uint64_t packRtcTime(uint8_t year, uint8_t month, uint8_t day, uint8_t wday,
+                     uint8_t hour, uint8_t minute, uint8_t second) {
+  return (static_cast<uint64_t>(year) << 34) |
+         (static_cast<uint64_t>(month & 0x1f) << 29) |
+         (static_cast<uint64_t>(day & 0x3f) << 23) |
+         (static_cast<uint64_t>(wday & 0x7) << 20) |
+         (static_cast<uint64_t>(hour & 0x3f) << 14) |
+         (static_cast<uint64_t>(minute & 0x7f) << 7) |
+         static_cast<uint64_t>(second & 0x7f);
 }
 
 void initialize(VGpioPeripheralCheck &top) {
@@ -183,6 +200,26 @@ int main(int argc, char **argv) {
   expectEq("rtc written hour", rtcReadByte(top), 0x14);
   expectEq("rtc written minute", rtcReadByte(top), 0x36);
   expectEq("rtc written second", rtcReadByte(top), 0x58);
+
+  initialize(top);
+  expectEq("rtc default second before tick", top.io_rtc_savedTimeOut & 0x7f, 0x45);
+  tickMany(top, 511);
+  expectEq("rtc timestamp increments after one second", top.io_rtc_timestampOut, 1);
+  expectEq("rtc seconds increment after one second", top.io_rtc_savedTimeOut & 0x7f, 0x46);
+
+  initialize(top);
+  top.io_rtc_savedTimeIn = packRtcTime(0x24, 0x12, 0x31, 0x6, 0x23, 0x59, 0x59);
+  top.io_rtc_saveLoaded = 1;
+  tick(top);
+  top.io_rtc_saveLoaded = 0;
+  tickMany(top, 510);
+  expectEq("rtc carry year", (top.io_rtc_savedTimeOut >> 34) & 0xff, 0x25);
+  expectEq("rtc carry month", (top.io_rtc_savedTimeOut >> 29) & 0x1f, 0x01);
+  expectEq("rtc carry day", (top.io_rtc_savedTimeOut >> 23) & 0x3f, 0x01);
+  expectEq("rtc carry weekday", (top.io_rtc_savedTimeOut >> 20) & 0x7, 0x00);
+  expectEq("rtc carry hour", (top.io_rtc_savedTimeOut >> 14) & 0x3f, 0x00);
+  expectEq("rtc carry minute", (top.io_rtc_savedTimeOut >> 7) & 0x7f, 0x00);
+  expectEq("rtc carry second", top.io_rtc_savedTimeOut & 0x7f, 0x00);
 
   if (failures != 0) {
     std::cerr << failures << " GPIO peripheral checks failed\n";

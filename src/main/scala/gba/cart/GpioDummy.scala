@@ -4,6 +4,7 @@ import chisel3._
 import chisel3.util.Cat
 import chisel3.util.Enum
 import chisel3.util.is
+import chisel3.util.log2Ceil
 import chisel3.util.MuxLookup
 import chisel3.util.switch
 
@@ -51,7 +52,9 @@ final class GpioDummy extends Module {
   io.gpio.din := dinReg
 }
 
-final class GpioPeripheral extends Module {
+final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
+  require(rtcCyclesPerSecond > 0)
+
   val io = IO(new Bundle {
     val gpio = new GpioPeripheralBus
     val solarIn = Input(UInt(3.W))
@@ -79,6 +82,7 @@ final class GpioPeripheral extends Module {
   val rtcTimestampReg = RegInit(0.U(32.W))
   val rtcTimestampNewReg = RegInit(false.B)
   val rtcInUseReg = RegInit(false.B)
+  val rtcSecondCounterReg = RegInit(0.U(log2Ceil(rtcCyclesPerSecond).max(1).W))
   val tmYearReg = RegInit("h09".U(8.W))
   val tmMonReg = RegInit("h12".U(5.W))
   val tmMdayReg = RegInit("h31".U(6.W))
@@ -141,8 +145,90 @@ final class GpioPeripheral extends Module {
     }
   }
 
+  val rtcSecondTick = rtcSecondCounterReg === (rtcCyclesPerSecond - 1).U
+  val monthIs30Days = tmMonReg === "h04".U || tmMonReg === "h06".U || tmMonReg === "h09".U || tmMonReg === "h11".U
+  val monthMaxDay = Mux(tmMonReg === "h02".U, "h28".U(6.W), Mux(monthIs30Days, "h30".U(6.W), "h31".U(6.W)))
+  val nextSec = WireDefault(tmSecReg)
+  val nextMin = WireDefault(tmMinReg)
+  val nextHour = WireDefault(tmHourReg)
+  val nextMday = WireDefault(tmMdayReg)
+  val nextMon = WireDefault(tmMonReg)
+  val nextYear = WireDefault(tmYearReg)
+  val nextWday = WireDefault(tmWdayReg)
+  when(tmSecReg(3, 0) === 9.U) {
+    nextSec := Cat(tmSecReg(6, 4) + 1.U, 0.U(4.W))
+  }.otherwise {
+    nextSec := tmSecReg + 1.U
+  }
+  val carryMinute = tmSecReg === "h59".U
+  when(carryMinute) {
+    nextSec := 0.U
+    when(tmMinReg(3, 0) === 9.U) {
+      nextMin := Cat(tmMinReg(6, 4) + 1.U, 0.U(4.W))
+    }.otherwise {
+      nextMin := tmMinReg + 1.U
+    }
+  }
+  val carryHour = carryMinute && tmMinReg === "h59".U
+  when(carryHour) {
+    nextMin := 0.U
+    when(tmHourReg === "h23".U) {
+      nextHour := 0.U
+    }.elsewhen(tmHourReg(3, 0) === 9.U) {
+      nextHour := Cat(tmHourReg(5, 4) + 1.U, 0.U(4.W))
+    }.otherwise {
+      nextHour := tmHourReg + 1.U
+    }
+  }
+  val carryDay = carryHour && tmHourReg === "h23".U
+  when(carryDay) {
+    nextWday := Mux(tmWdayReg === 6.U, 0.U, tmWdayReg + 1.U)
+    when(tmMdayReg === monthMaxDay) {
+      nextMday := 1.U
+    }.elsewhen(tmMdayReg(3, 0) === 9.U) {
+      nextMday := Cat(tmMdayReg(5, 4) + 1.U, 0.U(4.W))
+    }.otherwise {
+      nextMday := tmMdayReg + 1.U
+    }
+  }
+  val carryMonth = carryDay && tmMdayReg === monthMaxDay
+  when(carryMonth) {
+    when(tmMonReg === "h12".U) {
+      nextMon := 1.U
+    }.elsewhen(tmMonReg(3, 0) === 9.U) {
+      nextMon := Cat(1.U(1.W), 0.U(4.W))
+    }.otherwise {
+      nextMon := tmMonReg + 1.U
+    }
+  }
+  val carryYear = carryMonth && tmMonReg === "h12".U
+  when(carryYear) {
+    when(tmYearReg === "h99".U) {
+      nextYear := 0.U
+    }.elsewhen(tmYearReg(3, 0) === 9.U) {
+      nextYear := Cat(tmYearReg(7, 4) + 1.U, 0.U(4.W))
+    }.otherwise {
+      nextYear := tmYearReg + 1.U
+    }
+  }
+
   doneReg := false.B
   rtcTimestampNewReg := io.rtc.timestampNew
+  when(rtcSecondTick) {
+    rtcSecondCounterReg := 0.U
+  }.otherwise {
+    rtcSecondCounterReg := rtcSecondCounterReg + 1.U
+  }
+  when(rtcSecondTick) {
+    rtcTimestampReg := rtcTimestampReg + 1.U
+    tmYearReg := nextYear
+    tmMonReg := nextMon
+    tmMdayReg := nextMday
+    tmWdayReg := nextWday
+    tmHourReg := nextHour
+    tmMinReg := nextMin
+    tmSecReg := nextSec
+  }
   when(io.rtc.timestampNew =/= rtcTimestampNewReg) {
     rtcTimestampReg := io.rtc.timestampIn
   }
@@ -306,6 +392,6 @@ final class GpioPeripheralCheck extends Module {
     val rtc = new gba.RtcPort
     val rumble = Output(Bool())
   })
-  val peripheral = Module(new GpioPeripheral)
+  val peripheral = Module(new GpioPeripheral(rtcCyclesPerSecond = 512))
   peripheral.io <> io
 }

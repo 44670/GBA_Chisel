@@ -10074,6 +10074,7 @@ module GpioPeripheral(
   reg  [31:0] rtcTimestampReg;
   reg         rtcTimestampNewReg;
   reg         rtcInUseReg;
+  reg  [26:0] rtcSecondCounterReg;
   reg  [7:0]  tmYearReg;
   reg  [4:0]  tmMonReg;
   reg  [5:0]  tmMdayReg;
@@ -10138,12 +10139,22 @@ module GpioPeripheral(
   wire [7:0]  rtcDateTime_4 = {2'h0, tmHourReg};
   wire [7:0]  rtcDateTime_5 = {1'h0, tmMinReg};
   wire [7:0]  rtcDateTime_6 = {1'h0, tmSecReg};
+  wire [5:0]  monthMaxDay =
+    tmMonReg == 5'h2
+      ? 6'h28
+      : {5'h18,
+         ~(tmMonReg == 5'h4 | tmMonReg == 5'h6 | tmMonReg == 5'h9 | tmMonReg == 5'h11)};
+  wire        carryMinute = tmSecReg == 7'h59;
+  wire        carryHour = carryMinute & tmMinReg == 7'h59;
+  wire        carryDay = carryHour & tmHourReg == 6'h23;
+  wire        carryMonth = carryDay & tmMdayReg == monthMaxDay;
   wire        _solarHigh_T = selectedReg == 4'h7;
   wire        _gyroHigh_T = selectedReg == 4'hB;
   wire [14:0] _commandNext_T_4 = 15'h1 << 3'h7 - bitsReg[2:0];
   wire [7:0]  _commandNext_T_6 = io_gpio_dout[1] ? _commandNext_T_4[7:0] : 8'h0;
   wire [7:0]  commandNext = commandReg | _commandNext_T_6;
   wire [7:0]  shiftedDataByte = {io_gpio_dout[1], casez_tmp_0[7:1]};
+  wire        rtcSecondTick = rtcSecondCounterReg == 27'h5F5E0FF;
   wire        _GEN = io_gpio_writeEna & ~(|io_gpio_addr);
   wire        _GEN_0 = stateReg == 2'h0 & retvalReg == 4'h1 & io_gpio_dout == 4'h5;
   wire        _GEN_1 = ~(retvalReg[0]) & io_gpio_dout[0];
@@ -10191,6 +10202,7 @@ module GpioPeripheral(
       rtcTimestampReg <= 32'h0;
       rtcTimestampNewReg <= 1'h0;
       rtcInUseReg <= 1'h0;
+      rtcSecondCounterReg <= 27'h0;
       tmYearReg <= 8'h9;
       tmMonReg <= 5'h12;
       tmMdayReg <= 6'h31;
@@ -10365,11 +10377,16 @@ module GpioPeripheral(
         saveCtlReg <=
           _GEN_2 ? _GEN_3 & ~_GEN_4 & _GEN_5 | saveCtlReg : _GEN_18 & saveCtlReg;
       end
-      if (io_rtc_timestampNew != rtcTimestampNewReg)
+      if (io_rtc_timestampNew == rtcTimestampNewReg) begin
+        if (rtcSecondTick)
+          rtcTimestampReg <= rtcTimestampReg + 32'h1;
+      end
+      else
         rtcTimestampReg <= io_rtc_timestampIn;
       rtcTimestampNewReg <= io_rtc_timestampNew;
       rtcInUseReg <=
         _GEN ? _GEN_0 | io_rtc_saveLoaded | rtcInUseReg : io_rtc_saveLoaded | rtcInUseReg;
+      rtcSecondCounterReg <= rtcSecondTick ? 27'h0 : rtcSecondCounterReg + 27'h1;
       if (~_GEN | _GEN_0 | ~_GEN_1 | _GEN_15
           | ~((&stateReg) & selectedReg[1] & _GEN_12 & saveRtcReg)) begin
         if (io_rtc_saveLoaded) begin
@@ -10380,6 +10397,45 @@ module GpioPeripheral(
           tmHourReg <= io_rtc_savedTimeIn[19:14];
           tmMinReg <= io_rtc_savedTimeIn[13:7];
           tmSecReg <= io_rtc_savedTimeIn[6:0];
+        end
+        else begin
+          if (rtcSecondTick & carryMonth & tmMonReg == 5'h12)
+            tmYearReg <=
+              tmYearReg == 8'h99
+                ? 8'h0
+                : tmYearReg[3:0] == 4'h9
+                    ? {tmYearReg[7:4] + 4'h1, 4'h0}
+                    : tmYearReg + 8'h1;
+          if (rtcSecondTick & carryMonth)
+            tmMonReg <=
+              tmMonReg == 5'h12 ? 5'h1 : tmMonReg[3:0] == 4'h9 ? 5'h10 : tmMonReg + 5'h1;
+          if (rtcSecondTick & carryDay) begin
+            tmMdayReg <=
+              tmMdayReg == monthMaxDay
+                ? 6'h1
+                : tmMdayReg[3:0] == 4'h9
+                    ? {tmMdayReg[5:4] + 2'h1, 4'h0}
+                    : tmMdayReg + 6'h1;
+            tmWdayReg <= tmWdayReg == 3'h6 ? 3'h0 : tmWdayReg + 3'h1;
+          end
+          if (rtcSecondTick & carryHour)
+            tmHourReg <=
+              tmHourReg == 6'h23
+                ? 6'h0
+                : tmHourReg[3:0] == 4'h9
+                    ? {tmHourReg[5:4] + 2'h1, 4'h0}
+                    : tmHourReg + 6'h1;
+          if (rtcSecondTick) begin
+            if (carryHour)
+              tmMinReg <= 7'h0;
+            else if (carryMinute)
+              tmMinReg <=
+                tmMinReg[3:0] == 4'h9 ? {tmMinReg[6:4] + 3'h1, 4'h0} : tmMinReg + 7'h1;
+            tmSecReg <=
+              carryMinute
+                ? 7'h0
+                : tmSecReg[3:0] == 4'h9 ? {tmSecReg[6:4] + 3'h1, 4'h0} : tmSecReg + 7'h1;
+          end
         end
       end
       else begin
