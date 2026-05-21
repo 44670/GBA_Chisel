@@ -108,8 +108,8 @@ int main(int argc, char **argv) {
   VDmaControllerCheck top{&context};
   initialize(top);
 
-  writeReg(top, 0x040000b0, 0x02000000);
-  writeReg(top, 0x040000b4, 0x03000000);
+  writeReg(top, 0x040000b0, 0x0a000000);
+  writeReg(top, 0x040000b4, 0x0b000000);
   writeReg(top, 0x040000b8, 0xc4000001);
 
   top.io_busResp_done = 1;
@@ -144,7 +144,7 @@ int main(int argc, char **argv) {
   top.io_cpuReq_enable = 0;
   top.io_busResp_done = 0;
   writeReg(top, 0x040000bc, 0x02000100);
-  writeReg(top, 0x040000c0, 0x040000a0);
+  writeReg(top, 0x040000c0, 0x0c0000a0);
   writeReg(top, 0x040000c4, 0xb4000000);
   expectEq("sound dma waits for request", top.io_active, 0);
   triggerSoundDma(top, 1);
@@ -152,7 +152,7 @@ int main(int argc, char **argv) {
   expectEq("sound dma clears enable without repeat", readReg(top, 0x040000c6, 1), 0x3400);
 
   writeReg(top, 0x040000c8, 0x02000200);
-  writeReg(top, 0x040000cc, 0x040000a4);
+  writeReg(top, 0x040000cc, 0x0c0000a4);
   writeReg(top, 0x040000d0, 0xb6000000);
   triggerSoundDma(top, 2);
   serviceFourWordDma(top, 0x02000200, 0x040000a4, 0xb0000000);

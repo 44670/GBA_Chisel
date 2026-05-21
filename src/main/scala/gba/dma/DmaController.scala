@@ -78,6 +78,14 @@ final class DmaController extends Module {
     MuxLookup(ctrl, amount)(Seq(0.U -> amount, 1.U -> (-amount), 2.U -> 0.S(4.W), 3.U -> amount))
   }
 
+  def maskedSourceAddr(channel: UInt, addr: UInt): UInt = {
+    Mux(channel === 0.U, Cat(0.U(1.W), addr(26, 0)), addr)
+  }
+
+  def maskedDestAddr(channel: UInt, addr: UInt): UInt = {
+    Mux(channel === 3.U, addr, Cat(0.U(1.W), addr(26, 0)))
+  }
+
   when(dmaWrite) {
     switch(Mux(dmaRegOffset < 4.U, 0.U, Mux(dmaRegOffset < 8.U, 1.U, 2.U))) {
       is(0.U) {
@@ -114,8 +122,8 @@ final class DmaController extends Module {
             readPhaseReg := true.B
             requestIssuedReg := false.B
             channelReg := dmaChannel
-            srcAddrReg := srcRegs(dmaChannel)(27, 0)
-            dstAddrReg := dstRegs(dmaChannel)(27, 0)
+            srcAddrReg := maskedSourceAddr(dmaChannel, srcRegs(dmaChannel)(27, 0))
+            dstAddrReg := maskedDestAddr(dmaChannel, dstRegs(dmaChannel)(27, 0))
             remainingReg := fullCount
             accessReg := Mux(isWord, AccessSize.word, AccessSize.halfword)
             srcStepReg := stepFor(nextControl(8, 7), isWord)
@@ -132,8 +140,8 @@ final class DmaController extends Module {
       readPhaseReg := true.B
       requestIssuedReg := false.B
       channelReg := 1.U
-      srcAddrReg := srcRegs(1)(27, 0)
-      dstAddrReg := dstRegs(1)(27, 0)
+      srcAddrReg := maskedSourceAddr(1.U, srcRegs(1)(27, 0))
+      dstAddrReg := maskedDestAddr(1.U, dstRegs(1)(27, 0))
       remainingReg := 4.U
       accessReg := AccessSize.word
       srcStepReg := stepFor(controlRegs(1)(8, 7), true.B)
@@ -143,8 +151,8 @@ final class DmaController extends Module {
       readPhaseReg := true.B
       requestIssuedReg := false.B
       channelReg := 2.U
-      srcAddrReg := srcRegs(2)(27, 0)
-      dstAddrReg := dstRegs(2)(27, 0)
+      srcAddrReg := maskedSourceAddr(2.U, srcRegs(2)(27, 0))
+      dstAddrReg := maskedDestAddr(2.U, dstRegs(2)(27, 0))
       remainingReg := 4.U
       accessReg := AccessSize.word
       srcStepReg := stepFor(controlRegs(2)(8, 7), true.B)
