@@ -39,8 +39,10 @@ make -C sim/verilator test-thumb-format0-decode
 make -C sim/verilator test-thumb-immediate-decode
 ```
 
-The current `GbaTop` is only a build-flow placeholder with a boundary shaped
-toward `gba_top.vhd`. It is not a behavioral GBA implementation.
+The current `GbaTop` is a partial behavioral core. It can boot the open BIOS,
+run into `samples/goodBoyAdv.gba`, exercise CPU/DMA/VRAM/BG/OBJ paths, and emit
+PNG/state/trace output through the Verilator runner. Many hardware blocks are
+still incomplete; see the translation manifest for current coverage.
 
 ## Translation Tracking
 
@@ -52,7 +54,7 @@ cheats, savestates, and rewind.
 The current top-level boundary is documented in `docs/top-boundary.md`.
 Shared Chisel bus and address-map types are under `src/main/scala/gba/common/`.
 
-## Future Runner Output
+## Runner Output
 
 The Verilator CLI runner should write PNG screenshots directly once real pixel
 events are emitted:
@@ -67,4 +69,6 @@ gba-chisel-run \
 ```
 
 `--bios` is optional for the current runner, but real boot behavior requires a
-16 KiB GBA BIOS image loaded through the generated core's BIOS write port.
+16 KiB GBA BIOS image loaded through the generated core's BIOS write port. If
+not supplied, the runner looks for `samples/gba_bios.bin` and then
+`../gpsp/bios/open_gba_bios.bin`; it exits with an error if neither exists.

@@ -143,6 +143,11 @@ std::vector<uint8_t> loadFile(const std::string &path) {
   return std::vector<uint8_t>(std::istreambuf_iterator<char>(file), {});
 }
 
+bool fileExists(const std::string &path) {
+  std::ifstream file(path, std::ios::binary);
+  return static_cast<bool>(file);
+}
+
 uint8_t expand6(uint32_t value) {
   value &= 0x3f;
   return static_cast<uint8_t>((value << 2) | (value >> 4));
@@ -298,6 +303,18 @@ int main(int argc, char **argv) {
   }
 
   std::vector<uint8_t> bios;
+  if (opts.bios.empty()) {
+    const char *defaultBiosPaths[] = {
+        "samples/gba_bios.bin",
+        "../gpsp/bios/open_gba_bios.bin",
+    };
+    for (const char *path : defaultBiosPaths) {
+      if (fileExists(path)) {
+        opts.bios = path;
+        break;
+      }
+    }
+  }
   if (!opts.bios.empty()) {
     try {
       bios = loadFile(opts.bios);
@@ -309,6 +326,9 @@ int main(int argc, char **argv) {
       std::cerr << "BIOS is larger than 16 KiB: " << opts.bios << "\n";
       return 1;
     }
+  } else {
+    std::cerr << "no BIOS provided and no default BIOS found; pass --bios gba_bios.bin\n";
+    return 1;
   }
 
   const uint64_t cycleLimit =
