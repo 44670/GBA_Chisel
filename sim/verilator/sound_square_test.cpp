@@ -1,0 +1,123 @@
+#include "VSoundSquareChannelCheck.h"
+#include "verilated.h"
+
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void tick(VSoundSquareChannelCheck &top) {
+  top.clock = 0;
+  top.eval();
+  top.clock = 1;
+  top.eval();
+  top.clock = 0;
+  top.eval();
+}
+
+void expectEq(const std::string &name, int32_t actual, int32_t expected) {
+  if (actual != expected) {
+    std::cerr << name << ": expected " << expected << ", got " << actual << "\n";
+    ++failures;
+  }
+}
+
+int16_t soundOut(VSoundSquareChannelCheck &top) {
+  return static_cast<int16_t>(top.io_soundOut);
+}
+
+void initialize(VSoundSquareChannelCheck &top) {
+  top.clock = 0;
+  top.reset = 1;
+  top.io_gbOn = 0;
+  top.io_coreReset = 0;
+  top.io_chOnSaveState = 0;
+  top.io_loadingSaveState = 0;
+  top.io_newCyclesValid = 0;
+  top.io_sweepShift = 0;
+  top.io_sweepDecrease = 0;
+  top.io_sweepTime = 0;
+  top.io_soundLength = 0;
+  top.io_waveDuty = 0;
+  top.io_envelopeStepTime = 0;
+  top.io_envelopeIncrease = 0;
+  top.io_initialVolume = 0;
+  top.io_frequency = 0;
+  top.io_lengthEnable = 0;
+  top.io_initial = 0;
+  top.io_soundLengthWritten = 0;
+  top.io_waveDutyWritten = 0;
+  top.io_initialVolumeWritten = 0;
+  top.io_frequencyLowWritten = 0;
+  top.io_frequencyHighWritten = 0;
+  top.io_initialWritten = 0;
+  tick(top);
+  top.reset = 0;
+  tick(top);
+}
+
+void pulseCpuCycle(VSoundSquareChannelCheck &top) {
+  top.io_newCyclesValid = 1;
+  tick(top);
+  top.io_newCyclesValid = 0;
+  tick(top);
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  VerilatedContext context;
+  context.commandArgs(argc, argv);
+  VSoundSquareChannelCheck top{&context};
+  initialize(top);
+
+  top.io_gbOn = 1;
+  top.io_initialVolume = 3;
+  top.io_initialVolumeWritten = 1;
+  tick(top);
+  top.io_initialVolumeWritten = 0;
+
+  top.io_frequency = 2047;
+  top.io_frequencyLowWritten = 1;
+  tick(top);
+  top.io_frequencyLowWritten = 0;
+  top.io_frequencyHighWritten = 1;
+  tick(top);
+  top.io_frequencyHighWritten = 0;
+
+  top.io_waveDuty = 0;
+  top.io_waveDutyWritten = 1;
+  tick(top);
+  top.io_waveDutyWritten = 0;
+
+  top.io_initial = 1;
+  top.io_initialWritten = 1;
+  tick(top);
+  top.io_initialWritten = 0;
+  top.io_initial = 0;
+  tick(top);
+  expectEq("square channel starts", top.io_soundOn, 1);
+  expectEq("duty0 initial low phase", soundOut(top), -3);
+
+  for (int i = 0; i < 28; ++i) {
+    pulseCpuCycle(top);
+  }
+  tick(top);
+  expectEq("duty0 high phase after seven steps", soundOut(top), 3);
+
+  top.io_gbOn = 0;
+  tick(top);
+  expectEq("gb off clears sound on", top.io_soundOn, 0);
+  expectEq("gb off clears output", soundOut(top), 0);
+
+  if (failures != 0) {
+    std::cerr << failures << " sound square checks failed\n";
+    return 1;
+  }
+
+  std::cout << "Sound square checks passed\n";
+  return 0;
+}

@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import gba.apu.SoundDmaCheck
+import gba.apu.SoundSquareChannelCheck
 import gba.cpu.ArmAluCheck
 import gba.cpu.ArmBranchCheck
 import gba.cpu.ArmConditionCheck
@@ -116,6 +117,8 @@ object Elaborate extends App {
   val soundRegsVerilogPath = generatedDir.resolve("SoundRegsCheck.v")
   val soundDmaFirrtlPath = intermediateDir.resolve("SoundDmaCheck.fir")
   val soundDmaVerilogPath = generatedDir.resolve("SoundDmaCheck.v")
+  val soundSquareFirrtlPath = intermediateDir.resolve("SoundSquareChannelCheck.fir")
+  val soundSquareVerilogPath = generatedDir.resolve("SoundSquareChannelCheck.v")
   val colorEffectsFirrtlPath = intermediateDir.resolve("ColorEffectsCheck.fir")
   val colorEffectsVerilogPath = generatedDir.resolve("ColorEffectsCheck.v")
   val bitmapRendererFirrtlPath = intermediateDir.resolve("BitmapRendererCheck.fir")
@@ -182,6 +185,7 @@ object Elaborate extends App {
   Files.writeString(serialBlockFirrtlPath, ChiselStage.emitCHIRRTL(new SerialBlockCheck), StandardCharsets.UTF_8)
   Files.writeString(soundRegsFirrtlPath, ChiselStage.emitCHIRRTL(new SoundRegsCheck), StandardCharsets.UTF_8)
   Files.writeString(soundDmaFirrtlPath, ChiselStage.emitCHIRRTL(new SoundDmaCheck), StandardCharsets.UTF_8)
+  Files.writeString(soundSquareFirrtlPath, ChiselStage.emitCHIRRTL(new SoundSquareChannelCheck), StandardCharsets.UTF_8)
   Files.writeString(colorEffectsFirrtlPath, ChiselStage.emitCHIRRTL(new ColorEffectsCheck), StandardCharsets.UTF_8)
   Files.writeString(bitmapRendererFirrtlPath, ChiselStage.emitCHIRRTL(new BitmapRendererCheck), StandardCharsets.UTF_8)
   Files.writeString(objRendererFirrtlPath, ChiselStage.emitCHIRRTL(new ObjRendererCheck), StandardCharsets.UTF_8)
@@ -239,6 +243,7 @@ object Elaborate extends App {
   runFirtool(serialBlockFirrtlPath, serialBlockVerilogPath)
   runFirtool(soundRegsFirrtlPath, soundRegsVerilogPath)
   runFirtool(soundDmaFirrtlPath, soundDmaVerilogPath)
+  runFirtool(soundSquareFirrtlPath, soundSquareVerilogPath)
   runFirtool(colorEffectsFirrtlPath, colorEffectsVerilogPath)
   runFirtool(bitmapRendererFirrtlPath, bitmapRendererVerilogPath)
   runFirtool(objRendererFirrtlPath, objRendererVerilogPath)

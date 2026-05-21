@@ -1,0 +1,195 @@
+package gba.apu
+
+import chisel3._
+import chisel3.util.Cat
+import chisel3.util.MuxLookup
+
+final class SoundSquareChannelIo extends Bundle {
+  val gbOn = Input(Bool())
+  val coreReset = Input(Bool())
+  val chOnSaveState = Input(Bool())
+  val loadingSaveState = Input(Bool())
+  val newCyclesValid = Input(Bool())
+  val sweepShift = Input(UInt(3.W))
+  val sweepDecrease = Input(Bool())
+  val sweepTime = Input(UInt(3.W))
+  val soundLength = Input(UInt(6.W))
+  val waveDuty = Input(UInt(2.W))
+  val envelopeStepTime = Input(UInt(3.W))
+  val envelopeIncrease = Input(Bool())
+  val initialVolume = Input(UInt(4.W))
+  val frequency = Input(UInt(11.W))
+  val lengthEnable = Input(Bool())
+  val initial = Input(Bool())
+  val soundLengthWritten = Input(Bool())
+  val waveDutyWritten = Input(Bool())
+  val initialVolumeWritten = Input(Bool())
+  val frequencyLowWritten = Input(Bool())
+  val frequencyHighWritten = Input(Bool())
+  val initialWritten = Input(Bool())
+  val soundOut = Output(SInt(16.W))
+  val soundOn = Output(Bool())
+  val debug = Output(UInt(32.W))
+}
+
+final class SoundSquareChannel(hasSweep: Boolean) extends Module {
+  val io = IO(new SoundSquareChannelIo)
+
+  val wavetablePtr = RegInit(0.U(3.W))
+  val sweepCount = RegInit(0.U(8.W))
+  val lengthLeft = RegInit(0.U(7.W))
+  val envelopeCount = RegInit(0.U(6.W))
+  val envelopeAdd = RegInit(0.U(5.W))
+  val volume = RegInit(0.U(4.W))
+  val freqDivider = RegInit(0.U(12.W))
+  val freqCount = RegInit(0.U(12.W))
+  val lengthOn = RegInit(false.B)
+  val channelOn = RegInit(false.B)
+  val soundCyclesFreq = RegInit(0.U(8.W))
+  val soundCyclesSweep = RegInit(0.U(17.W))
+  val soundCyclesEnvelope = RegInit(0.U(18.W))
+  val soundCyclesLength = RegInit(0.U(17.W))
+  val soundOutReg = RegInit(0.S(16.W))
+
+  val dutyPattern = MuxLookup(io.waveDuty, "b00000001".U(8.W))(
+    Seq(
+      0.U -> "b00000001".U(8.W),
+      1.U -> "b10000001".U(8.W),
+      2.U -> "b10000111".U(8.W),
+      3.U -> "b01111110".U(8.W)
+    )
+  )
+  val waveOn = dutyPattern(7.U - wavetablePtr)
+  val sweepDelta = freqDivider >> io.sweepShift
+  val sweepNext = Mux(io.sweepDecrease, freqDivider - sweepDelta, freqDivider + sweepDelta)
+  val sweepOverflow = Mux(io.sweepDecrease, sweepDelta > freqDivider, freqDivider + sweepDelta >= 2048.U)
+
+  when(!io.gbOn) {
+    wavetablePtr := 0.U
+    sweepCount := 0.U
+    lengthLeft := 0.U
+    envelopeCount := 0.U
+    envelopeAdd := 0.U
+    volume := 0.U
+    freqDivider := 0.U
+    freqCount := 0.U
+    lengthOn := false.B
+    channelOn := false.B
+    soundCyclesFreq := 0.U
+    soundCyclesSweep := 0.U
+    soundCyclesEnvelope := 0.U
+    soundCyclesLength := 0.U
+    soundOutReg := 0.S
+  }.elsewhen(io.coreReset) {
+    soundOutReg := 0.S
+    channelOn := io.chOnSaveState
+  }.otherwise {
+    when(io.waveDutyWritten) {
+      sweepCount := 0.U
+    }
+    when(io.soundLengthWritten) {
+      lengthLeft := 64.U - io.soundLength
+    }
+    when(io.initialVolumeWritten) {
+      envelopeCount := 0.U
+      envelopeAdd := 0.U
+      volume := io.initialVolume
+    }
+    when(io.frequencyLowWritten) {
+      freqDivider := Cat(freqDivider(11, 8), io.frequency(7, 0))
+    }
+    when(io.frequencyHighWritten) {
+      freqDivider := Cat(0.U(1.W), io.frequency(10, 8), freqDivider(7, 0))
+    }
+    lengthOn := io.lengthEnable
+    when(io.initialWritten && io.initial) {
+      sweepCount := 0.U
+      envelopeCount := 0.U
+      envelopeAdd := 0.U
+      channelOn := !io.loadingSaveState
+      freqCount := freqDivider
+      wavetablePtr := 0.U
+    }
+
+    when(channelOn) {
+      when(io.newCyclesValid) {
+        soundCyclesFreq := soundCyclesFreq + 1.U
+        soundCyclesSweep := soundCyclesSweep + 1.U
+        soundCyclesEnvelope := soundCyclesEnvelope + 1.U
+        soundCyclesLength := soundCyclesLength + 1.U
+      }.otherwise {
+        when(soundCyclesFreq >= 4.U) {
+          soundCyclesFreq := soundCyclesFreq - 4.U
+          when(freqCount === 2047.U) {
+            freqCount := freqDivider
+            wavetablePtr := wavetablePtr + 1.U
+          }.otherwise {
+            freqCount := freqCount + 1.U
+          }
+        }
+
+        if (hasSweep) {
+          when(soundCyclesSweep >= 32768.U) {
+            soundCyclesSweep := soundCyclesSweep - 32768.U
+            when(io.sweepTime =/= 0.U) {
+              sweepCount := sweepCount + 1.U
+            }
+          }
+          when(io.sweepTime =/= 0.U && sweepCount >= io.sweepTime) {
+            sweepCount := 0.U
+            freqDivider := sweepNext
+            when(sweepOverflow) {
+              channelOn := false.B
+            }
+          }
+        }
+
+        when(soundCyclesEnvelope >= 65536.U) {
+          soundCyclesEnvelope := soundCyclesEnvelope - 65536.U
+          when(io.envelopeStepTime =/= 0.U) {
+            envelopeCount := envelopeCount + 1.U
+          }
+        }
+        when(io.envelopeStepTime =/= 0.U && envelopeCount >= io.envelopeStepTime) {
+          envelopeCount := 0.U
+          when(envelopeAdd < 15.U) {
+            envelopeAdd := envelopeAdd + 1.U
+          }
+        }
+        when(io.envelopeStepTime =/= 0.U) {
+          val nextVolume = Mux(io.envelopeIncrease, io.initialVolume + envelopeAdd, io.initialVolume - envelopeAdd)
+          volume := Mux(
+            io.envelopeIncrease,
+            Mux(io.initialVolume + envelopeAdd <= 15.U, nextVolume(3, 0), 15.U),
+            Mux(io.initialVolume >= envelopeAdd, nextVolume(3, 0), 0.U)
+          )
+        }
+
+        when(soundCyclesLength >= 16384.U) {
+          soundCyclesLength := soundCyclesLength - 16384.U
+          when(lengthLeft > 0.U && lengthOn) {
+            lengthLeft := lengthLeft - 1.U
+            when(lengthLeft === 1.U) {
+              channelOn := false.B
+            }
+          }
+        }
+      }
+
+      val magnitude = volume.zext
+      soundOutReg := Mux(waveOn, magnitude, -magnitude)
+    }.otherwise {
+      soundOutReg := 0.S
+    }
+  }
+
+  io.soundOut := soundOutReg
+  io.soundOn := channelOn
+  io.debug := Cat(wavetablePtr, volume, lengthLeft, freqCount, soundCyclesFreq(5, 0))
+}
+
+final class SoundSquareChannelCheck extends Module {
+  val io = IO(new SoundSquareChannelIo)
+  val channel = Module(new SoundSquareChannel(hasSweep = true))
+  channel.io <> io
+}
