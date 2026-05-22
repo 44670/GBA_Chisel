@@ -320,6 +320,36 @@ int main(int argc, char **argv) {
   expectEq("mode0 pixel data", top.io_pixel_data, expandRgb15(0x7c00));
 
   initialize(top);
+  top.io_display_dispcnt = (1u << 8);
+  top.io_display_bg0cnt = (2u << 8); // screen block 2, char block 0, 4bpp, 256x256.
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  waitUntil(top, "mode0 hflip map address", [&] { return top.io_vramScanAddr == 0x400; });
+  top.io_vramScanReadData = 0x00000401; // tile 1, horizontal flip.
+  waitUntil(top, "mode0 hflip tile address", [&] { return top.io_vramScanAddr == 8; });
+  top.io_vramScanReadData = 0x50000000; // flipped source x7 uses high nibble of byte lane 3, color index 5.
+  waitUntil(top, "mode0 hflip palette address", [&] { return top.io_paletteScanAddr == 2; });
+  top.io_paletteScanReadData = 0x7c00001f;
+  waitUntil(top, "mode0 hflip pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("mode0 hflip pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 8);
+  top.io_display_bg0cnt = (2u << 8); // screen block 2, char block 0, 4bpp, 256x256.
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  waitUntil(top, "mode0 vflip map address", [&] { return top.io_vramScanAddr == 0x400; });
+  top.io_vramScanReadData = 0x00000801; // tile 1, vertical flip.
+  waitUntil(top, "mode0 vflip tile address", [&] { return top.io_vramScanAddr == 15; });
+  top.io_vramScanReadData = 0x00000005; // flipped source y7, x0 uses color index 5.
+  waitUntil(top, "mode0 vflip palette address", [&] { return top.io_paletteScanAddr == 2; });
+  top.io_paletteScanReadData = 0x7c00001f;
+  waitUntil(top, "mode0 vflip pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("mode0 vflip pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
   top.io_display_dispcnt = (1u << 8) | (1u << 9);
   top.io_display_bg0cnt = 3u | (2u << 8); // BG0 enabled but lower display priority.
   top.io_display_bg1cnt = 0u | (3u << 8); // BG1 has the highest display priority.
