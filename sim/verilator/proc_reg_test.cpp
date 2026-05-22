@@ -134,6 +134,14 @@ int main(int argc, char **argv) {
   expectEq("miss does not complete", top.io_lowResp_done, 0);
   idle(top);
 
+  evalWrite(top, 0x04000110, 0x000000ef, 0, 0x1);
+  expectEq("miss write marks unread", top.io_lowResp_unread, 1);
+  expectEq("miss write does not complete", top.io_lowResp_done, 0);
+  expectEq("miss write does not pulse readwrite", top.io_lowWritten, 0);
+  expectEq("miss write does not pulse writeDone", top.io_writeDoneWritten, 0);
+  tick(top);
+  idle(top);
+
   if (failures != 0) {
     std::cerr << failures << " proc register checks failed\n";
     return 1;
