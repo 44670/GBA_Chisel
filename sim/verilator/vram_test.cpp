@@ -89,6 +89,10 @@ int main(int argc, char **argv) {
   write(top, 0x06000000, 0x11223344, 2);
   expectEq("word read", read(top, 0x06000000, 2), 0x11223344);
   expectEq("half high", read(top, 0x06000002, 1), 0x1122);
+  expectEq("byte lane 0 read", read(top, 0x06000000, 0), 0x44);
+  expectEq("byte lane 1 read", read(top, 0x06000001, 0), 0x33);
+  expectEq("byte lane 2 read", read(top, 0x06000002, 0), 0x22);
+  expectEq("byte lane 3 read", read(top, 0x06000003, 0), 0x11);
   write(top, 0x06000001, 0x000000aa, 0);
   expectEq("byte write duplicates low half", read(top, 0x06000000, 2), 0x1122aaaa);
   write(top, 0x06000003, 0x00000055, 0);
