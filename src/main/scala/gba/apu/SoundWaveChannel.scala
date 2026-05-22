@@ -98,6 +98,7 @@ final class SoundWaveChannel extends Module {
   }.elsewhen(io.coreReset) {
     soundOutReg := 0.S
     channelOn := false.B
+    soundOnReg := false.B
   }.otherwise {
     when(io.channelEnableWritten) {
       channelOutputOn := io.channelEnable

@@ -150,6 +150,20 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_gbOn = 1;
+  writeWaveRam0(top, 0x000000ff);
+  trigger(top);
+  for (int i = 0; i < 6; ++i) {
+    tick(top);
+  }
+  expectEq("wave core reset test starts", top.io_soundOn, 1);
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  expectEq("core reset clears wave sound on", top.io_soundOn, 0);
+  expectEq("core reset clears wave output", soundOut(top), 0);
+
+  initialize(top);
+  top.io_gbOn = 1;
   top.io_soundLength = 255;
   top.io_soundLengthWritten = 1;
   tick(top);

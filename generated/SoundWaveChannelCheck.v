@@ -469,10 +469,7 @@ module SoundWaveChannel(
       else
         soundOutReg <= {{10{_soundOutReg_T[5]}}, _soundOutReg_T};
       soundOnReg <=
-        io_gbOn
-        & (io_coreReset
-             ? soundOnReg
-             : channelOn & (io_newCyclesValid ? soundOnReg : channelOutputOn));
+        ~_GEN_5 & channelOn & (io_newCyclesValid ? soundOnReg : channelOutputOn);
     end
   end // always @(posedge)
   assign io_soundOut = soundOutReg;
