@@ -285,6 +285,24 @@ int main(int argc, char **argv) {
   tick(top);
   completeStore(top, 0x88, 0xf8000000);
 
+  fetch(top, 0x00002180, 0xd6); // MOVS r1,#0x80
+  fetch(top, 0x00002219, 0xd8); // MOVS r2,#25
+  fetch(top, 0x00004091, 0xda); // LSLS r1,r2, carry from bit 7
+  expectEq("thumb lsl carry zero flags", top.io_trace_mixed & (flagN | flagZ | flagC), flagZ | flagC);
+  top.io_busResp_readData = 0x000060c1; // STR r1,[r0,#12]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, 0x8c, 0);
+
+  fetch(top, 0x00002380, 0xde); // MOVS r3,#0x80
+  fetch(top, 0x00002208, 0xe0); // MOVS r2,#8
+  fetch(top, 0x000040d3, 0xe2); // LSRS r3,r2, carry from bit 7
+  expectEq("thumb lsr carry zero flags", top.io_trace_mixed & (flagN | flagZ | flagC), flagZ | flagC);
+  top.io_busResp_readData = 0x00006103; // STR r3,[r0,#16]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, 0x90, 0);
+
   if (failures != 0) {
     std::cerr << failures << " Thumb ALU checks failed\n";
     return 1;
