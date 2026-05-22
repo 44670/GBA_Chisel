@@ -123,6 +123,18 @@ int main(int argc, char **argv) {
   serviceSample(top);
   expectEq("cleared pending sample does not request dma", top.io_dmaReq, 0);
 
+  initialize(top);
+  top.io_enableLeft = 1;
+  writeFifo(top, 0x01020304);
+  requestSample(top);
+  expectEq("sample request pending before fifo write", top.io_newSample, 1);
+  writeFifo(top, 0x05060708);
+  expectEq("fifo write holds pending sample request", top.io_newSample, 1);
+  expectEq("fifo write while sample pending increments count", top.io_fifoCount, 2);
+  expectEq("fifo write while sample pending does not request dma", top.io_dmaReq, 0);
+  serviceSample(top);
+  expectEq("pending sample serviced after fifo write", top.io_newSample, 0);
+
   top.io_enableLeft = 1;
   top.io_enableRight = 1;
   writeFifo(top, 0x04fe0201);
