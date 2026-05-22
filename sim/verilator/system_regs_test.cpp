@@ -153,9 +153,17 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("halt pulse clears", top.io_halt, 0);
 
+  write(top, 0x04000301, 0x00000000, 0, 0x2);
+  expectEq("halt byte write pulse", top.io_halt, 1);
+  tick(top);
+  expectEq("halt byte write pulse clears", top.io_halt, 0);
+
   write(top, 0x04000300, 0x0000803c, 2, 0xf);
   expectEq("postflg updates without halt", read(top, 0x04000300, 0), 0x3c);
   expectEq("stop write does not halt", top.io_halt, 0);
+
+  write(top, 0x04000301, 0x00000080, 0, 0x2);
+  expectEq("stop byte write does not halt", top.io_halt, 0);
 
   write(top, 0x04000800, 0x11223344, 2, 0xf);
   expectEq("memctrl word readback", read(top, 0x04000800, 2), 0x11223344);
