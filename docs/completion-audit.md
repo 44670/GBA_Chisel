@@ -33,7 +33,9 @@ The following gates are useful evidence, but they do not prove full completion:
 ```sh
 scripts/check_manifest.py
 scripts/check_verilog_dialect.py
+make -C sim/verilator test-focused
 make -C sim/verilator test-goodboy
+make -C sim/verilator test
 scripts/check_goodboy_outputs.py \
   --screenshot out/goodboy.png \
   --state out/goodboy.json \
