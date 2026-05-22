@@ -92,6 +92,11 @@ int main(int argc, char **argv) {
         0x00000001, 0x40000000, 0, false,
         Expected{2, 0x00000001, true, true, false, false, false, false});
 
+  check(top, "add signed overflow",
+        dataProc(kAdd, true, true, 1, 2, 0x001),
+        0x7fffffff, 0, 0, false,
+        Expected{2, 0x80000000, true, true, false, false, true, true});
+
   check(top, "rsb immediate",
         dataProc(kRsb, true, true, 1, 4, 0x005),
         0x00000002, 0, 0, false,
@@ -102,10 +107,20 @@ int main(int argc, char **argv) {
         0x00000000, 0, 0, false,
         Expected{4, 0xffffffff, true, true, false, false, true, false});
 
+  check(top, "sub signed overflow",
+        dataProc(kSub, true, true, 1, 4, 0x001),
+        0x80000000, 0, 0, false,
+        Expected{4, 0x7fffffff, true, true, false, true, false, true});
+
   check(top, "adc carry in",
         dataProc(kAdc, true, true, 1, 4, 0x001),
         0xffffffff, 0, 0, true,
         Expected{4, 0x00000001, true, true, false, true, false, false});
+
+  check(top, "adc signed overflow",
+        dataProc(kAdc, true, true, 1, 4, 0x000),
+        0x7fffffff, 0, 0, true,
+        Expected{4, 0x80000000, true, true, false, false, true, true});
 
   check(top, "sbc borrow in",
         dataProc(kSbc, true, true, 1, 4, 0x003),
