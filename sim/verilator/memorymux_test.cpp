@@ -722,6 +722,19 @@ int main(int argc, char **argv) {
   flashSectorEraseTop.io_req_enable = 1;
   flashSectorEraseTop.io_req_access = 0;
   flashSectorEraseTop.io_req_byteEnable = 0x1;
+  flashSectorEraseTop.io_saveMemory_done = 0;
+  tick(flashSectorEraseTop);
+  expectEq("flash sector erase delayed enable", flashSectorEraseTop.io_saveMemory_enable, 1);
+  expectEq("flash sector erase delayed addr", flashSectorEraseTop.io_saveMemory_addr, 0x3000);
+  expectEq("flash sector erase delayed direction", flashSectorEraseTop.io_saveMemory_readNotWrite, 0);
+  expectEq("flash sector erase delayed data", flashSectorEraseTop.io_saveMemory_readData, 0xff);
+  expectEq("flash sector erase waits for save done", flashSectorEraseTop.io_resp_done, 0);
+  for (int i = 0; i < 2; ++i) {
+    tick(flashSectorEraseTop);
+    expectEq("flash sector erase keeps enable", flashSectorEraseTop.io_saveMemory_enable, 1);
+    expectEq("flash sector erase keeps addr", flashSectorEraseTop.io_saveMemory_addr, 0x3000);
+    expectEq("flash sector erase stays pending", flashSectorEraseTop.io_resp_done, 0);
+  }
   flashSectorEraseTop.io_saveMemory_done = 1;
   expectFlashErase(flashSectorEraseTop, 0x3000, 4096);
   waitIdle(flashSectorEraseTop);
