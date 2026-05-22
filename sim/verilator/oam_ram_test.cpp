@@ -92,6 +92,20 @@ void expectInvalidRead(VOamRamCheck &top, uint32_t addr) {
   top.eval();
 }
 
+void expectInvalidWrite(VOamRamCheck &top, uint32_t addr) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = 0xa5a5a5a5;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 2;
+  top.io_req_byteEnable = 0xf;
+  top.eval();
+  expectEq("invalid oam write not done", top.io_resp_done, 0);
+  expectEq("invalid oam write unread", top.io_resp_unread, 1);
+  top.io_req_enable = 0;
+  top.eval();
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -100,6 +114,7 @@ int main(int argc, char **argv) {
   VOamRamCheck top{&context};
   initialize(top);
   expectInvalidRead(top, 0x06000000);
+  expectInvalidWrite(top, 0x06000000);
 
   write(top, 0x07000000, 0x55667788, 2);
   expectEq("word read", read(top, 0x07000000, 2), 0x55667788);
