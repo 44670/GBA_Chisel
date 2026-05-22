@@ -485,6 +485,10 @@ int main(int argc, char **argv) {
   expectEq("flash 1m autoselect manufacturer id", flash1mAutoselectTop.io_resp_readData, 0x62);
   evalRead(flash1mAutoselectTop, 0x0e000001, 0);
   expectEq("flash 1m autoselect device id", flash1mAutoselectTop.io_resp_readData, 0x13);
+  evalRead(flash1mAutoselectTop, 0x0e000000, 1);
+  expectEq("flash 1m autoselect halfword repeats manufacturer id", flash1mAutoselectTop.io_resp_readData, 0x6262);
+  evalRead(flash1mAutoselectTop, 0x0e000001, 2);
+  expectEq("flash 1m autoselect word repeats device id", flash1mAutoselectTop.io_resp_readData, 0x13131313);
 
   VMemoryMux flashProgramTop{&context};
   initialize(flashProgramTop);
