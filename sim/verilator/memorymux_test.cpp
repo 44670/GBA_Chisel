@@ -352,6 +352,9 @@ int main(int argc, char **argv) {
   expectEq("byte lane 3 zero extended", top.io_resp_readData, 0x00000044);
   expectEq("byte lane 3 rom addr", top.io_rom_addr, 0);
 
+  evalRead(top, 0x08000000, 1);
+  expectEq("half lane 0 zero extended", top.io_resp_readData, 0x00002211);
+  expectEq("half lane 0 rom addr", top.io_rom_addr, 0);
   evalRead(top, 0x08000002, 1);
   expectEq("half lane 1 zero extended", top.io_resp_readData, 0x00004433);
   expectEq("half lane 1 rom addr", top.io_rom_addr, 0);
