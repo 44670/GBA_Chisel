@@ -194,6 +194,11 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("serial split final bit irq pulse", top.io_irqFlags, 0x0080);
 
+  write(top, 0x04000140, 0x000000a5, 0, 0x1);
+  expectEq("joycnt low byte write", read(top, 0x04000140, 1), 0x00a5);
+  write(top, 0x04000141, 0x00000040, 0, 0x2);
+  expectEq("joycnt high byte merge", read(top, 0x04000140, 1), 0x40a5);
+
   write(top, 0x04000150, 0xaabbccdd, 2, 0xf);
   write(top, 0x04000154, 0x55667788, 2, 0xf);
   write(top, 0x04000158, 0x00000009, 1, 0x3);
@@ -203,7 +208,7 @@ int main(int argc, char **argv) {
   expectInvalidRead(top, 0x04000142);
   expectInvalidWrite(top, 0x0400015a);
   expectInvalidRead(top, 0x0400012c);
-  expectEq("joycnt unchanged by invalid upper half", read(top, 0x04000140, 1), 0);
+  expectEq("joycnt unchanged by invalid upper half", read(top, 0x04000140, 1), 0x40a5);
   expectEq("joystat unchanged by invalid upper half", read(top, 0x04000158, 1), 0x0009);
 
   if (failures != 0) {
