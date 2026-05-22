@@ -116,6 +116,10 @@ int main(int argc, char **argv) {
   top.io_dmaCycles_addrUp = 12;
   top.eval();
   expectEq("dma waitcnt-updated first rom2 word cycles", top.io_newCycles, 5);
+  top.io_dmaCycles_toRom = 1;
+  top.eval();
+  expectEq("dma waitcnt-updated first rom2 word to-rom cycles", top.io_newCycles, 7);
+  top.io_dmaCycles_toRom = 0;
   top.io_dmaCycles_firstCycles = 0;
   top.eval();
   expectEq("dma waitcnt-updated sequential rom2 word cycles", top.io_newCycles, 4);
