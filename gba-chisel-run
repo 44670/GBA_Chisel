@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+runner="$repo_dir/sim/verilator/gba-chisel-run"
+
+if [[ ! -x "$runner" ]]; then
+  make -C "$repo_dir/sim/verilator" gba-chisel-run
+fi
+
+exec "$runner" "$@"

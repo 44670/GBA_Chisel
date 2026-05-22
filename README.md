@@ -67,7 +67,7 @@ The Verilator CLI runner writes PNG screenshots directly from generated
 `pixel_out_*` signals once real pixel events are emitted:
 
 ```sh
-gba-chisel-run \
+./gba-chisel-run \
   --rom samples/goodBoyAdv.gba \
   --frames 180 \
   --screenshot out/goodboy.png \
