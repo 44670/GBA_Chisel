@@ -68,33 +68,31 @@ final class SoundDma extends Module {
     readPtrReg := 0.U
     fifoCountReg := 0.U
     afterFifoCountReg := 0.U
-    afterFifoDataReg := 0.U
-    sampleRequestReg := false.B
-  }.otherwise {
-    when(anyOn && selectedTimerTick) {
-      sampleRequestReg := true.B
-    }
+  }
 
-    when(io.fifoWriteEnable) {
-      fifoDinReg := nextFifoDin
-      when(fifoCountReg < 7.U) {
-        fifo(writePtrReg) := nextFifoDin
-        writePtrReg := writePtrReg + 1.U
-        fifoCountReg := fifoCountReg + 1.U
-      }
-    }.elsewhen(sampleRequestReg) {
-      sampleRequestReg := false.B
-      when(fifoCountReg <= 3.U) {
-        dmaReqReg := true.B
-      }
-      when(afterFifoCountReg < 3.U) {
-        afterFifoCountReg := afterFifoCountReg + 1.U
-      }.elsewhen(fifoCountReg =/= 0.U) {
-        afterFifoCountReg := 0.U
-        afterFifoDataReg := fifo(readPtrReg)
-        readPtrReg := readPtrReg + 1.U
-        fifoCountReg := fifoCountReg - 1.U
-      }
+  when(anyOn && selectedTimerTick) {
+    sampleRequestReg := true.B
+  }
+
+  when(io.fifoWriteEnable) {
+    fifoDinReg := nextFifoDin
+    when(fifoCountReg < 7.U) {
+      fifo(writePtrReg) := nextFifoDin
+      writePtrReg := writePtrReg + 1.U
+      fifoCountReg := fifoCountReg + 1.U
+    }
+  }.elsewhen(sampleRequestReg) {
+    sampleRequestReg := false.B
+    when(fifoCountReg <= 3.U) {
+      dmaReqReg := true.B
+    }
+    when(afterFifoCountReg < 3.U) {
+      afterFifoCountReg := afterFifoCountReg + 1.U
+    }.elsewhen(fifoCountReg =/= 0.U) {
+      afterFifoCountReg := 0.U
+      afterFifoDataReg := fifo(readPtrReg)
+      readPtrReg := readPtrReg + 1.U
+      fifoCountReg := fifoCountReg - 1.U
     }
   }
 

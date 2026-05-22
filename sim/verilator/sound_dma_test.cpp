@@ -118,10 +118,11 @@ int main(int argc, char **argv) {
   top.io_settingsNew = 0;
   top.io_resetFifo = 0;
   top.eval();
-  expectEq("settings reset clears pending sample", top.io_newSample, 0);
+  expectEq("settings reset services pending sample", top.io_newSample, 0);
   expectEq("settings reset clears pending fifo count", top.io_fifoCount, 0);
+  expectEq("pending sample requests dma during settings reset", top.io_dmaReq, 1);
   serviceSample(top);
-  expectEq("cleared pending sample does not request dma", top.io_dmaReq, 0);
+  expectEq("settings reset dma pulse clears", top.io_dmaReq, 0);
 
   initialize(top);
   top.io_enableLeft = 1;
