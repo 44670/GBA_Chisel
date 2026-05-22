@@ -29,6 +29,10 @@ int16_t soundOut(VSoundWaveChannelCheck &top) {
   return static_cast<int16_t>(top.io_soundOut);
 }
 
+uint32_t debugWavePtr(VSoundWaveChannelCheck &top) {
+  return static_cast<uint32_t>((top.io_debug >> 27) & 0x1f);
+}
+
 void initialize(VSoundWaveChannelCheck &top) {
   top.clock = 0;
   top.reset = 1;
@@ -89,7 +93,7 @@ void setWaveBank(VSoundWaveChannelCheck &top, int bank) {
   top.io_waveRamBankWritten = 0;
 }
 
-void trigger(VSoundWaveChannelCheck &top) {
+void trigger(VSoundWaveChannelCheck &top, int sampleRate = 2047) {
   setWaveBank(top, 1);
 
   top.io_channelEnable = 1;
@@ -102,7 +106,7 @@ void trigger(VSoundWaveChannelCheck &top) {
   tick(top);
   top.io_soundVolumeWritten = 0;
 
-  top.io_sampleRate = 2047;
+  top.io_sampleRate = sampleRate;
   top.io_initial = 1;
   top.io_sampleRateWritten = 1;
   tick(top);
@@ -166,6 +170,18 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("gb off clears wave sound on", top.io_soundOn, 0);
   expectEq("gb off clears wave output", soundOut(top), 0);
+
+  initialize(top);
+  top.io_gbOn = 1;
+  writeWaveRam0(top, 0x000000ff);
+  trigger(top, 2046);
+  expectEq("wave slower sample rate starts at sample zero", debugWavePtr(top), 0);
+  pulseCpuCycles(top, 1);
+  expectEq("wave slower sample rate applies initial freq check", debugWavePtr(top), 1);
+  pulseCpuCycles(top, 3);
+  expectEq("wave slower sample rate holds before threshold", debugWavePtr(top), 1);
+  pulseCpuCycles(top, 1);
+  expectEq("wave slower sample rate advances at threshold", debugWavePtr(top), 2);
 
   initialize(top);
   top.io_gbOn = 1;
