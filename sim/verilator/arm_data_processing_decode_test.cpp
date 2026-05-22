@@ -98,8 +98,16 @@ int main(int argc, char **argv) {
   VArmDataProcessingDecodeCheck top{&context};
 
   for (uint8_t opcode = 0; opcode < 16; ++opcode) {
-    check(top, "register opcode " + std::to_string(opcode), opcode, false, false);
-    check(top, "flag immediate opcode " + std::to_string(opcode), opcode, true, true);
+    for (uint8_t flags = 0; flags < 2; ++flags) {
+      for (uint8_t imm = 0; imm < 2; ++imm) {
+        const bool setFlags = flags != 0;
+        const bool immediate = imm != 0;
+        check(top, "opcode " + std::to_string(opcode) +
+                       " flags " + std::to_string(setFlags) +
+                       " immediate " + std::to_string(immediate),
+              opcode, setFlags, immediate);
+      }
+    }
   }
 
   if (failures != 0) {
