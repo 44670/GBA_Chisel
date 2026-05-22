@@ -128,6 +128,11 @@ int main(int argc, char **argv) {
   expectEq("dispcnt low byte write", read(top, 0x04000000, 1), 0x0003);
   write(top, 0x04000001, 0x00000012, 0, 0x2);
   expectEq("dispcnt high byte write", read(top, 0x04000000, 1), 0x1203);
+  write(top, 0x04000002, 0x0000a55a, 1, 0xc);
+  expectEq("greenswap halfword read", read(top, 0x04000002, 1), 0xa55a);
+  expectEq("dispcnt and greenswap word read", read(top, 0x04000000, 2), 0xa55a1203);
+  write(top, 0x04000003, 0x0000003c, 0, 0x8);
+  expectEq("greenswap high byte write", read(top, 0x04000002, 1), 0x3c5a);
   for (int i = 0; i < 64; ++i) {
     tick(top);
   }
