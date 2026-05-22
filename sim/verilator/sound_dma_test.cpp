@@ -222,6 +222,22 @@ int main(int argc, char **argv) {
   initialize(top);
   top.io_masterEnable = 1;
   top.io_enableLeft = 1;
+  top.io_timerSelect = 0;
+  writeFifo(top, 0x00000008);
+  top.io_timer1Tick = 1;
+  tick(top);
+  top.io_timer1Tick = 0;
+  top.eval();
+  expectEq("timer1 ignored when timer0 selected", top.io_newSample, 0);
+  top.io_timer0Tick = 1;
+  tick(top);
+  top.io_timer0Tick = 0;
+  top.eval();
+  expectEq("timer0 selected requests sample", top.io_newSample, 1);
+
+  initialize(top);
+  top.io_masterEnable = 1;
+  top.io_enableLeft = 1;
   writeFifo(top, 0x11223344);
   writeFifoMasked(top, 0x0000bbaa, 0x3);
   expectEq("masked fifo writes enqueue two dwords", top.io_fifoCount, 2);
