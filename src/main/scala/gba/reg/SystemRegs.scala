@@ -50,7 +50,7 @@ final class SystemRegs extends Module {
   waitCntWrittenReg := false.B
 
   val inLowIo = io.req.addr(27, 0) < "h4000400".U(28.W)
-  val isMemCtrl = Cat(io.req.addr(27, 2), 0.U(2.W)) === "h4000800".U(28.W)
+  val isMemCtrl = Cat(io.req.addr(15, 2), 0.U(2.W)) === "h0800".U(16.W)
   val hit = io.req.enable && io.req.addr(27, 24) === "h4".U &&
     SystemRegs.isSystemOffset(io.req.addr(11, 0)) && (inLowIo || isMemCtrl)
   val write = hit && !io.req.readNotWrite

@@ -210,6 +210,9 @@ int main(int argc, char **argv) {
   expectEq("memctrl word readback", read(top, 0x04000800, 2), 0x11223344);
   write(top, 0x04000801, 0x000000aa, 0, 0x2);
   expectEq("memctrl byte merge readback", read(top, 0x04000800, 2), 0x1122aa44);
+  expectEq("memctrl 64k mirror readback", read(top, 0x04010800, 2), 0x1122aa44);
+  write(top, 0x04020802, 0x000000bb, 0, 0x4);
+  expectEq("memctrl 64k mirror byte write", read(top, 0x04000800, 2), 0x11bbaa44);
   expectInvalidRead(top, 0x0400020c);
   expectInvalidWrite(top, 0x0400020c);
   expectInvalidRead(top, 0x04000302);

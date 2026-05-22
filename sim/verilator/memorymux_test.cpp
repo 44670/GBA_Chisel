@@ -819,11 +819,14 @@ int main(int argc, char **argv) {
   expectEq("serial start through memory mux", readRam(top, 0x04000128, 1), 0x4082);
   writeRam(top, 0x04000800, 0x89abcdef, 2);
   expectEq("memctrl routed through system regs", readRam(top, 0x04000800, 2), 0x89abcdef);
+  expectEq("memctrl 64k mirror routed through system regs", readRam(top, 0x04010800, 2), 0x89abcdef);
+  writeRam(top, 0x04020803, 0x00000077, 0);
+  expectEq("memctrl 64k mirror byte write", readRam(top, 0x04000800, 2), 0x77abcdef);
   writeRam(top, 0x04001800, 0x11111111, 2);
-  expectEq("high io memctrl mirror write ignored", readRam(top, 0x04000800, 2), 0x89abcdef);
+  expectEq("high io non-64k memctrl-like write ignored", readRam(top, 0x04000800, 2), 0x77abcdef);
   evalRead(top, 0x04001800, 2);
-  expectEq("high io memctrl mirror completes as unread", top.io_resp_done, 1);
-  expectEq("high io memctrl mirror unread", top.io_resp_unread, 1);
+  expectEq("high io non-64k memctrl-like completes as unread", top.io_resp_done, 1);
+  expectEq("high io non-64k memctrl-like unread", top.io_resp_unread, 1);
   writeRam(top, 0x04000000, 0x00000080, 1);
   writeRam(top, 0x04001000, 0x00001234, 1);
   expectEq("high io display mirror write ignored", readRam(top, 0x04000000, 1), 0x0080);
