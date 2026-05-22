@@ -149,6 +149,8 @@ int main(int argc, char **argv) {
   expectEq("gpio data read disabled", readGpio(top, 0), 0);
   writeGpio(top, 2, 1);
   expectEq("enable readback", readGpio(top, 2), 1);
+  tick(top);
+  expectEq("gpio read done clears", top.io_gpio_done, 0);
   writeGpio(top, 1, 0x8);
   expectEq("select readback", readGpio(top, 1), 0x8);
   writeGpio(top, 3, 0xf);
