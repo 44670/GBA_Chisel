@@ -822,6 +822,9 @@ int main(int argc, char **argv) {
   expectEq("memctrl 64k mirror routed through system regs", readRam(top, 0x04010800, 2), 0x89abcdef);
   writeRam(top, 0x04020803, 0x00000077, 0);
   expectEq("memctrl 64k mirror byte write", readRam(top, 0x04000800, 2), 0x77abcdef);
+  writeRam(top, 0x04000204, 0x0000ffff, 1);
+  expectEq("waitcnt iscgb routed through memory mux", readRam(top, 0x04000204, 1), 0xffff);
+  expectEq("waitcnt output still masks iscgb", top.io_waitCnt, 0x7fff);
   writeRam(top, 0x04001800, 0x11111111, 2);
   expectEq("high io non-64k memctrl-like write ignored", readRam(top, 0x04000800, 2), 0x77abcdef);
   evalRead(top, 0x04001800, 2);
