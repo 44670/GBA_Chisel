@@ -101,6 +101,9 @@ int main(int argc, char **argv) {
   write(top, 0x04000130, 0x00000000, 1, 0x3);
   expectEq("keyinput low half ignores writes", read(top, 0x04000130, 1), 0xfffc);
   expectEq("keycnt unaffected by keyinput write", read(top, 0x04000132, 1), 0x0000);
+  write(top, 0x04000130, 0x800a1234, 2, 0xf);
+  expectEq("keyinput word write still leaves input read-only", read(top, 0x04000130, 1), 0xfffc);
+  expectEq("keyinput word write updates keycnt high half", read(top, 0x04000132, 1), 0x800a);
   expectInvalidRead(top, 0x04000134);
 
   write(top, 0x04000132, 0x00004003, 1, 0xc);
