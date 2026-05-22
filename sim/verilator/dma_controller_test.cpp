@@ -313,6 +313,23 @@ int main(int argc, char **argv) {
   expectEq("dma0 high count bits ignored completes", top.io_active, 0);
   expectEq("dma0 high count bits ignored clears enable", readReg(top, 0x040000ba, 1), 0x0400);
 
+  writeReg(top, 0x040000bc, 0x0a000100);
+  writeReg(top, 0x040000c0, 0x0b000100);
+  writeReg(top, 0x040000c4, 0x84000001);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0x31415926;
+  top.eval();
+  expectEq("dma1 source keeps high address bit", top.io_busReq_addr, 0x0a000100);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("dma1 destination masks high address bit", top.io_busReq_addr, 0x03000100);
+  expectEq("dma1 destination mask data", top.io_busReq_writeData, 0x31415926);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("dma1 destination mask completes", top.io_active, 0);
+
   writeReg(top, 0x040000bc, 0x02001c00);
   writeReg(top, 0x040000c0, 0x03001c00);
   writeReg(top, 0x040000c4, 0x8400c001);
