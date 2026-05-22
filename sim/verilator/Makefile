@@ -258,8 +258,14 @@ SHIFTER_TEST := arm_shifter_test.cpp
 
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
+GOODBOY_ROM ?= ../../samples/goodBoyAdv.gba
+GOODBOY_BIOS ?= ../../../gpsp/bios/open_gba_bios.bin
+GOODBOY_SCREENSHOT ?= ../../out/goodboy-smoke.png
+GOODBOY_STATE ?= ../../out/goodboy-smoke.json
+GOODBOY_TRACE ?= ../../out/goodboy-smoke.csv
+GOODBOY_FRAMES ?= 180
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cache test-color-effects test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-swap test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-dma-controller test-drawer-merge test-gpio-peripheral test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-proc-bus-hold test-proc-reg test-serial-block test-sound-dma test-sound-noise test-sound-regs test-sound-square test-sound-wave test-sync-fifo test-sync-ram test-sync-ram-dual test-sync-ram-dual-byteenable test-sync-ram-dual-notpow2 test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-loadstore test-thumb-stack test-timer-block test-vram test-workram
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cache test-color-effects test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-swap test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-dma-controller test-drawer-merge test-goodboy test-gpio-peripheral test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-proc-bus-hold test-proc-reg test-serial-block test-sound-dma test-sound-noise test-sound-regs test-sound-square test-sound-wave test-sync-fifo test-sync-ram test-sync-ram-dual test-sync-ram-dual-byteenable test-sync-ram-dual-notpow2 test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-loadstore test-thumb-stack test-timer-block test-vram test-workram
 
 all: $(BIN)
 
@@ -269,6 +275,22 @@ $(BIN): $(VERILOG) $(RUNNER)
 		-LDFLAGS "$(PNG_LIBS)"
 	$(MAKE) -C $(OBJ_DIR) -f V$(TOP).mk
 	cp $(OBJ_DIR)/V$(TOP) $(BIN)
+
+test-goodboy: $(BIN)
+	mkdir -p ../../out
+	./$(BIN) \
+		--rom $(GOODBOY_ROM) \
+		--bios $(GOODBOY_BIOS) \
+		--frames $(GOODBOY_FRAMES) \
+		--screenshot $(GOODBOY_SCREENSHOT) \
+		--state $(GOODBOY_STATE) \
+		--trace $(GOODBOY_TRACE) \
+		--trace-limit 200
+	../../scripts/check_goodboy_outputs.py \
+		--state $(GOODBOY_STATE) \
+		--screenshot $(GOODBOY_SCREENSHOT) \
+		--trace $(GOODBOY_TRACE) \
+		--frames $(GOODBOY_FRAMES)
 
 test-memorymux: $(MEM_VERILOG) $(MEM_TEST)
 	verilator --cc $(MEM_VERILOG) --exe $(MEM_TEST) --top-module $(MEM_TOP) \

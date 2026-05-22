@@ -52,6 +52,7 @@ make -C sim/verilator test-thumb-branch-decode
 make -C sim/verilator test-thumb-format0-decode
 make -C sim/verilator test-thumb-immediate-decode
 make -C sim/verilator gba-chisel-run
+make -C sim/verilator test-goodboy
 sim/verilator/gba-chisel-run \
   --rom samples/goodBoyAdv.gba \
   --frames 180 \
