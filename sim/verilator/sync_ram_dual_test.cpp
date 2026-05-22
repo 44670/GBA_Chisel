@@ -61,6 +61,11 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("port a reads stored data", top.io_a_dataout, 0x1234);
 
+  top.io_a_addr = 6;
+  top.io_a_re = 0;
+  tick(top);
+  expectEq("port a output holds when read disabled", top.io_a_dataout, 0x1234);
+
   top.io_b_addr = 2;
   top.io_b_re = 1;
   tick(top);
