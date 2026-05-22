@@ -175,6 +175,12 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("keypad irq and zero mask exact match", top.io_irqFlags, 0x1000);
 
+  write(top, 0x04000132, 0x00004000, 1, 0xc);
+  top.io_keypad = 0x3ff;
+  tick(top);
+  tick(top);
+  expectEq("keypad irq or zero mask does not pulse", top.io_irqFlags, 0);
+
   initialize(top);
   top.io_keypad = 0x001;
   tick(top);
