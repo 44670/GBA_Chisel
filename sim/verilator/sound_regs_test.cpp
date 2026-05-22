@@ -473,6 +473,9 @@ int main(int argc, char **argv) {
   write(top, 0x04000084, 0x00000080, 0, 0x1);
   expectEq("soundcnt_x master byte write restores routed status", read(top, 0x04000084, 1), 0x0085);
   expectEq("soundcnt_x master byte output", top.io_masterEnable, 1);
+  write(top, 0x04000085, 0x000000ff, 0, 0x2);
+  expectEq("soundcnt_x high byte write ignored", read(top, 0x04000084, 1), 0x0085);
+  expectEq("soundcnt_x high byte write leaves master enabled", top.io_masterEnable, 1);
 
   write(top, 0x04000088, 0x0000ffff, 1, 0x3);
   expectEq("soundbias read mask", read(top, 0x04000088, 1), 0xc3ff);
