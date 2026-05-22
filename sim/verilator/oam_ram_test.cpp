@@ -88,6 +88,10 @@ int main(int argc, char **argv) {
 
   write(top, 0x07000000, 0x55667788, 2);
   expectEq("word read", read(top, 0x07000000, 2), 0x55667788);
+  expectEq("byte lane 0 read", read(top, 0x07000000, 0), 0x88);
+  expectEq("byte lane 1 read", read(top, 0x07000001, 0), 0x77);
+  expectEq("byte lane 2 read", read(top, 0x07000002, 0), 0x66);
+  expectEq("byte lane 3 read", read(top, 0x07000003, 0), 0x55);
   write(top, 0x07000001, 0x000000aa, 0);
   expectEq("byte write ignored", read(top, 0x07000000, 2), 0x55667788);
   write(top, 0x07000002, 0x00001234, 1);
