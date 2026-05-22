@@ -16,7 +16,14 @@ PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("package", re.compile(r"\bpackage\b")),
     ("interface", re.compile(r"\binterface\b")),
     ("bit", re.compile(r"\bbit\b")),
-    ("unpacked wire array", re.compile(r"\bwire\s+\[[^\n;]+\]\s*\[[^\n;]+\]")),
+    (
+        "multi-dimensional net/reg declaration",
+        re.compile(r"\b(?:input|output|inout|wire|reg)\b(?:\s+(?:signed|unsigned))?\s*(?:\[[^\]\n;]+\]\s*){2,}"),
+    ),
+    (
+        "unpacked declaration array",
+        re.compile(r"\b(?:input|output|inout|wire|reg)\b[^\n;]*\b[A-Za-z_][A-Za-z0-9_$]*\s+\[[^\]\n;]+\]\s*(?:;|=)"),
+    ),
 ]
 
 
