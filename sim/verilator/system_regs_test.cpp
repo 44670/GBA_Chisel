@@ -172,6 +172,13 @@ int main(int argc, char **argv) {
   write(top, 0x04000202, 0x00000001, 0, 0x4);
   tick(top);
   expectEq("if byte write-one-to-clear", read(top, 0x04000202, 1), 0);
+  top.io_irqLineFlags = 0x0100;
+  tick(top);
+  expectEq("if high byte latched for byte clear", read(top, 0x04000202, 1), 0x0100);
+  top.io_irqLineFlags = 0;
+  write(top, 0x04000203, 0x00000001, 0, 0x8);
+  tick(top);
+  expectEq("if high byte write-one-to-clear", read(top, 0x04000202, 1), 0);
 
   write(top, 0x04000204, 0x00004317, 1, 0x3);
   expectEq("waitcnt read", read(top, 0x04000204, 1), 0x4317);
