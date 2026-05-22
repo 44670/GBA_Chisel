@@ -172,6 +172,14 @@ int main(int argc, char **argv) {
   initialize(top);
   writeGpio(top, 2, 1);
   writeGpio(top, 1, 0x4);
+  rtcCommand(top, 0x67);
+  expectEq("rtc time-only hour", rtcReadByte(top), 0x23);
+  expectEq("rtc time-only minute", rtcReadByte(top), 0x59);
+  expectEq("rtc time-only second", rtcReadByte(top), 0x45);
+
+  initialize(top);
+  writeGpio(top, 2, 1);
+  writeGpio(top, 1, 0x4);
   rtcCommand(top, 0x62);
   writeGpio(top, 1, 0x2);
   rtcWriteByte(top, 0x96);
