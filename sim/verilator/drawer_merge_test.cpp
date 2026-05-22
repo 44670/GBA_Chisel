@@ -478,6 +478,41 @@ int main(int argc, char **argv) {
   expectEq("win1 applies outside win0 layer", top.io_outLayer, 0);
   expectEq("win1 applies outside win0 color", top.io_outColor, 0x03e0);
 
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x4210;
+  top.io_bgLayer = 0;
+  top.io_bgPriority = 0;
+  top.io_bgFirstTarget = 1;
+  top.io_bldcnt = 0x0080;
+  top.io_bldy = 16;
+  top.io_dispcnt = 1u << 14;
+  top.io_win1h = 0x000a;
+  top.io_win1v = 0x000a;
+  top.io_winin = 0x0100;
+  top.io_x = 4;
+  top.io_y = 4;
+  top.eval();
+  expectEq("win1 disables special effects", top.io_outColor, 0x4210);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x4210;
+  top.io_bgLayer = 0;
+  top.io_bgPriority = 0;
+  top.io_bgFirstTarget = 1;
+  top.io_bldcnt = 0x0080;
+  top.io_bldy = 16;
+  top.io_dispcnt = 1u << 15;
+  top.io_winout = 0x0100;
+  top.io_objWindow = 1;
+  top.eval();
+  expectEq("obj window disables special effects", top.io_outColor, 0x4210);
+
+  top.io_winout = 0x2100;
+  top.eval();
+  expectEq("obj window enables special effects", top.io_outColor, brightenRef(0x4210, 16));
+
   if (failures != 0) {
     std::cerr << failures << " drawer merge checks failed\n";
     return 1;
