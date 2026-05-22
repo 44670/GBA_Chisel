@@ -29,6 +29,10 @@ int16_t soundOut(VSoundSquareChannelCheck &top) {
   return static_cast<int16_t>(top.io_soundOut);
 }
 
+uint16_t debugFreqCount(VSoundSquareChannelCheck &top) {
+  return static_cast<uint16_t>((top.io_debug >> 6) & 0xfff);
+}
+
 void initialize(VSoundSquareChannelCheck &top) {
   top.clock = 0;
   top.reset = 1;
@@ -134,6 +138,25 @@ int main(int argc, char **argv) {
   top.io_coreReset = 0;
   expectEq("core reset clears sound on", top.io_soundOn, 0);
   expectEq("core reset clears output", soundOut(top), 0);
+
+  initialize(top);
+  top.io_gbOn = 1;
+  top.io_initialVolume = 2;
+  top.io_initialVolumeWritten = 1;
+  tick(top);
+  top.io_initialVolumeWritten = 0;
+  top.io_frequency = 2047;
+  top.io_frequencyLowWritten = 1;
+  top.io_frequencyHighWritten = 1;
+  top.io_initial = 1;
+  top.io_initialWritten = 1;
+  tick(top);
+  top.io_frequencyLowWritten = 0;
+  top.io_frequencyHighWritten = 0;
+  top.io_initialWritten = 0;
+  top.io_initial = 0;
+  expectEq("same-cycle frequency trigger starts", top.io_soundOn, 1);
+  expectEq("same-cycle frequency trigger loads divider", debugFreqCount(top), 2047);
 
   initialize(top);
   top.io_gbOn = 1;
