@@ -239,6 +239,17 @@ int main(int argc, char **argv) {
 
   setDefaults(top);
   top.io_bgValid = 1;
+  top.io_bgColor = 0x03e0;
+  top.io_bgPriority = 0;
+  top.io_bgFirstTarget = 1;
+  top.io_backdrop = 0x001f;
+  top.io_bldcnt = 0x2040;
+  top.io_bldalpha = 0x0808;
+  top.eval();
+  expectEq("bg alpha blends with backdrop second target", top.io_outColor, blendRef(0x03e0, 0x001f, 0x0808));
+
+  setDefaults(top);
+  top.io_bgValid = 1;
   top.io_bgColor = 0x4210;
   top.io_bgPriority = 0;
   top.io_bgFirstTarget = 1;
