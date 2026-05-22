@@ -85,6 +85,7 @@ int main(int argc, char **argv) {
   expectBlend(top, "half red plus half blue", 0x7c00, 0x001f, 0x0808);
   expectBlend(top, "full green plus none", 0x03e0, 0x7c1f, 0x0010);
   expectBlend(top, "coefficient clamp", 0x001f, 0x7c00, 0x1f1f);
+  expectBlend(top, "alpha ignores unused high bits", 0x7c00, 0x001f, 0xe808);
   expectBlend(top, "saturating white", 0x7fff, 0x7fff, 0x1010);
   expectBlend(top, "mixed channels", 0x4210, 0x1ce7, 0x0c04);
   expectBlend(top, "zero coefficients produce black", 0x7fff, 0x7fff, 0x0000);
