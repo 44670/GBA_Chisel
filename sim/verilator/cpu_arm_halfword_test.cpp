@@ -232,17 +232,37 @@ int main(int argc, char **argv) {
 
   finishRequest(top, 72);
 
+  top.io_busResp_readData = 0xe1d280b1; // LDRH r8,[r2,#1]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("ldrh odd address", top.io_busReq_addr, 5);
+  expectEq("ldrh odd access", top.io_busReq_access, 1);
+  top.io_busResp_readData = 0x12000034;
+  finishRequest(top, 76);
+
+  top.io_busResp_readData = 0xe5828008; // STR r8,[r2,#8]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("ldrh odd rotated store address", top.io_busReq_addr, 12);
+  expectEq("ldrh odd rotated store value", top.io_busReq_writeData, 0x12000034);
+
+  finishRequest(top, 80);
+
   top.io_busResp_readData = 0xe3a02004; // MOV r2,#4
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("reload base for halfword pc-offset transfer fetch", top.io_busReq_addr, 76);
+  expectEq("reload base for halfword pc-offset transfer fetch", top.io_busReq_addr, 84);
 
   top.io_busResp_readData = 0xe18200bf; // STRH r0,[r2,pc]
   top.io_busResp_done = 1;
   tick(top);
   top.io_busResp_done = 0;
   top.eval();
-  expectEq("halfword register-offset pc source store address", top.io_busReq_addr, 0x58);
+  expectEq("halfword register-offset pc source store address", top.io_busReq_addr, 0x60);
   expectEq("halfword register-offset pc source store value", top.io_busReq_writeData, 0x55);
 
   if (failures != 0) {
