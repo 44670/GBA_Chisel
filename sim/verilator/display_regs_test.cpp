@@ -335,9 +335,17 @@ int main(int argc, char **argv) {
   write(top, 0x04000050, 0x0000ffff, 1, 0x3);
   expectEq("bldcnt read mask", read(top, 0x04000050, 1), 0x3fff);
   expectEq("bldcnt state", top.io_state_bldcnt, 0x3fff);
+  write(top, 0x04000050, 0x000000aa, 0, 0x1);
+  expectEq("bldcnt low byte write", read(top, 0x04000050, 1), 0x3faa);
+  write(top, 0x04000051, 0x00000080, 0, 0x2);
+  expectEq("bldcnt high byte write mask", read(top, 0x04000050, 1), 0x00aa);
   write(top, 0x04000052, 0x0000ffff, 1, 0xc);
   expectEq("bldalpha read mask", read(top, 0x04000052, 1), 0x1f1f);
   expectEq("bldalpha state", top.io_state_bldalpha, 0x1f1f);
+  write(top, 0x04000052, 0x000000aa, 0, 0x4);
+  expectEq("bldalpha low byte write mask", read(top, 0x04000052, 1), 0x1f0a);
+  write(top, 0x04000053, 0x000000e0, 0, 0x8);
+  expectEq("bldalpha high byte write mask", read(top, 0x04000052, 1), 0x000a);
   write(top, 0x04000054, 0x0000ffff, 1, 0x3);
   expectEq("bldy read mask", read(top, 0x04000054, 1), 0x001f);
   expectEq("bldy state", top.io_state_bldy, 0x001f);
@@ -345,6 +353,9 @@ int main(int argc, char **argv) {
   expectEq("bldy high half gap reads zero", read(top, 0x04000056, 1), 0x0000);
   expectEq("bldy high half gap write leaves bldy", read(top, 0x04000054, 1), 0x001f);
   expectEq("bldy state unchanged by high half gap write", top.io_state_bldy, 0x001f);
+  write(top, 0x04000054, 0x000000aa, 0, 0x1);
+  expectEq("bldy low byte write mask", read(top, 0x04000054, 1), 0x000a);
+  expectEq("bldy low byte state mask", top.io_state_bldy, 0x000a);
   expectInvalidRead(top, 0x0400004e);
   expectInvalidWrite(top, 0x0400004e);
 
