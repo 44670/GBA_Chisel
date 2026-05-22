@@ -113,6 +113,14 @@ void rtcWriteByte(VGpioPeripheralCheck &top, uint8_t value) {
   }
 }
 
+uint8_t readGyroBit(VGpioPeripheralCheck &top, int bitIndex) {
+  writeGpio(top, 0, 0x1);
+  for (int i = 15; i > bitIndex; --i) {
+    writeGpio(top, 0, 0x2);
+  }
+  return (readGpio(top, 0) >> 2) & 1;
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -152,6 +160,16 @@ int main(int argc, char **argv) {
     writeGpio(top, 0, 0x2);
   }
   expectEq("gyro middle bit read", readGpio(top, 0), 0x4);
+
+  initialize(top);
+  writeGpio(top, 2, 1);
+  writeGpio(top, 1, 0xb);
+  top.io_analogX = 120;
+  expectEq("gyro positive saturation bit10", readGyroBit(top, 10), 1);
+  expectEq("gyro positive saturation bit8", readGyroBit(top, 8), 0);
+  top.io_analogX = static_cast<uint8_t>(-120);
+  expectEq("gyro negative saturation bit10", readGyroBit(top, 10), 0);
+  expectEq("gyro negative saturation bit8", readGyroBit(top, 8), 1);
 
   initialize(top);
   writeGpio(top, 2, 1);
