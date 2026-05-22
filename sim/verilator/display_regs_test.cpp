@@ -176,6 +176,14 @@ int main(int argc, char **argv) {
   expectEq("frame wrap dot reset", top.io_state_dot, 0);
   initialize(top);
 
+  advanceCycles(top, 1008);
+  expectEq("video dma start suppressed on line 0 hblank", top.io_state_videoDmaStart, 0);
+  advanceCycles(top, 224 + 1008);
+  expectEq("video dma start suppressed on line 1 hblank", top.io_state_videoDmaStart, 0);
+  advanceCycles(top, 224 + 1008);
+  expectEq("video dma starts on line 2 hblank", top.io_state_videoDmaStart, 1);
+  initialize(top);
+
   write(top, 0x04000004, 0x00000008, 1, 0x3);
   bool sawForcedBlankVblankIrq = false;
   for (int i = 0; i < 200000; ++i) {
