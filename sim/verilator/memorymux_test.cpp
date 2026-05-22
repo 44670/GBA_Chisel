@@ -582,6 +582,30 @@ int main(int argc, char **argv) {
   evalRead(flashTop, 0x0e000000, 0);
   expectEq("flash reset returns to array read", flashTop.io_saveMemory_enable, 1);
   expectEq("flash array read after reset", flashTop.io_resp_readData, 0x5c);
+  flashTop.io_req_addr = 0x0e000004;
+  flashTop.io_req_writeData = 0;
+  flashTop.io_req_readNotWrite = 1;
+  flashTop.io_req_enable = 1;
+  flashTop.io_req_access = 0;
+  flashTop.io_req_byteEnable = 0x1;
+  flashTop.io_saveMemory_done = 0;
+  flashTop.eval();
+  expectEq("flash delayed array read enable", flashTop.io_saveMemory_enable, 1);
+  expectEq("flash delayed array read addr", flashTop.io_saveMemory_addr, 0x0004);
+  expectEq("flash delayed array read direction", flashTop.io_saveMemory_readNotWrite, 1);
+  expectEq("flash delayed array read not sram flag", flashTop.io_saveSram, 0);
+  expectEq("flash delayed array read waits for save done", flashTop.io_resp_done, 0);
+  for (int i = 0; i < 2; ++i) {
+    tick(flashTop);
+    expectEq("flash delayed array read keeps enable", flashTop.io_saveMemory_enable, 1);
+    expectEq("flash delayed array read keeps addr", flashTop.io_saveMemory_addr, 0x0004);
+    expectEq("flash delayed array read stays pending", flashTop.io_resp_done, 0);
+  }
+  flashTop.io_saveMemory_writeData = 0x0000004d;
+  flashTop.io_saveMemory_done = 1;
+  flashTop.eval();
+  expectEq("flash delayed array read completes", flashTop.io_resp_done, 1);
+  expectEq("flash delayed array read data", flashTop.io_resp_readData, 0x4d);
 
   VMemoryMux flash1mAutoselectTop{&context};
   initialize(flash1mAutoselectTop);
