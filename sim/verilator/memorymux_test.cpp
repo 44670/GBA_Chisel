@@ -138,6 +138,22 @@ uint32_t readRam(VMemoryMux &top, uint32_t addr, uint8_t access) {
   return top.io_resp_readData;
 }
 
+uint32_t readImmediate(VMemoryMux &top, uint32_t addr, uint8_t access) {
+  waitIdle(top);
+  top.io_req_addr = addr;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = access;
+  top.io_req_byteEnable = byteEnable(addr, access);
+  top.eval();
+  const uint32_t data = top.io_resp_readData;
+  tick(top);
+  top.io_req_enable = 0;
+  tick(top);
+  return data;
+}
+
 void advanceTimer(VMemoryMux &top, uint8_t cycles) {
   top.io_req_enable = 0;
   top.io_timerNewCycles = cycles;
@@ -362,6 +378,8 @@ int main(int argc, char **argv) {
   evalRead(top, 0x0400004e, 1);
   expectEq("display mosaic upper gap completes as unread", top.io_resp_done, 1);
   expectEq("display mosaic upper gap unread", top.io_resp_unread, 1);
+  expectEq("display gap open bus first", readImmediate(top, 0x0400004e, 1), 0x00000258);
+  expectEq("display gap open bus remains latched", readImmediate(top, 0x0400004e, 1), 0x00000258);
   evalRead(top, 0x0400008c, 2);
   expectEq("reserved sound gap completes as unread", top.io_resp_done, 1);
   expectEq("reserved sound gap unread", top.io_resp_unread, 1);

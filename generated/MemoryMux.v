@@ -5243,10 +5243,6 @@ module MemoryMux(
   wire        romAfterPak =
     _romRead_T & ~isGpio & (|io_cartMaxAddr)
     & {2'h0, io_req_addr[24:2]} >= io_cartMaxAddr;
-  wire        isUnmapped =
-    io_req_enable & ~isBios & ~isGamePakRom & io_req_addr[27:24] != 4'h4
-    & io_req_addr[27:24] != 4'h5 & io_req_addr[27:24] != 4'h6 & io_req_addr[27:24] != 4'h7
-    & ~isWorkRam & io_req_addr[27:24] != 4'hD & ~isSram;
   wire        romRead = _romRead_T & ~isGpio & ~romAfterPak;
   reg  [2:0]  eepromMode;
   reg         eepromRnw;
@@ -5402,10 +5398,12 @@ module MemoryMux(
                                       ? _oam_io_resp_readData
                                       : _workRam_io_resp_readData;
   wire        openBusResponse =
-    isUnmapped | isReservedIo | isDisplayIo & _displayRegs_io_resp_unread | isSoundIo
-    & _soundRegs_io_resp_unread | isSerialIo & _serialBlock_io_resp_unread | isIo
-    & ~isDisplayIo & ~isSoundIo & ~isTimerIo & ~isKeypadIo & ~isSerialIo
-    & _systemRegs_io_resp_unread;
+    io_req_enable & ~isBios & ~isGamePakRom & io_req_addr[27:24] != 4'h4
+    & io_req_addr[27:24] != 4'h5 & io_req_addr[27:24] != 4'h6 & io_req_addr[27:24] != 4'h7
+    & ~isWorkRam & io_req_addr[27:24] != 4'hD & ~isSram | isReservedIo | isDisplayIo
+    & _displayRegs_io_resp_unread | isSoundIo & _soundRegs_io_resp_unread | isSerialIo
+    & _serialBlock_io_resp_unread | isIo & ~isDisplayIo & ~isSoundIo & ~isTimerIo
+    & ~isKeypadIo & ~isSerialIo & _systemRegs_io_resp_unread;
   wire        io_resp_done_0 =
     isBios
       ? _bios_io_resp_done
@@ -5787,11 +5785,11 @@ module MemoryMux(
         flashEraseRemaining <= 18'h1000;
       else if (saveWrite10)
         flashEraseRemaining <= 18'h20000;
-      if (isRead & io_resp_done_0 & ~isUnmapped & ~isReservedIo | pendingOpenBusUpdateReg
-          & io_resp_done_0)
+      if ((isRead & io_resp_done_0 & ~openBusResponse | pendingOpenBusUpdateReg
+           & io_resp_done_0) & ~openBusResponse)
         openBusReg <= mappedReadData;
       pendingOpenBusUpdateReg <=
-        isRead & ~io_resp_done_0 & ~isUnmapped & ~isReservedIo | pendingOpenBusUpdateReg
+        isRead & ~io_resp_done_0 & ~openBusResponse | pendingOpenBusUpdateReg
         & ~io_resp_done_0;
       if (io_timerNewCyclesValid)
         psgCycleSum <= psgCycleSum + {2'h0, io_timerNewCycles};

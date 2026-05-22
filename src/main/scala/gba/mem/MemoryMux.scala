@@ -739,11 +739,11 @@ final class MemoryMux extends Module {
       flashEraseRemaining := flashEraseRemaining - 1.U
     }
   }
-  val mappedReadDone = io.req.enable && io.req.readNotWrite && io.resp.done && !isUnmapped && !isReservedIo
-  when(mappedReadDone || (pendingOpenBusUpdateReg && io.resp.done)) {
+  val mappedReadDone = io.req.enable && io.req.readNotWrite && io.resp.done && !openBusResponse
+  when((mappedReadDone || (pendingOpenBusUpdateReg && io.resp.done)) && !openBusResponse) {
     openBusReg := mappedReadData
   }
-  pendingOpenBusUpdateReg := (io.req.enable && io.req.readNotWrite && !io.resp.done && !isUnmapped && !isReservedIo) ||
+  pendingOpenBusUpdateReg := (io.req.enable && io.req.readNotWrite && !io.resp.done && !openBusResponse) ||
     (pendingOpenBusUpdateReg && !io.resp.done)
   io.irqFlags := systemRegs.io.irqFlags
   io.irqWake := systemRegs.io.irqWake
