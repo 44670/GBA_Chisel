@@ -144,6 +144,20 @@ int main(int argc, char **argv) {
   expectEq("msr spsr immediate store address", top.io_busReq_addr, 0x90);
   expectEq("msr spsr immediate store value", top.io_busReq_writeData, 0x40000000);
 
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("post spsr immediate store fetch", top.io_busReq_addr, 64);
+
+  fetch(top, 0xe321f0df, 68);  // MSR CPSR_c,#0xdf
+  fetch(top, 0xe10f7000, 72);  // MRS r7,CPSR
+  top.io_busResp_readData = 0xe5817014;  // STR r7,[r1,#20]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("msr cpsr control store address", top.io_busReq_addr, 0x94);
+  expectEq("msr cpsr control store value", top.io_busReq_writeData, 0x800000df);
+
   if (failures != 0) {
     std::cerr << failures << " ARM PSR checks failed\n";
     return 1;
