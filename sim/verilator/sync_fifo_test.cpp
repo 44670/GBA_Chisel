@@ -55,6 +55,17 @@ uint32_t read(VSyncFifoCheck &top) {
   return top.io_dout;
 }
 
+uint32_t readWrite(VSyncFifoCheck &top, uint32_t value) {
+  top.io_din = value;
+  top.io_wr = 1;
+  top.io_rd = 1;
+  tick(top);
+  top.io_wr = 0;
+  top.io_rd = 0;
+  top.eval();
+  return top.io_dout;
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -66,6 +77,12 @@ int main(int argc, char **argv) {
   expectEq("empty after reset", top.io_empty, 1);
   expectEq("not full after reset", top.io_full, 0);
   expectEq("near full after reset", top.io_nearFull, 0);
+
+  write(top, 0x11111111);
+  expectEq("simultaneous read/write returns old head", readWrite(top, 0x22222222), 0x11111111);
+  expectEq("simultaneous read/write keeps fifo non-empty", top.io_empty, 0);
+  expectEq("simultaneous read/write preserves new data", read(top), 0x22222222);
+  expectEq("empty after simultaneous read/write drain", top.io_empty, 1);
 
   for (uint32_t i = 0; i < 4; ++i) {
     write(top, 0x1000 + i);
