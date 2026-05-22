@@ -161,6 +161,23 @@ int main(int argc, char **argv) {
   expectEq("failed ARM data-processing condition store address", top.io_busReq_addr, 0x80);
   expectEq("failed ARM data-processing condition store direction", top.io_busReq_readNotWrite, 0);
 
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  fetch(top, 0xe3a0e044, 4);  // MOV lr,#0x44.
+  fetch(top, 0xe3a01080, 8);  // MOV r1,#0x80.
+  fetch(top, 0x0b000001, 12); // BLEQ is skipped because Z=0.
+  expectEq("failed ARM branch-link condition does not jump", top.io_jump, 0);
+  top.io_busResp_readData = 0xe581e000; // STR lr,[r1] stores the original LR.
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("failed ARM branch-link condition keeps lr", top.io_busReq_writeData, 0x44);
+  expectEq("failed ARM branch-link condition store address", top.io_busReq_addr, 0x80);
+  expectEq("failed ARM branch-link condition store direction", top.io_busReq_readNotWrite, 0);
+
   if (failures != 0) {
     std::cerr << failures << " SWI checks failed\n";
     return 1;
