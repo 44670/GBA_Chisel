@@ -5959,6 +5959,7 @@ module DisplayRegs(
   input  [3:0]  io_req_byteEnable,
   output [31:0] io_resp_readData,
   output        io_resp_done,
+  output        io_resp_unread,
   input  [7:0]  io_newCycles,
   input         io_newCyclesValid,
   output [15:0] io_irqFlags,
@@ -6145,7 +6146,9 @@ module DisplayRegs(
   end // always_comb
   wire        hit =
     io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:8] == 4'h0
-    & io_req_addr[7:0] < 8'h60;
+    & ({io_req_addr[7:2], 2'h0} < 8'h49 | io_req_addr[7:2] == 6'h14
+       | io_req_addr[7:1] == 7'h26 | io_req_addr[7:1] == 7'h2A
+       | io_req_addr[7:1] == 7'h2B);
   reg  [31:0] casez_tmp_4;
   always_comb begin
     casez (io_req_addr[1:0])
@@ -6786,6 +6789,7 @@ module DisplayRegs(
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_11;
   assign io_resp_done = hit;
+  assign io_resp_unread = io_req_enable & ~hit;
   assign io_irqFlags =
     {13'h0,
      vcounterEnterReg & halfRegs_2[5],
@@ -9914,6 +9918,7 @@ module MemoryMux(
   wire        _soundRegs_io_waveRam3Written;
   wire [31:0] _displayRegs_io_resp_readData;
   wire        _displayRegs_io_resp_done;
+  wire        _displayRegs_io_resp_unread;
   wire [15:0] _displayRegs_io_irqFlags;
   wire [31:0] _oam_io_resp_readData;
   wire        _oam_io_resp_done;
@@ -10120,9 +10125,9 @@ module MemoryMux(
                                       ? _oam_io_resp_readData
                                       : _workRam_io_resp_readData;
   wire        openBusResponse =
-    isUnmapped | isReservedIo | isSerialIo & _serialBlock_io_resp_unread | isIo
-    & ~isDisplayIo & ~isSoundIo & ~isTimerIo & ~isKeypadIo & ~isSerialIo
-    & _systemRegs_io_resp_unread;
+    isUnmapped | isReservedIo | isDisplayIo & _displayRegs_io_resp_unread | isSerialIo
+    & _serialBlock_io_resp_unread | isIo & ~isDisplayIo & ~isSoundIo & ~isTimerIo
+    & ~isKeypadIo & ~isSerialIo & _systemRegs_io_resp_unread;
   wire        io_resp_done_0 =
     isBios
       ? _bios_io_resp_done
@@ -10140,7 +10145,9 @@ module MemoryMux(
                           ? io_req_enable
                           : isIo
                               ? (isDisplayIo
-                                   ? _displayRegs_io_resp_done
+                                   ? (_displayRegs_io_resp_unread
+                                        ? io_req_enable
+                                        : _displayRegs_io_resp_done)
                                    : isSoundIo
                                        ? _soundRegs_io_resp_done
                                        : isTimerIo
@@ -10597,6 +10604,7 @@ module MemoryMux(
     .io_req_byteEnable      (io_req_byteEnable),
     .io_resp_readData       (_displayRegs_io_resp_readData),
     .io_resp_done           (_displayRegs_io_resp_done),
+    .io_resp_unread         (_displayRegs_io_resp_unread),
     .io_newCycles           (io_timerNewCycles),
     .io_newCyclesValid      (io_timerNewCyclesValid),
     .io_irqFlags            (_displayRegs_io_irqFlags),

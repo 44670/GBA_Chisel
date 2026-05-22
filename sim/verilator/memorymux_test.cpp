@@ -359,6 +359,9 @@ int main(int argc, char **argv) {
   evalRead(top, 0x04000058, 2);
   expectEq("reserved display gap completes as unread", top.io_resp_done, 1);
   expectEq("reserved display gap unread", top.io_resp_unread, 1);
+  evalRead(top, 0x0400004e, 1);
+  expectEq("display mosaic upper gap completes as unread", top.io_resp_done, 1);
+  expectEq("display mosaic upper gap unread", top.io_resp_unread, 1);
   evalRead(top, 0x040000e0, 2);
   expectEq("reserved dma gap completes as unread", top.io_resp_done, 1);
   expectEq("reserved dma gap unread", top.io_resp_unread, 1);

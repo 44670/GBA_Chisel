@@ -491,8 +491,9 @@ final class MemoryMux extends Module {
         )
       )
     )
+  val displayOpenBus = isDisplayIo && displayRegs.io.resp.unread
   val systemOpenBus = isIo && !isDisplayIo && !isSoundIo && !isTimerIo && !isKeypadIo && !isSerialIo && systemRegs.io.resp.unread
-  val openBusResponse = isUnmapped || isReservedIo || (isSerialIo && serialBlock.io.resp.unread) || systemOpenBus
+  val openBusResponse = isUnmapped || isReservedIo || displayOpenBus || (isSerialIo && serialBlock.io.resp.unread) || systemOpenBus
   io.resp.readData := Mux(openBusResponse, openBusReg, mappedReadData)
   io.resp.done := Mux(
     isBios,
@@ -516,7 +517,7 @@ final class MemoryMux extends Module {
             isIo,
             Mux(
               isDisplayIo,
-              displayRegs.io.resp.done,
+              Mux(displayRegs.io.resp.unread, io.req.enable, displayRegs.io.resp.done),
               Mux(
                 isSoundIo,
                 soundRegs.io.resp.done,

@@ -10,6 +10,16 @@ import gba.common._
 import gba.mem.WorkRamReadData
 import gba.mem.WorkRamWriteData
 
+object DisplayRegs {
+  def isDisplayOffset(offset: UInt): Bool = {
+    val wordBase = Cat(offset(7, 2), 0.U(2.W))
+    val halfBase = Cat(offset(7, 1), 0.U(1.W))
+    wordBase <= "h048".U || wordBase === "h050".U ||
+    halfBase === "h04c".U || halfBase === "h054".U ||
+    halfBase === "h056".U
+  }
+}
+
 final class DisplayState extends Bundle {
   val dispcnt = UInt(16.W)
   val dispstat = UInt(16.W)
@@ -165,7 +175,8 @@ final class DisplayRegs extends Module {
     }
   }
 
-  val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && io.req.addr(11, 8) === 0.U && io.req.addr(7, 0) < "h60".U
+  val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && io.req.addr(11, 8) === 0.U &&
+    DisplayRegs.isDisplayOffset(io.req.addr(7, 0))
   val write = hit && !io.req.readNotWrite
   val offset = io.req.addr(7, 0)
   val wordOffset = Cat(offset(7, 2), 0.U(2.W))

@@ -71,6 +71,19 @@ void write(VDisplayRegsCheck &top, uint32_t addr, uint32_t data, uint8_t access,
   top.eval();
 }
 
+void expectInvalidRead(VDisplayRegsCheck &top, uint32_t addr) {
+  top.io_req_addr = addr;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = 1;
+  top.io_req_byteEnable = 0xf;
+  top.eval();
+  expectEq("invalid display read not done", top.io_resp_done, 0);
+  expectEq("invalid display read unread", top.io_resp_unread, 1);
+  top.io_req_enable = 0;
+  top.eval();
+}
+
 void advance(VDisplayRegsCheck &top, uint8_t cycles = 1) {
   top.io_newCycles = cycles;
   top.io_newCyclesValid = 1;
@@ -172,6 +185,7 @@ int main(int argc, char **argv) {
   expectEq("bldy state", top.io_state_bldy, 0x001f);
   write(top, 0x04000056, 0x0000ffff, 1, 0xc);
   expectEq("bldy high half gap reads zero", read(top, 0x04000056, 1), 0x0000);
+  expectInvalidRead(top, 0x0400004e);
 
   bool sawVisible = false;
   bool sawVblank = false;
