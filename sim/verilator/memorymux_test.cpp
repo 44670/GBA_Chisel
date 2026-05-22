@@ -514,8 +514,14 @@ int main(int argc, char **argv) {
   expectEq("sram read done", top.io_resp_done, 1);
   expectEq("sram read flag", top.io_saveSram, 1);
   evalRead(top, 0x0e001234, 1);
+  expectEq("sram halfword read enable", top.io_saveMemory_enable, 1);
+  expectEq("sram halfword read addr", top.io_saveMemory_addr, 0x1234);
+  expectEq("sram halfword read direction", top.io_saveMemory_readNotWrite, 1);
   expectEq("sram halfword read repeats byte", top.io_resp_readData, 0x5a5a);
   evalRead(top, 0x0e001234, 2);
+  expectEq("sram word read enable", top.io_saveMemory_enable, 1);
+  expectEq("sram word read addr", top.io_saveMemory_addr, 0x1234);
+  expectEq("sram word read direction", top.io_saveMemory_readNotWrite, 1);
   expectEq("sram word read repeats byte", top.io_resp_readData, 0x5a5a5a5a);
   top.io_req_addr = 0x0e001235;
   top.io_req_writeData = 0x000000a5;
