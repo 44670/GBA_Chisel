@@ -85,6 +85,7 @@ int main(int argc, char **argv) {
   request(top, 0x00000010);
   expectEq("low dword hit done", top.io_readDone, 1);
   expectEq("low dword hit data", top.io_readData, 0x11223344);
+  expectEq("low dword hit suppresses memory read", top.io_memReadEna, 0);
   expectEq("full line low request", static_cast<uint32_t>(top.io_readFull), 0x11223344);
   expectEq("full line high half", static_cast<uint32_t>(top.io_readFull >> 32), 0x55667788);
   tick(top);
