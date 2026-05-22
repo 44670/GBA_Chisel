@@ -121,6 +121,8 @@ int main(int argc, char **argv) {
   write(top, 0x04000120, 0x11223344, 2, 0xf);
   expectEq("siodata32 word read", read(top, 0x04000120, 2), 0x11223344);
   expectEq("siomulti1 half read", read(top, 0x04000122, 1), 0x1122);
+  write(top, 0x04000121, 0x000000aa, 0, 0x2);
+  expectEq("siodata32 byte lane write", read(top, 0x04000120, 2), 0x1122aa44);
 
   write(top, 0x04000128, 0x00004082, 1, 0x3);
   expectEq("siocnt start delayed after write", read(top, 0x04000128, 1), 0x4002);
