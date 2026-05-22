@@ -111,9 +111,12 @@ int main(int argc, char **argv) {
   check(top, "lsl over thirty two", 0x80000001, kLsl, 33, true, true);
   check(top, "lsr immediate zero means thirty two", 0x80000000, kLsr, 0, false, false);
   check(top, "lsr register zero", 0x80000000, kLsr, 0, true, true);
+  check(top, "lsr register thirty two", 0x80000001, kLsr, 32, true, false);
   check(top, "lsr register over thirty two", 0x80000000, kLsr, 33, true, true);
   check(top, "asr immediate zero means thirty two", 0x80000000, kAsr, 0, false, false);
   check(top, "asr normal", 0xf0000000, kAsr, 4, false, false);
+  check(top, "asr positive thirty two", 0x70000000, kAsr, 32, true, true);
+  check(top, "asr negative thirty two", 0x80000000, kAsr, 32, true, false);
   check(top, "asr positive over thirty two", 0x70000000, kAsr, 33, true, true);
   check(top, "asr negative over thirty two", 0x80000000, kAsr, 33, true, false);
   check(top, "ror immediate zero is rrx", 0x00000003, kRor, 0, false, true);
