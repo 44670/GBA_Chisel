@@ -112,6 +112,15 @@ int main(int argc, char **argv) {
   expectEq("gb off clears noise output", soundOut(top), 0);
 
   initialize(top);
+  trigger(top, 3);
+  expectEq("noise core reset test starts", top.io_soundOn, 1);
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  expectEq("core reset clears noise sound on", top.io_soundOn, 0);
+  expectEq("core reset clears noise output", soundOut(top), 0);
+
+  initialize(top);
   top.io_gbOn = 1;
   top.io_initialVolume = 2;
   top.io_initialVolumeWritten = 1;
