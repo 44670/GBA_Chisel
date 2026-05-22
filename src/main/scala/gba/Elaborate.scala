@@ -21,6 +21,7 @@ import gba.cpu.GbaCpu
 import gba.cpu.CpuRegisterFileCheck
 import gba.dma.DmaControllerCheck
 import gba.mem.CacheCheck
+import gba.mem.CacheSoftmapCheck
 import gba.mem.MemoryMux
 import gba.mem.MaskedRamCheck
 import gba.mem.PaletteRamCheck
@@ -63,6 +64,8 @@ object Elaborate extends App {
   val memoryVerilogPath = generatedDir.resolve("MemoryMux.v")
   val cacheFirrtlPath = intermediateDir.resolve("CacheCheck.fir")
   val cacheVerilogPath = generatedDir.resolve("CacheCheck.v")
+  val cacheSoftmapFirrtlPath = intermediateDir.resolve("CacheSoftmapCheck.fir")
+  val cacheSoftmapVerilogPath = generatedDir.resolve("CacheSoftmapCheck.v")
   val procBusHoldFirrtlPath = intermediateDir.resolve("ProcBusHoldCheck.fir")
   val procBusHoldVerilogPath = generatedDir.resolve("ProcBusHoldCheck.v")
   val procRegFirrtlPath = intermediateDir.resolve("ProcRegCheck.fir")
@@ -154,6 +157,7 @@ object Elaborate extends App {
   Files.writeString(firrtlPath, firrtl, StandardCharsets.UTF_8)
   Files.writeString(memoryFirrtlPath, ChiselStage.emitCHIRRTL(new MemoryMux), StandardCharsets.UTF_8)
   Files.writeString(cacheFirrtlPath, ChiselStage.emitCHIRRTL(new CacheCheck), StandardCharsets.UTF_8)
+  Files.writeString(cacheSoftmapFirrtlPath, ChiselStage.emitCHIRRTL(new CacheSoftmapCheck), StandardCharsets.UTF_8)
   Files.writeString(procBusHoldFirrtlPath, ChiselStage.emitCHIRRTL(new ProcBusHoldCheck), StandardCharsets.UTF_8)
   Files.writeString(procRegFirrtlPath, ChiselStage.emitCHIRRTL(new ProcRegCheck), StandardCharsets.UTF_8)
   Files.writeString(maskedRamFirrtlPath, ChiselStage.emitCHIRRTL(new MaskedRamCheck), StandardCharsets.UTF_8)
@@ -248,6 +252,7 @@ object Elaborate extends App {
   runFirtool(firrtlPath, verilogPath)
   runFirtool(memoryFirrtlPath, memoryVerilogPath)
   runFirtool(cacheFirrtlPath, cacheVerilogPath)
+  runFirtool(cacheSoftmapFirrtlPath, cacheSoftmapVerilogPath)
   runFirtool(procBusHoldFirrtlPath, procBusHoldVerilogPath)
   runFirtool(procRegFirrtlPath, procRegVerilogPath)
   runFirtool(maskedRamFirrtlPath, maskedRamVerilogPath)

@@ -109,3 +109,9 @@ final class CacheCheck extends Module {
   val cache = Module(new Cache(entries = 16))
   cache.io <> io
 }
+
+final class CacheSoftmapCheck extends Module {
+  val io = IO(new CacheIo)
+  val cache = Module(new Cache(entries = 16, softmapBase = 0x100000))
+  cache.io <> io
+}
