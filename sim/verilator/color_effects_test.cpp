@@ -87,6 +87,7 @@ int main(int argc, char **argv) {
   expectBlend(top, "coefficient clamp", 0x001f, 0x7c00, 0x1f1f);
   expectBlend(top, "saturating white", 0x7fff, 0x7fff, 0x1010);
   expectBlend(top, "mixed channels", 0x4210, 0x1ce7, 0x0c04);
+  expectBlend(top, "zero coefficients produce black", 0x7fff, 0x7fff, 0x0000);
   expectBrightness(top, "brightness increase", 0x4210, 2u << 6, 8, true, brightenRef(0x4210, 8));
   expectBrightness(top, "brightness decrease", 0x4210, 3u << 6, 8, true, darkenRef(0x4210, 8));
   expectBrightness(top, "brightness coefficient clamp", 0x001f, 2u << 6, 31, true, brightenRef(0x001f, 16));
