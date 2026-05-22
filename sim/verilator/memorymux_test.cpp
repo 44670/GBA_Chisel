@@ -628,7 +628,11 @@ int main(int argc, char **argv) {
   advancePsgSourceCycles(top, 88);
   tick(top);
   expectEq("square channel high after divided PSG steps", top.io_audioLeft, 0x0540);
+  writeRam(top, 0x04000084, 0x00000000, 1);
+  expectEq("master disable mutes left mixer", top.io_audioLeft, 0);
+  expectEq("master disable mutes right mixer", top.io_audioRight, 0);
   writeRam(top, 0x04000080, 0x00022277, 2);
+  writeRam(top, 0x04000084, 0x00000080, 1);
   writeRam(top, 0x04000068, 0x0000c000, 1);
   writeRam(top, 0x0400006c, 0x0000c7ff, 1);
   tick(top);
