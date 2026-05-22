@@ -102,6 +102,16 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_enableLeft = 1;
+  for (uint32_t i = 0; i < 4; ++i) {
+    writeFifo(top, 0x01010101 + i);
+  }
+  expectEq("fifo count at dma threshold edge", top.io_fifoCount, 4);
+  requestSample(top);
+  serviceSample(top);
+  expectEq("fifo count four does not request dma", top.io_dmaReq, 0);
+
+  initialize(top);
+  top.io_enableLeft = 1;
   top.io_enableRight = 1;
   writeFifo(top, 0x04fe0201);
   top.io_masterEnable = 1;
