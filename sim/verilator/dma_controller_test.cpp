@@ -31,6 +31,7 @@ void initialize(VDmaControllerCheck &top) {
   top.reset = 1;
   top.io_cpuReq_addr = 0;
   top.io_cpuReq_writeData = 0;
+  top.io_cpuBusBusy = 0;
   top.io_cpuReq_readNotWrite = 1;
   top.io_cpuReq_enable = 0;
   top.io_cpuReq_access = 2;

@@ -11,6 +11,7 @@ import gba.mem.WorkRamWriteData
 
 final class DmaControllerIo extends Bundle {
   val cpuReq = Input(new ProcBusRequest)
+  val cpuBusBusy = Input(Bool())
   val cpuResp = Output(new ProcBusResponse)
   val soundDmaReq = Input(UInt(2.W))
   val displayHblank = Input(Bool())
@@ -56,6 +57,9 @@ final class DmaController extends Module {
   val srcStepReg = RegInit(0.S(4.W))
   val dstStepReg = RegInit(0.S(4.W))
   val firstCycleReg = RegInit(false.B)
+  val pendingBlankRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
+  val pendingSoundReg = RegInit(0.U(2.W))
+  val pendingVideoReg = RegInit(false.B)
   val irqPulse = WireDefault(0.U(16.W))
   val dmaInitPulse = WireDefault(false.B)
 
@@ -198,13 +202,29 @@ final class DmaController extends Module {
   val hblankTrigger = io.displayHblank && !hblankPrev
   val vblankTrigger = io.displayVblank && !vblankPrev
   val blankTrigger = Wire(Vec(4, Bool()))
+  val startBlank = Wire(Vec(4, Bool()))
   for (i <- 0 until 4) {
     blankTrigger(i) := (controlRegs(i)(13, 12) === 1.U && vblankTrigger) ||
       (controlRegs(i)(13, 12) === 2.U && hblankTrigger)
+    startBlank(i) := pendingBlankRegs(i) || blankTrigger(i)
+    when(blankTrigger(i)) {
+      pendingBlankRegs(i) := true.B
+    }
+    when(!controlRegs(i)(15)) {
+      pendingBlankRegs(i) := false.B
+    }
   }
+  pendingSoundReg := (pendingSoundReg | io.soundDmaReq) &
+    Cat(controlRegs(2)(15) && controlRegs(2)(13, 12) === 3.U, controlRegs(1)(15) && controlRegs(1)(13, 12) === 3.U)
+  val startSound = pendingSoundReg | io.soundDmaReq
+  when(io.videoDmaStart) {
+    pendingVideoReg := true.B
+  }
+  val startVideo = pendingVideoReg || io.videoDmaStart
 
   when(io.videoDmaStop && controlRegs(3)(15) && controlRegs(3)(13, 12) === 3.U) {
     controlRegs(3) := controlRegs(3) & "h7fff".U
+    pendingVideoReg := false.B
     when(activeReg && channelReg === 3.U) {
       activeReg := false.B
       requestIssuedReg := false.B
@@ -212,7 +232,7 @@ final class DmaController extends Module {
     }
   }
 
-  when(!activeReg) {
+  when(!activeReg && !io.cpuBusBusy) {
     when(controlRegs(0)(15) && startControlRegs(0)(13, 12) === 0.U) {
       startDma(0.U, startControlRegs(0), startCountRegs(0))
     }.elsewhen(controlRegs(1)(15) && startControlRegs(1)(13, 12) === 0.U) {
@@ -221,11 +241,14 @@ final class DmaController extends Module {
       startDma(2.U, startControlRegs(2), startCountRegs(2))
     }.elsewhen(controlRegs(3)(15) && startControlRegs(3)(13, 12) === 0.U) {
       startDma(3.U, startControlRegs(3), startCountRegs(3))
-    }.elsewhen(controlRegs(0)(15) && blankTrigger(0)) {
+    }.elsewhen(controlRegs(0)(15) && startBlank(0)) {
+      pendingBlankRegs(0) := false.B
       startDma(0.U, startControlRegs(0), startCountRegs(0))
-    }.elsewhen(controlRegs(1)(15) && blankTrigger(1)) {
+    }.elsewhen(controlRegs(1)(15) && startBlank(1)) {
+      pendingBlankRegs(1) := false.B
       startDma(1.U, startControlRegs(1), startCountRegs(1))
-    }.elsewhen(controlRegs(1)(15) && controlRegs(1)(13, 12) === 3.U && io.soundDmaReq(0)) {
+    }.elsewhen(controlRegs(1)(15) && controlRegs(1)(13, 12) === 3.U && startSound(0)) {
+      pendingSoundReg := pendingSoundReg & "b10".U
       activeReg := true.B
       readPhaseReg := true.B
       requestIssuedReg := false.B
@@ -238,9 +261,11 @@ final class DmaController extends Module {
       dstStepReg := 0.S
       firstCycleReg := true.B
       dmaInitPulse := true.B
-    }.elsewhen(controlRegs(2)(15) && blankTrigger(2)) {
+    }.elsewhen(controlRegs(2)(15) && startBlank(2)) {
+      pendingBlankRegs(2) := false.B
       startDma(2.U, startControlRegs(2), startCountRegs(2))
-    }.elsewhen(controlRegs(2)(15) && controlRegs(2)(13, 12) === 3.U && io.soundDmaReq(1)) {
+    }.elsewhen(controlRegs(2)(15) && controlRegs(2)(13, 12) === 3.U && startSound(1)) {
+      pendingSoundReg := pendingSoundReg & "b01".U
       activeReg := true.B
       readPhaseReg := true.B
       requestIssuedReg := false.B
@@ -253,9 +278,11 @@ final class DmaController extends Module {
       dstStepReg := 0.S
       firstCycleReg := true.B
       dmaInitPulse := true.B
-    }.elsewhen(controlRegs(3)(15) && blankTrigger(3)) {
+    }.elsewhen(controlRegs(3)(15) && startBlank(3)) {
+      pendingBlankRegs(3) := false.B
       startDma(3.U, startControlRegs(3), startCountRegs(3))
-    }.elsewhen(controlRegs(3)(15) && controlRegs(3)(13, 12) === 3.U && io.videoDmaStart) {
+    }.elsewhen(controlRegs(3)(15) && controlRegs(3)(13, 12) === 3.U && startVideo) {
+      pendingVideoReg := false.B
       startDma(3.U, startControlRegs(3), startCountRegs(3))
     }
   }

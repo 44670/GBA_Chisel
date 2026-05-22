@@ -45,6 +45,7 @@ final class GbaCpuIo extends Bundle {
   val doStep = Input(Bool())
   val done = Output(Bool())
   val busIdle = Output(Bool())
+  val busBusy = Output(Bool())
   val pcInBios = Output(Bool())
   val lastRead = Output(UInt(32.W))
   val debugPc = Output(UInt(32.W))
@@ -1105,6 +1106,7 @@ final class GbaCpu extends Module {
   io.busLowBits := pc(1, 0)
   io.done := io.busResp.done
   io.busIdle := state === sIdle
+  io.busBusy := requestState && (io.busReq.enable || requestIssuedReg)
   io.pcInBios := pc(27, 14) === 0.U
   io.lastRead := lastReadReg
   io.debugPc := pc

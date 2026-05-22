@@ -759,6 +759,7 @@ module GbaCpu(
   input         io_doStep,
   output        io_done,
   output        io_busIdle,
+  output        io_busBusy,
   output        io_pcInBios,
   output [31:0] io_lastRead,
   output [31:0] io_debugPc,
@@ -1755,6 +1756,7 @@ module GbaCpu(
         casez_tmp_9 = 7'hF;
     endcase
   end // always_comb
+  wire         _completedCpuBeat_T = io_busReq_enable_0 | requestIssuedReg;
   reg  [7:0]   casez_tmp_10;
   always_comb begin
     casez (io_dmaCycles_addrUp)
@@ -1905,8 +1907,7 @@ module GbaCpu(
   end // always_comb
   wire         dmaCycleValid = io_dmaCycles_initCycles | io_dmaCycles_newCycles;
   wire         completedCpuBeat =
-    requestState_1 & (io_busReq_enable_0 | requestIssuedReg) & io_busResp_done & io_gbaOn
-    & ~io_coreReset;
+    requestState_1 & _completedCpuBeat_T & io_busResp_done & io_gbaOn & ~io_coreReset;
   wire [23:0]  thumbBranchResult_imm24 =
     thumbBranchControl_isConditionalGroup
       ? {{16{io_busResp_readData[7]}}, io_busResp_readData[7:0]}
@@ -3393,6 +3394,7 @@ module GbaCpu(
   assign io_busLowBits = pc[1:0];
   assign io_done = io_busResp_done;
   assign io_busIdle = ~(|state);
+  assign io_busBusy = requestState_1 & _completedCpuBeat_T;
   assign io_pcInBios = pc[27:14] == 14'h0;
   assign io_lastRead = lastReadReg;
   assign io_debugPc = pc;
