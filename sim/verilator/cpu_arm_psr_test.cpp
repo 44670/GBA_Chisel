@@ -203,6 +203,25 @@ int main(int argc, char **argv) {
   expectEq("tst no-writeback store value", top.io_busReq_writeData, 0x55);
   expectEq("tst no-writeback store direction", top.io_busReq_readNotWrite, 0);
 
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  fetch(top, 0xe3a000aa, 4);  // MOV r0,#0xaa
+  fetch(top, 0xe3a010aa, 8);  // MOV r1,#0xaa
+  fetch(top, 0xe3a02066, 12); // MOV r2,#0x66
+  fetch(top, 0xe3a03080, 16); // MOV r3,#0x80
+  fetch(top, 0xe1302001, 20); // TEQ r0,r1 with Rd bits set must only update flags.
+  fetch(top, 0x0a000001, 32); // BEQ is taken because TEQ produced zero.
+  top.io_busResp_readData = 0xe5832000; // STR r2,[r3] stores the original r2.
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("teq no-writeback store address", top.io_busReq_addr, 0x80);
+  expectEq("teq no-writeback store value", top.io_busReq_writeData, 0x66);
+  expectEq("teq no-writeback store direction", top.io_busReq_readNotWrite, 0);
+
   if (failures != 0) {
     std::cerr << failures << " ARM PSR checks failed\n";
     return 1;
