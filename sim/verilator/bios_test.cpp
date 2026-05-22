@@ -106,6 +106,11 @@ int main(int argc, char **argv) {
   expectEq("last BIOS word when PC outside BIOS", read(top, 0x00000000, 2), 0x11223344);
   expectEq("rotated last BIOS word when PC outside BIOS", read(top, 0x00000002, 1), 0x00001122);
 
+  top.io_pcInBios = 1;
+  loadWord(top, 4095, 0x99aabbcc);
+  expectEq("last in-range BIOS word read", read(top, 0x00003ffc, 2), 0x99aabbcc);
+  expectEq("last in-range BIOS byte read", read(top, 0x00003fff, 0), 0x00000099);
+
   top.io_req_addr = 0x00004000;
   top.io_req_enable = 1;
   top.io_req_readNotWrite = 1;
