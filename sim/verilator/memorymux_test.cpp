@@ -427,6 +427,10 @@ int main(int argc, char **argv) {
   expectEq("sram read byte", top.io_resp_readData, 0x5a);
   expectEq("sram read done", top.io_resp_done, 1);
   expectEq("sram read flag", top.io_saveSram, 1);
+  evalRead(top, 0x0e001234, 1);
+  expectEq("sram halfword read repeats byte", top.io_resp_readData, 0x5a5a);
+  evalRead(top, 0x0e001234, 2);
+  expectEq("sram word read repeats byte", top.io_resp_readData, 0x5a5a5a5a);
   top.io_req_addr = 0x0e001235;
   top.io_req_writeData = 0x000000a5;
   top.io_req_readNotWrite = 0;
@@ -453,6 +457,10 @@ int main(int argc, char **argv) {
   expectEq("flash autoselect device id", flashTop.io_resp_readData, 0x1b);
   evalRead(flashTop, 0x0e000002, 0);
   expectEq("flash autoselect unknown id offset", flashTop.io_resp_readData, 0);
+  evalRead(flashTop, 0x0e000000, 1);
+  expectEq("flash autoselect halfword repeats manufacturer id", flashTop.io_resp_readData, 0x3232);
+  evalRead(flashTop, 0x0e000001, 2);
+  expectEq("flash autoselect word repeats device id", flashTop.io_resp_readData, 0x1b1b1b1b);
   writeRam(flashTop, 0x0e000000, 0x000000f0, 0);
   flashTop.io_saveMemory_writeData = 0x0000005c;
   evalRead(flashTop, 0x0e000000, 0);
