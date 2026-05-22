@@ -104,6 +104,31 @@ int main(int argc, char **argv) {
   tick(top);
   completeStore(top, 0x80, 0xc0);
 
+  top.reset = 1;
+  tick(top);
+  top.reset = 0;
+  top.eval();
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  expectEq("ror carry initial fetch address", top.io_busReq_addr, 0);
+
+  fetch(top, 0xe3a00480, 4);  // MOV r0,#0x80000000
+  fetch(top, 0xe3a01040, 8);  // MOV r1,#0x40
+  fetch(top, 0xe3a02021, 12); // MOV r2,#0x21
+  fetch(top, 0xe3a03080, 16); // MOV r3,#0x80
+  fetch(top, 0xe12fff12, 0x20); // BX r2 -> Thumb 0x20
+
+  fetch(top, 0x00002500, 0x22); // MOVS r5,#0
+  fetch(top, 0x000041c8, 0x24); // RORS r0,r1, amount 64 keeps value and sets carry from bit31
+  fetch(top, 0x0000416d, 0x26); // ADCS r5,r5, carry becomes bit 0
+  top.io_busResp_readData = 0x0000601d; // STR r5,[r3,#0]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, 0x80, 1);
+
   if (failures != 0) {
     std::cerr << failures << " Thumb ALU checks failed\n";
     return 1;

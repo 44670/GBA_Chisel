@@ -228,6 +228,8 @@ final class GbaCpu extends Module {
     !thumbReg && executeInstruction(27, 26) === "b00".U &&
       (executeInstruction(25) || executeInstruction(7, 4) =/= "b1001".U) &&
       !armMrs && !armMsr
+  val dataProcessingRegisterShift =
+    (armDataProcessing || thumbDataProcessing) && !executeInstruction(25) && executeInstruction(4)
   val armSingleDataTransfer = !thumbReg && executeInstruction(27, 26) === "b01".U
   val conditionPass = ArmCondition.shouldExecute(executeInstruction(31, 28), status)
   val branchResult = ArmBranch.execute(
@@ -300,7 +302,11 @@ final class GbaCpu extends Module {
             Mux(
               armDataProcessing && executeInstruction(20) && executeInstruction(15, 12) === 15.U,
               17.U,
-              Mux(armSingleDataTransfer && executeInstruction(25), executeInstruction(3, 0), 0.U)
+              Mux(
+                dataProcessingRegisterShift,
+                executeInstruction(11, 8),
+                Mux(armSingleDataTransfer && executeInstruction(25), executeInstruction(3, 0), 0.U)
+              )
             )
           )
         )
@@ -320,6 +326,7 @@ final class GbaCpu extends Module {
 
   val rnValue = Mux(executeInstruction(19, 16) === 15.U, pc + Mux(thumbReg, 4.U, 8.U), regs.io.readDataA)
   val rmValue = Mux(executeInstruction(3, 0) === 15.U, pc + Mux(thumbReg, 4.U, 8.U), regs.io.readDataB)
+  val rsValue = Mux(executeInstruction(11, 8) === 15.U, pc + Mux(thumbReg, 4.U, 8.U), regs.io.readDataC)
   val rdStoreValue = Mux(executeInstruction(15, 12) === 15.U, pc + 12.U, regs.io.readDataB)
   val branchExchangeResult = ArmBranch.execute(
     executeInstruction,
@@ -346,7 +353,7 @@ final class GbaCpu extends Module {
     executeInstruction,
     rnValue,
     rmValue,
-    0.U,
+    rsValue,
     carryReg
   )
   val multiplyProduct = (regs.io.readDataB * regs.io.readDataC)(31, 0)
