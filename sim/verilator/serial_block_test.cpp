@@ -148,6 +148,19 @@ int main(int argc, char **argv) {
   expectEq("siocnt high byte does not start after tick", read(top, 0x04000128, 1), 0x8000);
 
   initialize(top);
+  write(top, 0x04000129, 0x00000050, 0, 0x2);
+  write(top, 0x04000128, 0x00000002, 0, 0x1);
+  expectEq("siocnt low byte non-start preserves high byte", read(top, 0x04000128, 1), 0x5002);
+  tick(top);
+  expectEq("siocnt low byte non-start remains idle", read(top, 0x04000128, 1), 0x5002);
+  for (int i = 0; i < 8; ++i) {
+    advance(top, 8);
+    tick(top);
+  }
+  expectEq("siocnt low byte non-start no irq", top.io_irqFlags, 0);
+  expectEq("siocnt low byte non-start still idle", read(top, 0x04000128, 1), 0x5002);
+
+  initialize(top);
   write(top, 0x04000129, 0x00000040, 0, 0x2);
   write(top, 0x04000128, 0x00000082, 0, 0x1);
   expectEq("siocnt byte start delayed after write", read(top, 0x04000128, 1), 0x4002);
