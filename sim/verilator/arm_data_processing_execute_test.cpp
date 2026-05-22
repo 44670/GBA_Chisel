@@ -164,6 +164,11 @@ int main(int argc, char **argv) {
         0, 0, 0, true,
         Expected{5, 0x00000000, true, true, true, true, false, false});
 
+  check(top, "movs shifted register uses shifter carry",
+        dataProc(kMov, true, false, 0, 5, shiftedRegister(3, 1, 1)),
+        0, 0x00000003, 0, false,
+        Expected{5, 0x00000001, true, true, false, true, false, false});
+
   check(top, "tst no writeback",
         dataProc(kTst, true, false, 1, 7, shiftedRegister(3, 0, 0)),
         0x0f0f0000, 0x00ff0000, 0, false,
