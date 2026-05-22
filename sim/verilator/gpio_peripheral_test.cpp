@@ -243,6 +243,20 @@ int main(int argc, char **argv) {
   expectEq("rtc timestamp catch-up seconds", top.io_rtc_savedTimeOut & 0x7f, 0x13);
   expectEq("rtc timestamp catch-up keeps timestamp", top.io_rtc_timestampOut, 20);
 
+  initialize(top);
+  top.io_rtc_timestampIn = 20;
+  top.io_rtc_timestampNew = 1;
+  tick(top);
+  top.io_rtc_timestampNew = 0;
+  top.io_rtc_timestampSaved = 25;
+  top.io_rtc_savedTimeIn = packRtcTime(0x24, 0x05, 0x22, 0x3, 0x14, 0x36, 0x10);
+  top.io_rtc_saveLoaded = 1;
+  tick(top);
+  top.io_rtc_saveLoaded = 0;
+  tickMany(top, 3);
+  expectEq("rtc future save does not catch up seconds", top.io_rtc_savedTimeOut & 0x7f, 0x10);
+  expectEq("rtc future save keeps timestamp", top.io_rtc_timestampOut, 20);
+
   if (failures != 0) {
     std::cerr << failures << " GPIO peripheral checks failed\n";
     return 1;
