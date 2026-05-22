@@ -159,6 +159,28 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_gbOn = 1;
+  top.io_initialVolume = 1;
+  top.io_initialVolumeWritten = 1;
+  tick(top);
+  top.io_initialVolumeWritten = 0;
+  top.io_envelopeIncrease = 0;
+  top.io_envelopeStepTime = 1;
+  top.io_initial = 1;
+  top.io_initialWritten = 1;
+  tick(top);
+  top.io_initialWritten = 0;
+  top.io_initial = 0;
+  pulseCpuCycles(top, 65536);
+  tick(top);
+  tick(top);
+  expectEq("envelope decrements volume", (top.io_debug >> 25) & 0xf, 0);
+  pulseCpuCycles(top, 65536);
+  tick(top);
+  tick(top);
+  expectEq("envelope decrease saturates at zero", (top.io_debug >> 25) & 0xf, 0);
+
+  initialize(top);
+  top.io_gbOn = 1;
   top.io_initialVolume = 2;
   top.io_initialVolumeWritten = 1;
   tick(top);
