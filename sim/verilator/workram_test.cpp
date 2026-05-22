@@ -155,6 +155,11 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("non-workram unread", top.io_resp_unread, 1);
   expectEq("non-workram done", top.io_resp_done, 0);
+  top.io_req_writeData = 0xa5a5a5a5;
+  top.io_req_readNotWrite = 0;
+  top.eval();
+  expectEq("non-workram write unread", top.io_resp_unread, 1);
+  expectEq("non-workram write done", top.io_resp_done, 0);
 
   if (failures != 0) {
     std::cerr << failures << " WorkRam checks failed\n";
