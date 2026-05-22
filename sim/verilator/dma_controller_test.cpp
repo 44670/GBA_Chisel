@@ -219,6 +219,12 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000de, 0x40000000, 0x8);
   expectEq("dma3 control high byte merge", readReg(top, 0x040000de, 1), 0x40e0);
 
+  writeReg(top, 0x040000ba, 0x08000000, 0x8);
+  expectEq("dma0 game pak drq bit masked from readback", readReg(top, 0x040000ba, 1), 0x0000);
+  writeReg(top, 0x040000de, 0x08000000, 0x8);
+  expectEq("dma3 game pak drq bit is register visible", readReg(top, 0x040000de, 1), 0x08e0);
+  expectEq("dma3 game pak drq bit alone does not start", top.io_active, 0);
+
   writeReg(top, 0x040000b0, 0x02002000);
   writeReg(top, 0x040000b4, 0x03002000);
   writeReg(top, 0x040000b8, 0x84000002);
