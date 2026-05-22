@@ -509,6 +509,25 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("fixed source dma completes", top.io_active, 0);
 
+  writeReg(top, 0x040000b0, 0x02009e00);
+  writeReg(top, 0x040000b4, 0x03009e00);
+  writeReg(top, 0x040000b8, 0x85800002);
+  top.io_busResp_done = 1;
+  for (uint32_t i = 0; i < 2; ++i) {
+    top.io_busResp_readData = 0x0f800000 | i;
+    top.eval();
+    expectEq("prohibited source control dma read increments", top.io_busReq_addr, 0x02009e00 + i * 4);
+    tick(top);
+    top.io_busResp_readData = 0;
+    top.eval();
+    expectEq("prohibited source control dma write increments", top.io_busReq_addr, 0x03009e00 + i * 4);
+    expectEq("prohibited source control dma write data", top.io_busReq_writeData, 0x0f800000 | i);
+    tick(top);
+  }
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("prohibited source control dma completes", top.io_active, 0);
+
   writeReg(top, 0x040000b0, 0x02009c00);
   writeReg(top, 0x040000b4, 0x03009c00);
   writeReg(top, 0x040000b8, 0xb4000001);
