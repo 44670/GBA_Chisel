@@ -109,6 +109,18 @@ int main(int argc, char **argv) {
   expectEq("if cleared by high halfword write", read(top, 0x04000202, 1), 0);
   expectEq("irq wake clears with if", top.io_irqWake, 0);
 
+  top.io_irqLineFlags = 0x0003;
+  tick(top);
+  expectEq("if latches before combined ie-if write", read(top, 0x04000202, 1), 0x0003);
+  top.io_irqLineFlags = 0;
+  write(top, 0x04000200, 0x00010002, 2, 0xf);
+  expectEq("combined ie-if word write readback", read(top, 0x04000200, 2), 0x00020002);
+  expectEq("combined ie-if word write updates ie", top.io_irqEnable, 0x0002);
+  write(top, 0x04000202, 0x00000002, 1, 0xc);
+  tick(top);
+  expectEq("combined ie-if leftover flag clears", read(top, 0x04000202, 1), 0);
+  write(top, 0x04000200, 0x00000005, 1, 0x3);
+
   write(top, 0x04000208, 0x00000001, 1, 0x3); // IME = 1
   expectEq("ime read", read(top, 0x04000208, 1), 1);
   expectEq("irq pending after cleared IF", top.io_irqPending, 0);
