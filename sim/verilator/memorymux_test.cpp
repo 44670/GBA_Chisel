@@ -248,6 +248,26 @@ uint8_t readEepromBit(VMemoryMux &top, std::array<uint8_t, 8192> &eeprom) {
   return bit;
 }
 
+uint32_t readEepromRaw(VMemoryMux &top, std::array<uint8_t, 8192> &eeprom, uint32_t addr) {
+  waitIdle(top);
+  top.io_req_addr = addr;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x1;
+  top.io_saveMemory_writeData = eeprom[top.io_saveMemory_addr % eeprom.size()];
+  top.io_saveMemory_done = 1;
+  top.eval();
+  top.io_saveMemory_writeData = eeprom[top.io_saveMemory_addr % eeprom.size()];
+  top.eval();
+  const uint32_t data = top.io_resp_readData;
+  tick(top);
+  top.io_req_enable = 0;
+  tick(top);
+  return data;
+}
+
 uint8_t readEepromBitDelayed(VMemoryMux &top, std::array<uint8_t, 8192> &eeprom, int waitCycles) {
   waitIdle(top);
   top.io_req_addr = 0x0d000000;
@@ -669,6 +689,20 @@ int main(int argc, char **argv) {
     }
     expectEq("eeprom serial read byte", actual, expected);
   }
+
+  VMemoryMux eepromHighLaneTop{&context};
+  std::array<uint8_t, 8192> eepromHighLaneBacking{};
+  initialize(eepromHighLaneTop);
+  eepromHighLaneTop.io_dmaEepromCount = 1;
+  eepromHighLaneBacking[eepromAddr * 8] = 0x80;
+  writeEepromCommand(eepromHighLaneTop, eepromHighLaneBacking, 1, eepromAddr);
+  for (int i = 0; i < 4; ++i) {
+    expectEq("eeprom high-lane read dummy bit", readEepromBit(eepromHighLaneTop, eepromHighLaneBacking), 0);
+  }
+  expectEq(
+      "eeprom read data bit at addr bit1 returns bit16",
+      readEepromRaw(eepromHighLaneTop, eepromHighLaneBacking, 0x0d000002),
+      0x00010000);
 
   writeEepromCommand(eepromSerialTop, eepromBacking, 1, eepromAddr);
   for (int i = 0; i < 4; ++i) {
