@@ -185,6 +185,8 @@ int main(int argc, char **argv) {
   completeStore(top, "thumb loop store 2", 0x88, 0x55);
   fetch(top, 0x00003901, 20);
   fetch(top, 0x0000d1fc, 22); // Z set, branch not taken.
+  expectEq("thumb failed conditional branch does not jump", top.io_jump, 0);
+  expectEq("thumb failed conditional branch keeps halfword fetch", top.io_busReq_access, 1);
 
   if (failures != 0) {
     std::cerr << failures << " Thumb block transfer checks failed\n";
