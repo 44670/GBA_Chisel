@@ -122,9 +122,7 @@ module KeypadRegs(
       keyCntPrevReg <= keyCntReg;
       irqPulseReg <=
         (keysPrevReg != keysReg | keyCntPrevReg != keyCntReg) & keyCntReg[14]
-        & (keyCntReg[15]
-             ? keysReg == keyCntReg[9:0] & (|(keyCntReg[9:0]))
-             : (|(keysReg & keyCntReg[9:0])));
+        & (keyCntReg[15] ? keysReg == keyCntReg[9:0] : (|(keysReg & keyCntReg[9:0])));
     end
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_4;

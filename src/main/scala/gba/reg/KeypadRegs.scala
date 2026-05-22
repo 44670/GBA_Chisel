@@ -45,7 +45,7 @@ final class KeypadRegs extends Module {
 
   val pressedMask = keysReg & keyCntReg(9, 0)
   val anySelectedPressed = pressedMask =/= 0.U
-  val allSelectedPressed = keysReg === keyCntReg(9, 0) && keyCntReg(9, 0) =/= 0.U
+  val allSelectedPressed = keysReg === keyCntReg(9, 0)
   val irqCondition = keyCntReg(14) && Mux(keyCntReg(15), allSelectedPressed, anySelectedPressed)
   when((keysPrevReg =/= keysReg || keyCntPrevReg =/= keyCntReg) && irqCondition) {
     irqPulseReg := true.B
