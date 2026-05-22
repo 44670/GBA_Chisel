@@ -124,8 +124,14 @@ int main(int argc, char **argv) {
   write(top, 0x04000124, 0x55667788, 2, 0xf);
   expectEq("siomulti2 half read", read(top, 0x04000124, 1), 0x7788);
   expectEq("siomulti3 half read", read(top, 0x04000126, 1), 0x5566);
-  write(top, 0x04000121, 0x000000aa, 0, 0x2);
-  expectEq("siodata32 byte lane write", read(top, 0x04000120, 2), 0x1122aa44);
+  write(top, 0x04000120, 0x000000aa, 0, 0x1);
+  expectEq("siodata32 byte lane 0 write", read(top, 0x04000120, 2), 0x112233aa);
+  write(top, 0x04000121, 0x000000bb, 0, 0x2);
+  expectEq("siodata32 byte lane 1 write", read(top, 0x04000120, 2), 0x1122bbaa);
+  write(top, 0x04000122, 0x000000cc, 0, 0x4);
+  expectEq("siodata32 byte lane 2 write", read(top, 0x04000120, 2), 0x11ccbbaa);
+  write(top, 0x04000123, 0x000000dd, 0, 0x8);
+  expectEq("siodata32 byte lane 3 write", read(top, 0x04000120, 2), 0xddccbbaa);
   write(top, 0x0400012a, 0x0000cafe, 1, 0xc);
   expectEq("siomlt send half read", read(top, 0x0400012a, 1), 0xcafe);
   expectEq("siocnt and siomlt send word read", read(top, 0x04000128, 2), 0xcafe0000);
@@ -134,6 +140,12 @@ int main(int argc, char **argv) {
   expectEq("ir half read", read(top, 0x04000136, 1), 0x1234);
   write(top, 0x04000137, 0x000000ab, 0, 0x8);
   expectEq("ir high byte write", read(top, 0x04000136, 1), 0xab34);
+
+  initialize(top);
+  write(top, 0x04000129, 0x00000080, 0, 0x2);
+  expectEq("siocnt high byte does not start immediately", read(top, 0x04000128, 1), 0x8000);
+  tick(top);
+  expectEq("siocnt high byte does not start after tick", read(top, 0x04000128, 1), 0x8000);
 
   initialize(top);
   write(top, 0x04000129, 0x00000040, 0, 0x2);
