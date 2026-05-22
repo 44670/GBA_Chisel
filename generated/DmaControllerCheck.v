@@ -11,6 +11,7 @@ module DmaController(
   input         io_cpuBusBusy,
   output [31:0] io_cpuResp_readData,
   output        io_cpuResp_done,
+  output        io_cpuResp_unread,
   input  [1:0]  io_soundDmaReq,
   input         io_displayHblank,
   input         io_displayVblank,
@@ -102,6 +103,7 @@ module DmaController(
        (&dmaChannel)
          ? 6'h24
          : {1'h0, dmaChannel == 2'h2 ? 5'h18 : {1'h0, dmaChannel == 2'h1 ? 4'hC : 4'h0}}};
+  wire        _dmaWriteOnlyRead_T_1 = _dmaRegOffset_T_6 < 12'h8;
   wire        dmaWrite = dmaHit & ~io_cpuReq_readNotWrite;
   reg  [31:0] casez_tmp;
   always_comb begin
@@ -133,7 +135,7 @@ module DmaController(
     endcase
   end // always_comb
   wire [1:0]  _GEN =
-    _dmaRegOffset_T_6 < 12'h4 ? 2'h0 : _dmaRegOffset_T_6 < 12'h8 ? 2'h1 : 2'h2;
+    _dmaRegOffset_T_6 < 12'h4 ? 2'h0 : _dmaWriteOnlyRead_T_1 ? 2'h1 : 2'h2;
   wire        _GEN_0 = _GEN == 2'h0;
   reg  [31:0] casez_tmp_1;
   always_comb begin
@@ -1188,6 +1190,7 @@ module DmaController(
   end // always @(posedge)
   assign io_cpuResp_readData = casez_tmp_22;
   assign io_cpuResp_done = dmaHit & (|(_dmaRegOffset_T_6[11:3]));
+  assign io_cpuResp_unread = dmaHit & io_cpuReq_readNotWrite & _dmaWriteOnlyRead_T_1;
   assign io_busReq_addr = alignedBusAddr;
   assign io_busReq_writeData = readDataReg;
   assign io_busReq_readNotWrite = readPhaseReg;
@@ -1261,6 +1264,7 @@ module DmaControllerCheck(
     .io_cpuBusBusy          (io_cpuBusBusy),
     .io_cpuResp_readData    (io_cpuResp_readData),
     .io_cpuResp_done        (io_cpuResp_done),
+    .io_cpuResp_unread      (io_cpuResp_unread),
     .io_soundDmaReq         (io_soundDmaReq),
     .io_displayHblank       (io_displayHblank),
     .io_displayVblank       (io_displayVblank),
@@ -1286,7 +1290,6 @@ module DmaControllerCheck(
     .io_dmaCyclesAddrUp     (io_dmaCyclesAddrUp),
     .io_debug               (io_debug)
   );
-  assign io_cpuResp_unread = 1'h0;
   assign io_busReq_reset = 1'h0;
 endmodule
 

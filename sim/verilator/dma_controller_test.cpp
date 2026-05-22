@@ -192,10 +192,16 @@ int main(int argc, char **argv) {
 
   (void)readReg(top, 0x040000b0, 2);
   expectEq("source register does not complete reads", top.io_cpuResp_done, 0);
+  expectEq("source register read is unread", top.io_cpuResp_unread, 1);
+  (void)readReg(top, 0x040000b4, 2);
+  expectEq("destination register does not complete reads", top.io_cpuResp_done, 0);
+  expectEq("destination register read is unread", top.io_cpuResp_unread, 1);
   expectEq("control halfword read completes", readReg(top, 0x040000ba, 1), 0x4400);
   expectEq("control read done", top.io_cpuResp_done, 1);
+  expectEq("control read is mapped", top.io_cpuResp_unread, 0);
   expectEq("count/control word read returns masked control", readReg(top, 0x040000b8, 2), 0x44000000);
   expectEq("count/control word read done", top.io_cpuResp_done, 1);
+  expectEq("count/control word read is mapped", top.io_cpuResp_unread, 0);
 
   writeReg(top, 0x040000b0, 0x02002000);
   writeReg(top, 0x040000b4, 0x03002000);
