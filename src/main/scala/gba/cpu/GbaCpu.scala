@@ -57,6 +57,7 @@ final class GbaCpuIo extends Bundle {
   val dmaCycles = new DmaCycleInputs
 
   val irqFlags = Input(UInt(16.W))
+  val irqWake = Input(Bool())
   val irqPending = Input(Bool())
   val newHalt = Input(Bool())
 
@@ -480,7 +481,7 @@ final class GbaCpu extends Module {
       haltCountReg := 0.U
       requestIssuedReg := false.B
     }
-    when(haltReg && io.irqPending) {
+    when(haltReg && io.irqWake) {
       haltReg := false.B
       haltCountReg := 0.U
     }.elsewhen(haltReg && !io.dmaOn && !io.settle && io.doStep) {

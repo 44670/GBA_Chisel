@@ -47,6 +47,7 @@ void initializeInputs(VGbaCpu &top) {
   top.io_dmaCycles_addrUp = 0;
   top.io_irqFlags = 0;
   top.io_irqPending = 0;
+  top.io_irqWake = 0;
   top.io_newHalt = 0;
   top.io_debugIn_dispstat = 0;
   top.io_debugIn_fifoCount = 0;
@@ -660,11 +661,13 @@ int main(int argc, char **argv) {
   expectEq("halt emits six cycles", top.io_newCycles, 6);
   tick(top);
   expectEq("halt cycle pulse clears", top.io_newCyclesValid, 0);
-  top.io_irqPending = 1;
+  top.io_irqPending = 0;
+  top.io_irqWake = 1;
   tick(top);
   top.io_irqPending = 0;
+  top.io_irqWake = 0;
   top.eval();
-  expectEq("irq releases halt", top.io_trace_mixed & 0x1, 0);
+  expectEq("irq wake releases halt", top.io_trace_mixed & 0x1, 0);
 
   if (failures != 0) {
     std::cerr << failures << " CPU boundary checks failed\n";

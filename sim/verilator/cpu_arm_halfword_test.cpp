@@ -47,6 +47,7 @@ void initializeInputs(VGbaCpu &top) {
   top.io_dmaCycles_addrUp = 0;
   top.io_irqFlags = 0;
   top.io_irqPending = 0;
+  top.io_irqWake = 0;
   top.io_newHalt = 0;
   top.io_debugIn_dispstat = 0;
   top.io_debugIn_fifoCount = 0;

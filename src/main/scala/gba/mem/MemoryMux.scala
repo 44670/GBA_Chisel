@@ -56,6 +56,7 @@ final class MemoryMuxIo extends Bundle {
   val biosLoad = new BiosLoadPort
   val irqLineFlags = Input(UInt(16.W))
   val irqFlags = Output(UInt(16.W))
+  val irqWake = Output(Bool())
   val irqPending = Output(Bool())
   val irqEnable = Output(UInt(16.W))
   val irqMasterEnable = Output(Bool())
@@ -742,6 +743,7 @@ final class MemoryMux extends Module {
   pendingOpenBusUpdateReg := (io.req.enable && io.req.readNotWrite && !io.resp.done && !isUnmapped && !isReservedIo) ||
     (pendingOpenBusUpdateReg && !io.resp.done)
   io.irqFlags := systemRegs.io.irqFlags
+  io.irqWake := systemRegs.io.irqWake
   io.irqPending := systemRegs.io.irqPending
   io.irqEnable := systemRegs.io.irqEnable
   io.irqMasterEnable := systemRegs.io.irqMasterEnable

@@ -4734,6 +4734,7 @@ module SystemRegs(
   output        io_resp_done,
   input  [15:0] io_irqLineFlags,
   output [15:0] io_irqFlags,
+  output        io_irqWake,
   output        io_irqPending,
   output [15:0] io_irqEnable,
   output        io_irqMasterEnable,
@@ -4842,6 +4843,7 @@ module SystemRegs(
         casez_tmp_4 = casez_tmp_3;
     endcase
   end // always_comb
+  wire [15:0] _io_irqWake_T = ieReg & ifReg;
   wire        write = hit & ~io_req_readNotWrite;
   wire        _GEN = io_req_addr[11:2] == 10'h80;
   wire        _GEN_0 = write & _GEN;
@@ -4906,7 +4908,8 @@ module SystemRegs(
   assign io_resp_readData = casez_tmp_4;
   assign io_resp_done = hit;
   assign io_irqFlags = ifReg;
-  assign io_irqPending = imeReg[0] & (|(ieReg & ifReg));
+  assign io_irqWake = |_io_irqWake_T;
+  assign io_irqPending = imeReg[0] & (|_io_irqWake_T);
   assign io_irqEnable = ieReg;
   assign io_irqMasterEnable = imeReg[0];
   assign io_waitCnt = waitCntReg;
@@ -4957,6 +4960,7 @@ module MemoryMux(
   input         io_biosLoad_write,
   input  [15:0] io_irqLineFlags,
   output [15:0] io_irqFlags,
+  output        io_irqWake,
   output        io_irqPending,
   output [15:0] io_irqEnable,
   output        io_irqMasterEnable,
@@ -6204,6 +6208,7 @@ module MemoryMux(
       (io_irqLineFlags | _displayRegs_io_irqFlags | _keypadRegs_io_irqFlags
        | _timerBlock_io_irqFlags | _serialBlock_io_irqFlags),
     .io_irqFlags         (io_irqFlags),
+    .io_irqWake          (io_irqWake),
     .io_irqPending       (io_irqPending),
     .io_irqEnable        (io_irqEnable),
     .io_irqMasterEnable  (io_irqMasterEnable),

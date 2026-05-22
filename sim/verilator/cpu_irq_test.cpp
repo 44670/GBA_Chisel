@@ -47,6 +47,7 @@ void initializeInputs(VGbaCpu &top) {
   top.io_dmaCycles_addrUp = 0;
   top.io_irqFlags = 0;
   top.io_irqPending = 0;
+  top.io_irqWake = 0;
   top.io_newHalt = 0;
   top.io_debugIn_dispstat = 0;
   top.io_debugIn_fifoCount = 0;
@@ -103,6 +104,7 @@ int main(int argc, char **argv) {
   expectEq("masked irq stays supervisor", top.io_trace_mixed, 0xcc0);
 
   top.io_irqPending = 0;
+  top.io_irqWake = 0;
   fetch(top, 0xe321f013, 8);  // MSR CPSR_c,#0x13 clears I/F in supervisor.
 
   top.io_irqPending = 1;
@@ -115,6 +117,7 @@ int main(int argc, char **argv) {
   expectEq("arm irq mode", top.io_trace_mixed, 0x480);
   expectEq("arm irq fetch access", top.io_busReq_access, 2);
   top.io_irqPending = 0;
+  top.io_irqWake = 0;
 
   fetch(top, 0xe25ef004, 0x1c);  // SUBS PC,LR,#4 restores SPSR_irq.
   expectEq("arm irq restored status", top.io_trace_mixed, 0xc0);
@@ -132,6 +135,7 @@ int main(int argc, char **argv) {
   expectEq("thumb irq mode", top.io_trace_mixed, 0x482);
   expectEq("thumb irq enters arm fetch", top.io_busReq_access, 2);
   top.io_irqPending = 0;
+  top.io_irqWake = 0;
 
   fetch(top, 0xe25ef004, 0x2a); // SUBS PC,LR,#4 restores Thumb state.
   expectEq("thumb irq return access", top.io_busReq_access, 1);
@@ -147,6 +151,7 @@ int main(int argc, char **argv) {
   fetch(top, 0x00000000, 0x18); // Delayed IRQ wins at the fetch boundary.
   expectEq("ldm restore irq mode", top.io_trace_mixed, 0x480);
   top.io_irqPending = 0;
+  top.io_irqWake = 0;
   top.io_busResp_readData = 0xe8f08000; // LDMIA r0!,{pc}^
   top.io_busResp_done = 1;
   tick(top);

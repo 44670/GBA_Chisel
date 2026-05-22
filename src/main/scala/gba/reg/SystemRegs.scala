@@ -14,6 +14,7 @@ final class SystemRegsIo extends Bundle {
   val resp = Output(new ProcBusResponse)
   val irqLineFlags = Input(UInt(16.W))
   val irqFlags = Output(UInt(16.W))
+  val irqWake = Output(Bool())
   val irqPending = Output(Bool())
   val irqEnable = Output(UInt(16.W))
   val irqMasterEnable = Output(Bool())
@@ -104,7 +105,8 @@ final class SystemRegs extends Module {
   io.resp.done := hit
   io.resp.unread := io.req.enable && !hit
   io.irqFlags := ifReg
-  io.irqPending := imeReg(0) && ((ieReg & ifReg) =/= 0.U)
+  io.irqWake := (ieReg & ifReg) =/= 0.U
+  io.irqPending := imeReg(0) && io.irqWake
   io.irqEnable := ieReg
   io.irqMasterEnable := imeReg(0)
   io.waitCnt := waitCntReg(14, 0)

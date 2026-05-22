@@ -829,6 +829,7 @@ module GbaCpu(
   input         io_dmaCycles_initCycles,
   input  [3:0]  io_dmaCycles_addrUp,
   input  [15:0] io_irqFlags,
+  input         io_irqWake,
   input         io_irqPending,
   input         io_newHalt,
   input  [31:0] io_debugIn_dispstat,
@@ -2096,7 +2097,7 @@ module GbaCpu(
       : {irqDisableReg, fiqDisableReg, thumbReg, 1'h1, modeReg};
   wire         armDataProcessingRestoreStatus =
     armDataProcessing & executeInstruction[20] & (&(executeInstruction[15:12]));
-  wire         _GEN_64 = _GEN_6 | haltReg & io_irqPending;
+  wire         _GEN_64 = _GEN_6 | haltReg & io_irqWake;
   wire         _GEN_65 = haltReg & ~io_dmaOn & ~io_settle & io_doStep;
   wire         requestState =
     _requestState_T | _requestState_T_1 | (&state) | _io_busReq_byteEnable_T;
