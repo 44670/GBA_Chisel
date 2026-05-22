@@ -145,6 +145,25 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  tick(top);
+  for (int i = 0; i < 384; ++i) {
+    top.io_oamScanReadData = top.io_oamScanAddr == 0 ? ((0x0007u << 16) | 0x0005u) : 0x2003u;
+    top.io_vramScanReadData = 0x00000000u;
+    top.io_paletteScanReadData = 0x7c00001fu;
+    top.eval();
+    if (top.io_pixel_we) {
+      std::cerr << "transparent object emitted pixel at cycle " << i << "\n";
+      ++failures;
+      break;
+    }
+    tick(top);
+  }
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6);
   top.io_display_mosaic = 1u << 8; // OBJ horizontal mosaic size 1, two-pixel source block.
   top.io_oamScanReadValid = 1;
   top.io_vramScanReadValid = 1;
