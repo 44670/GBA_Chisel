@@ -208,6 +208,12 @@ int main(int argc, char **argv) {
   expectEq("dma3 eeprom count tracks nonzero count", top.io_eepromCount, 0x40);
   writeReg(top, 0x040000dc, 0x00000000);
   expectEq("dma3 eeprom count restores zero expansion", top.io_eepromCount, 0x10000);
+  writeReg(top, 0x040000dc, 0x00000034, 0x1);
+  expectEq("dma3 count low byte write", top.io_eepromCount, 0x34);
+  writeReg(top, 0x040000dc, 0x00001200, 0x2);
+  expectEq("dma3 count high byte write", top.io_eepromCount, 0x1234);
+  writeReg(top, 0x040000dc, 0x000000ab, 0x1);
+  expectEq("dma3 count low byte merge", top.io_eepromCount, 0x12ab);
 
   writeReg(top, 0x040000b0, 0x02002000);
   writeReg(top, 0x040000b4, 0x03002000);
