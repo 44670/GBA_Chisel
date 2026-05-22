@@ -144,6 +144,23 @@ int main(int argc, char **argv) {
   expectEq("failed ARM memory condition keeps word fetch", top.io_busReq_access, 2);
   expectEq("failed ARM memory condition does not jump", top.io_jump, 0);
 
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  fetch(top, 0xe3a00020, 4);  // MOV r0,#0x20; flags remain Z=0.
+  fetch(top, 0xe3a01080, 8);  // MOV r1,#0x80.
+  fetch(top, 0x03b000ff, 12); // MOVEQS r0,#0xff is skipped because Z=0.
+  fetch(top, 0x0a000001, 16); // BEQ is still not taken, so flags were not changed.
+  top.io_busResp_readData = 0xe5810000; // STR r0,[r1] stores the original r0.
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("failed ARM data-processing condition keeps register", top.io_busReq_writeData, 0x20);
+  expectEq("failed ARM data-processing condition store address", top.io_busReq_addr, 0x80);
+  expectEq("failed ARM data-processing condition store direction", top.io_busReq_readNotWrite, 0);
+
   if (failures != 0) {
     std::cerr << failures << " SWI checks failed\n";
     return 1;
