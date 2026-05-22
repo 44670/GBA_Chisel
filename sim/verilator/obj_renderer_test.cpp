@@ -292,6 +292,44 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_display_mosaic = 1u << 12;
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  tick(top);
+  auto driveAffineVerticalMosaicObj = [&] {
+    switch (top.io_oamScanAddr) {
+      case 0:
+        top.io_oamScanReadData = (0x0007u << 16) | 0x1105u; // Affine mosaic 8x8 OBJ at x=7,y=5.
+        break;
+      case 1:
+        top.io_oamScanReadData = (0x0100u << 16) | 0x2003u;
+        break;
+      case 3:
+      case 5:
+        top.io_oamScanReadData = 0;
+        break;
+      case 7:
+        top.io_oamScanReadData = 0x0100u << 16;
+        break;
+      default:
+        top.io_oamScanReadData = 0;
+        break;
+    }
+    top.io_vramScanReadData = top.io_vramScanAddr == 0x4018 ? 0x00000005u : 0u;
+    top.io_paletteScanReadData = 0x7c00001fu;
+  };
+  waitUntilDriven(top, "affine vertical mosaic object pixel y5", driveAffineVerticalMosaicObj, [&] {
+    return top.io_pixel_we == 1 && top.io_pixel_x == 7 && top.io_pixel_y == 5;
+  });
+  expectEq("affine vertical mosaic object pixel y5 data", top.io_pixel_data, expandRgb15(0x7c00));
+  waitUntilDriven(top, "affine vertical mosaic object pixel y6", driveAffineVerticalMosaicObj, [&] {
+    return top.io_pixel_we == 1 && top.io_pixel_x == 7 && top.io_pixel_y == 6;
+  });
+  expectEq("affine vertical mosaic object pixel y6 data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6);
   top.io_oamScanReadValid = 1;
   top.io_vramScanReadValid = 1;
   top.io_paletteScanReadValid = 1;
