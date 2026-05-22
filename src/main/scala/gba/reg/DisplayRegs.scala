@@ -84,10 +84,11 @@ final class DisplayRegs extends Module {
   val vcountSetting = halfRegs(2)(15, 8)
   val nextHblank = nextDot >= 1008.U
   val nextVblank = nextLine >= 160.U && nextLine <= 226.U
-  val nextVcounter = nextLine === vcountSetting
+  val lineStepVcounter = nextLine === vcountSetting
+  val nextVcounter = Mux(nextDotWrap, lineStepVcounter, vcounterReg)
   val hblankEnter = !hblankReg && nextHblank
   val vblankEnter = !vblankReg && nextVblank
-  val vcounterEnter = !vcounterReg && nextVcounter
+  val vcounterEnter = nextDotWrap && !vcounterReg && lineStepVcounter
   val videoDmaStart = hblankEnter && lineCounter >= 2.U && lineCounter < 162.U
   val videoDmaStop = hblankEnter && lineCounter === 162.U
   hblankReg := nextHblank

@@ -89,6 +89,25 @@ int main(int argc, char **argv) {
   expectEq("forced blank still emits vblank irq", sawForcedBlankVblankIrq ? 1 : 0, 1);
   initialize(top);
 
+  write(top, 0x04000004, 0x00000020, 1, 0x3);
+  bool sawImmediateVcounterIrq = false;
+  for (int i = 0; i < 32; ++i) {
+    if (top.io_irqFlags & 0x4) {
+      sawImmediateVcounterIrq = true;
+    }
+    tick(top);
+  }
+  expectEq("vcounter setting zero waits for line boundary", sawImmediateVcounterIrq ? 1 : 0, 0);
+  bool sawWrapVcounterIrq = false;
+  for (int i = 0; i < 281000; ++i) {
+    if (top.io_irqFlags & 0x4) {
+      sawWrapVcounterIrq = true;
+    }
+    tick(top);
+  }
+  expectEq("vcounter setting zero triggers at frame wrap", sawWrapVcounterIrq ? 1 : 0, 1);
+  initialize(top);
+
   write(top, 0x04000000, 0x00000100, 1, 0x3);
   expectEq("dispcnt read", read(top, 0x04000000, 1), 0x0100);
 

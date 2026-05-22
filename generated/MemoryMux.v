@@ -1297,7 +1297,7 @@ module DisplayRegs(
   wire [7:0]  nextLine = nextDotWrap ? _nextLine_T_3 : lineCounter;
   wire        nextHblank = nextDot > 11'h3EF;
   wire        nextVblank = nextLine > 8'h9F & nextLine < 8'hE3;
-  wire        nextVcounter = nextLine == halfRegs_2[15:8];
+  wire        lineStepVcounter = nextLine == halfRegs_2[15:8];
   wire        hblankEnter = ~hblankReg & nextHblank;
   wire        hit =
     io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:8] == 4'h0
@@ -1911,19 +1911,20 @@ module DisplayRegs(
           {io_req_byteEnable[3] ? casez_tmp_0[31:24] : halfRegs_47[15:8],
            io_req_byteEnable[2] ? casez_tmp_0[23:16] : halfRegs_47[7:0]};
       end
-      if (nextDotWrap)
+      if (nextDotWrap) begin
         lineCounter <= _nextLine_T_3;
+        vcounterReg <= lineStepVcounter;
+      end
       dotCounter <= nextDot;
       vblankReg <= nextVblank;
       hblankReg <= nextHblank;
-      vcounterReg <= nextVcounter;
     end
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_6;
   assign io_resp_done = hit;
   assign io_irqFlags =
     {13'h0,
-     ~vcounterReg & nextVcounter & halfRegs_2[5],
+     nextDotWrap & ~vcounterReg & lineStepVcounter & halfRegs_2[5],
      hblankEnter & halfRegs_2[4],
      ~vblankReg & nextVblank & halfRegs_2[3]};
   assign io_debug = io_debug_0;
