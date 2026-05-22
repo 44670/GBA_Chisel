@@ -90,6 +90,13 @@ int main(int argc, char **argv) {
 
   write(top, 0x04000132, 0x00004003, 1, 0xc);
   expectEq("keycnt read", read(top, 0x04000132, 1), 0x4003);
+  write(top, 0x04000132, 0x00000005, 0, 0x4);
+  expectEq("keycnt low byte write", read(top, 0x04000132, 1), 0x4005);
+  write(top, 0x04000133, 0x00000080, 0, 0x8);
+  expectEq("keycnt high byte write", read(top, 0x04000132, 1), 0x8005);
+  write(top, 0x04000133, 0x00000040, 0, 0x8);
+  expectEq("keycnt high byte merge", read(top, 0x04000132, 1), 0x4005);
+  write(top, 0x04000132, 0x00004003, 1, 0xc);
 
   top.io_keypad = 0x000;
   tick(top);
