@@ -241,6 +241,25 @@ int main(int argc, char **argv) {
   expectEq("cmp no-writeback store value", top.io_busReq_writeData, 0x77);
   expectEq("cmp no-writeback store direction", top.io_busReq_readNotWrite, 0);
 
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  fetch(top, 0xe3e00000, 4);  // MVN r0,#0
+  fetch(top, 0xe3a01001, 8);  // MOV r1,#1
+  fetch(top, 0xe3a02088, 12); // MOV r2,#0x88
+  fetch(top, 0xe3a03080, 16); // MOV r3,#0x80
+  fetch(top, 0xe1702001, 20); // CMN r0,r1 with Rd bits set must only update flags.
+  fetch(top, 0x0a000001, 32); // BEQ is taken because CMN produced zero.
+  top.io_busResp_readData = 0xe5832000; // STR r2,[r3] stores the original r2.
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("cmn no-writeback store address", top.io_busReq_addr, 0x80);
+  expectEq("cmn no-writeback store value", top.io_busReq_writeData, 0x88);
+  expectEq("cmn no-writeback store direction", top.io_busReq_readNotWrite, 0);
+
   if (failures != 0) {
     std::cerr << failures << " ARM PSR checks failed\n";
     return 1;
