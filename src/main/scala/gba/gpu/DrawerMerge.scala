@@ -69,13 +69,13 @@ final class DrawerMerge extends Module {
   val objWins = objVisible && (!bgVisible || io.obj.priority <= io.bg.priority)
   val bgWins = bgVisible && !objWins
   val backdropFirstTarget = io.bldcnt(5) && specialEffectsEnabled
-  val backdropSecondTarget = io.bldcnt(13) && specialEffectsEnabled
+  val backdropSecondTarget = io.bldcnt(13)
 
   val topColor = Mux(objWins, io.obj.color, Mux(bgWins, io.bg.color, io.backdrop))
   val topFirstTarget = specialEffectsEnabled && Mux(objWins, io.obj.firstTarget, Mux(bgWins, io.bg.firstTarget, backdropFirstTarget))
 
-  val bgSecondCandidate = bgVisible && specialEffectsEnabled
-  val objSecondCandidate = objVisible && specialEffectsEnabled
+  val bgSecondCandidate = bgVisible
+  val objSecondCandidate = objVisible
   val secondColor = Mux(
     objWins,
     Mux(bgSecondCandidate, io.bg.color, io.backdrop),
@@ -90,7 +90,7 @@ final class DrawerMerge extends Module {
   val mode = io.bldcnt(7, 6)
   val alphaColor = ColorEffects.alphaBlend(topColor, secondColor, io.bldalpha)
   val brightnessColor = ColorEffects.applyBrightness(topColor, io.bldcnt, io.bldy, topFirstTarget)
-  val semiTransparentObjAlpha = objWins && io.obj.semiTransparent && secondTarget && specialEffectsEnabled
+  val semiTransparentObjAlpha = objWins && io.obj.semiTransparent && secondTarget
   val finalColor = Mux(semiTransparentObjAlpha || (topFirstTarget && secondTarget && mode === 1.U), alphaColor, brightnessColor)
 
   io.outColor := finalColor

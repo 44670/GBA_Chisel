@@ -12071,23 +12071,20 @@ module DrawerMerge(
   wire        objVisible = io_obj_valid & windowEnables[4];
   wire        objWins = objVisible & (~bgVisible | io_obj_priority <= io_bg_priority);
   wire        bgWins = bgVisible & ~objWins;
-  wire        backdropSecondTarget = io_bldcnt[13] & windowEnables[5];
   wire [14:0] topColor = objWins ? io_obj_color : bgWins ? io_bg_color : io_backdrop;
   wire        topFirstTarget =
     windowEnables[5]
     & (objWins
          ? io_obj_firstTarget
          : bgWins ? io_bg_firstTarget : io_bldcnt[5] & windowEnables[5]);
-  wire        bgSecondCandidate = bgVisible & windowEnables[5];
-  wire        objSecondCandidate = objVisible & windowEnables[5];
   wire [14:0] secondColor =
     objWins
-      ? (bgSecondCandidate ? io_bg_color : io_backdrop)
-      : bgWins & objSecondCandidate ? io_obj_color : io_backdrop;
+      ? (bgVisible ? io_bg_color : io_backdrop)
+      : bgWins & objVisible ? io_obj_color : io_backdrop;
   wire        secondTarget =
     objWins
-      ? (bgSecondCandidate ? io_bg_secondTarget : backdropSecondTarget)
-      : bgWins & (objSecondCandidate ? io_obj_secondTarget : backdropSecondTarget);
+      ? (bgVisible ? io_bg_secondTarget : io_bldcnt[13])
+      : bgWins & (objVisible ? io_obj_secondTarget : io_bldcnt[13]);
   wire [9:0]  _GEN = {5'h0, io_bldalpha[4:0] > 5'h10 ? 5'h10 : io_bldalpha[4:0]};
   wire [9:0]  _GEN_0 = {5'h0, io_bldalpha[12:8] > 5'h10 ? 5'h10 : io_bldalpha[12:8]};
   wire [10:0] _alphaColor_mixed_T_2 =
@@ -12113,8 +12110,8 @@ module DrawerMerge(
   wire [8:0]  _brightnessColor_darker_delta_T_2 = {4'h0, topColor[9:5]} * _GEN_1;
   wire [8:0]  _brightnessColor_darker_delta_T_4 = {4'h0, topColor[4:0]} * _GEN_1;
   wire [14:0] finalColor =
-    objWins & io_obj_semiTransparent & secondTarget & windowEnables[5] | topFirstTarget
-    & secondTarget & io_bldcnt[7:6] == 2'h1
+    objWins & io_obj_semiTransparent & secondTarget | topFirstTarget & secondTarget
+    & io_bldcnt[7:6] == 2'h1
       ? {(|(_alphaColor_mixed_T_2[10:9])) ? 5'h1F : _alphaColor_mixed_T_2[8:4],
          (|(_alphaColor_mixed_T_5[10:9])) ? 5'h1F : _alphaColor_mixed_T_5[8:4],
          (|(_alphaColor_mixed_T_8[10:9])) ? 5'h1F : _alphaColor_mixed_T_8[8:4]}

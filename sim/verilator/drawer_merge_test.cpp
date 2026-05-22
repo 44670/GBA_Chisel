@@ -268,6 +268,25 @@ int main(int argc, char **argv) {
 
   setDefaults(top);
   top.io_bgValid = 1;
+  top.io_bgColor = 0x001f;
+  top.io_bgPriority = 2;
+  top.io_bgSecondTarget = 1;
+  top.io_objValid = 1;
+  top.io_objColor = 0x7c00;
+  top.io_objPriority = 0;
+  top.io_objSemiTransparent = 1;
+  top.io_bldalpha = 0x0808;
+  top.io_dispcnt = 1u << 13;
+  top.io_win0h = 0x000a;
+  top.io_win0v = 0x000a;
+  top.io_winout = 0x001f;
+  top.io_x = 20;
+  top.io_y = 4;
+  top.eval();
+  expectEq("winout keeps semi-transparent obj alpha when effects bit is clear", top.io_outColor, blendRef(0x7c00, 0x001f, 0x0808));
+
+  setDefaults(top);
+  top.io_bgValid = 1;
   top.io_bgColor = 0x03e0;
   top.io_bgLayer = 0;
   top.io_bgPriority = 0;
