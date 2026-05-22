@@ -492,14 +492,14 @@ final class GbaCpu extends Module {
         haltCycleReg := true.B
       }
     }
-    val requestState = state === sFetch || state === sMem || state === sBlock
-    when(requestState && !requestIssuedReg && !io.dmaOn && !haltReg) {
+    val requestState = state === sFetch || state === sMem || state === sSwapStore || state === sBlock
+    when(requestState && !requestIssuedReg && !io.dmaOn && !haltReg && io.gbaOn && !io.coreReset && !io.busResp.done) {
       requestIssuedReg := true.B
     }
     when(io.busResp.done || !requestState) {
       requestIssuedReg := false.B
     }
-    when(!haltReg) {
+    when(!haltReg && !io.newHalt) {
       switch(state) {
         is(sIdle) {
           state := sFetch
@@ -1106,7 +1106,7 @@ final class GbaCpu extends Module {
   io.busLowBits := pc(1, 0)
   io.done := io.busResp.done
   io.busIdle := state === sIdle
-  io.busBusy := requestState && (io.busReq.enable || requestIssuedReg)
+  io.busBusy := requestState && !haltReg && io.gbaOn && !io.coreReset
   io.pcInBios := pc(27, 14) === 0.U
   io.lastRead := lastReadReg
   io.debugPc := pc
