@@ -599,5 +599,11 @@ int main(int argc, char **argv) {
         << "  \"trace_instr\": " << top.io_trace_instr << "\n"
         << "}\n";
 
+  if (targetFrames != 0 && framesObserved < targetFrames) {
+    std::cerr << "requested " << targetFrames << " frame(s), observed "
+              << framesObserved << " before cycle limit " << cycleLimit << "\n";
+    return 4;
+  }
+
   return sawPixel || opts.screenshot.empty() ? 0 : 3;
 }

@@ -69,7 +69,8 @@ scripts/check_goodboy_outputs.py \
 ```
 
 `--cycles` may be supplied with `--frames` as a safety cap; the frame target
-remains the normal stopping condition.
+remains the normal stopping condition, and the runner exits nonzero if the cap
+is reached before the requested frame count.
 
 The current partial core emits real pixels through the generated top-level
 pixel ports and the runner writes a PNG only after observing those events. The
