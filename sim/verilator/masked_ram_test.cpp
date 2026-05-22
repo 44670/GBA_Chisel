@@ -28,6 +28,14 @@ void initialize(VMaskedRamCheck &top) {
   top.io_byteEnable = 0;
 }
 
+void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
+  if (actual != expected) {
+    std::cerr << name << ": expected 0x" << std::hex << expected
+              << ", got 0x" << actual << std::dec << "\n";
+    ++failures;
+  }
+}
+
 void write(VMaskedRamCheck &top, uint8_t addr, uint32_t data, uint8_t mask) {
   top.io_enable = 1;
   top.io_write = 1;
@@ -35,9 +43,11 @@ void write(VMaskedRamCheck &top, uint8_t addr, uint32_t data, uint8_t mask) {
   top.io_writeData = data;
   top.io_byteEnable = mask;
   tick(top);
+  expectEq("write done pulse", top.io_done, 1);
   top.io_enable = 0;
   top.io_write = 0;
   tick(top);
+  expectEq("write done clears", top.io_done, 0);
 }
 
 uint32_t read(VMaskedRamCheck &top, uint8_t addr) {
@@ -45,17 +55,11 @@ uint32_t read(VMaskedRamCheck &top, uint8_t addr) {
   top.io_write = 0;
   top.io_addr = addr;
   tick(top);
+  expectEq("read done pulse", top.io_done, 1);
   top.io_enable = 0;
   tick(top);
+  expectEq("read done clears", top.io_done, 0);
   return top.io_readData;
-}
-
-void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
-  if (actual != expected) {
-    std::cerr << name << ": expected 0x" << std::hex << expected
-              << ", got 0x" << actual << std::dec << "\n";
-    ++failures;
-  }
 }
 
 }  // namespace
@@ -65,6 +69,8 @@ int main(int argc, char **argv) {
   context.commandArgs(argc, argv);
   VMaskedRamCheck top{&context};
   initialize(top);
+  top.eval();
+  expectEq("initial done clear", top.io_done, 0);
 
   write(top, 3, 0x11223344, 0xf);
   expectEq("word write", read(top, 3), 0x11223344);
