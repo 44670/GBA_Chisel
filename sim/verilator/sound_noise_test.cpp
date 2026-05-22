@@ -113,6 +113,30 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("noise fifteen bit lfsr feedback step", debugLfsr(top), 0x3fff);
 
+  initialize(top);
+  top.io_gbOn = 1;
+  top.io_initialVolume = 2;
+  top.io_initialVolumeWritten = 1;
+  tick(top);
+  top.io_initialVolumeWritten = 0;
+  top.io_dividingRatio = 2;
+  top.io_shiftClockFrequency = 1;
+  top.io_dividingRatioWritten = 1;
+  tick(top);
+  top.io_dividingRatioWritten = 0;
+  top.io_initial = 1;
+  top.io_initialWritten = 1;
+  tick(top);
+  top.io_initialWritten = 0;
+  top.io_initial = 0;
+  expectEq("noise shifted divider seeds lfsr", debugLfsr(top), 0x7fff);
+  pulseCpuCycles(top, 63);
+  tick(top);
+  expectEq("noise shifted divider holds before threshold", debugLfsr(top), 0x7fff);
+  pulseCpuCycles(top, 1);
+  tick(top);
+  expectEq("noise shifted divider steps at threshold", debugLfsr(top), 0x3fff);
+
   top.io_gbOn = 0;
   tick(top);
   expectEq("gb off clears noise sound on", top.io_soundOn, 0);
