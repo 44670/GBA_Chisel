@@ -33,6 +33,36 @@ uint16_t debugFreqCount(VSoundSquareChannelCheck &top) {
   return static_cast<uint16_t>((top.io_debug >> 6) & 0xfff);
 }
 
+void initialize(VSoundSquareChannelCheck &top);
+
+void configureTriggeredTone(VSoundSquareChannelCheck &top, uint8_t duty, uint8_t volume) {
+  initialize(top);
+  top.io_gbOn = 1;
+  top.io_initialVolume = volume;
+  top.io_initialVolumeWritten = 1;
+  tick(top);
+  top.io_initialVolumeWritten = 0;
+
+  top.io_frequency = 2047;
+  top.io_frequencyLowWritten = 1;
+  top.io_frequencyHighWritten = 1;
+  tick(top);
+  top.io_frequencyLowWritten = 0;
+  top.io_frequencyHighWritten = 0;
+
+  top.io_waveDuty = duty;
+  top.io_waveDutyWritten = 1;
+  tick(top);
+  top.io_waveDutyWritten = 0;
+
+  top.io_initial = 1;
+  top.io_initialWritten = 1;
+  tick(top);
+  top.io_initialWritten = 0;
+  top.io_initial = 0;
+  tick(top);
+}
+
 void initialize(VSoundSquareChannelCheck &top) {
   top.clock = 0;
   top.reset = 1;
@@ -115,6 +145,24 @@ int main(int argc, char **argv) {
   }
   tick(top);
   expectEq("duty0 high phase after seven steps", soundOut(top), 3);
+
+  configureTriggeredTone(top, 1, 3);
+  expectEq("duty1 initial high phase", soundOut(top), 3);
+  pulseCpuCycles(top, 4);
+  tick(top);
+  expectEq("duty1 low phase after one step", soundOut(top), -3);
+
+  configureTriggeredTone(top, 2, 3);
+  expectEq("duty2 initial high phase", soundOut(top), 3);
+  pulseCpuCycles(top, 4);
+  tick(top);
+  expectEq("duty2 low phase after one step", soundOut(top), -3);
+
+  configureTriggeredTone(top, 3, 3);
+  expectEq("duty3 initial low phase", soundOut(top), -3);
+  pulseCpuCycles(top, 4);
+  tick(top);
+  expectEq("duty3 high phase after one step", soundOut(top), 3);
 
   top.io_gbOn = 0;
   tick(top);
