@@ -142,6 +142,15 @@ int main(int argc, char **argv) {
   write(top, 0x04000208, 0x12345679, 2, 0xf);
   expectEq("ime full readback", read(top, 0x04000208, 2), 0x12345679);
   expectEq("ime bit0 drives master enable", top.io_irqMasterEnable, 1);
+  write(top, 0x04000208, 0x000000ab, 0, 0x1);
+  expectEq("ime byte lane 0 write", read(top, 0x04000208, 2), 0x123456ab);
+  expectEq("ime byte lane 0 drives master enable", top.io_irqMasterEnable, 1);
+  write(top, 0x04000209, 0x000000cd, 0, 0x2);
+  expectEq("ime byte lane 1 write", read(top, 0x04000208, 2), 0x1234cdab);
+  write(top, 0x0400020a, 0x000000ef, 0, 0x4);
+  expectEq("ime byte lane 2 write", read(top, 0x04000208, 2), 0x12efcdab);
+  write(top, 0x0400020b, 0x00000089, 0, 0x8);
+  expectEq("ime byte lane 3 write", read(top, 0x04000208, 2), 0x89efcdab);
 
   top.io_irqLineFlags = 0x0001;
   tick(top);
