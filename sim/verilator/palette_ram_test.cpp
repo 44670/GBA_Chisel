@@ -101,12 +101,15 @@ int main(int argc, char **argv) {
   expectEq("high half write leaves backdrop", top.io_backdropColor, 0x3344);
   write(top, 0x05000000, 0x0000fc1f, 1);
   expectEq("low half write updates backdrop", top.io_backdropColor, 0x7c1f);
+  write(top, 0x05000400, 0x0f0e0d0c, 2);
+  expectEq("palette 1kb mirror writes base", read(top, 0x05000000, 2), 0x0f0e0d0c);
+  expectEq("palette mirror write updates backdrop", top.io_backdropColor, 0x0d0c);
 
   top.io_scanAddr = 0;
   top.io_scanAddr2 = 1;
   write(top, 0x05000004, 0x55667788, 2);
   tick(top);
-  expectEq("scan read first word", top.io_scanReadData, 0xa55afc1f);
+  expectEq("scan read first word", top.io_scanReadData, 0x0f0e0d0c);
   expectEq("scan read valid", top.io_scanReadValid, 1);
   expectEq("scan port 2 reads second word", top.io_scanReadData2, 0x55667788);
   expectEq("scan port 2 read valid", top.io_scanReadValid2, 1);
