@@ -90,6 +90,8 @@ int main(int argc, char **argv) {
   expectBrightness(top, "brightness increase", 0x4210, 2u << 6, 8, true, brightenRef(0x4210, 8));
   expectBrightness(top, "brightness decrease", 0x4210, 3u << 6, 8, true, darkenRef(0x4210, 8));
   expectBrightness(top, "brightness coefficient clamp", 0x001f, 2u << 6, 31, true, brightenRef(0x001f, 16));
+  expectBrightness(top, "brightness mode none leaves target unchanged", 0x4210, 0u << 6, 8, true, 0x4210);
+  expectBrightness(top, "brightness mode alpha leaves target unchanged", 0x4210, 1u << 6, 8, true, 0x4210);
   expectBrightness(top, "brightness ignores non-target", 0x4210, 2u << 6, 8, false, 0x4210);
 
   if (failures != 0) {
