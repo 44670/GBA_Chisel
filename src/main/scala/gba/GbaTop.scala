@@ -107,14 +107,7 @@ final class GbaTopIo extends Bundle {
   val debug_bus_access = Output(UInt(2.W))
   val debug_bus_byteEnable = Output(UInt(4.W))
   val debug_cpu_pc = Output(UInt(32.W))
-  val debug_cpu_r1 = Output(UInt(32.W))
-  val debug_cpu_r2 = Output(UInt(32.W))
-  val debug_cpu_r3 = Output(UInt(32.W))
-  val debug_cpu_r4 = Output(UInt(32.W))
-  val debug_cpu_r7 = Output(UInt(32.W))
-  val debug_cpu_r12 = Output(UInt(32.W))
-  val debug_cpu_r13 = Output(UInt(32.W))
-  val debug_cpu_r14 = Output(UInt(32.W))
+  val debug_cpu_regs = Output(Vec(15, UInt(32.W)))
   val trace = new CpuTracePort
 }
 
@@ -332,13 +325,6 @@ final class GbaTop extends Module {
   io.debug_bus_access := memoryMux.io.req.access
   io.debug_bus_byteEnable := memoryMux.io.req.byteEnable
   io.debug_cpu_pc := cpu.io.debugPc
-  io.debug_cpu_r1 := cpu.io.debugR1
-  io.debug_cpu_r2 := cpu.io.debugR2
-  io.debug_cpu_r3 := cpu.io.debugR3
-  io.debug_cpu_r4 := cpu.io.debugR4
-  io.debug_cpu_r7 := cpu.io.debugR7
-  io.debug_cpu_r12 := cpu.io.debugR12
-  io.debug_cpu_r13 := cpu.io.debugR13
-  io.debug_cpu_r14 := cpu.io.debugR14
+  io.debug_cpu_regs := cpu.io.debugRegs
   io.trace <> cpu.io.trace
 }

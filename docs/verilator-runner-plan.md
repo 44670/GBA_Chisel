@@ -21,8 +21,10 @@ Output contracts:
 
 - `--screenshot` writes a PNG image only after real `pixel_out_we` events have
   been observed. The runner must not create placeholder screenshots.
-- `--state` writes a JSON CPU state snapshot.
-- `--trace` optionally writes a CSV CPU trace. By default the trace is
+- `--state` writes a JSON CPU state snapshot with the current visible
+  `r0`-`r14` values, PC, trace PC/instruction, and core debug words.
+- `--trace` optionally writes a CSV CPU trace with PC, instruction, mixed CPU
+  status, and the current visible `r0`-`r14` values. By default the trace is
   unbounded after `--trace-start`; use `--trace-limit` for focused debug runs.
 - `--bios` optionally loads a 16 KiB BIOS image through the generated top-level
   BIOS write port before reset is released.
