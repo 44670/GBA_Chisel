@@ -253,6 +253,12 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("timer0 reload byte writes merge on start", read(top, 0x04000100, 1), 0x1234);
 
+  initialize(top);
+  write(top, 0x04000100, 0x00801234, 2, 0x7);
+  expectEq("timer0 same-word start readback is registered", read(top, 0x04000100, 1), 0x0000);
+  tick(top);
+  expectEq("timer0 same-word start uses new reload", read(top, 0x04000100, 1), 0x1234);
+
   if (failures != 0) {
     std::cerr << failures << " timer block checks failed\n";
     return 1;
