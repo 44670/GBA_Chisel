@@ -203,6 +203,12 @@ int main(int argc, char **argv) {
   expectEq("count/control word read done", top.io_cpuResp_done, 1);
   expectEq("count/control word read is mapped", top.io_cpuResp_unread, 0);
 
+  expectEq("dma3 zero count expands for eeprom", top.io_eepromCount, 0x10000);
+  writeReg(top, 0x040000dc, 0x00000040);
+  expectEq("dma3 eeprom count tracks nonzero count", top.io_eepromCount, 0x40);
+  writeReg(top, 0x040000dc, 0x00000000);
+  expectEq("dma3 eeprom count restores zero expansion", top.io_eepromCount, 0x10000);
+
   writeReg(top, 0x040000b0, 0x02002000);
   writeReg(top, 0x040000b4, 0x03002000);
   writeReg(top, 0x040000b8, 0x84000002);
