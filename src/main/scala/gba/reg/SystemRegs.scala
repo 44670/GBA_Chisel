@@ -9,6 +9,16 @@ import gba.common._
 import gba.mem.WorkRamReadData
 import gba.mem.WorkRamWriteData
 
+object SystemRegs {
+  def isSystemOffset(offset: UInt): Bool = {
+    val wordBase = Cat(offset(11, 2), 0.U(2.W))
+    val halfBase = Cat(offset(11, 1), 0.U(1.W))
+    wordBase === "h200".U || wordBase === "h208".U ||
+    wordBase === "h800".U || halfBase === "h204".U ||
+    halfBase === "h300".U
+  }
+}
+
 final class SystemRegsIo extends Bundle {
   val req = Input(new ProcBusRequest)
   val resp = Output(new ProcBusResponse)
@@ -39,7 +49,7 @@ final class SystemRegs extends Module {
   haltPulseReg := false.B
   waitCntWrittenReg := false.B
 
-  val hit = io.req.enable && io.req.addr(27, 24) === "h4".U
+  val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && SystemRegs.isSystemOffset(io.req.addr(11, 0))
   val write = hit && !io.req.readNotWrite
   val offset = io.req.addr(11, 0)
   val wordOffset = Cat(offset(11, 2), 0.U(2.W))

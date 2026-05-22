@@ -618,6 +618,17 @@ int main(int argc, char **argv) {
   expectEq("serial start through memory mux", readRam(top, 0x04000128, 1), 0x4082);
   writeRam(top, 0x04000800, 0x89abcdef, 2);
   expectEq("memctrl routed through system regs", readRam(top, 0x04000800, 2), 0x89abcdef);
+  evalRead(top, 0x0400020c, 1);
+  expectEq("system unused irq gap completes", top.io_resp_done, 1);
+  expectEq("system unused irq gap unread", top.io_resp_unread, 1);
+  evalRead(top, 0x04000302, 1);
+  expectEq("system unused halt gap completes", top.io_resp_done, 1);
+  expectEq("system unused halt gap unread", top.io_resp_unread, 1);
+  evalRead(top, 0x04000410, 1);
+  expectEq("system unused 410 completes", top.io_resp_done, 1);
+  expectEq("system unused 410 unread", top.io_resp_unread, 1);
+  top.io_req_enable = 0;
+  tick(top);
   writeRam(top, 0x04000200, 0x00000080, 1);
   writeRam(top, 0x04000208, 0x00000001, 1);
   for (int i = 0; i < 8; ++i) {

@@ -30,7 +30,11 @@ module SystemRegs(
   reg  [7:0]  postFlagReg;
   reg         haltPulseReg;
   reg         waitCntWrittenReg;
-  wire        hit = io_req_enable & io_req_addr[27:24] == 4'h4;
+  wire        hit =
+    io_req_enable & io_req_addr[27:24] == 4'h4
+    & (io_req_addr[11:2] == 10'h80 | io_req_addr[11:2] == 10'h82
+       | io_req_addr[11:2] == 10'h200 | io_req_addr[11:1] == 11'h102
+       | io_req_addr[11:1] == 11'h180);
   reg  [31:0] casez_tmp;
   always_comb begin
     casez (io_req_addr[1:0])

@@ -70,6 +70,19 @@ void write(VSystemRegsCheck &top, uint32_t addr, uint32_t data, uint8_t access, 
   top.eval();
 }
 
+void expectInvalidRead(VSystemRegsCheck &top, uint32_t addr) {
+  top.io_req_addr = addr;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = 1;
+  top.io_req_byteEnable = 0xf;
+  top.eval();
+  expectEq("invalid system read not done", top.io_resp_done, 0);
+  expectEq("invalid system read unread", top.io_resp_unread, 1);
+  top.io_req_enable = 0;
+  top.eval();
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -148,6 +161,9 @@ int main(int argc, char **argv) {
   expectEq("memctrl word readback", read(top, 0x04000800, 2), 0x11223344);
   write(top, 0x04000801, 0x000000aa, 0, 0x2);
   expectEq("memctrl byte merge readback", read(top, 0x04000800, 2), 0x1122aa44);
+  expectInvalidRead(top, 0x0400020c);
+  expectInvalidRead(top, 0x04000302);
+  expectInvalidRead(top, 0x04000410);
 
   if (failures != 0) {
     std::cerr << failures << " system register checks failed\n";

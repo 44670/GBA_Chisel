@@ -9479,6 +9479,7 @@ module SystemRegs(
   input  [3:0]  io_req_byteEnable,
   output [31:0] io_resp_readData,
   output        io_resp_done,
+  output        io_resp_unread,
   input  [15:0] io_irqLineFlags,
   output [15:0] io_irqFlags,
   output        io_irqWake,
@@ -9498,7 +9499,11 @@ module SystemRegs(
   reg  [7:0]  postFlagReg;
   reg         haltPulseReg;
   reg         waitCntWrittenReg;
-  wire        hit = io_req_enable & io_req_addr[27:24] == 4'h4;
+  wire        hit =
+    io_req_enable & io_req_addr[27:24] == 4'h4
+    & (io_req_addr[11:2] == 10'h80 | io_req_addr[11:2] == 10'h82
+       | io_req_addr[11:2] == 10'h200 | io_req_addr[11:1] == 11'h102
+       | io_req_addr[11:1] == 11'h180);
   reg  [31:0] casez_tmp;
   always_comb begin
     casez (io_req_addr[1:0])
@@ -9654,6 +9659,7 @@ module SystemRegs(
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_4;
   assign io_resp_done = hit;
+  assign io_resp_unread = io_req_enable & ~hit;
   assign io_irqFlags = ifReg;
   assign io_irqWake = |_io_irqWake_T;
   assign io_irqPending = imeReg[0] & (|_io_irqWake_T);
@@ -9783,6 +9789,7 @@ module MemoryMux(
 
   wire [31:0] _systemRegs_io_resp_readData;
   wire        _systemRegs_io_resp_done;
+  wire        _systemRegs_io_resp_unread;
   wire [31:0] _serialBlock_io_resp_readData;
   wire        _serialBlock_io_resp_done;
   wire        _serialBlock_io_resp_unread;
@@ -10113,7 +10120,9 @@ module MemoryMux(
                                       ? _oam_io_resp_readData
                                       : _workRam_io_resp_readData;
   wire        openBusResponse =
-    isUnmapped | isReservedIo | isSerialIo & _serialBlock_io_resp_unread;
+    isUnmapped | isReservedIo | isSerialIo & _serialBlock_io_resp_unread | isIo
+    & ~isDisplayIo & ~isSoundIo & ~isTimerIo & ~isKeypadIo & ~isSerialIo
+    & _systemRegs_io_resp_unread;
   wire        io_resp_done_0 =
     isBios
       ? _bios_io_resp_done
@@ -10142,7 +10151,9 @@ module MemoryMux(
                                                    ? (_serialBlock_io_resp_unread
                                                         ? io_req_enable
                                                         : _serialBlock_io_resp_done)
-                                                   : _systemRegs_io_resp_done)
+                                                   : _systemRegs_io_resp_unread
+                                                       ? io_req_enable
+                                                       : _systemRegs_io_resp_done)
                               : isPalette
                                   ? _paletteRam_io_resp_done
                                   : isVram
@@ -10933,6 +10944,7 @@ module MemoryMux(
     .io_req_byteEnable   (io_req_byteEnable),
     .io_resp_readData    (_systemRegs_io_resp_readData),
     .io_resp_done        (_systemRegs_io_resp_done),
+    .io_resp_unread      (_systemRegs_io_resp_unread),
     .io_irqLineFlags
       (io_irqLineFlags | _displayRegs_io_irqFlags | _keypadRegs_io_irqFlags
        | _timerBlock_io_irqFlags | _serialBlock_io_irqFlags),
