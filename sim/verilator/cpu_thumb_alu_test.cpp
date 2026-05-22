@@ -232,6 +232,45 @@ int main(int argc, char **argv) {
   fetch(top, 0x000042e3, 0xba); // CMNS r3,r4
   expectEq("thumb cmn zero carry flags", top.io_trace_mixed & flagsMask, flagZ | flagC);
 
+  top.reset = 1;
+  tick(top);
+  top.reset = 0;
+  top.eval();
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  expectEq("thumb register shift initial fetch address", top.io_busReq_addr, 0);
+
+  fetch(top, 0xe3a00080, 4);  // MOV r0,#0x80
+  fetch(top, 0xe3a04480, 8);  // MOV r4,#0x80000000
+  fetch(top, 0xe3a020c1, 12); // MOV r2,#0xc1
+  fetch(top, 0xe12fff12, 0xc0); // BX r2 -> Thumb 0xc0
+
+  fetch(top, 0x00002101, 0xc2); // MOVS r1,#1
+  fetch(top, 0x00002203, 0xc4); // MOVS r2,#3
+  fetch(top, 0x00004091, 0xc6); // LSLS r1,r2
+  top.io_busResp_readData = 0x00006001; // STR r1,[r0,#0]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, 0x80, 8);
+
+  fetch(top, 0x00002380, 0xca); // MOVS r3,#0x80
+  fetch(top, 0x000040d3, 0xcc); // LSRS r3,r2
+  top.io_busResp_readData = 0x00006043; // STR r3,[r0,#4]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, 0x84, 0x10);
+
+  fetch(top, 0x00002204, 0xd0); // MOVS r2,#4
+  fetch(top, 0x00004114, 0xd2); // ASRS r4,r2
+  expectEq("thumb asr negative flag", top.io_trace_mixed & flagN, flagN);
+  top.io_busResp_readData = 0x00006084; // STR r4,[r0,#8]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, 0x88, 0xf8000000);
+
   if (failures != 0) {
     std::cerr << failures << " Thumb ALU checks failed\n";
     return 1;
