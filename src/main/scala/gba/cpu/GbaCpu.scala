@@ -123,6 +123,8 @@ final class GbaCpu extends Module {
   val traceInstrReg = RegInit(0.U(32.W))
   val requestIssuedReg = RegInit(false.B)
   val waitCntUpdateReg = RegInit(false.B)
+  val irqDelayReg = RegInit(0.U(3.W))
+  val irqTriggerReg = RegInit(false.B)
   val memoryWait16Defaults = Seq(0, 0, 2, 0, 0, 0, 0, 0, 4, 4, 4, 4, 4, 4, 4, 0).map(_.U(8.W))
   val memoryWait32Defaults = Seq(0, 0, 5, 0, 0, 1, 1, 0, 7, 7, 9, 9, 13, 13, 4, 0).map(_.U(8.W))
   val memoryWaitSeq16Defaults = Seq(0, 0, 2, 0, 0, 0, 0, 0, 2, 2, 4, 4, 8, 8, 4, 0).map(_.U(8.W))
@@ -440,6 +442,8 @@ final class GbaCpu extends Module {
     haltCycleReg := false.B
     haltCountReg := 0.U
     requestIssuedReg := false.B
+    irqDelayReg := 0.U
+    irqTriggerReg := false.B
     waitCntUpdateReg := false.B
     for (i <- 0 until 16) {
       memoryWait16Regs(i) := memoryWait16Defaults(i)
@@ -494,6 +498,20 @@ final class GbaCpu extends Module {
     when(io.busResp.done || !requestState) {
       requestIssuedReg := false.B
     }
+    val irqUnmasked = io.irqPending && !irqDisableReg
+    when(!irqUnmasked) {
+      irqDelayReg := 0.U
+      irqTriggerReg := false.B
+    }.elsewhen(!irqTriggerReg && irqDelayReg === 0.U && state =/= sIdle) {
+      irqDelayReg := 4.U
+    }.elsewhen(irqDelayReg =/= 0.U && io.busResp.done && !io.dmaOn && !io.settle) {
+      when(irqDelayReg === 1.U) {
+        irqDelayReg := 0.U
+        irqTriggerReg := true.B
+      }.otherwise {
+        irqDelayReg := irqDelayReg - 1.U
+      }
+    }
     when(!haltReg && !io.newHalt) {
       switch(state) {
         is(sIdle) {
@@ -502,7 +520,7 @@ final class GbaCpu extends Module {
         is(sFetch) {
         when(io.busResp.done) {
           val cpsrBeforeInstruction = status.asCpsr
-          val takeIrq = io.irqPending && !irqDisableReg
+          val takeIrq = irqTriggerReg && !irqDisableReg
           when(takeIrq) {
             regs.io.writeEnable := true.B
             regs.io.writeMode := CpuMode.irq
@@ -514,6 +532,8 @@ final class GbaCpu extends Module {
             modeReg := CpuMode.irq
             thumbReg := false.B
             irqDisableReg := true.B
+            irqDelayReg := 0.U
+            irqTriggerReg := false.B
             jumpReg := true.B
             pc := "h18".U
           }.otherwise {
