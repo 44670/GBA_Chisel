@@ -56,6 +56,7 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
   require(rtcCyclesPerSecond > 0)
 
   val io = IO(new Bundle {
+    val gbaOn = Input(Bool())
     val gpio = new GpioPeripheralBus
     val solarIn = Input(UInt(3.W))
     val analogX = Input(SInt(8.W))
@@ -254,7 +255,7 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
     tmSecReg := io.rtc.savedTimeIn(6, 0)
   }
 
-  when(io.gpio.writeEna) {
+  when(io.gbaOn && io.gpio.writeEna) {
     switch(io.gpio.addr) {
       is(0.U) {
         when(selectedReg(3)) {
@@ -376,7 +377,7 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
     }
   }
 
-  when(io.gpio.readEna) {
+  when(io.gbaOn && io.gpio.readEna) {
     doneReg := true.B
     dinReg := MuxLookup(io.gpio.addr, 0.U(4.W))(
       Seq(
@@ -397,6 +398,7 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
 
 final class GpioPeripheralCheck extends Module {
   val io = IO(new Bundle {
+    val gbaOn = Input(Bool())
     val gpio = new GpioPeripheralBus
     val solarIn = Input(UInt(3.W))
     val analogX = Input(SInt(8.W))

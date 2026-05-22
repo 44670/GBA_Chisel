@@ -46,6 +46,7 @@ uint64_t packRtcTime(uint8_t year, uint8_t month, uint8_t day, uint8_t wday,
 void initialize(VGpioPeripheralCheck &top) {
   top.clock = 0;
   top.reset = 1;
+  top.io_gbaOn = 1;
   top.io_gpio_readEna = 0;
   top.io_gpio_dout = 0;
   top.io_gpio_writeEna = 0;
@@ -161,6 +162,21 @@ int main(int argc, char **argv) {
   expectEq("rumble set by selected data bit", top.io_rumble, 1);
   writeGpio(top, 1, 0x0);
   expectEq("clearing rumble select clears rumble", top.io_rumble, 0);
+
+  initialize(top);
+  top.io_gbaOn = 0;
+  writeGpio(top, 2, 1);
+  writeGpio(top, 1, 0xf);
+  top.io_gpio_addr = 1;
+  top.io_gpio_readEna = 1;
+  tick(top);
+  top.io_gpio_readEna = 0;
+  top.eval();
+  expectEq("gba off suppresses gpio read done", top.io_gpio_done, 0);
+  expectEq("gba off ignores gpio writes", top.io_gpio_din & 0xf, 0);
+  top.io_gbaOn = 1;
+  expectEq("gpio remains disabled after gba-off writes", readGpio(top, 2), 0);
+  writeGpio(top, 2, 1);
 
   writeGpio(top, 1, 0x7);
   top.io_solarIn = 7;

@@ -2,6 +2,7 @@
 module GpioPeripheral(
   input         clock,
   input         reset,
+  input         io_gbaOn,
   input         io_gpio_readEna,
   output        io_gpio_done,
   output [3:0]  io_gpio_din,
@@ -129,27 +130,29 @@ module GpioPeripheral(
   wire [7:0]  shiftedDataByte = {io_gpio_dout[1], casez_tmp_0[7:1]};
   wire        rtcSaveLoadedRise = ~rtcSaveLoadedReg & io_rtc_saveLoaded;
   wire        rtcCatchUpTick = ~(&rtcSecondCounterReg) & (|rtcDiffSecondsReg);
-  wire        _GEN = io_gpio_writeEna & ~(|io_gpio_addr);
-  wire        _GEN_0 = stateReg == 2'h0 & retvalReg == 4'h1 & io_gpio_dout == 4'h5;
-  wire        _GEN_1 = ~(retvalReg[0]) & io_gpio_dout[0];
-  wire        _GEN_2 = stateReg == 2'h1;
-  wire        _GEN_3 = bitsReg == 6'h7;
-  wire        _GEN_4 = commandNext == 8'h60;
-  wire        _GEN_5 = commandNext == 8'h62;
-  wire        _GEN_6 = commandNext == 8'h63;
-  wire        _GEN_7 = commandNext == 8'h64;
-  wire        _GEN_8 = _GEN_5 | _GEN_6;
-  wire        _GEN_9 = commandNext == 8'h65;
-  wire        _GEN_10 = commandNext == 8'h67;
-  wire        _GEN_11 = stateReg == 2'h2;
-  wire        _GEN_12 = bitsReg == {dataLenReg, 3'h0} - 6'h1;
-  wire        _GEN_13 = ~_GEN | _GEN_0 | ~_GEN_1;
-  wire        _GEN_14 = (&stateReg) & selectedReg[1] & _GEN_12;
-  wire        _GEN_15 = _GEN_2 | _GEN_11;
-  wire        _GEN_16 = io_gpio_addr == 2'h1;
+  wire        _GEN = io_gbaOn & io_gpio_writeEna;
+  wire        _GEN_0 = _GEN & ~(|io_gpio_addr);
+  wire        _GEN_1 = stateReg == 2'h0 & retvalReg == 4'h1 & io_gpio_dout == 4'h5;
+  wire        _GEN_2 = ~(retvalReg[0]) & io_gpio_dout[0];
+  wire        _GEN_3 = stateReg == 2'h1;
+  wire        _GEN_4 = bitsReg == 6'h7;
+  wire        _GEN_5 = commandNext == 8'h60;
+  wire        _GEN_6 = commandNext == 8'h62;
+  wire        _GEN_7 = commandNext == 8'h63;
+  wire        _GEN_8 = commandNext == 8'h64;
+  wire        _GEN_9 = _GEN_6 | _GEN_7;
+  wire        _GEN_10 = commandNext == 8'h65;
+  wire        _GEN_11 = commandNext == 8'h67;
+  wire        _GEN_12 = stateReg == 2'h2;
+  wire        _GEN_13 = bitsReg == {dataLenReg, 3'h0} - 6'h1;
+  wire        _GEN_14 = ~_GEN_0 | _GEN_1 | ~_GEN_2;
+  wire        _GEN_15 = (&stateReg) & selectedReg[1] & _GEN_13;
+  wire        _GEN_16 = _GEN_3 | _GEN_12;
+  wire        _GEN_17 = io_gpio_addr == 2'h1;
+  wire        _GEN_18 = io_gbaOn & io_gpio_readEna;
   wire [7:0]  _retvalReg_T_1 = casez_tmp_0 >> bitsReg[2:0];
-  wire        _GEN_17 = _GEN_4 | _GEN_5 | _GEN_6 | _GEN_7;
-  wire        _GEN_18 = _GEN_11 | ~_GEN_14;
+  wire        _GEN_19 = _GEN_5 | _GEN_6 | _GEN_7 | _GEN_8;
+  wire        _GEN_20 = _GEN_12 | ~_GEN_15;
   wire        rtcAdvanceTime = (&rtcSecondCounterReg) | rtcCatchUpTick;
   always @(posedge clock) begin
     if (reset) begin
@@ -189,13 +192,13 @@ module GpioPeripheral(
       tmSecReg <= 7'h45;
     end
     else begin
-      if (~io_gpio_writeEna | ~(|io_gpio_addr) | _GEN_16 | io_gpio_addr != 2'h2) begin
+      if (~_GEN | ~(|io_gpio_addr) | _GEN_17 | io_gpio_addr != 2'h2) begin
       end
       else
         enableReg <= io_gpio_dout[0];
-      if (io_gpio_writeEna & (|io_gpio_addr) & _GEN_16)
+      if (_GEN & (|io_gpio_addr) & _GEN_17)
         selectedReg <= io_gpio_dout;
-      if (_GEN) begin
+      if (_GEN_0) begin
         if (_retvalReg_T_5) begin
           if (io_gpio_dout[0])
             clockSlowReg <= 8'hF;
@@ -211,57 +214,57 @@ module GpioPeripheral(
             clockSlowReg <= _clockSlowReg_T;
         end
         retvalReg <=
-          _GEN_0
+          _GEN_1
             ? io_gpio_dout
-            : _GEN_1
-                ? (_GEN_2 | ~(_GEN_11 & selectedReg[2])
+            : _GEN_2
+                ? (_GEN_3 | ~(_GEN_12 & selectedReg[2])
                      ? io_gpio_dout
                      : {io_gpio_dout[3:2], _retvalReg_T_1[0], io_gpio_dout[0]})
                 : ({4{~_retvalReg_T_5}} | selectedReg) & io_gpio_dout;
         commandReg <=
-          _GEN_0 ? 8'h0 : {8{_GEN_1 & _GEN_2}} & _commandNext_T_6 | commandReg;
-        if (_GEN_0) begin
+          _GEN_1 ? 8'h0 : {8{_GEN_2 & _GEN_3}} & _commandNext_T_6 | commandReg;
+        if (_GEN_1) begin
           bitsReg <= 6'h0;
           stateReg <= 2'h1;
         end
-        else if (_GEN_1) begin
-          if (_GEN_2) begin
-            bitsReg <= _GEN_3 ? 6'h0 : bitsReg + 6'h1;
-            if (_GEN_3) begin
-              if (_GEN_4)
+        else if (_GEN_2) begin
+          if (_GEN_3) begin
+            bitsReg <= _GEN_4 ? 6'h0 : bitsReg + 6'h1;
+            if (_GEN_4) begin
+              if (_GEN_5)
                 stateReg <= 2'h0;
-              else if (_GEN_5)
-                stateReg <= 2'h3;
               else if (_GEN_6)
-                stateReg <= 2'h2;
-              else if (_GEN_7)
                 stateReg <= 2'h3;
-              else if (_GEN_9 | _GEN_10)
+              else if (_GEN_7)
+                stateReg <= 2'h2;
+              else if (_GEN_8)
+                stateReg <= 2'h3;
+              else if (_GEN_10 | _GEN_11)
                 stateReg <= 2'h2;
               else if (commandNext == 8'h66)
                 stateReg <= 2'h0;
             end
           end
           else begin
-            if (_GEN_11) begin
+            if (_GEN_12) begin
               if (selectedReg[2])
-                bitsReg <= _GEN_12 ? 6'h0 : bitsReg + 6'h1;
+                bitsReg <= _GEN_13 ? 6'h0 : bitsReg + 6'h1;
             end
             else if ((&stateReg) & selectedReg[1])
-              bitsReg <= _GEN_12 ? 6'h0 : bitsReg + 6'h1;
-            if (_GEN_11 ? selectedReg[2] & _GEN_12 : _GEN_14)
+              bitsReg <= _GEN_13 ? 6'h0 : bitsReg + 6'h1;
+            if (_GEN_12 ? selectedReg[2] & _GEN_13 : _GEN_15)
               stateReg <= 2'h0;
           end
         end
       end
-      if (io_gpio_writeEna) begin
+      if (_GEN) begin
         if (|io_gpio_addr)
-          rumbleReg <= ~(_GEN_16 & ~(io_gpio_dout[3])) & rumbleReg;
+          rumbleReg <= ~(_GEN_17 & ~(io_gpio_dout[3])) & rumbleReg;
         else if (selectedReg[3])
           rumbleReg <= io_gpio_dout[3];
       end
-      doneReg <= io_gpio_readEna;
-      if (io_gpio_readEna)
+      doneReg <= _GEN_18;
+      if (_GEN_18)
         dinReg <=
           io_gpio_addr == 2'h2
             ? {3'h0, enableReg}
@@ -273,38 +276,38 @@ module GpioPeripheral(
                          _retvalReg_T_5 & _gyroHigh_T_2[0],
                          2'h0}
                     : 4'h0;
-      if (~_GEN | _GEN_0 | ~(_GEN_1 & _GEN_2 & _GEN_3) | _GEN_4) begin
+      if (~_GEN_0 | _GEN_1 | ~(_GEN_2 & _GEN_3 & _GEN_4) | _GEN_5) begin
       end
-      else if (_GEN_8)
+      else if (_GEN_9)
         dataLenReg <= 3'h1;
-      else if (_GEN_7 | _GEN_9)
+      else if (_GEN_8 | _GEN_10)
         dataLenReg <= 3'h7;
-      else if (_GEN_10)
+      else if (_GEN_11)
         dataLenReg <= 3'h3;
-      if (_GEN_13) begin
+      if (_GEN_14) begin
       end
-      else if (_GEN_2) begin
-        if (~_GEN_3 | _GEN_4 | _GEN_5) begin
+      else if (_GEN_3) begin
+        if (~_GEN_4 | _GEN_5 | _GEN_6) begin
         end
-        else if (_GEN_6)
+        else if (_GEN_7)
           dataRegs_0 <= ctlReg;
-        else if (~_GEN_7) begin
-          if (_GEN_9)
+        else if (~_GEN_8) begin
+          if (_GEN_10)
             dataRegs_0 <= tmYearReg;
-          else if (_GEN_10)
+          else if (_GEN_11)
             dataRegs_0 <= rtcDateTime_4;
         end
-        if (~_GEN_3 | _GEN_17) begin
+        if (~_GEN_4 | _GEN_19) begin
         end
-        else if (_GEN_9) begin
+        else if (_GEN_10) begin
           dataRegs_1 <= {3'h0, tmMonReg};
           dataRegs_2 <= {2'h0, tmMdayReg};
         end
-        else if (_GEN_10) begin
+        else if (_GEN_11) begin
           dataRegs_1 <= rtcDateTime_5;
           dataRegs_2 <= rtcDateTime_6;
         end
-        if (~_GEN_3 | _GEN_17 | ~_GEN_9) begin
+        if (~_GEN_4 | _GEN_19 | ~_GEN_10) begin
         end
         else begin
           dataRegs_3 <= {5'h0, tmWdayReg};
@@ -314,49 +317,49 @@ module GpioPeripheral(
         end
       end
       else begin
-        if (_GEN_11 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h0)) begin
+        if (_GEN_12 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h0)) begin
         end
         else
           dataRegs_0 <= shiftedDataByte;
-        if (_GEN_11 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h1)) begin
+        if (_GEN_12 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h1)) begin
         end
         else
           dataRegs_1 <= shiftedDataByte;
-        if (_GEN_11 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h2)) begin
+        if (_GEN_12 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h2)) begin
         end
         else
           dataRegs_2 <= shiftedDataByte;
-        if (_GEN_11 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h3)) begin
+        if (_GEN_12 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h3)) begin
         end
         else
           dataRegs_3 <= shiftedDataByte;
-        if (_GEN_11 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h4)) begin
+        if (_GEN_12 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h4)) begin
         end
         else
           dataRegs_4 <= shiftedDataByte;
-        if (_GEN_11 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h5)) begin
+        if (_GEN_12 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h5)) begin
         end
         else
           dataRegs_5 <= shiftedDataByte;
-        if (_GEN_11 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h6)) begin
+        if (_GEN_12 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h6)) begin
         end
         else
           dataRegs_6 <= shiftedDataByte;
       end
-      if (~_GEN | _GEN_0 | ~_GEN_1 | _GEN_15
-          | ~((&stateReg) & selectedReg[1] & _GEN_12 & saveCtlReg)) begin
+      if (~_GEN_0 | _GEN_1 | ~_GEN_2 | _GEN_16
+          | ~((&stateReg) & selectedReg[1] & _GEN_13 & saveCtlReg)) begin
       end
       else
         ctlReg <= shiftedDataByte;
-      if (_GEN_13) begin
+      if (_GEN_14) begin
       end
       else begin
         saveRtcReg <=
-          _GEN_2
-            ? _GEN_3 & ~(_GEN_4 | _GEN_8) & _GEN_7 | saveRtcReg
-            : _GEN_18 & saveRtcReg;
+          _GEN_3
+            ? _GEN_4 & ~(_GEN_5 | _GEN_9) & _GEN_8 | saveRtcReg
+            : _GEN_20 & saveRtcReg;
         saveCtlReg <=
-          _GEN_2 ? _GEN_3 & ~_GEN_4 & _GEN_5 | saveCtlReg : _GEN_18 & saveCtlReg;
+          _GEN_3 ? _GEN_4 & ~_GEN_5 & _GEN_6 | saveCtlReg : _GEN_20 & saveCtlReg;
       end
       if (io_rtc_timestampNew == rtcTimestampNewReg) begin
         if (&rtcSecondCounterReg)
@@ -367,7 +370,9 @@ module GpioPeripheral(
       rtcTimestampNewReg <= io_rtc_timestampNew;
       rtcSaveLoadedReg <= io_rtc_saveLoaded;
       rtcInUseReg <=
-        _GEN ? _GEN_0 | rtcSaveLoadedRise | rtcInUseReg : rtcSaveLoadedRise | rtcInUseReg;
+        _GEN_0
+          ? _GEN_1 | rtcSaveLoadedRise | rtcInUseReg
+          : rtcSaveLoadedRise | rtcInUseReg;
       rtcSecondCounterReg <= (&rtcSecondCounterReg) ? 9'h0 : rtcSecondCounterReg + 9'h1;
       if (rtcSaveLoadedRise)
         rtcDiffSecondsReg <=
@@ -378,8 +383,8 @@ module GpioPeripheral(
       end
       else
         rtcDiffSecondsReg <= rtcDiffSecondsReg - 32'h1;
-      if (~_GEN | _GEN_0 | ~_GEN_1 | _GEN_15
-          | ~((&stateReg) & selectedReg[1] & _GEN_12 & saveRtcReg)) begin
+      if (~_GEN_0 | _GEN_1 | ~_GEN_2 | _GEN_16
+          | ~((&stateReg) & selectedReg[1] & _GEN_13 & saveRtcReg)) begin
         if (rtcSaveLoadedRise) begin
           tmYearReg <= io_rtc_savedTimeIn[41:34];
           tmMonReg <= io_rtc_savedTimeIn[33:29];
@@ -452,6 +457,7 @@ endmodule
 module GpioPeripheralCheck(
   input         clock,
   input         reset,
+  input         io_gbaOn,
   input         io_gpio_readEna,
   output        io_gpio_done,
   output [3:0]  io_gpio_din,
@@ -474,6 +480,7 @@ module GpioPeripheralCheck(
   GpioPeripheral peripheral (
     .clock                 (clock),
     .reset                 (reset),
+    .io_gbaOn              (io_gbaOn),
     .io_gpio_readEna       (io_gpio_readEna),
     .io_gpio_done          (io_gpio_done),
     .io_gpio_din           (io_gpio_din),
@@ -493,4 +500,3 @@ module GpioPeripheralCheck(
     .io_rumble             (io_rumble)
   );
 endmodule
-
