@@ -1,0 +1,106 @@
+#include "VGbaTop.h"
+#include "verilated.h"
+
+#include <cstdint>
+#include <iostream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void tick(VGbaTop &top) {
+  top.clock = 0;
+  top.eval();
+  top.clock = 1;
+  top.eval();
+  top.clock = 0;
+  top.eval();
+}
+
+void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
+  if (actual != expected) {
+    std::cerr << name << ": expected 0x" << std::hex << expected
+              << ", got 0x" << actual << std::dec << "\n";
+    ++failures;
+  }
+}
+
+void initialize(VGbaTop &top) {
+  top.clock = 0;
+  top.reset = 1;
+  top.io_resetN = 0;
+  top.io_gbaOn = 0;
+  top.io_cartFlash1m = 0;
+  top.io_cartMaxAddr = 0;
+  top.io_rom_readDone = 0;
+  top.io_rom_readData = 0;
+  top.io_rom_secondDword = 0;
+  top.io_externalMem_writeData = 0;
+  top.io_externalMem_done = 0;
+  top.io_biosWrite_addr = 0;
+  top.io_biosWrite_data = 0;
+  top.io_biosWrite_write = 0;
+  top.io_keypad = 0;
+  top.io_analogTiltX = 0;
+  top.io_analogTiltY = 0;
+  top.io_cartGpioEnable = 0;
+  top.io_solarIn = 0;
+  top.io_tiltEnable = 0;
+  top.io_rtc_timestampNew = 0;
+  top.io_rtc_timestampIn = 0;
+  top.io_rtc_timestampSaved = 0;
+  top.io_rtc_savedTimeIn = 0;
+  top.io_rtc_saveLoaded = 0;
+  top.io_debugBus_addr = 0;
+  top.io_debugBus_readNotWrite = 1;
+  top.io_debugBus_access = 0;
+  top.io_debugBus_writeData = 0;
+  top.io_debugBus_written = 0;
+  tick(top);
+  top.reset = 0;
+  top.io_resetN = 1;
+  top.io_gbaOn = 1;
+  tick(top);
+}
+
+uint32_t debugAccess(VGbaTop &top, uint32_t addr, bool read, uint8_t access,
+                     uint32_t writeData) {
+  top.io_debugBus_addr = addr;
+  top.io_debugBus_readNotWrite = read ? 1 : 0;
+  top.io_debugBus_access = access;
+  top.io_debugBus_writeData = writeData;
+  top.io_debugBus_written = 1;
+  tick(top);
+  top.io_debugBus_written = 0;
+  for (int i = 0; i < 12; ++i) {
+    tick(top);
+  }
+  return top.io_debugBus_readData;
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+  VerilatedContext context;
+  context.commandArgs(argc, argv);
+  VGbaTop top{&context};
+  initialize(top);
+
+  debugAccess(top, 0x02000000, false, 2, 0x11223344);
+  expectEq("debug word readback", debugAccess(top, 0x02000000, true, 2, 0),
+           0x11223344);
+
+  debugAccess(top, 0x02000001, false, 0, 0x000000aa);
+  expectEq("debug byte write lane", debugAccess(top, 0x02000000, true, 2, 0),
+           0x1122aa44);
+  expectEq("debug halfword read lane", debugAccess(top, 0x02000002, true, 1, 0),
+           0x00001122);
+
+  if (failures != 0) {
+    std::cerr << failures << " GbaTop debug bus checks failed\n";
+    return 1;
+  }
+  std::cout << "GbaTop debug bus checks passed\n";
+  return 0;
+}

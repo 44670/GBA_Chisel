@@ -13728,6 +13728,51 @@ module GbaTop(
   wire [7:0]  _cpu_io_newCycles;
   wire        _cpu_io_newCyclesValid;
   wire        coreReset = ~io_resetN | ~io_gbaOn;
+  reg  [6:0]  casez_tmp;
+  always_comb begin
+    casez (io_debugBus_access)
+      2'b00:
+        casez_tmp = 7'h1 << io_debugBus_addr[1:0];
+      2'b01:
+        casez_tmp = {3'h0, io_debugBus_addr[1] ? 4'hC : 4'h3};
+      2'b10:
+        casez_tmp = 7'hF;
+      default:
+        casez_tmp = 7'hF;
+    endcase
+  end // always_comb
+  reg  [27:0] debugReqReg_addr;
+  reg  [31:0] debugReqReg_writeData;
+  reg         debugReqReg_readNotWrite;
+  reg         debugReqReg_enable;
+  reg  [1:0]  debugReqReg_access;
+  reg  [3:0]  debugReqReg_byteEnable;
+  reg         debugActiveReg;
+  reg  [31:0] debugReadDataReg;
+  wire        debugStart = io_debugBus_written & ~debugActiveReg;
+  wire        debugSelected = debugActiveReg | debugStart;
+  wire [27:0] memoryMux_io_req_addr =
+    debugSelected
+      ? (debugActiveReg ? debugReqReg_addr : io_debugBus_addr)
+      : _busHold_io_out_addr;
+  wire [31:0] memoryMux_io_req_writeData =
+    debugSelected
+      ? (debugActiveReg ? debugReqReg_writeData : io_debugBus_writeData)
+      : _busHold_io_out_writeData;
+  wire        memoryMux_io_req_readNotWrite =
+    debugSelected
+      ? (debugActiveReg ? debugReqReg_readNotWrite : io_debugBus_readNotWrite)
+      : _busHold_io_out_readNotWrite;
+  wire        memoryMux_io_req_enable =
+    debugSelected ? ~debugActiveReg | debugReqReg_enable : _busHold_io_out_enable;
+  wire [1:0]  memoryMux_io_req_access =
+    debugSelected
+      ? (debugActiveReg ? debugReqReg_access : io_debugBus_access)
+      : _busHold_io_out_access;
+  wire [3:0]  memoryMux_io_req_byteEnable =
+    debugSelected
+      ? (debugActiveReg ? debugReqReg_byteEnable : casez_tmp[3:0])
+      : _busHold_io_out_byteEnable;
   reg  [15:0] overlayClearAddr;
   reg         overlayClearing;
   reg         displayVblankPrev;
@@ -13752,9 +13797,20 @@ module GbaTop(
   reg  [20:0] objOverlayReadDataReg;
   wire        objWindowShouldWrite = objPixelWriteReg_we & objPixelWriteReg_objWindow;
   wire        _GEN = ~displayVblankEnter & overlayClearing;
-  wire        _GEN_0 = overlayClearAddr == 16'h95FF;
+  wire        _GEN_0 = debugSelected & _memoryMux_io_resp_done;
+  wire        _GEN_1 = coreReset | _GEN_0;
+  wire        _GEN_2 = _GEN_1 | ~debugStart;
+  wire        _GEN_3 = overlayClearAddr == 16'h95FF;
   always @(posedge clock) begin
     if (reset) begin
+      debugReqReg_addr <= 28'h0;
+      debugReqReg_writeData <= 32'h0;
+      debugReqReg_readNotWrite <= 1'h0;
+      debugReqReg_enable <= 1'h0;
+      debugReqReg_access <= 2'h0;
+      debugReqReg_byteEnable <= 4'h0;
+      debugActiveReg <= 1'h0;
+      debugReadDataReg <= 32'h0;
       overlayClearAddr <= 16'h0;
       overlayClearing <= 1'h1;
       displayVblankPrev <= 1'h0;
@@ -13778,14 +13834,33 @@ module GbaTop(
       objOverlayReadDataReg <= 21'h0;
     end
     else begin
+      if (_GEN_2) begin
+      end
+      else begin
+        debugReqReg_addr <= io_debugBus_addr;
+        debugReqReg_writeData <= io_debugBus_writeData;
+        debugReqReg_readNotWrite <= io_debugBus_readNotWrite;
+      end
+      debugReqReg_enable <= ~_GEN_1 & debugStart | debugReqReg_enable;
+      if (_GEN_2) begin
+      end
+      else begin
+        debugReqReg_access <= io_debugBus_access;
+        debugReqReg_byteEnable <= casez_tmp[3:0];
+      end
+      debugActiveReg <= ~_GEN_1 & (debugStart | debugActiveReg);
+      if (coreReset)
+        debugReadDataReg <= 32'h0;
+      else if (_GEN_0)
+        debugReadDataReg <= _memoryMux_io_resp_readData;
       if (displayVblankEnter)
         overlayClearAddr <= 16'h0;
-      else if (~overlayClearing | _GEN_0) begin
+      else if (~overlayClearing | _GEN_3) begin
       end
       else
         overlayClearAddr <= overlayClearAddr + 16'h1;
       overlayClearing <=
-        displayVblankEnter | ~(overlayClearing & _GEN_0) & overlayClearing;
+        displayVblankEnter | ~(overlayClearing & _GEN_3) & overlayClearing;
       displayVblankPrev <= _memoryMux_io_displayState_vblank;
       bitmapPixelReg_x <= _bitmapRenderer_io_pixel_x;
       bitmapPixelReg_y <= _bitmapRenderer_io_pixel_y;
@@ -13918,9 +13993,9 @@ module GbaTop(
     .io_out_enable       (_busHold_io_out_enable),
     .io_out_access       (_busHold_io_out_access),
     .io_out_byteEnable   (_busHold_io_out_byteEnable),
-    .io_respIn_readData  (_memoryMux_io_resp_readData),
-    .io_respIn_done      (_memoryMux_io_resp_done),
-    .io_respIn_unread    (_memoryMux_io_resp_unread),
+    .io_respIn_readData  (debugSelected ? 32'h0 : _memoryMux_io_resp_readData),
+    .io_respIn_done      (~debugSelected & _memoryMux_io_resp_done),
+    .io_respIn_unread    (~debugSelected & _memoryMux_io_resp_unread),
     .io_respOut_readData (_busHold_io_respOut_readData),
     .io_respOut_done     (_busHold_io_respOut_done),
     .io_respOut_unread   (_busHold_io_respOut_unread),
@@ -13929,12 +14004,12 @@ module GbaTop(
   MemoryMux memoryMux (
     .clock                         (clock),
     .reset                         (reset),
-    .io_req_addr                   (_busHold_io_out_addr),
-    .io_req_writeData              (_busHold_io_out_writeData),
-    .io_req_readNotWrite           (_busHold_io_out_readNotWrite),
-    .io_req_enable                 (_busHold_io_out_enable),
-    .io_req_access                 (_busHold_io_out_access),
-    .io_req_byteEnable             (_busHold_io_out_byteEnable),
+    .io_req_addr                   (memoryMux_io_req_addr),
+    .io_req_writeData              (memoryMux_io_req_writeData),
+    .io_req_readNotWrite           (memoryMux_io_req_readNotWrite),
+    .io_req_enable                 (memoryMux_io_req_enable),
+    .io_req_access                 (memoryMux_io_req_access),
+    .io_req_byteEnable             (memoryMux_io_req_byteEnable),
     .io_pcInBios                   (_cpu_io_pcInBios),
     .io_resp_readData              (_memoryMux_io_resp_readData),
     .io_resp_done                  (_memoryMux_io_resp_done),
@@ -14222,7 +14297,7 @@ module GbaTop(
     .W1_data (1'h0)
   );
   assign io_rom_readAddr = {_romCache_io_memReadAddr[22:0], 2'h0};
-  assign io_debugBus_readData = 32'h0;
+  assign io_debugBus_readData = debugReadDataReg;
   assign io_pixel_out_x = bitmapPixelReg_x;
   assign io_pixel_out_y = bitmapPixelReg_y;
   assign io_pixel_out_addr = bitmapPixelReg_addr;
@@ -14235,12 +14310,12 @@ module GbaTop(
      _memoryMux_io_irqPending,
      _memoryMux_io_irqFlags};
   assign io_debug_system = {_memoryMux_io_irqEnable, _memoryMux_io_irqFlags};
-  assign io_debug_bus_addr = _busHold_io_out_addr;
-  assign io_debug_bus_write = _busHold_io_out_enable & ~_busHold_io_out_readNotWrite;
-  assign io_debug_bus_writeData = _busHold_io_out_writeData;
+  assign io_debug_bus_addr = memoryMux_io_req_addr;
+  assign io_debug_bus_write = memoryMux_io_req_enable & ~memoryMux_io_req_readNotWrite;
+  assign io_debug_bus_writeData = memoryMux_io_req_writeData;
   assign io_debug_bus_readData = _memoryMux_io_resp_readData;
   assign io_debug_bus_done = _memoryMux_io_resp_done;
-  assign io_debug_bus_access = _busHold_io_out_access;
-  assign io_debug_bus_byteEnable = _busHold_io_out_byteEnable;
+  assign io_debug_bus_access = memoryMux_io_req_access;
+  assign io_debug_bus_byteEnable = memoryMux_io_req_byteEnable;
 endmodule
 

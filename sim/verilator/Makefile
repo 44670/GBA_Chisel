@@ -3,6 +3,8 @@ OBJ_DIR := obj_dir
 VERILOG := ../../generated/GbaTop.v
 RUNNER := runner.cpp
 BIN := gba-chisel-run
+TOP_DEBUG_OBJ_DIR := obj_dir_gba_top_debug_bus
+TOP_DEBUG_TEST := gba_top_debug_bus_test.cpp
 
 MEM_TOP := MemoryMux
 MEM_OBJ_DIR := obj_dir_memorymux
@@ -265,7 +267,7 @@ GOODBOY_STATE ?= ../../out/goodboy-smoke.json
 GOODBOY_TRACE ?= ../../out/goodboy-smoke.csv
 GOODBOY_FRAMES ?= 180
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cache test-color-effects test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-swap test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-dma-controller test-drawer-merge test-goodboy test-gpio-peripheral test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-proc-bus-hold test-proc-reg test-serial-block test-sound-dma test-sound-noise test-sound-regs test-sound-square test-sound-wave test-sync-fifo test-sync-ram test-sync-ram-dual test-sync-ram-dual-byteenable test-sync-ram-dual-notpow2 test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-loadstore test-thumb-stack test-timer-block test-vram test-workram
+.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cache test-color-effects test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-swap test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-dma-controller test-drawer-merge test-gba-top-debug-bus test-goodboy test-gpio-peripheral test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-proc-bus-hold test-proc-reg test-serial-block test-sound-dma test-sound-noise test-sound-regs test-sound-square test-sound-wave test-sync-fifo test-sync-ram test-sync-ram-dual test-sync-ram-dual-byteenable test-sync-ram-dual-notpow2 test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-loadstore test-thumb-stack test-timer-block test-vram test-workram
 
 all: $(BIN)
 
@@ -291,6 +293,12 @@ test-goodboy: $(BIN)
 		--screenshot $(GOODBOY_SCREENSHOT) \
 		--trace $(GOODBOY_TRACE) \
 		--frames $(GOODBOY_FRAMES)
+
+test-gba-top-debug-bus: $(VERILOG) $(TOP_DEBUG_TEST)
+	verilator --cc $(VERILOG) --exe $(TOP_DEBUG_TEST) --top-module $(TOP) \
+		--Mdir $(TOP_DEBUG_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(TOP_DEBUG_OBJ_DIR) -f V$(TOP).mk
+	$(TOP_DEBUG_OBJ_DIR)/V$(TOP)
 
 test-memorymux: $(MEM_VERILOG) $(MEM_TEST)
 	verilator --cc $(MEM_VERILOG) --exe $(MEM_TEST) --top-module $(MEM_TOP) \

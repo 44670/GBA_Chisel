@@ -3,8 +3,11 @@ package gba
 import chisel3._
 import chisel3.util.Cat
 import gba.cart.GpioPeripheral
+import gba.common.AccessSize
 import gba.common.CpuTracePort
 import gba.common.ProcBusHold
+import gba.common.ProcBusRequest
+import gba.common.ProcBusResponse
 import gba.cpu.GbaCpu
 import gba.dma.DmaController
 import gba.gpu.BitmapRenderer
@@ -156,10 +159,26 @@ final class GbaTop extends Module {
   dma.io.displayVblank := memoryMux.io.displayState.vblank
   dma.io.videoDmaStart := memoryMux.io.displayState.videoDmaStart
   dma.io.videoDmaStop := memoryMux.io.displayState.videoDmaStop
+  val debugReq = WireDefault(0.U.asTypeOf(new ProcBusRequest))
+  debugReq.addr := io.debugBus.addr
+  debugReq.writeData := io.debugBus.writeData
+  debugReq.readNotWrite := io.debugBus.readNotWrite
+  debugReq.enable := true.B
+  debugReq.access := io.debugBus.access
+  debugReq.byteEnable := AccessSize.byteEnable(io.debugBus.addr(1, 0), io.debugBus.access)
+  debugReq.reset := false.B
+  val debugReqReg = RegInit(0.U.asTypeOf(new ProcBusRequest))
+  val debugActiveReg = RegInit(false.B)
+  val debugReadDataReg = RegInit(0.U(32.W))
+  val debugStart = io.debugBus.written && !debugActiveReg
+  val debugSelected = debugActiveReg || debugStart
+  val debugMuxReq = Mux(debugActiveReg, debugReqReg, debugReq)
+  val debugMaskedResp = WireDefault(0.U.asTypeOf(new ProcBusResponse))
+
   busHold.io.in := Mux(dma.io.active, dma.io.busReq, cpu.io.busReq)
-  busHold.io.respIn := memoryMux.io.resp
+  busHold.io.respIn := Mux(debugSelected, debugMaskedResp, memoryMux.io.resp)
   busHold.io.clear := coreReset
-  memoryMux.io.req := busHold.io.out
+  memoryMux.io.req := Mux(debugSelected, debugMuxReq, busHold.io.out)
   memoryMux.io.pcInBios := cpu.io.pcInBios
   memoryMux.io.keypad := io.keypad
   memoryMux.io.timerNewCycles := cpu.io.newCycles
@@ -227,7 +246,18 @@ final class GbaTop extends Module {
 
   io.rumble := gpio.io.rumble
 
-  io.debugBus.readData := 0.U
+  when(coreReset) {
+    debugActiveReg := false.B
+    debugReadDataReg := 0.U
+  }.elsewhen(debugSelected && memoryMux.io.resp.done) {
+    debugActiveReg := false.B
+    debugReadDataReg := memoryMux.io.resp.readData
+  }.elsewhen(debugStart) {
+    debugActiveReg := true.B
+    debugReqReg := debugReq
+  }
+
+  io.debugBus.readData := debugReadDataReg
 
   val overlayWords = 240 * 160
   val objOverlay = SyncReadMem(overlayWords, UInt(21.W))
