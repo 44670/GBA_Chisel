@@ -236,6 +236,21 @@ int main(int argc, char **argv) {
   completeStore(top, "stm base-in-list updated base", 0x00000084, 0x88);
   expectEq("post stm base-in-list fetch", top.io_busReq_addr, 152);
 
+  fetch(top, 0xe3a00080, 156); // MOV r0,#0x80
+  top.io_busResp_readData = 0xe8b00000;  // LDMIA r0!,{}
+  top.io_busResp_done = 1;
+  tick(top);
+  completeLoad(top, "empty ldm pc", 0x00000080, 0x00000200);
+  expectEq("empty ldm writeback bubble enable", top.io_busReq_enable, 0);
+  top.io_busResp_done = 0;
+  tick(top);
+  expectEq("post empty ldm pc fetch", top.io_busReq_addr, 0x200);
+
+  top.io_busResp_readData = 0xe5880008;  // STR r0,[r8,#8]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, "empty ldm writeback", 0x00000090, 0xc0);
+
   fetch(top, 0xe12fff1e, 0x44);  // BX lr
 
   if (failures != 0) {
