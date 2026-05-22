@@ -101,6 +101,14 @@ int main(int argc, char **argv) {
   expectEq("master disabled still requests dma", top.io_dmaReq, 1);
 
   initialize(top);
+  top.io_masterEnable = 1;
+  writeFifo(top, 0x01020304);
+  requestSample(top);
+  expectEq("timer tick ignored when both sides disabled", top.io_newSample, 0);
+  serviceSample(top);
+  expectEq("no dma request when both sides disabled", top.io_dmaReq, 0);
+
+  initialize(top);
   top.io_enableLeft = 1;
   for (uint32_t i = 0; i < 4; ++i) {
     writeFifo(top, 0x01010101 + i);
