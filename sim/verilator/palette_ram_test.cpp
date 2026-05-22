@@ -78,6 +78,20 @@ uint32_t read(VPaletteRamCheck &top, uint32_t addr, uint8_t access) {
   return value;
 }
 
+void expectInvalidRead(VPaletteRamCheck &top, uint32_t addr) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = 2;
+  top.io_req_byteEnable = 0xf;
+  top.eval();
+  expectEq("invalid palette read not done", top.io_resp_done, 0);
+  expectEq("invalid palette read unread", top.io_resp_unread, 1);
+  top.io_req_enable = 0;
+  top.eval();
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -86,6 +100,7 @@ int main(int argc, char **argv) {
   VPaletteRamCheck top{&context};
   initialize(top);
   expectEq("initial backdrop", top.io_backdropColor, 0);
+  expectInvalidRead(top, 0x06000000);
 
   write(top, 0x05000000, 0x11223344, 2);
   expectEq("word read", read(top, 0x05000000, 2), 0x11223344);
