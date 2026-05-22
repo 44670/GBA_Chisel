@@ -340,6 +340,8 @@ int main(int argc, char **argv) {
   write(top, 0x04000101, 0x00000012, 0, 0x2);
   write(top, 0x04000102, 0x000000ff, 0, 0x4);
   expectEq("timer0 control byte write masks unused bits", read(top, 0x04000102, 1), 0x00c7);
+  write(top, 0x04000103, 0x000000ff, 0, 0x8);
+  expectEq("timer0 control high byte write ignored", read(top, 0x04000102, 1), 0x00c7);
   tick(top);
   expectEq("timer0 reload byte writes merge on start", read(top, 0x04000100, 1), 0x1234);
 
