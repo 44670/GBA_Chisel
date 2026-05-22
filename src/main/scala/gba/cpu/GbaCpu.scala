@@ -116,6 +116,7 @@ final class GbaCpu extends Module {
   val thumbBlBaseReg = RegInit(0.U(32.W))
   val lastReadReg = RegInit(0.U(32.W))
   val traceValidReg = RegInit(false.B)
+  val jumpReg = RegInit(false.B)
   val haltCycleReg = RegInit(false.B)
   val haltCountReg = RegInit(0.U(3.W))
   val tracePcReg = RegInit(0.U(32.W))
@@ -386,6 +387,7 @@ final class GbaCpu extends Module {
   )
 
   traceValidReg := false.B
+  jumpReg := false.B
   haltCycleReg := false.B
   when(io.coreReset || !io.gbaOn) {
     state := sIdle
@@ -416,6 +418,7 @@ final class GbaCpu extends Module {
     longMultiplyHighDataReg := 0.U
     thumbBlBaseReg := 0.U
     lastReadReg := 0.U
+    jumpReg := false.B
     negativeReg := false.B
     zeroReg := false.B
     carryReg := false.B
@@ -502,6 +505,7 @@ final class GbaCpu extends Module {
             modeReg := CpuMode.irq
             thumbReg := false.B
             irqDisableReg := true.B
+            jumpReg := true.B
             pc := "h18".U
           }.otherwise {
             lastReadReg := fetchedInstruction
@@ -521,6 +525,7 @@ final class GbaCpu extends Module {
               modeReg := CpuMode.supervisor
               thumbReg := false.B
               irqDisableReg := true.B
+              jumpReg := true.B
               pc := 8.U
             }.elsewhen(thumbUndefined) {
               regs.io.writeEnable := true.B
@@ -533,13 +538,16 @@ final class GbaCpu extends Module {
               modeReg := CpuMode.undefined
               thumbReg := false.B
               irqDisableReg := true.B
+              jumpReg := true.B
               pc := 4.U
             }.elsewhen(thumbBranch && thumbConditionPass) {
+              jumpReg := true.B
               pc := thumbBranchResult.target
             }.elsewhen(thumbLongBranchWithLink) {
               when(fetchedThumbInstruction(11)) {
                 val target = Cat(thumbBlBaseReg(31, 1), 0.U(1.W)) +
                   Cat(0.U(20.W), fetchedThumbInstruction(10, 0), 0.U(1.W))
+                jumpReg := true.B
                 pc := Cat(target(31, 1), 0.U(1.W))
                 regs.io.writeEnable := true.B
                 regs.io.writeIndex := 14.U
@@ -552,6 +560,7 @@ final class GbaCpu extends Module {
                 regs.io.writeData := thumbPcPlusFour + highOffset
               }
             }.elsewhen(thumbHighRegisterBx) {
+              jumpReg := true.B
               pc := thumbBranchExchangeResult.target
               thumbReg := thumbBranchExchangeResult.thumb
             }.elsewhen(thumbHighRegisterData) {
@@ -559,6 +568,7 @@ final class GbaCpu extends Module {
                 is("b00".U) {
                   when(fetchedThumbInstruction(7, 0) =/= 0.U) {
                     when(regs.io.readIndexA === 15.U) {
+                      jumpReg := true.B
                       pc := Cat(thumbHighAdd.value(31, 1), 0.U(1.W))
                     }.otherwise {
                       regs.io.writeEnable := true.B
@@ -575,6 +585,7 @@ final class GbaCpu extends Module {
                 }
                 is("b10".U) {
                   when(regs.io.readIndexA === 15.U) {
+                    jumpReg := true.B
                     pc := Cat(regs.io.readDataB(31, 1), 0.U(1.W))
                   }.otherwise {
                     regs.io.writeEnable := true.B
@@ -736,6 +747,7 @@ final class GbaCpu extends Module {
               modeReg := CpuMode.supervisor
               thumbReg := false.B
               irqDisableReg := true.B
+              jumpReg := true.B
               pc := 8.U
             }.elsewhen(armUndefined || armCoprocessorUndefined) {
               regs.io.writeEnable := true.B
@@ -748,6 +760,7 @@ final class GbaCpu extends Module {
               modeReg := CpuMode.undefined
               thumbReg := false.B
               irqDisableReg := true.B
+              jumpReg := true.B
               pc := 4.U
             }.elsewhen(armBranch) {
               when(executeInstruction(24)) {
@@ -755,8 +768,10 @@ final class GbaCpu extends Module {
                 regs.io.writeIndex := 14.U
                 regs.io.writeData := pc + 4.U
               }
+              jumpReg := true.B
               pc := branchResult.target
             }.elsewhen(armBranchExchange) {
+              jumpReg := true.B
               pc := branchExchangeResult.target
               thumbReg := branchExchangeResult.thumb
             }.elsewhen(armMrs) {
@@ -863,6 +878,7 @@ final class GbaCpu extends Module {
             }.elsewhen(armDataProcessing) {
               when(dataProcessingResult.writeBack) {
                 when(dataProcessingResult.rd === 15.U) {
+                  jumpReg := true.B
                   when(armDataProcessingRestoreStatus) {
                     val restoredStatus = regs.io.readDataC
                     pc := Mux(restoredStatus(5), Cat(dataProcessingResult.value(31, 1), 0.U(1.W)), Cat(dataProcessingResult.value(31, 2), 0.U(2.W)))
@@ -939,6 +955,7 @@ final class GbaCpu extends Module {
               )
             )
             when(memLoadRdReg === 15.U) {
+              jumpReg := true.B
               pc := Cat(loadedData(31, 2), 0.U(2.W))
             }.otherwise {
               regs.io.writeEnable := true.B
@@ -978,6 +995,7 @@ final class GbaCpu extends Module {
             when(blockRegIndexReg === 15.U) {
               val restoredStatus = blockRestoreStatusValueReg
               val nextThumb = Mux(blockRestoreStatusReg, restoredStatus(5), thumbReg)
+              jumpReg := true.B
               pc := Mux(nextThumb, Cat(io.busResp.readData(31, 1), 0.U(1.W)), Cat(io.busResp.readData(31, 2), 0.U(2.W)))
               when(blockRestoreStatusReg) {
                 negativeReg := restoredStatus(31)
@@ -1079,7 +1097,7 @@ final class GbaCpu extends Module {
   io.debugPc := pc
   io.debugR7 := regs.io.debugR7
   io.debugR12 := regs.io.debugR12
-  io.jump := false.B
+  io.jump := jumpReg
 
   def memoryWait16(region: UInt): UInt = memoryWait16Regs(region)
   def memoryWaitSeq16(region: UInt): UInt = memoryWaitSeq16Regs(region)

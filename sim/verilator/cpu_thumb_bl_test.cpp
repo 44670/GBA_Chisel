@@ -94,12 +94,16 @@ int main(int argc, char **argv) {
   fetch(top, 0xe3a01080, 4);  // MOV r1,#0x80
   fetch(top, 0xe3a03011, 8);  // MOV r3,#0x11
   fetch(top, 0xe12fff13, 16); // BX r3 -> Thumb 0x10
+  expectEq("arm bx to thumb jump pulse", top.io_jump, 1);
   expectEq("thumb fetch access", top.io_busReq_access, 1);
 
   fetch(top, 0x0000f000, 18); // BL high: LR = 0x14
+  expectEq("thumb bl high does not jump", top.io_jump, 0);
   fetch(top, 0x0000f802, 24); // BL low: target 0x18, LR = 0x15
+  expectEq("thumb bl low jump pulse", top.io_jump, 1);
   fetch(top, 0x0000205a, 26); // MOVS r0,#0x5a
   fetch(top, 0x00004770, 20); // BX LR -> return to 0x14
+  expectEq("thumb bx lr jump pulse", top.io_jump, 1);
 
   top.io_busResp_readData = 0x00006008; // STR r0,[r1,#0]
   top.io_busResp_done = 1;

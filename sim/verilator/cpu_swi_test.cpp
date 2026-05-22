@@ -82,12 +82,17 @@ int main(int argc, char **argv) {
   expectEq("initial fetch address", top.io_busReq_addr, 0);
 
   fetch(top, 0xef000123, 8);  // ARM SWI
+  expectEq("arm swi jump pulse", top.io_jump, 1);
   expectEq("arm swi mixed", top.io_trace_mixed, 0xcc0);
   fetch(top, 0xe1b0f00e, 4);  // MOVS PC,LR from SWI vector
+  expectEq("arm swi return jump pulse", top.io_jump, 1);
 
   fetch(top, 0xe3a03011, 8);  // MOV r3,#0x11
+  expectEq("mov clears jump pulse", top.io_jump, 0);
   fetch(top, 0xe12fff13, 16); // BX r3 -> Thumb 0x10
+  expectEq("arm bx thumb jump pulse", top.io_jump, 1);
   fetch(top, 0x0000df42, 8);  // Thumb SWI
+  expectEq("thumb swi jump pulse", top.io_jump, 1);
   expectEq("thumb swi enters arm fetch", top.io_busReq_access, 2);
   expectEq("thumb swi mixed", top.io_trace_mixed, 0xcc0);
   fetch(top, 0xe1b0f00e, 18); // MOVS PC,LR restores Thumb state
@@ -100,6 +105,7 @@ int main(int argc, char **argv) {
   top.io_coreReset = 0;
   tick(top);
   fetch(top, 0xe6000010, 4);  // ARM undefined instruction class.
+  expectEq("arm undefined jump pulse", top.io_jump, 1);
   expectEq("arm undefined mixed", top.io_trace_mixed, 0xec0);
   fetch(top, 0xe1b0f00e, 4);  // MOVS PC,LR restores SPSR_und.
   expectEq("arm undefined restored mixed", top.io_trace_mixed, 0xcc0);
@@ -109,6 +115,7 @@ int main(int argc, char **argv) {
   top.io_coreReset = 0;
   tick(top);
   fetch(top, 0xee000010, 4);  // ARM coprocessor instruction on ARM7TDMI.
+  expectEq("arm coprocessor undefined jump pulse", top.io_jump, 1);
   expectEq("arm coprocessor undefined mixed", top.io_trace_mixed, 0xec0);
   fetch(top, 0xe1b0f00e, 4);  // MOVS PC,LR restores SPSR_und.
   expectEq("arm coprocessor undefined restored mixed", top.io_trace_mixed, 0xcc0);

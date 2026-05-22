@@ -81,9 +81,12 @@ int main(int argc, char **argv) {
   top.io_coreReset = 0;
   tick(top);
   expectEq("initial fetch address", top.io_busReq_addr, 0);
+  expectEq("initial jump clear", top.io_jump, 0);
 
   fetch(top, 0xeb000000, 8);  // BL +0, LR should become 0x4.
+  expectEq("arm bl jump pulse", top.io_jump, 1);
   fetch(top, 0xe12fff1e, 4);  // BX LR returns to the instruction after BL.
+  expectEq("arm bx jump pulse", top.io_jump, 1);
 
   if (failures != 0) {
     std::cerr << failures << " ARM BL checks failed\n";
