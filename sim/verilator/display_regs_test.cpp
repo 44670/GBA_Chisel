@@ -114,6 +114,8 @@ int main(int argc, char **argv) {
     tick(top);
   }
   expectEq("vcount does not advance without cycle pulses", read(top, 0x04000006, 1), 0x0000);
+  write(top, 0x04000006, 0x0000007b, 1, 0xc);
+  expectEq("vcount ignores writes", read(top, 0x04000006, 1), 0x0000);
 
   write(top, 0x04000004, 0x00000018, 1, 0x3);
   advanceCycles(top, 1007);
