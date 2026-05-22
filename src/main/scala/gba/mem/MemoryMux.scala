@@ -141,7 +141,8 @@ final class MemoryMux extends Module {
   val eepromBits = RegInit(0.U(7.W))
   val eepromByte = RegInit(0.U(3.W))
   val eepromBuffer = RegInit(0.U(8.W))
-  val eepromWrite = io.req.enable && isEeprom && !io.req.readNotWrite
+  val eepromWriteCountValid = io.dmaEepromCount =/= 0.U
+  val eepromWrite = io.req.enable && isEeprom && !io.req.readNotWrite && eepromWriteCountValid
   val eepromWriteBit = io.req.writeData(0)
   val eepromLongAddress = io.dmaEepromCount === "h11".U || io.dmaEepromCount === "h51".U
   val eepromAddressDone = Mux(eepromLongAddress, eepromBits === 16.U, eepromBits === 8.U)

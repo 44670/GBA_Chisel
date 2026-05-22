@@ -5262,7 +5262,8 @@ module MemoryMux(
   reg  [6:0]  eepromBits;
   reg  [2:0]  eepromByte;
   reg  [7:0]  eepromBuffer;
-  wire        eepromWrite = io_req_enable & isEeprom & ~io_req_readNotWrite;
+  wire        eepromWrite =
+    io_req_enable & isEeprom & ~io_req_readNotWrite & (|io_dmaEepromCount);
   wire        _eepromWriteData_T = eepromMode == 3'h4;
   wire        eepromWriteByteReady =
     eepromWrite & _eepromWriteData_T & (&(eepromBits[2:0]));

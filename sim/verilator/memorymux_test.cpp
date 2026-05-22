@@ -302,6 +302,20 @@ int main(int argc, char **argv) {
   expectEq("eeprom idle read data", top.io_resp_readData, 1);
   expectEq("eeprom idle read done", top.io_resp_done, 1);
   expectEq("eeprom disables rom", top.io_rom_enable, 0);
+  top.io_req_addr = 0x0d000000;
+  top.io_req_writeData = 1;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x1;
+  top.io_dmaEepromCount = 0;
+  top.eval();
+  expectEq("eeprom count zero write completes", top.io_resp_done, 1);
+  expectEq("eeprom count zero write skips save bus", top.io_saveMemory_enable, 0);
+  top.io_req_enable = 0;
+  tick(top);
+  evalRead(top, 0x0d000000, 0);
+  expectEq("eeprom count zero write leaves idle read data", top.io_resp_readData, 1);
 
   top.io_cartMaxAddr = 4;
   evalRead(top, 0x08000010, 2);
@@ -587,6 +601,7 @@ int main(int argc, char **argv) {
   VMemoryMux eepromSerialTop{&context};
   std::array<uint8_t, 8192> eepromBacking{};
   initialize(eepromSerialTop);
+  eepromSerialTop.io_dmaEepromCount = 1;
   const uint8_t eepromAddr = 3;
   const std::array<uint8_t, 8> eepromPayload{{0xa5, 0x5a, 0xc3, 0x3c, 0x00, 0xff, 0x81, 0x18}};
   writeEepromCommand(eepromSerialTop, eepromBacking, 0, eepromAddr);
@@ -608,6 +623,17 @@ int main(int argc, char **argv) {
       actual = static_cast<uint8_t>((actual << 1) | readEepromBit(eepromSerialTop, eepromBacking));
     }
     expectEq("eeprom serial read byte", actual, expected);
+  }
+
+  VMemoryMux eepromZeroCountTop{&context};
+  std::array<uint8_t, 8192> eepromZeroCountBacking{};
+  initialize(eepromZeroCountTop);
+  writeEepromCommand(eepromZeroCountTop, eepromZeroCountBacking, 0, 1);
+  for (int i = 0; i < 64; ++i) {
+    writeEepromBit(eepromZeroCountTop, eepromZeroCountBacking, 1);
+  }
+  for (uint8_t value : eepromZeroCountBacking) {
+    expectEq("eeprom count zero full write skips save memory", value, 0);
   }
 
   VMemoryMux eepromLongTop{&context};
