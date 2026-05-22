@@ -25,6 +25,7 @@ struct Options {
   std::string screenshot;
   std::string state;
   std::string trace;
+  std::string vblankLog;
   uint64_t frames = 0;
   uint64_t cycles = 0;
   uint64_t traceStart = 0;
@@ -35,6 +36,8 @@ struct Options {
   uint64_t watchReadSize = 4;
   uint64_t watchPcAddr = UINT64_MAX;
   uint64_t watchPcSize = 4;
+  uint64_t watchIwramPhysAddr = UINT64_MAX;
+  uint64_t watchIwramPhysSize = 4;
   uint64_t watchStart = 0;
 };
 
@@ -43,10 +46,12 @@ void usage(const char *argv0) {
             << " --rom samples/goodBoyAdv.gba --frames 180"
             << " --screenshot out/goodboy.png --state out/goodboy.json"
             << " [--bios gba_bios.bin] [--trace out/goodboy_trace.csv]"
+            << " [--vblank-log out/vblank.csv]"
             << " [--trace-start N] [--trace-limit N] [--cycles N]"
             << " [--watch-write-addr N] [--watch-write-size N]"
             << " [--watch-read-addr N] [--watch-read-size N]"
-            << " [--watch-pc-addr N] [--watch-pc-size N] [--watch-start N]\n";
+            << " [--watch-pc-addr N] [--watch-pc-size N] [--watch-start N]"
+            << " [--watch-iwram-phys-addr N] [--watch-iwram-phys-size N]\n";
 }
 
 bool parseUint64(const std::string &text, uint64_t *out) {
@@ -82,6 +87,8 @@ bool parseArgs(int argc, char **argv, Options *opts) {
       if (!needValue(&opts->state)) return false;
     } else if (arg == "--trace") {
       if (!needValue(&opts->trace)) return false;
+    } else if (arg == "--vblank-log") {
+      if (!needValue(&opts->vblankLog)) return false;
     } else if (arg == "--frames") {
       std::string value;
       if (!needValue(&value) || !parseUint64(value, &opts->frames)) return false;
@@ -112,6 +119,12 @@ bool parseArgs(int argc, char **argv, Options *opts) {
     } else if (arg == "--watch-pc-size") {
       std::string value;
       if (!needValue(&value) || !parseUint64(value, &opts->watchPcSize)) return false;
+    } else if (arg == "--watch-iwram-phys-addr") {
+      std::string value;
+      if (!needValue(&value) || !parseUint64(value, &opts->watchIwramPhysAddr)) return false;
+    } else if (arg == "--watch-iwram-phys-size") {
+      std::string value;
+      if (!needValue(&value) || !parseUint64(value, &opts->watchIwramPhysSize)) return false;
     } else if (arg == "--watch-start") {
       std::string value;
       if (!needValue(&value) || !parseUint64(value, &opts->watchStart)) return false;
@@ -381,6 +394,11 @@ int main(int argc, char **argv) {
     trace.open(opts.trace);
     trace << "cycle,valid,pc,instr,mixed,r1,r2,r7,r12,r13,r14\n";
   }
+  std::ofstream vblankLog;
+  if (!opts.vblankLog.empty()) {
+    vblankLog.open(opts.vblankLog);
+    vblankLog << "cycle,frame,display,pc,r1,r2,r7,r12,r13,r14,last_read\n";
+  }
 
   for (uint64_t cycle = 0; cycle < cycleLimit && !context.gotFinish(); ++cycle) {
     driveRomPort(top, rom);
@@ -391,6 +409,14 @@ int main(int argc, char **argv) {
     const bool vblank = (top.io_debug_display & 0x1) != 0;
     if (vblank && !prevVblank) {
       ++framesObserved;
+      if (vblankLog) {
+        vblankLog << cycle << "," << framesObserved << ",0x" << std::hex
+                  << top.io_debug_display << ",0x" << top.io_debug_cpu_pc
+                  << ",0x" << top.io_debug_cpu_r1 << ",0x" << top.io_debug_cpu_r2
+                  << ",0x" << top.io_debug_cpu_r7 << ",0x" << top.io_debug_cpu_r12
+                  << ",0x" << top.io_debug_cpu_r13 << ",0x" << top.io_debug_cpu_r14
+                  << ",0x" << top.io_debug_mem << std::dec << "\n";
+      }
     }
     prevVblank = vblank;
 
@@ -427,6 +453,22 @@ int main(int argc, char **argv) {
                 << " r14=0x" << top.io_debug_cpu_r14
                 << " pc=0x" << top.io_trace_pc << " instr=0x" << top.io_trace_instr
                 << " mixed=0x" << top.io_trace_mixed << std::dec << "\n";
+    }
+    if (opts.watchIwramPhysAddr != UINT64_MAX && top.io_debug_bus_write &&
+        cycle >= opts.watchStart &&
+        (top.io_debug_bus_addr >> 24) == 0x03) {
+      const uint64_t phys = top.io_debug_bus_addr & 0x7fff;
+      if (phys >= opts.watchIwramPhysAddr &&
+          phys < opts.watchIwramPhysAddr + opts.watchIwramPhysSize) {
+        std::cerr << "watch_iwram_phys_write cycle=" << cycle << " addr=0x"
+                  << std::hex << top.io_debug_bus_addr << " phys=0x" << phys
+                  << " data=0x" << top.io_debug_bus_writeData << " access="
+                  << std::dec << static_cast<unsigned>(top.io_debug_bus_access)
+                  << " be=0x" << std::hex << static_cast<unsigned>(top.io_debug_bus_byteEnable)
+                  << " cpu_pc=0x" << top.io_debug_cpu_pc
+                  << " r13=0x" << top.io_debug_cpu_r13
+                  << " r14=0x" << top.io_debug_cpu_r14 << std::dec << "\n";
+      }
     }
     if (opts.watchReadAddr != UINT64_MAX && !top.io_debug_bus_write &&
         top.io_debug_bus_done && cycle >= opts.watchStart &&

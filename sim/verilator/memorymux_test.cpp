@@ -338,8 +338,15 @@ int main(int argc, char **argv) {
   writeRam(top, 0x03000000, 0x55667788, 2);
   expectEq("iwram word read", readRam(top, 0x03000000, 2), 0x55667788);
   expectEq("iwram mirror read", readRam(top, 0x03008000, 2), 0x55667788);
+  writeRam(top, 0x03007ef4, 0x00000258, 2);
+  writeRam(top, 0x03007eec, 0, 2);
+  expectEq("iwram reset source word", readRam(top, 0x03007eec, 2), 0);
+  for (uint32_t addr = 0x03000000; addr < 0x03007e00; addr += 4) {
+    writeRam(top, addr, 0, 2);
+  }
+  expectEq("iwram stack word survives BIOS clear through mux", readRam(top, 0x03007ef4, 2), 0x00000258);
   evalRead(top, 0x01000000, 2);
-  expectEq("unmapped open bus read", top.io_resp_readData, 0x55667788);
+  expectEq("unmapped open bus read", top.io_resp_readData, 0x00000258);
   expectEq("unmapped done", top.io_resp_done, 1);
   expectEq("unmapped unread", top.io_resp_unread, 1);
 

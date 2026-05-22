@@ -74,20 +74,22 @@ final class WorkRam extends Module {
   val hitEwram = io.req.enable && region === "h2".U
   val hitIwram = io.req.enable && region === "h3".U
   val hit = hitEwram || hitIwram
+  val requestInFlight = RegInit(false.B)
+  val accept = hit && !requestInFlight
   val write = !io.req.readNotWrite
   val addrLow = io.req.addr(1, 0)
   val alignedWriteData = WorkRamWriteData.align(io.req.writeData, addrLow, io.req.access)
   val byteEnable = AccessSize.byteEnable(addrLow, io.req.access)
 
   val ewram = Module(new MaskedRam(words = 65536, addressWidth = 16))
-  ewram.io.enable := hitEwram
+  ewram.io.enable := accept && region === "h2".U
   ewram.io.write := write
   ewram.io.addr := io.req.addr(17, 2)
   ewram.io.writeData := alignedWriteData
   ewram.io.byteEnable := byteEnable
 
   val iwram = Module(new MaskedRam(words = 8192, addressWidth = 13))
-  iwram.io.enable := hitIwram
+  iwram.io.enable := accept && region === "h3".U
   iwram.io.write := write
   iwram.io.addr := io.req.addr(14, 2)
   iwram.io.writeData := alignedWriteData
@@ -100,6 +102,12 @@ final class WorkRam extends Module {
   val ewramDoneReg = RegNext(ewram.io.done, false.B)
   val iwramDoneReg = RegNext(iwram.io.done, false.B)
   val doneReg = RegNext(ewramDoneReg || iwramDoneReg, false.B)
+
+  when(accept) {
+    requestInFlight := true.B
+  }.elsewhen(doneReg) {
+    requestInFlight := false.B
+  }
 
   val readDataReg = RegInit(0.U(32.W))
   when(ewramDoneReg) {

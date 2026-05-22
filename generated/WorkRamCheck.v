@@ -170,8 +170,12 @@ module WorkRam(
   wire        _iwram_io_done;
   wire [31:0] _ewram_io_readData;
   wire        _ewram_io_done;
-  wire        hitEwram = io_req_enable & io_req_addr[27:24] == 4'h2;
-  wire        hitIwram = io_req_enable & io_req_addr[27:24] == 4'h3;
+  wire        _ewram_io_enable_T = io_req_addr[27:24] == 4'h2;
+  wire        _iwram_io_enable_T = io_req_addr[27:24] == 4'h3;
+  wire        hit =
+    io_req_enable & _ewram_io_enable_T | io_req_enable & _iwram_io_enable_T;
+  reg         requestInFlight;
+  wire        accept = hit & ~requestInFlight;
   reg  [31:0] casez_tmp;
   always_comb begin
     casez (io_req_addr[1:0])
@@ -300,9 +304,10 @@ module WorkRam(
         casez_tmp_7 = {_iwram_io_readData[23:0], _iwram_io_readData[31:24]};
     endcase
   end // always_comb
-  wire        io_resp_unread_0 = io_req_enable & ~(hitEwram | hitIwram);
+  wire        io_resp_unread_0 = io_req_enable & ~hit;
   always @(posedge clock) begin
     if (reset) begin
+      requestInFlight <= 1'h0;
       accessReg <= 2'h2;
       addrLowReg <= 2'h0;
       accessReg2 <= 2'h2;
@@ -313,6 +318,7 @@ module WorkRam(
       readDataReg <= 32'h0;
     end
     else begin
+      requestInFlight <= accept | ~doneReg & requestInFlight;
       accessReg <= io_req_access;
       addrLowReg <= io_req_addr[1:0];
       accessReg2 <= accessReg;
@@ -339,7 +345,7 @@ module WorkRam(
   MaskedRam ewram (
     .clock         (clock),
     .reset         (reset),
-    .io_enable     (hitEwram),
+    .io_enable     (accept & _ewram_io_enable_T),
     .io_write      (~io_req_readNotWrite),
     .io_addr       (io_req_addr[17:2]),
     .io_writeData  (casez_tmp_0),
@@ -350,7 +356,7 @@ module WorkRam(
   MaskedRam_1 iwram (
     .clock         (clock),
     .reset         (reset),
-    .io_enable     (hitIwram),
+    .io_enable     (accept & _iwram_io_enable_T),
     .io_write      (~io_req_readNotWrite),
     .io_addr       (io_req_addr[14:2]),
     .io_writeData  (casez_tmp_0),

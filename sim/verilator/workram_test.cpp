@@ -106,6 +106,12 @@ int main(int argc, char **argv) {
   expectEq("ewram independent", read(top, 0x02000000, 2), 0xbbccaa44);
   expectEq("iwram mirror", read(top, 0x03008000, 2), 0x55667788);
 
+  write(top, 0x03007ef4, 0x00000258, 2);
+  for (uint32_t addr = 0x03000000; addr < 0x03007e00; addr += 4) {
+    write(top, addr, 0, 2);
+  }
+  expectEq("iwram stack word survives BIOS clear", read(top, 0x03007ef4, 2), 0x00000258);
+
   top.io_req_addr = 0x04000000;
   top.io_req_readNotWrite = 1;
   top.io_req_enable = 1;
