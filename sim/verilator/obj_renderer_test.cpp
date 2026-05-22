@@ -127,6 +127,24 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  tick(top);
+  top.io_oamScanReadData = (0x0007u << 16) | 0x2005u; // 8x8 8bpp OBJ at x=7, y=5.
+  waitUntil(top, "8bpp object attr2 address", [&] { return top.io_oamScanAddr == 1; });
+  top.io_oamScanReadData = 0x0003u; // Tile 3; palette bank ignored in 8bpp mode.
+  waitUntil(top, "8bpp object tile address", [&] { return top.io_vramScanAddr == 0x4018; });
+  top.io_vramScanReadData = 0x00000005u; // First 8bpp pixel has palette index 5.
+  waitUntil(top, "8bpp object palette address", [&] { return top.io_paletteScanAddr == 0x82; });
+  top.io_paletteScanReadData = 0x7c00001fu;
+  waitUntil(top, "8bpp object pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("8bpp object pixel x", top.io_pixel_x, 7);
+  expectEq("8bpp object pixel y", top.io_pixel_y, 5);
+  expectEq("8bpp object pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6);
   top.io_display_mosaic = 1u << 8; // OBJ horizontal mosaic size 1, two-pixel source block.
   top.io_oamScanReadValid = 1;
   top.io_vramScanReadValid = 1;
