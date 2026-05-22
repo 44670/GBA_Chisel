@@ -65,6 +65,7 @@ int main(int argc, char **argv) {
   check(top, "cmn", 0xb, 3, 2, armDataProc(0xb, 2, 2, regOp2(3)), false);
   check(top, "orr", 0xc, 3, 2, armDataProc(0xc, 2, 2, regOp2(3)), false);
   check(top, "mul flag", 0xd, 3, 2, 0x00120392, true);
+  check(top, "mul max low registers", 0xd, 7, 7, 0x00170797, true);
   check(top, "bic", 0xe, 3, 2, armDataProc(0xe, 2, 2, regOp2(3)), false);
   check(top, "mvn", 0xf, 3, 2, armDataProc(0xf, 2, 2, regOp2(3)), false);
 
