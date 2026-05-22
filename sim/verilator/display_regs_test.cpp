@@ -184,6 +184,19 @@ int main(int argc, char **argv) {
   expectEq("video dma starts on line 2 hblank", top.io_state_videoDmaStart, 1);
   initialize(top);
 
+  advanceCycles(top, 1232 * 160);
+  expectEq("video dma vblank boundary vcount", read(top, 0x04000006, 1), 160);
+  advanceCycles(top, 1008);
+  expectEq("video dma starts on vblank line 160", top.io_state_videoDmaStart, 1);
+  expectEq("video dma stop clear on vblank line 160", top.io_state_videoDmaStop, 0);
+  advanceCycles(top, 224 + 1008);
+  expectEq("video dma starts on vblank line 161", top.io_state_videoDmaStart, 1);
+  expectEq("video dma stop clear on vblank line 161", top.io_state_videoDmaStop, 0);
+  advanceCycles(top, 224 + 1008);
+  expectEq("video dma start clear on vblank line 162", top.io_state_videoDmaStart, 0);
+  expectEq("video dma stops on vblank line 162", top.io_state_videoDmaStop, 1);
+  initialize(top);
+
   write(top, 0x04000004, 0x00000008, 1, 0x3);
   bool sawForcedBlankVblankIrq = false;
   for (int i = 0; i < 200000; ++i) {
