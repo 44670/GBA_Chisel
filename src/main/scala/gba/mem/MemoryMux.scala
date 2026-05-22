@@ -115,12 +115,7 @@ final class MemoryMux extends Module {
   val isSoundIo = isIo && !isReservedIo && io.req.addr(11, 0) >= "h060".U && io.req.addr(11, 0) < "h0a8".U
   val isTimerIo = isIo && io.req.addr(11, 4) === "h10".U
   val isKeypadIo = isIo && io.req.addr(11, 2) === "h04C".U
-  val serialWordOffset = Cat(io.req.addr(11, 2), 0.U(2.W))
-  val isSerialIo = isIo && (
-    serialWordOffset === "h120".U || serialWordOffset === "h124".U || serialWordOffset === "h128".U ||
-      serialWordOffset === "h134".U || serialWordOffset === "h140".U || serialWordOffset === "h150".U ||
-      serialWordOffset === "h154".U || serialWordOffset === "h158".U
-  )
+  val isSerialIo = isIo && !isKeypadIo && io.req.addr(11, 0) >= "h120".U && io.req.addr(11, 0) < "h15c".U
   val isPalette = region === "h5".U
   val isVram = region === "h6".U
   val isOam = region === "h7".U
@@ -496,7 +491,8 @@ final class MemoryMux extends Module {
         )
       )
     )
-  io.resp.readData := Mux(isUnmapped || isReservedIo, openBusReg, mappedReadData)
+  val openBusResponse = isUnmapped || isReservedIo || (isSerialIo && serialBlock.io.resp.unread)
+  io.resp.readData := Mux(openBusResponse, openBusReg, mappedReadData)
   io.resp.done := Mux(
     isBios,
     bios.io.resp.done,
@@ -529,7 +525,7 @@ final class MemoryMux extends Module {
                   Mux(
                     isKeypadIo,
                     keypadRegs.io.resp.done,
-                    Mux(isSerialIo, serialBlock.io.resp.done, systemRegs.io.resp.done)
+                    Mux(isSerialIo, Mux(serialBlock.io.resp.unread, io.req.enable, serialBlock.io.resp.done), systemRegs.io.resp.done)
                   )
                 )
               )
@@ -546,7 +542,7 @@ final class MemoryMux extends Module {
       )
     )
   )
-  io.resp.unread := isUnmapped || isReservedIo
+  io.resp.unread := openBusResponse
   when(eepromWrite && eepromDone) {
     switch(eepromMode) {
       is(eepromIdle) {

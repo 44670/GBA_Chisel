@@ -9228,6 +9228,7 @@ module SerialBlock(
   input  [3:0]  io_req_byteEnable,
   output [31:0] io_resp_readData,
   output        io_resp_done,
+  output        io_resp_unread,
   input  [7:0]  io_newCycles,
   input         io_newCyclesValid,
   output [15:0] io_irqFlags
@@ -9246,30 +9247,29 @@ module SerialBlock(
   reg  [11:0] cyclesReg;
   reg  [4:0]  bitCountReg;
   reg         irqPulseReg;
-  wire        _hit_T_3 = io_req_addr[11:2] == 10'h48;
-  wire        _hit_T_4 = io_req_addr[11:2] == 10'h49;
-  wire        _hit_T_6 = io_req_addr[11:2] == 10'h4A;
-  wire        _hit_T_8 = io_req_addr[11:2] == 10'h4D;
-  wire        _hit_T_10 = io_req_addr[11:2] == 10'h50;
-  wire        _hit_T_12 = io_req_addr[11:2] == 10'h54;
-  wire        _hit_T_14 = io_req_addr[11:2] == 10'h55;
-  wire        _hit_T_16 = io_req_addr[11:2] == 10'h56;
   wire [2:0]  slot =
-    _hit_T_16
+    io_req_addr[11:2] == 10'h56
       ? 3'h7
-      : _hit_T_14
+      : io_req_addr[11:2] == 10'h55
           ? 3'h6
-          : _hit_T_12
+          : io_req_addr[11:2] == 10'h54
               ? 3'h5
-              : _hit_T_10
+              : io_req_addr[11:2] == 10'h50
                   ? 3'h4
-                  : _hit_T_8
+                  : io_req_addr[11:2] == 10'h4D
                       ? 3'h3
-                      : _hit_T_6 ? 3'h2 : _hit_T_4 ? 3'h1 : _hit_T_3 ? 3'h0 : 3'h7;
+                      : io_req_addr[11:2] == 10'h4A
+                          ? 3'h2
+                          : io_req_addr[11:2] == 10'h49
+                              ? 3'h1
+                              : io_req_addr[11:2] == 10'h48 ? 3'h0 : 3'h7;
   wire        hit =
     io_req_enable & io_req_addr[27:24] == 4'h4
-    & (_hit_T_3 | _hit_T_4 | _hit_T_6 | _hit_T_8 | _hit_T_10 | _hit_T_12 | _hit_T_14
-       | _hit_T_16);
+    & (io_req_addr[11:2] == 10'h48 | io_req_addr[11:2] == 10'h49
+       | io_req_addr[11:2] == 10'h54 | io_req_addr[11:2] == 10'h55
+       | io_req_addr[11:1] == 11'h94 | io_req_addr[11:1] == 11'h95
+       | io_req_addr[11:1] == 11'h9A | io_req_addr[11:1] == 11'h9B
+       | io_req_addr[11:1] == 11'hA0 | io_req_addr[11:1] == 11'hAC);
   reg  [31:0] casez_tmp;
   always_comb begin
     casez (io_req_addr[1:0])
@@ -9464,6 +9464,7 @@ module SerialBlock(
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_6;
   assign io_resp_done = hit;
+  assign io_resp_unread = io_req_enable & ~hit;
   assign io_irqFlags = {8'h0, irqPulseReg, 7'h0};
 endmodule
 
@@ -9784,6 +9785,7 @@ module MemoryMux(
   wire        _systemRegs_io_resp_done;
   wire [31:0] _serialBlock_io_resp_readData;
   wire        _serialBlock_io_resp_done;
+  wire        _serialBlock_io_resp_unread;
   wire [15:0] _serialBlock_io_irqFlags;
   wire [31:0] _keypadRegs_io_resp_readData;
   wire        _keypadRegs_io_resp_done;
@@ -9937,11 +9939,7 @@ module MemoryMux(
   wire        isTimerIo = isIo & io_req_addr[11:4] == 8'h10;
   wire        isKeypadIo = isIo & io_req_addr[11:2] == 10'h4C;
   wire        isSerialIo =
-    isIo
-    & (io_req_addr[11:2] == 10'h48 | io_req_addr[11:2] == 10'h49
-       | io_req_addr[11:2] == 10'h4A | io_req_addr[11:2] == 10'h4D
-       | io_req_addr[11:2] == 10'h50 | io_req_addr[11:2] == 10'h54
-       | io_req_addr[11:2] == 10'h55 | io_req_addr[11:2] == 10'h56);
+    isIo & ~isKeypadIo & io_req_addr[11:0] > 12'h11F & io_req_addr[11:0] < 12'h15C;
   wire        isPalette = io_req_addr[27:24] == 4'h5;
   wire        isVram = io_req_addr[27:24] == 4'h6;
   wire        isOam = io_req_addr[27:24] == 4'h7;
@@ -10114,7 +10112,8 @@ module MemoryMux(
                                   : isOam
                                       ? _oam_io_resp_readData
                                       : _workRam_io_resp_readData;
-  wire        io_resp_unread_0 = isUnmapped | isReservedIo;
+  wire        openBusResponse =
+    isUnmapped | isReservedIo | isSerialIo & _serialBlock_io_resp_unread;
   wire        io_resp_done_0 =
     isBios
       ? _bios_io_resp_done
@@ -10140,7 +10139,9 @@ module MemoryMux(
                                            : isKeypadIo
                                                ? _keypadRegs_io_resp_done
                                                : isSerialIo
-                                                   ? _serialBlock_io_resp_done
+                                                   ? (_serialBlock_io_resp_unread
+                                                        ? io_req_enable
+                                                        : _serialBlock_io_resp_done)
                                                    : _systemRegs_io_resp_done)
                               : isPalette
                                   ? _paletteRam_io_resp_done
@@ -10916,6 +10917,7 @@ module MemoryMux(
     .io_req_byteEnable   (io_req_byteEnable),
     .io_resp_readData    (_serialBlock_io_resp_readData),
     .io_resp_done        (_serialBlock_io_resp_done),
+    .io_resp_unread      (_serialBlock_io_resp_unread),
     .io_newCycles        (io_timerNewCycles),
     .io_newCyclesValid   (io_timerNewCyclesValid),
     .io_irqFlags         (_serialBlock_io_irqFlags)
@@ -10943,9 +10945,9 @@ module MemoryMux(
     .io_waitCntWritten   (io_waitCntUpdate),
     .io_halt             (io_halt)
   );
-  assign io_resp_readData = io_resp_unread_0 ? openBusReg : mappedReadData;
+  assign io_resp_readData = openBusResponse ? openBusReg : mappedReadData;
   assign io_resp_done = io_resp_done_0;
-  assign io_resp_unread = io_resp_unread_0;
+  assign io_resp_unread = openBusResponse;
   assign io_rom_enable = romRead;
   assign io_rom_addr = {io_req_addr[24:2], 2'h0};
   assign io_saveMemory_readData =

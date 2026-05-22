@@ -629,6 +629,17 @@ int main(int argc, char **argv) {
   expectEq("serial start cleared through memory mux", readRam(top, 0x04000128, 1), 0x4002);
   writeRam(top, 0x04000202, 0x00000080, 1);
   expectEq("serial irq cleared", readRam(top, 0x04000202, 1), 0);
+  evalRead(top, 0x04000142, 1);
+  expectEq("serial unused joycnt upper half completes", top.io_resp_done, 1);
+  expectEq("serial unused joycnt upper half unread", top.io_resp_unread, 1);
+  evalRead(top, 0x0400015a, 1);
+  expectEq("serial unused joystat upper half completes", top.io_resp_done, 1);
+  expectEq("serial unused joystat upper half unread", top.io_resp_unread, 1);
+  evalRead(top, 0x0400012c, 1);
+  expectEq("serial unused siodata gap completes", top.io_resp_done, 1);
+  expectEq("serial unused siodata gap unread", top.io_resp_unread, 1);
+  top.io_req_enable = 0;
+  tick(top);
 
   writeRam(top, 0x04000132, 0x00004001, 1);
   writeRam(top, 0x04000200, 0x00001000, 1);

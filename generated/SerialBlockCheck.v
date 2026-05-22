@@ -29,30 +29,29 @@ module SerialBlock(
   reg  [11:0] cyclesReg;
   reg  [4:0]  bitCountReg;
   reg         irqPulseReg;
-  wire        _hit_T_3 = io_req_addr[11:2] == 10'h48;
-  wire        _hit_T_4 = io_req_addr[11:2] == 10'h49;
-  wire        _hit_T_6 = io_req_addr[11:2] == 10'h4A;
-  wire        _hit_T_8 = io_req_addr[11:2] == 10'h4D;
-  wire        _hit_T_10 = io_req_addr[11:2] == 10'h50;
-  wire        _hit_T_12 = io_req_addr[11:2] == 10'h54;
-  wire        _hit_T_14 = io_req_addr[11:2] == 10'h55;
-  wire        _hit_T_16 = io_req_addr[11:2] == 10'h56;
   wire [2:0]  slot =
-    _hit_T_16
+    io_req_addr[11:2] == 10'h56
       ? 3'h7
-      : _hit_T_14
+      : io_req_addr[11:2] == 10'h55
           ? 3'h6
-          : _hit_T_12
+          : io_req_addr[11:2] == 10'h54
               ? 3'h5
-              : _hit_T_10
+              : io_req_addr[11:2] == 10'h50
                   ? 3'h4
-                  : _hit_T_8
+                  : io_req_addr[11:2] == 10'h4D
                       ? 3'h3
-                      : _hit_T_6 ? 3'h2 : _hit_T_4 ? 3'h1 : _hit_T_3 ? 3'h0 : 3'h7;
+                      : io_req_addr[11:2] == 10'h4A
+                          ? 3'h2
+                          : io_req_addr[11:2] == 10'h49
+                              ? 3'h1
+                              : io_req_addr[11:2] == 10'h48 ? 3'h0 : 3'h7;
   wire        hit =
     io_req_enable & io_req_addr[27:24] == 4'h4
-    & (_hit_T_3 | _hit_T_4 | _hit_T_6 | _hit_T_8 | _hit_T_10 | _hit_T_12 | _hit_T_14
-       | _hit_T_16);
+    & (io_req_addr[11:2] == 10'h48 | io_req_addr[11:2] == 10'h49
+       | io_req_addr[11:2] == 10'h54 | io_req_addr[11:2] == 10'h55
+       | io_req_addr[11:1] == 11'h94 | io_req_addr[11:1] == 11'h95
+       | io_req_addr[11:1] == 11'h9A | io_req_addr[11:1] == 11'h9B
+       | io_req_addr[11:1] == 11'hA0 | io_req_addr[11:1] == 11'hAC);
   reg  [31:0] casez_tmp;
   always_comb begin
     casez (io_req_addr[1:0])

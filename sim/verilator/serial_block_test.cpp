@@ -72,6 +72,34 @@ void write(VSerialBlockCheck &top, uint32_t addr, uint32_t data, uint8_t access,
   top.eval();
 }
 
+void expectInvalidRead(VSerialBlockCheck &top, uint32_t addr) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = 1;
+  top.io_req_byteEnable = 0x3;
+  top.eval();
+  expectEq("invalid serial read not done", top.io_resp_done, 0);
+  expectEq("invalid serial read unread", top.io_resp_unread, 1);
+  top.io_req_enable = 0;
+  top.eval();
+}
+
+void expectInvalidWrite(VSerialBlockCheck &top, uint32_t addr) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = 0xffff;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 1;
+  top.io_req_byteEnable = 0xc;
+  top.eval();
+  expectEq("invalid serial write not done", top.io_resp_done, 0);
+  expectEq("invalid serial write unread", top.io_resp_unread, 1);
+  top.io_req_enable = 0;
+  top.eval();
+}
+
 void advance(VSerialBlockCheck &top, uint8_t cycles) {
   top.io_newCycles = cycles;
   top.io_newCyclesValid = 1;
@@ -136,6 +164,11 @@ int main(int argc, char **argv) {
   expectEq("joy recv read", read(top, 0x04000150, 2), 0xaabbccdd);
   expectEq("joy trans read", read(top, 0x04000154, 2), 0x55667788);
   expectEq("joystat read", read(top, 0x04000158, 1), 0x0009);
+  expectInvalidRead(top, 0x04000142);
+  expectInvalidWrite(top, 0x0400015a);
+  expectInvalidRead(top, 0x0400012c);
+  expectEq("joycnt unchanged by invalid upper half", read(top, 0x04000140, 1), 0);
+  expectEq("joystat unchanged by invalid upper half", read(top, 0x04000158, 1), 0x0009);
 
   if (failures != 0) {
     std::cerr << failures << " serial block checks failed\n";

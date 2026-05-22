@@ -7,6 +7,18 @@ import gba.common._
 import gba.mem.WorkRamReadData
 import gba.mem.WorkRamWriteData
 
+object SerialBlock {
+  def isSerialOffset(offset: UInt): Bool = {
+    val wordBase = Cat(offset(11, 2), 0.U(2.W))
+    val halfBase = Cat(offset(11, 1), 0.U(1.W))
+    wordBase === "h120".U || wordBase === "h124".U ||
+    wordBase === "h150".U || wordBase === "h154".U ||
+    halfBase === "h128".U || halfBase === "h12a".U ||
+    halfBase === "h134".U || halfBase === "h136".U ||
+    halfBase === "h140".U || halfBase === "h158".U
+  }
+}
+
 final class SerialBlockIo extends Bundle {
   val req = Input(new ProcBusRequest)
   val resp = Output(new ProcBusResponse)
@@ -43,9 +55,7 @@ final class SerialBlock extends Module {
   )
   val hit =
     io.req.enable && io.req.addr(27, 24) === "h4".U &&
-      (wordOffset === "h120".U || wordOffset === "h124".U || wordOffset === "h128".U ||
-        wordOffset === "h134".U || wordOffset === "h140".U || wordOffset === "h150".U ||
-        wordOffset === "h154".U || wordOffset === "h158".U)
+      SerialBlock.isSerialOffset(offset)
   val write = hit && !io.req.readNotWrite
   val alignedWriteData = WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
   val writeBytes = Wire(Vec(4, UInt(8.W)))
