@@ -96,10 +96,16 @@ int main(int argc, char **argv) {
   expectEq("ewram word rotate lane 1", read(top, 0x02000001, 2), 0x44112233);
   expectEq("ewram half odd lane 1", read(top, 0x02000001, 1), 0x44000033);
 
+  write(top, 0x02000000, 0x00000099, 0);
+  expectEq("ewram byte write lane 0", read(top, 0x02000000, 2), 0x11223399);
   write(top, 0x02000001, 0x000000aa, 0);
-  expectEq("ewram byte write lane 1", read(top, 0x02000000, 2), 0x1122aa44);
+  expectEq("ewram byte write lane 1", read(top, 0x02000000, 2), 0x1122aa99);
+  write(top, 0x02000002, 0x000000bb, 0);
+  expectEq("ewram byte write lane 2", read(top, 0x02000000, 2), 0x11bbaa99);
+  write(top, 0x02000003, 0x000000cc, 0);
+  expectEq("ewram byte write lane 3", read(top, 0x02000000, 2), 0xccbbaa99);
   write(top, 0x02000000, 0x00000f0e, 1);
-  expectEq("ewram low half write", read(top, 0x02000000, 2), 0x11220f0e);
+  expectEq("ewram low half write", read(top, 0x02000000, 2), 0xccbb0f0e);
   write(top, 0x02000002, 0x0000bbcc, 1);
   expectEq("ewram high half write", read(top, 0x02000000, 2), 0xbbcc0f0e);
   expectEq("ewram mirror", read(top, 0x02040000, 2), 0xbbcc0f0e);
@@ -108,10 +114,16 @@ int main(int argc, char **argv) {
   expectEq("iwram word read", read(top, 0x03000000, 2), 0x55667788);
   expectEq("iwram byte lane 0", read(top, 0x03000000, 0), 0x00000088);
   expectEq("iwram byte lane 3", read(top, 0x03000003, 0), 0x00000055);
+  write(top, 0x03000000, 0x00000099, 0);
+  expectEq("iwram byte write lane 0", read(top, 0x03000000, 2), 0x55667799);
   write(top, 0x03000001, 0x000000aa, 0);
-  expectEq("iwram byte write lane 1", read(top, 0x03000000, 2), 0x5566aa88);
+  expectEq("iwram byte write lane 1", read(top, 0x03000000, 2), 0x5566aa99);
+  write(top, 0x03000002, 0x000000bb, 0);
+  expectEq("iwram byte write lane 2", read(top, 0x03000000, 2), 0x55bbaa99);
+  write(top, 0x03000003, 0x000000cc, 0);
+  expectEq("iwram byte write lane 3", read(top, 0x03000000, 2), 0xccbbaa99);
   write(top, 0x03000000, 0x00000d0c, 1);
-  expectEq("iwram low half write", read(top, 0x03000000, 2), 0x55660d0c);
+  expectEq("iwram low half write", read(top, 0x03000000, 2), 0xccbb0d0c);
   write(top, 0x03000002, 0x0000bbcc, 1);
   expectEq("iwram high half write", read(top, 0x03000000, 2), 0xbbcc0d0c);
   expectEq("ewram independent", read(top, 0x02000000, 2), 0xbbcc0f0e);
