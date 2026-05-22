@@ -28,6 +28,7 @@ final class TimerBlock extends Module {
   val controlRegs = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
   val timerOnRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
   val counterRegs = RegInit(VecInit(Seq.fill(4)(0.U(17.W))))
+  val counterReadbackRegs = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
   val prescaleRegs = RegInit(VecInit(Seq.fill(4)(0.U(11.W))))
   val tickRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
   tickRegs.foreach(_ := false.B)
@@ -132,11 +133,12 @@ final class TimerBlock extends Module {
         tickRegs(i) := true.B
       }
     }
+    counterReadbackRegs(i) := counterRegs(i)(15, 0)
   }
 
   val readWords = Wire(Vec(4, UInt(32.W)))
   for (i <- 0 until 4) {
-    readWords(i) := Cat(0.U(8.W), controlRegs(i)(7, 0), counterRegs(i)(15, 0))
+    readWords(i) := Cat(0.U(8.W), controlRegs(i)(7, 0), counterReadbackRegs(i))
   }
   val readWord = MuxLookup(timerIndex, readWords(0))(Seq(0.U -> readWords(0), 1.U -> readWords(1), 2.U -> readWords(2), 3.U -> readWords(3)))
 

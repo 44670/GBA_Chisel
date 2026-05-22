@@ -2673,6 +2673,10 @@ module TimerBlock(
   reg  [16:0] counterRegs_1;
   reg  [16:0] counterRegs_2;
   reg  [16:0] counterRegs_3;
+  reg  [15:0] counterReadbackRegs_0;
+  reg  [15:0] counterReadbackRegs_1;
+  reg  [15:0] counterReadbackRegs_2;
+  reg  [15:0] counterReadbackRegs_3;
   reg  [10:0] prescaleRegs_0;
   reg  [10:0] prescaleRegs_1;
   reg  [10:0] prescaleRegs_2;
@@ -2807,13 +2811,13 @@ module TimerBlock(
   always_comb begin
     casez (io_req_addr[3:2])
       2'b00:
-        casez_tmp_8 = {controlRegs_0[7:0], counterRegs_0[15:0]};
+        casez_tmp_8 = {controlRegs_0[7:0], counterReadbackRegs_0};
       2'b01:
-        casez_tmp_8 = {controlRegs_1[7:0], counterRegs_1[15:0]};
+        casez_tmp_8 = {controlRegs_1[7:0], counterReadbackRegs_1};
       2'b10:
-        casez_tmp_8 = {controlRegs_2[7:0], counterRegs_2[15:0]};
+        casez_tmp_8 = {controlRegs_2[7:0], counterReadbackRegs_2};
       default:
-        casez_tmp_8 = {controlRegs_3[7:0], counterRegs_3[15:0]};
+        casez_tmp_8 = {controlRegs_3[7:0], counterReadbackRegs_3};
     endcase
   end // always_comb
   reg  [7:0]  casez_tmp_9;
@@ -2946,6 +2950,10 @@ module TimerBlock(
       counterRegs_1 <= 17'h0;
       counterRegs_2 <= 17'h0;
       counterRegs_3 <= 17'h0;
+      counterReadbackRegs_0 <= 16'h0;
+      counterReadbackRegs_1 <= 16'h0;
+      counterReadbackRegs_2 <= 16'h0;
+      counterReadbackRegs_3 <= 16'h0;
       prescaleRegs_0 <= 11'h0;
       prescaleRegs_1 <= 11'h0;
       prescaleRegs_2 <= 11'h0;
@@ -3161,6 +3169,10 @@ module TimerBlock(
         counterRegs_3 <= _counterRegs_T_1;
         prescaleRegs_3 <= 11'h0;
       end
+      counterReadbackRegs_0 <= counterRegs_0[15:0];
+      counterReadbackRegs_1 <= counterRegs_1[15:0];
+      counterReadbackRegs_2 <= counterRegs_2[15:0];
+      counterReadbackRegs_3 <= counterRegs_3[15:0];
       tickRegs_0 <= controlRegs_0[7] & ~(startCycle | _GEN_16 | _GEN_17) & _GEN_18;
       tickRegs_1 <=
         controlRegs_1[7] & ~(startCycle_1 | _GEN_19 | _GEN_20 | _GEN_21) & _GEN_22;
@@ -3181,10 +3193,10 @@ module TimerBlock(
      3'h0};
   assign io_timer0Tick = tickRegs_0;
   assign io_timer1Tick = tickRegs_1;
-  assign io_debug0 = {8'h0, controlRegs_0[7:0], counterRegs_0[15:0]};
-  assign io_debug1 = {8'h0, controlRegs_1[7:0], counterRegs_1[15:0]};
-  assign io_debug2 = {8'h0, controlRegs_2[7:0], counterRegs_2[15:0]};
-  assign io_debug3 = {8'h0, controlRegs_3[7:0], counterRegs_3[15:0]};
+  assign io_debug0 = {8'h0, controlRegs_0[7:0], counterReadbackRegs_0};
+  assign io_debug1 = {8'h0, controlRegs_1[7:0], counterReadbackRegs_1};
+  assign io_debug2 = {8'h0, controlRegs_2[7:0], counterReadbackRegs_2};
+  assign io_debug3 = {8'h0, controlRegs_3[7:0], counterReadbackRegs_3};
 endmodule
 
 module SoundDma(

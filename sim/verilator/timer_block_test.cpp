@@ -95,6 +95,8 @@ int main(int argc, char **argv) {
 
   write(top, 0x04000100, 0x0000fffe, 1, 0x3);
   write(top, 0x04000102, 0x000000c0, 1, 0xc);
+  expectEq("timer0 reload readback is registered", read(top, 0x04000100, 1), 0x0000);
+  tick(top);
   expectEq("timer0 reload on start", read(top, 0x04000100, 1), 0xfffe);
   expectEq("timer0 control read", read(top, 0x04000102, 1), 0x00c0);
 
@@ -106,19 +108,22 @@ int main(int argc, char **argv) {
   advance(top, 1);
   expectEq("timer0 no irq before overflow", top.io_irqFlags, 0);
   finishAdvance(top);
+  expectEq("timer0 increment readback is delayed", read(top, 0x04000100, 1), 0xfffe);
+  tick(top);
   expectEq("timer0 increment after start delay", read(top, 0x04000100, 1), 0xffff);
 
   advance(top, 1);
   expectEq("timer0 no combinational irq on overflow", top.io_irqFlags, 0);
   expectEq("timer0 no combinational tick on overflow", top.io_timer0Tick, 0);
   finishAdvance(top);
-  expectEq("timer0 overflow pending before reload", read(top, 0x04000100, 1), 0x0000);
+  expectEq("timer0 overflow readback is delayed", read(top, 0x04000100, 1), 0xffff);
   tick(top);
   expectEq("timer0 irq pulse", top.io_irqFlags, 0x0008);
   expectEq("timer0 tick pulse", top.io_timer0Tick, 1);
-  expectEq("timer0 reload after overflow", read(top, 0x04000100, 1), 0xfffe);
+  expectEq("timer0 overflow pending before reload", read(top, 0x04000100, 1), 0x0000);
   tick(top);
   expectEq("timer0 tick pulse clears", top.io_timer0Tick, 0);
+  expectEq("timer0 reload after overflow", read(top, 0x04000100, 1), 0xfffe);
 
   write(top, 0x04000102, 0x00000000, 1, 0xc);
   write(top, 0x04000104, 0x00001234, 1, 0x3);
@@ -139,6 +144,8 @@ int main(int argc, char **argv) {
   expectEq("timer0 tick before count-up cascade", top.io_timer0Tick, 1);
   expectEq("timer1 still waits during timer0 tick edge", read(top, 0x04000104, 1), 0x1234);
   tick(top);
+  expectEq("timer1 increment readback is delayed", read(top, 0x04000104, 1), 0x1234);
+  tick(top);
   expectEq("timer1 increments from registered timer0 tick", read(top, 0x04000104, 1), 0x1235);
 
   write(top, 0x04000102, 0x00000000, 1, 0xc);
@@ -154,6 +161,8 @@ int main(int argc, char **argv) {
   expectEq("timer0 prescale border no irq", top.io_irqFlags, 0);
   finishAdvance(top);
   expectEq("timer0 prescale border pending", read(top, 0x04000100, 1), 0x0000);
+  tick(top);
+  expectEq("timer0 prescale increment readback is delayed", read(top, 0x04000100, 1), 0x0000);
   tick(top);
   expectEq("timer0 prescale increment", read(top, 0x04000100, 1), 0x0001);
 
