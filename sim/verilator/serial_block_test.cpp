@@ -126,6 +126,14 @@ int main(int argc, char **argv) {
   expectEq("siomulti3 half read", read(top, 0x04000126, 1), 0x5566);
   write(top, 0x04000121, 0x000000aa, 0, 0x2);
   expectEq("siodata32 byte lane write", read(top, 0x04000120, 2), 0x1122aa44);
+  write(top, 0x0400012a, 0x0000cafe, 1, 0xc);
+  expectEq("siomlt send half read", read(top, 0x0400012a, 1), 0xcafe);
+  expectEq("siocnt and siomlt send word read", read(top, 0x04000128, 2), 0xcafe0000);
+  write(top, 0x04000134, 0x12345678, 2, 0xf);
+  expectEq("rcnt half read", read(top, 0x04000134, 1), 0x5678);
+  expectEq("ir half read", read(top, 0x04000136, 1), 0x1234);
+  write(top, 0x04000137, 0x000000ab, 0, 0x8);
+  expectEq("ir high byte write", read(top, 0x04000136, 1), 0xab34);
 
   initialize(top);
   write(top, 0x04000129, 0x00000040, 0, 0x2);
