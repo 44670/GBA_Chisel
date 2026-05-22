@@ -109,11 +109,14 @@ int main(int argc, char **argv) {
   check(top, "add carry", kAdd, 0xFFFFFFFF, 0x00000001, false, false);
   check(top, "add overflow", kAdd, 0x7FFFFFFF, 0x00000001, false, false);
   check(top, "adc with carry", kAdc, 0x00000001, 0x00000001, true, false);
+  check(top, "adc carry out", kAdc, 0xFFFFFFFF, 0x00000000, true, false);
+  check(top, "adc overflow", kAdc, 0x7FFFFFFF, 0x00000000, true, false);
   check(top, "sub no borrow", kSub, 0x00000003, 0x00000001, false, false);
   check(top, "sub borrow", kSub, 0x00000000, 0x00000001, false, false);
   check(top, "sub overflow", kSub, 0x80000000, 0x00000001, false, false);
   check(top, "sbc carry set", kSbc, 0x00000003, 0x00000001, true, false);
   check(top, "sbc carry clear", kSbc, 0x00000003, 0x00000001, false, false);
+  check(top, "sbc borrow to zero", kSbc, 0x00000001, 0x00000000, false, false);
   check(top, "sbc borrow past word", kSbc, 0x00000001, 0xFFFFFFFF, false, false);
   check(top, "sbc overflow uses operand sign", kSbc, 0x80000000, 0x7FFFFFFF, false, false);
 
