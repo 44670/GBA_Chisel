@@ -84,12 +84,15 @@ void writeWaveRam0(VSoundWaveChannelCheck &top, uint32_t value) {
   top.io_waveRam0Written = 0;
 }
 
-void trigger(VSoundWaveChannelCheck &top) {
-  top.io_gbOn = 1;
-  top.io_waveRamBank = 1;
+void setWaveBank(VSoundWaveChannelCheck &top, int bank) {
+  top.io_waveRamBank = bank;
   top.io_waveRamBankWritten = 1;
   tick(top);
   top.io_waveRamBankWritten = 0;
+}
+
+void trigger(VSoundWaveChannelCheck &top) {
+  setWaveBank(top, 1);
 
   top.io_channelEnable = 1;
   top.io_channelEnableWritten = 1;
@@ -160,6 +163,23 @@ int main(int argc, char **argv) {
   pulseCpuCycles(top, 16384);
   tick(top);
   expectEq("wave length counter disables channel", top.io_soundOn, 0);
+
+  initialize(top);
+  top.io_gbOn = 1;
+  writeWaveRam0(top, 0xffffffff);
+  setWaveBank(top, 1);
+  writeWaveRam0(top, 0x00000000);
+  top.io_waveRamDimension = 1;
+  trigger(top);
+  for (int i = 0; i < 6; ++i) {
+    tick(top);
+  }
+  expectEq("wave dimension test starts from selected bank", soundOut(top), 14);
+  pulseCpuCycles(top, 70);
+  for (int i = 0; i < 4; ++i) {
+    tick(top);
+  }
+  expectEq("wave dimension flips playback bank", soundOut(top), -16);
 
   if (failures != 0) {
     std::cerr << failures << " sound wave checks failed\n";
