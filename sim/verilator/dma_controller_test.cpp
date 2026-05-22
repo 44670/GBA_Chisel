@@ -492,6 +492,22 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("fixed source dma completes", top.io_active, 0);
 
+  writeReg(top, 0x040000b0, 0x02009c00);
+  writeReg(top, 0x040000b4, 0x03009c00);
+  writeReg(top, 0x040000b8, 0xb4000001);
+  expectEq("dma0 special timing remains armed", readReg(top, 0x040000ba, 1), 0xb400);
+  expectEq("dma0 special timing does not start immediately", top.io_active, 0);
+  triggerSoundDma(top, 1);
+  expectEq("dma0 special timing ignores sound request", top.io_active, 0);
+  triggerVideoDmaStart(top);
+  expectEq("dma0 special timing ignores video request", top.io_active, 0);
+  triggerVblank(top);
+  expectEq("dma0 special timing ignores vblank", top.io_active, 0);
+  triggerHblank(top);
+  expectEq("dma0 special timing ignores hblank", top.io_active, 0);
+  writeReg(top, 0x040000ba, 0x00000000);
+  expectEq("dma0 special timing clears enable", readReg(top, 0x040000ba, 1), 0x0000);
+
   initialize(top);
   writeReg(top, 0x040000bc, 0x02006000);
   writeReg(top, 0x040000c0, 0x03006000);
