@@ -135,6 +135,21 @@ int main(int argc, char **argv) {
   serviceSample(top);
   expectEq("pending sample serviced after fifo write", top.io_newSample, 0);
 
+  initialize(top);
+  top.io_enableLeft = 1;
+  top.io_fifoWriteData = 0x01020304;
+  top.io_fifoByteEnable = 0xf;
+  top.io_fifoWriteEnable = 1;
+  top.io_timer0Tick = 1;
+  tick(top);
+  top.io_fifoWriteEnable = 0;
+  top.io_timer0Tick = 0;
+  top.eval();
+  expectEq("same-cycle timer write requests sample", top.io_newSample, 1);
+  expectEq("same-cycle timer write enqueues fifo", top.io_fifoCount, 1);
+  serviceSample(top);
+  expectEq("same-cycle timer write sample service clears request", top.io_newSample, 0);
+
   top.io_enableLeft = 1;
   top.io_enableRight = 1;
   writeFifo(top, 0x04fe0201);
