@@ -127,6 +127,45 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 1;
   tick(top);
 
+  top.io_busResp_readData = 0x00008041; // STRH r1,[r0,#2]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("thumb immediate halfword store address", top.io_busReq_addr, 0x82);
+  expectEq("thumb immediate halfword store access", top.io_busReq_access, 1);
+  expectEq("thumb immediate halfword store byte enable", top.io_busReq_byteEnable, 0xc);
+  expectEq("thumb immediate halfword store direction", top.io_busReq_readNotWrite, 0);
+  expectEq("thumb immediate halfword store value", top.io_busReq_writeData, 0xab);
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("post thumb immediate halfword store fetch", top.io_busReq_addr, 0x18);
+
+  top.io_busResp_readData = 0x00008842; // LDRH r2,[r0,#2]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("thumb immediate halfword load address", top.io_busReq_addr, 0x82);
+  expectEq("thumb immediate halfword load access", top.io_busReq_access, 1);
+  expectEq("thumb immediate halfword load byte enable", top.io_busReq_byteEnable, 0xc);
+  expectEq("thumb immediate halfword load direction", top.io_busReq_readNotWrite, 1);
+  top.io_busResp_readData = 0x00001234;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("post thumb immediate halfword load fetch", top.io_busReq_addr, 0x1a);
+
+  top.io_busResp_readData = 0x00006082; // STR r2,[r0,#8]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("thumb loaded halfword zero-extended store address", top.io_busReq_addr, 0x88);
+  expectEq("thumb loaded halfword zero-extended store access", top.io_busReq_access, 2);
+  expectEq("thumb loaded halfword zero-extended store value", top.io_busReq_writeData, 0x1234);
+  top.io_busResp_done = 1;
+  tick(top);
+
   if (failures != 0) {
     std::cerr << failures << " Thumb load/store checks failed\n";
     return 1;
