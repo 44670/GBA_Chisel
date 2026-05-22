@@ -42,6 +42,7 @@ int main(int argc, char **argv) {
   check(top, "cmp immediate", 1, 3, 0x80, armDataProcImm(0xa, 3, 0x80));
   check(top, "add immediate", 2, 4, 0x7f, armDataProcImm(0x4, 4, 0x7f));
   check(top, "sub immediate", 3, 5, 0x01, armDataProcImm(0x2, 5, 0x01));
+  check(top, "sub immediate max low register", 3, 7, 0xff, armDataProcImm(0x2, 7, 0xff));
 
   if (failures != 0) {
     std::cerr << failures << " Thumb immediate decode checks failed\n";
