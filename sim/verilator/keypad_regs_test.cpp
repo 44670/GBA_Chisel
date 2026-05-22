@@ -112,6 +112,8 @@ int main(int argc, char **argv) {
   top.io_keypad = 0x003;
   tick(top);
   expectEq("keyinput a b pressed", read(top, 0x04000130, 1), 0xfffc);
+  expectEq("keyinput low byte read", read(top, 0x04000130, 0), 0x00fc);
+  expectEq("keyinput high byte read", read(top, 0x04000131, 0), 0x00ff);
   write(top, 0x04000130, 0x00000000, 1, 0x3);
   expectEq("keyinput low half ignores writes", read(top, 0x04000130, 1), 0xfffc);
   expectEq("keycnt unaffected by keyinput write", read(top, 0x04000132, 1), 0x0000);
