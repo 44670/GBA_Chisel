@@ -227,6 +227,29 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("serial split final bit irq pulse", top.io_irqFlags, 0x0080);
 
+  initialize(top);
+  write(top, 0x04000128, 0x00004082, 1, 0x3);
+  tick(top);
+  for (int i = 0; i < 7; ++i) {
+    advance(top, 8);
+    tick(top);
+  }
+  write(top, 0x04000128, 0x00004082, 1, 0x3);
+  tick(top);
+  expectEq("siocnt active restart keeps start set", read(top, 0x04000128, 1), 0x4082);
+  advance(top, 8);
+  tick(top);
+  expectEq("siocnt active restart reset bit counter", top.io_irqFlags, 0);
+  for (int i = 0; i < 6; ++i) {
+    advance(top, 8);
+    tick(top);
+    expectEq("siocnt active restart waits for restarted final bit", top.io_irqFlags, 0);
+  }
+  advance(top, 8);
+  expectEq("siocnt active restart final valid cycle waits", top.io_irqFlags, 0);
+  tick(top);
+  expectEq("siocnt active restart irq after full restarted transfer", top.io_irqFlags, 0x0080);
+
   write(top, 0x04000140, 0x000000a5, 0, 0x1);
   expectEq("joycnt low byte write", read(top, 0x04000140, 1), 0x00a5);
   write(top, 0x04000141, 0x00000040, 0, 0x2);
