@@ -775,6 +775,17 @@ int main(int argc, char **argv) {
   expectEq("mode2 bg2 pixel data", top.io_pixel_data, expandRgb15(0x03e0));
 
   initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 2u;
+  top.io_display_bg2cnt = (2u << 2) | (4u << 8); // BG2 affine, overflow transparent.
+  top.io_display_bg2x = 200u << 8;
+  top.io_vramScanReadData = 0xffffffff;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadData = 0xffffffff;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  expectNoPixelFor(top, "mode2 affine out-of-bounds suppresses output", 40);
+
+  initialize(top);
   top.io_display_dispcnt = (1u << 10) | (1u << 11) | 2u;
   top.io_display_bg2cnt = 3u | (2u << 2) | (4u << 8); // BG2 affine is enabled but lower priority.
   top.io_display_bg3cnt = 0u | (3u << 2) | (5u << 8); // BG3 affine has the highest priority.
