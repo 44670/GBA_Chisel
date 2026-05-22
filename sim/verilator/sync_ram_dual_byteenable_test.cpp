@@ -83,6 +83,14 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("byte-enable write", top.io_a_dataout, 0x11bb33dd);
 
+  setAData(top, 0xffffffff);
+  top.io_a_be = 0x0;
+  top.io_a_we = 1;
+  tick(top);
+  top.io_a_we = 0;
+  tick(top);
+  expectEq("zero byte-enable write ignored", top.io_a_dataout, 0x11bb33dd);
+
   top.io_b_addr = 3;
   tick(top);
   expectEq("port b sees byte-enabled result", top.io_b_dataout, 0x11bb33dd);
