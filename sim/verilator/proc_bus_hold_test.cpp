@@ -122,6 +122,16 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("clear drops held request", top.io_out_enable, 0);
 
+  driveRequest(top, 0x08000c00, 0, 1, 2, 0xf);
+  top.io_respIn_done = 0;
+  tick(top);
+  driveIdle(top);
+  top.io_in_reset = 1;
+  tick(top);
+  top.io_in_reset = 0;
+  top.eval();
+  expectEq("input reset drops held request", top.io_out_enable, 0);
+
   if (failures != 0) {
     std::cerr << failures << " ProcBusHold checks failed\n";
     return 1;
