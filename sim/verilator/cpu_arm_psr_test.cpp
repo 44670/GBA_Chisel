@@ -184,6 +184,25 @@ int main(int argc, char **argv) {
   expectEq("user msr cpsr control ignored store address", top.io_busReq_addr, 0x9c);
   expectEq("user msr cpsr control ignored store value", top.io_busReq_writeData, 0x800000d0);
 
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  fetch(top, 0xe3a000f0, 4);  // MOV r0,#0xf0
+  fetch(top, 0xe3a0100f, 8);  // MOV r1,#0x0f
+  fetch(top, 0xe3a02055, 12); // MOV r2,#0x55
+  fetch(top, 0xe3a03080, 16); // MOV r3,#0x80
+  fetch(top, 0xe1102001, 20); // TST r0,r1 with Rd bits set must only update flags.
+  fetch(top, 0x0a000001, 32); // BEQ is taken because TST produced zero.
+  top.io_busResp_readData = 0xe5832000; // STR r2,[r3] stores the original r2.
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("tst no-writeback store address", top.io_busReq_addr, 0x80);
+  expectEq("tst no-writeback store value", top.io_busReq_writeData, 0x55);
+  expectEq("tst no-writeback store direction", top.io_busReq_readNotWrite, 0);
+
   if (failures != 0) {
     std::cerr << failures << " ARM PSR checks failed\n";
     return 1;
