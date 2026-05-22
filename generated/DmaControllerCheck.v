@@ -358,6 +358,10 @@ module DmaController(
   end // always_comb
   wire        _GEN_20 = controlRegs_3[15] & (&(controlRegs_3[13:12])) & io_videoDmaStart;
   wire        _GEN_21 = _GEN_19 | _GEN_20;
+  wire        _GEN_22 =
+    ~activeReg
+    & (_GEN_9 | _GEN_10 | _GEN_11 | _GEN_12 | _GEN_14 | _GEN_15 | _GEN_16 | _GEN_17
+       | _GEN_18 | _GEN_21);
   wire [3:0]  dstStepReg_amount_9 = controlRegs_3[10] ? 4'h4 : 4'h2;
   reg  [3:0]  casez_tmp_16;
   always_comb begin
@@ -372,10 +376,6 @@ module DmaController(
         casez_tmp_16 = dstStepReg_amount_9;
     endcase
   end // always_comb
-  wire        _GEN_22 =
-    ~activeReg
-    & (_GEN_9 | _GEN_10 | _GEN_11 | _GEN_12 | _GEN_14 | _GEN_15 | ~_GEN_16
-       & (_GEN_17 | ~_GEN_18 & _GEN_21));
   wire        _GEN_23 = activeReg & io_busResp_done;
   wire [16:0] _nextRemaining_T = remainingReg - 17'h1;
   reg  [15:0] casez_tmp_17;
@@ -664,9 +664,7 @@ module DmaController(
         controlRegs_3 <= _GEN_41;
       activeReg <=
         (~_GEN_23 | readPhaseReg | ~_GEN_24)
-        & (~activeReg
-           & (_GEN_9 | _GEN_10 | _GEN_11 | _GEN_12 | _GEN_14 | _GEN_15 | _GEN_16 | _GEN_17
-              | _GEN_18 | _GEN_21) | ~_GEN_35
+        & (_GEN_22 | ~_GEN_35
            & (~dmaWrite | _GEN_3 | ~_GEN_7 ? activeReg : ~_GEN_5 & (_GEN_6 | activeReg)));
       readPhaseReg <=
         _GEN_23 ? ~readPhaseReg : activeReg ? _GEN_35 | _GEN_31 : _GEN_36 | _GEN_31;

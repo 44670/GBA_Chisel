@@ -221,6 +221,8 @@ final class DmaController extends Module {
       accessReg := AccessSize.word
       srcStepReg := sourceStepFor(controlRegs(1)(8, 7), true.B, maskedSourceAddr(1.U, srcRegs(1)(27, 0)))
       dstStepReg := 0.S
+      firstCycleReg := true.B
+      dmaInitPulse := true.B
     }.elsewhen(controlRegs(2)(15) && blankTrigger(2)) {
       startDma(2.U, controlRegs(2), countRegs(2))
     }.elsewhen(controlRegs(2)(15) && controlRegs(2)(13, 12) === 3.U && io.soundDmaReq(1)) {
@@ -234,6 +236,8 @@ final class DmaController extends Module {
       accessReg := AccessSize.word
       srcStepReg := sourceStepFor(controlRegs(2)(8, 7), true.B, maskedSourceAddr(2.U, srcRegs(2)(27, 0)))
       dstStepReg := 0.S
+      firstCycleReg := true.B
+      dmaInitPulse := true.B
     }.elsewhen(controlRegs(3)(15) && blankTrigger(3)) {
       startDma(3.U, controlRegs(3), countRegs(3))
     }.elsewhen(controlRegs(3)(15) && controlRegs(3)(13, 12) === 3.U && io.videoDmaStart) {
