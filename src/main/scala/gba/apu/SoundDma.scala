@@ -33,6 +33,9 @@ final class SoundDma extends Module {
   val readPtrReg = RegInit(0.U(3.W))
   val fifoCountReg = RegInit(0.U(4.W))
   val fifoDinReg = RegInit(0.U(32.W))
+  val fifoDoutReg = RegInit(0.U(32.W))
+  val fifoReadReg = RegInit(false.B)
+  val fifoValidReg = RegInit(false.B)
   val afterFifoCountReg = RegInit(0.U(2.W))
   val afterFifoDataReg = RegInit(0.U(32.W))
   val soundRawReg = RegInit(0.U(8.W))
@@ -64,8 +67,15 @@ final class SoundDma extends Module {
   )
 
   dmaReqReg := false.B
-  soundRawReg := currentByte
+  fifoReadReg := false.B
+  fifoValidReg := fifoReadReg
+  when(!fifoReadReg && !fifoValidReg) {
+    soundRawReg := currentByte
+  }
   soundOutReg := scaledSample
+  when(fifoValidReg) {
+    afterFifoDataReg := fifoDoutReg
+  }
 
   when(io.settingsNew && io.resetFifo) {
     writePtrReg := 0.U
@@ -94,7 +104,8 @@ final class SoundDma extends Module {
       afterFifoCountReg := afterFifoCountReg + 1.U
     }.elsewhen(fifoCountReg =/= 0.U) {
       afterFifoCountReg := 0.U
-      afterFifoDataReg := fifo(readPtrReg)
+      fifoDoutReg := fifo(readPtrReg)
+      fifoReadReg := true.B
       readPtrReg := readPtrReg + 1.U
       fifoCountReg := fifoCountReg - 1.U
     }

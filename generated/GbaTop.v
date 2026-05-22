@@ -8018,6 +8018,9 @@ module SoundDma(
   reg  [2:0]  readPtrReg;
   reg  [3:0]  fifoCountReg;
   reg  [31:0] fifoDinReg;
+  reg  [31:0] fifoDoutReg;
+  reg         fifoReadReg;
+  reg         fifoValidReg;
   reg  [1:0]  afterFifoCountReg;
   reg  [31:0] afterFifoDataReg;
   reg  [7:0]  soundRawReg;
@@ -8090,6 +8093,9 @@ module SoundDma(
       readPtrReg <= 3'h0;
       fifoCountReg <= 4'h0;
       fifoDinReg <= 32'h0;
+      fifoDoutReg <= 32'h0;
+      fifoReadReg <= 1'h0;
+      fifoValidReg <= 1'h0;
       afterFifoCountReg <= 2'h0;
       afterFifoDataReg <= 32'h0;
       soundRawReg <= 8'h0;
@@ -8121,6 +8127,12 @@ module SoundDma(
       end
       else
         fifoCountReg <= fifoCountReg - 4'h1;
+      if (_GEN_2) begin
+      end
+      else
+        fifoDoutReg <= casez_tmp_0;
+      fifoReadReg <= ~io_fifoWriteEnable & sampleRequestReg & ~_GEN_1 & (|fifoCountReg);
+      fifoValidReg <= fifoReadReg;
       if (_GEN_0) begin
         if (_GEN)
           afterFifoCountReg <= 2'h0;
@@ -8129,11 +8141,12 @@ module SoundDma(
         afterFifoCountReg <= afterFifoCountReg + 2'h1;
       else if ((|fifoCountReg) | _GEN)
         afterFifoCountReg <= 2'h0;
-      if (_GEN_2) begin
+      if (fifoValidReg)
+        afterFifoDataReg <= fifoDoutReg;
+      if (fifoReadReg | fifoValidReg) begin
       end
       else
-        afterFifoDataReg <= casez_tmp_0;
-      soundRawReg <= casez_tmp;
+        soundRawReg <= casez_tmp;
       soundOutReg <=
         {{6{soundRawReg[7]}},
          io_volumeHigh ? {soundRawReg, 2'h0} : {soundRawReg[7], soundRawReg, 1'h0}};
