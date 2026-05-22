@@ -189,6 +189,33 @@ int main(int argc, char **argv) {
   expectEq("sound2 envelope increase output", top.io_ch2EnvelopeIncrease, 1);
   expectEq("sound2 initial volume output", top.io_ch2InitialVolume, 12);
 
+  top.io_req_addr = 0x04000068;
+  top.io_req_writeData = 0x000000a5;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x1;
+  top.eval();
+  expectEq("sound2 length byte write pulse", top.io_ch2SoundLengthWritten, 1);
+  expectEq("sound2 duty byte write pulse", top.io_ch2WaveDutyWritten, 1);
+  expectEq("sound2 length byte does not pulse initial volume", top.io_ch2InitialVolumeWritten, 0);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
+  top.io_req_addr = 0x04000069;
+  top.io_req_writeData = 0x000000f0;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x2;
+  top.eval();
+  expectEq("sound2 initial volume byte write pulse", top.io_ch2InitialVolumeWritten, 1);
+  expectEq("sound2 initial volume byte does not pulse length", top.io_ch2SoundLengthWritten, 0);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
   top.io_req_addr = 0x0400006c;
   top.io_req_writeData = 0x0000c471;
   top.io_req_readNotWrite = 0;
@@ -218,6 +245,46 @@ int main(int argc, char **argv) {
   expectEq("sound3 volume output", top.io_ch3SoundVolume, 3);
   expectEq("sound3 force volume output", top.io_ch3ForceVolume, 1);
 
+  top.io_req_addr = 0x04000070;
+  top.io_req_writeData = 0x000000e0;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x1;
+  top.eval();
+  expectEq("sound3 bank byte write pulse", top.io_ch3WaveRamBankWritten, 1);
+  expectEq("sound3 enable byte write pulse", top.io_ch3EnableWritten, 1);
+  expectEq("sound3 bank byte does not pulse length", top.io_ch3SoundLengthWritten, 0);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
+  top.io_req_addr = 0x04000072;
+  top.io_req_writeData = 0x0000007f;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x4;
+  top.eval();
+  expectEq("sound3 length byte write pulse", top.io_ch3SoundLengthWritten, 1);
+  expectEq("sound3 length byte does not pulse volume", top.io_ch3SoundVolumeWritten, 0);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
+  top.io_req_addr = 0x04000073;
+  top.io_req_writeData = 0x000000e0;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x8;
+  top.eval();
+  expectEq("sound3 volume byte write pulse", top.io_ch3SoundVolumeWritten, 1);
+  expectEq("sound3 volume byte does not pulse length", top.io_ch3SoundLengthWritten, 0);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
   top.io_req_addr = 0x04000074;
   top.io_req_writeData = 0x0000c471;
   top.io_req_readNotWrite = 0;
@@ -243,6 +310,32 @@ int main(int argc, char **argv) {
   expectEq("sound4 envelope step output", top.io_ch4EnvelopeStepTime, 5);
   expectEq("sound4 envelope increase output", top.io_ch4EnvelopeIncrease, 1);
   expectEq("sound4 initial volume output", top.io_ch4InitialVolume, 12);
+
+  top.io_req_addr = 0x04000078;
+  top.io_req_writeData = 0x0000003f;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x1;
+  top.eval();
+  expectEq("sound4 length byte write pulse", top.io_ch4SoundLengthWritten, 1);
+  expectEq("sound4 length byte does not pulse initial volume", top.io_ch4InitialVolumeWritten, 0);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
+  top.io_req_addr = 0x04000079;
+  top.io_req_writeData = 0x000000f0;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x2;
+  top.eval();
+  expectEq("sound4 initial volume byte write pulse", top.io_ch4InitialVolumeWritten, 1);
+  expectEq("sound4 initial volume byte does not pulse length", top.io_ch4SoundLengthWritten, 0);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
 
   top.io_req_addr = 0x0400007c;
   top.io_req_writeData = 0x0000c0db;
