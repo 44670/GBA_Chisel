@@ -148,6 +148,17 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("timer1 increments from registered timer0 tick", read(top, 0x04000104, 1), 0x1235);
 
+  initialize(top);
+  write(top, 0x04000100, 0x00000000, 1, 0x3);
+  write(top, 0x04000102, 0x00000084, 1, 0xc);
+  expectEq("timer0 count-up bit remains readable", read(top, 0x04000102, 1), 0x0084);
+  advance(top, 2);
+  finishAdvance(top);
+  advance(top, 3);
+  finishAdvance(top);
+  tick(top);
+  expectEq("timer0 count-up bit still counts direct cycles", read(top, 0x04000100, 1), 0x0003);
+
   write(top, 0x04000102, 0x00000000, 1, 0xc);
   advance(top, 1);
   finishAdvance(top);
