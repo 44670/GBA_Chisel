@@ -303,6 +303,35 @@ int main(int argc, char **argv) {
   expectEq("register-offset pc source store address", top.io_busReq_addr, 0xdc);
   expectEq("register-offset pc source store value", top.io_busReq_writeData, 0x20);
 
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  expectEq("register-shift pc rs initial fetch address", top.io_busReq_addr, 0);
+
+  top.io_busResp_readData = 0xe3a00001; // MOV r0,#1
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("register-shift pc rs mov r0 fetch", top.io_busReq_addr, 4);
+
+  top.io_busResp_readData = 0xe3a03301; // MOV r3,#0x04000000
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("register-shift pc rs mov r3 fetch", top.io_busReq_addr, 8);
+
+  top.io_busResp_readData = 0xe1a02f10; // MOV r2,r0,LSL pc
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("register-shift pc rs result fetch", top.io_busReq_addr, 12);
+
+  top.io_busResp_readData = 0xe5832000; // STR r2,[r3]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("register-shift pc rs store address", top.io_busReq_addr, 0x04000000);
+  expectEq("register-shift pc rs uses pc plus 12", top.io_busReq_writeData, 0x00100000);
+
   if (failures != 0) {
     std::cerr << failures << " ARM writeback checks failed\n";
     return 1;

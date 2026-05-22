@@ -1112,6 +1112,9 @@ module GbaCpu(
   wire         armDataProcessing =
     ~thumbReg & executeInstruction[27:26] == 2'h0
     & (executeInstruction[25] | executeInstruction[7:4] != 4'h9) & ~armMrs & ~armMsr;
+  wire         dataProcessingRegisterShift =
+    (armDataProcessing | thumbDataProcessing) & ~(executeInstruction[25])
+    & executeInstruction[4];
   wire         armSingleDataTransfer = ~thumbReg & executeInstruction[27:26] == 2'h1;
   reg          casez_tmp_1;
   wire         _conditionPass_T_17 = executeInstruction[31:28] == 4'h0 & zeroReg;
@@ -1195,8 +1198,7 @@ module GbaCpu(
                       : armSingleDataTransfer
                           ? executeInstruction[15:12]
                           : executeInstruction[3:0];
-  wire [3:0]   _blockWriteData_T_1 = thumbReg ? 4'h4 : 4'h8;
-  wire [31:0]  _GEN = {28'h0, _blockWriteData_T_1};
+  wire [31:0]  _GEN = {28'h0, thumbReg ? 4'h4 : 4'h8};
   wire [31:0]  rnValue = (&(executeInstruction[19:16])) ? pc + _GEN : _regs_io_readDataA;
   wire [31:0]  rmValue = (&(executeInstruction[3:0])) ? pc + _GEN : _regs_io_readDataB;
   wire [31:0]  thumbHighReadA =
@@ -1255,7 +1257,7 @@ module GbaCpu(
   wire [7:0]   dataProcessingResult_shifter_rawAmount8 =
     executeInstruction[4]
       ? ((&(executeInstruction[11:8]))
-           ? pc[7:0] + {4'h0, _blockWriteData_T_1}
+           ? pc[7:0] + {4'h0, thumbReg ? 4'h4 : {1'h1, dataProcessingRegisterShift, 2'h0}}
            : _regs_io_readDataC[7:0])
       : {3'h0, executeInstruction[11:7]};
   wire         dataProcessingResult_shifter_immZero =
@@ -3382,8 +3384,7 @@ module GbaCpu(
                            & (&(executeInstruction[15:12]))
                              ? 5'h11
                              : {1'h0,
-                                (armDataProcessing | thumbDataProcessing)
-                                & ~(executeInstruction[25]) & executeInstruction[4]
+                                dataProcessingRegisterShift
                                   ? executeInstruction[11:8]
                                   : armSingleDataTransfer & executeInstruction[25]
                                       ? executeInstruction[3:0]
