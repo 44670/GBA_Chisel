@@ -233,6 +233,20 @@ int main(int argc, char **argv) {
   expectEq("rtc carry second", top.io_rtc_savedTimeOut & 0x7f, 0x00);
 
   initialize(top);
+  top.io_rtc_savedTimeIn = packRtcTime(0x99, 0x12, 0x31, 0x6, 0x23, 0x59, 0x59);
+  top.io_rtc_saveLoaded = 1;
+  tick(top);
+  top.io_rtc_saveLoaded = 0;
+  tickMany(top, 510);
+  expectEq("rtc carry wraps year", (top.io_rtc_savedTimeOut >> 34) & 0xff, 0x00);
+  expectEq("rtc carry wraps month", (top.io_rtc_savedTimeOut >> 29) & 0x1f, 0x01);
+  expectEq("rtc carry wraps day", (top.io_rtc_savedTimeOut >> 23) & 0x3f, 0x01);
+  expectEq("rtc carry wraps weekday", (top.io_rtc_savedTimeOut >> 20) & 0x7, 0x00);
+  expectEq("rtc carry wraps hour", (top.io_rtc_savedTimeOut >> 14) & 0x3f, 0x00);
+  expectEq("rtc carry wraps minute", (top.io_rtc_savedTimeOut >> 7) & 0x7f, 0x00);
+  expectEq("rtc carry wraps second", top.io_rtc_savedTimeOut & 0x7f, 0x00);
+
+  initialize(top);
   top.io_rtc_timestampIn = 20;
   top.io_rtc_timestampNew = 1;
   tick(top);
