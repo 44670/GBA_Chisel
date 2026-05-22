@@ -255,6 +255,10 @@ int main(int argc, char **argv) {
   expectEq("memctrl 64k mirror readback", read(top, 0x04010800, 2), 0x1122aa44);
   write(top, 0x04020802, 0x000000bb, 0, 0x4);
   expectEq("memctrl 64k mirror byte write", read(top, 0x04000800, 2), 0x11bbaa44);
+  write(top, 0x04030800, 0x000000cc, 0, 0x1);
+  expectEq("memctrl mirror byte lane 0 write", read(top, 0x04000800, 2), 0x11bbaacc);
+  write(top, 0x04000803, 0x000000dd, 0, 0x8);
+  expectEq("memctrl byte lane 3 write", read(top, 0x04010800, 2), 0xddbbaacc);
   expectInvalidRead(top, 0x0400020c);
   expectInvalidWrite(top, 0x0400020c);
   expectInvalidRead(top, 0x04000302);
