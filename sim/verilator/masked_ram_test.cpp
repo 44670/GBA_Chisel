@@ -74,6 +74,8 @@ int main(int argc, char **argv) {
   expectEq("low halfword write", read(top, 3), 0xaa22ccdd);
   write(top, 3, 0xeeff0000, 0xc);
   expectEq("high halfword write", read(top, 3), 0xeeffccdd);
+  write(top, 3, 0x00000000, 0x0);
+  expectEq("zero mask write ignored", read(top, 3), 0xeeffccdd);
   write(top, 4, 0x55667788, 0xf);
   expectEq("independent word", read(top, 4), 0x55667788);
   expectEq("original preserved", read(top, 3), 0xeeffccdd);
