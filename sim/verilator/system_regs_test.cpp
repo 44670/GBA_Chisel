@@ -261,6 +261,8 @@ int main(int argc, char **argv) {
   expectEq("memctrl byte lane 3 write", read(top, 0x04010800, 2), 0xddbbaacc);
   expectInvalidRead(top, 0x0400020c);
   expectInvalidWrite(top, 0x0400020c);
+  expectInvalidRead(top, 0x04000206);
+  expectInvalidWrite(top, 0x04000206);
   expectInvalidRead(top, 0x04000302);
   expectInvalidWrite(top, 0x04000302);
   expectInvalidRead(top, 0x04000410);
