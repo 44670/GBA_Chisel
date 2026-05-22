@@ -112,6 +112,10 @@ int main(int argc, char **argv) {
   expectEq("byte write duplicates low half", read(top, 0x06000000, 2), 0x1122aaaa);
   write(top, 0x06000003, 0x00000055, 0);
   expectEq("byte write duplicates high half", read(top, 0x06000000, 2), 0x5555aaaa);
+  write(top, 0x06000000, 0x00000f0e, 1);
+  expectEq("halfword write low lane", read(top, 0x06000000, 2), 0x55550f0e);
+  write(top, 0x06000002, 0x0000abcd, 1);
+  expectEq("halfword write high lane", read(top, 0x06000000, 2), 0xabcd0f0e);
 
   write(top, 0x06010000, 0xaabbccdd, 2);
   expectEq("mirror high block", read(top, 0x06018000, 2), 0xaabbccdd);
