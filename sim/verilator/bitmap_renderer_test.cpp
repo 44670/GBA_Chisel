@@ -668,6 +668,36 @@ int main(int argc, char **argv) {
   top.io_vramScanReadValid = 1;
   top.io_paletteScanReadValid = 1;
   top.eval();
+  waitUntil(top, "mode1 bg0 8bpp hflip map address", [&] { return top.io_vramScanAddr == 0x3000; });
+  top.io_vramScanReadData = 0x00000402; // Tile 2, horizontal flip.
+  waitUntil(top, "mode1 bg0 8bpp hflip tile address", [&] { return top.io_vramScanAddr == 33; });
+  top.io_vramScanReadData = 0x05000000; // flipped source x7 uses byte lane 3, palette index 5.
+  waitUntil(top, "mode1 bg0 8bpp hflip palette address", [&] { return top.io_paletteScanAddr == 2; });
+  top.io_paletteScanReadData = 0x7c00001f;
+  waitUntil(top, "mode1 bg0 8bpp hflip pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("mode1 bg0 8bpp hflip pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 8) | 1u;
+  top.io_display_bg0cnt = (1u << 7) | (24u << 8); // mode1 BG0, 8bpp, screen block 24.
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  waitUntil(top, "mode1 bg0 8bpp vflip map address", [&] { return top.io_vramScanAddr == 0x3000; });
+  top.io_vramScanReadData = 0x00000802; // Tile 2, vertical flip.
+  waitUntil(top, "mode1 bg0 8bpp vflip tile address", [&] { return top.io_vramScanAddr == 46; });
+  top.io_vramScanReadData = 0x00000005; // flipped source y7, x0 uses palette index 5.
+  waitUntil(top, "mode1 bg0 8bpp vflip palette address", [&] { return top.io_paletteScanAddr == 2; });
+  top.io_paletteScanReadData = 0x7c00001f;
+  waitUntil(top, "mode1 bg0 8bpp vflip pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("mode1 bg0 8bpp vflip pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 8) | 1u;
+  top.io_display_bg0cnt = (1u << 7) | (24u << 8); // mode1 BG0, 8bpp, screen block 24.
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
   waitUntil(top, "mode1 bg0 8bpp transparent map address", [&] { return top.io_vramScanAddr == 0x3000; });
   top.io_vramScanReadData = 0x00000002; // Tile 2.
   waitUntil(top, "mode1 bg0 8bpp transparent tile address", [&] { return top.io_vramScanAddr == 0x20; });
