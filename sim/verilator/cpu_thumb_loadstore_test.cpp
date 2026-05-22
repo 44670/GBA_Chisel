@@ -166,6 +166,28 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 1;
   tick(top);
 
+  top.io_busResp_readData = 0x00005ac4; // LDRH r4,[r0,r3]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("thumb register-offset odd halfword load address", top.io_busReq_addr, 0x91);
+  expectEq("thumb register-offset odd halfword load access", top.io_busReq_access, 1);
+  expectEq("thumb register-offset odd halfword load direction", top.io_busReq_readNotWrite, 1);
+  top.io_busResp_readData = 0x78000056;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("post thumb odd halfword load fetch", top.io_busReq_addr, 0x1e);
+
+  top.io_busResp_readData = 0x000060c4; // STR r4,[r0,#12]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("thumb odd halfword raw storeback address", top.io_busReq_addr, 0x8c);
+  expectEq("thumb odd halfword raw storeback access", top.io_busReq_access, 2);
+  expectEq("thumb odd halfword raw storeback value", top.io_busReq_writeData, 0x78000056);
+
   if (failures != 0) {
     std::cerr << failures << " Thumb load/store checks failed\n";
     return 1;
