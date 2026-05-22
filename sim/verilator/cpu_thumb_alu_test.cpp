@@ -147,6 +147,47 @@ int main(int argc, char **argv) {
   fetch(top, 0x00004478, 0x42); // ADD r0,pc, must read current Thumb PC+4
   fetch(top, 0x00004687, 0x4c); // MOV pc,r0, branches to 8 + (0x40 + 4)
 
+  top.reset = 1;
+  tick(top);
+  top.reset = 0;
+  top.eval();
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  expectEq("thumb boolean alu initial fetch address", top.io_busReq_addr, 0);
+
+  fetch(top, 0xe3a00080, 4);  // MOV r0,#0x80
+  fetch(top, 0xe3a02061, 8);  // MOV r2,#0x61
+  fetch(top, 0xe12fff12, 0x60); // BX r2 -> Thumb 0x60
+
+  fetch(top, 0x0000210f, 0x62); // MOVS r1,#15
+  fetch(top, 0x000022f0, 0x64); // MOVS r2,#240
+  fetch(top, 0x00004311, 0x66); // ORRS r1,r2
+  top.io_busResp_readData = 0x00006001; // STR r1,[r0,#0]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, 0x80, 0xff);
+
+  fetch(top, 0x00004391, 0x6a); // BICS r1,r2
+  top.io_busResp_readData = 0x00006041; // STR r1,[r0,#4]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, 0x84, 0x0f);
+
+  fetch(top, 0x000043d3, 0x6e); // MVNS r3,r2
+  top.io_busResp_readData = 0x00006083; // STR r3,[r0,#8]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, 0x88, 0xffffff0f);
+
+  fetch(top, 0x00004254, 0x72); // NEGS r4,r2
+  top.io_busResp_readData = 0x000060c4; // STR r4,[r0,#12]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, 0x8c, 0xffffff10);
+
   if (failures != 0) {
     std::cerr << failures << " Thumb ALU checks failed\n";
     return 1;
