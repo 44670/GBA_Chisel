@@ -170,25 +170,39 @@ int main(int argc, char **argv) {
 
   fetch(top, 0x0000210f, 0x62); // MOVS r1,#15
   fetch(top, 0x000022f0, 0x64); // MOVS r2,#240
-  fetch(top, 0x00004311, 0x66); // ORRS r1,r2
+  fetch(top, 0x0000230f, 0x66); // MOVS r3,#15
+  fetch(top, 0x00004013, 0x68); // ANDS r3,r2
+  top.io_busResp_readData = 0x00006103; // STR r3,[r0,#16]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, 0x90, 0x00);
+
+  fetch(top, 0x000024aa, 0x6c); // MOVS r4,#0xaa
+  fetch(top, 0x00004054, 0x6e); // EORS r4,r2
+  top.io_busResp_readData = 0x00006144; // STR r4,[r0,#20]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, 0x94, 0x5a);
+
+  fetch(top, 0x00004311, 0x72); // ORRS r1,r2
   top.io_busResp_readData = 0x00006001; // STR r1,[r0,#0]
   top.io_busResp_done = 1;
   tick(top);
   completeStore(top, 0x80, 0xff);
 
-  fetch(top, 0x00004391, 0x6a); // BICS r1,r2
+  fetch(top, 0x00004391, 0x76); // BICS r1,r2
   top.io_busResp_readData = 0x00006041; // STR r1,[r0,#4]
   top.io_busResp_done = 1;
   tick(top);
   completeStore(top, 0x84, 0x0f);
 
-  fetch(top, 0x000043d3, 0x6e); // MVNS r3,r2
+  fetch(top, 0x000043d3, 0x7a); // MVNS r3,r2
   top.io_busResp_readData = 0x00006083; // STR r3,[r0,#8]
   top.io_busResp_done = 1;
   tick(top);
   completeStore(top, 0x88, 0xffffff0f);
 
-  fetch(top, 0x00004254, 0x72); // NEGS r4,r2
+  fetch(top, 0x00004254, 0x7e); // NEGS r4,r2
   top.io_busResp_readData = 0x000060c4; // STR r4,[r0,#12]
   top.io_busResp_done = 1;
   tick(top);
