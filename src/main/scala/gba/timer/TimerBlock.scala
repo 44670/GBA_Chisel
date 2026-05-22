@@ -96,17 +96,19 @@ final class TimerBlock extends Module {
     val countUp = control(2) && i.U =/= 0.U
     val previousTick = if (i == 0) false.B else tickRegs(i - 1)
     val active = timerOn && timerOnNext
+    val incomingCycles = Mux(io.newCyclesValid, io.newCycles, 0.U(8.W))
     val startCycle = io.newCyclesValid && !timerOn && timerOnNext && !countUp && io.newCycles >= 2.U
-    val normalCycle = io.newCyclesValid && active && !countUp
     val countUpCycle = active && countUp && previousTick
     val border = prescaleBorder(control)
     val startCycles = io.newCycles - 2.U
     val counterPlusStartCycles = counterRegs(i) +& startCycles
-    val counterPlusCycles = counterRegs(i) +& io.newCycles
+    val counterPlusIncoming = counterRegs(i) +& incomingCycles
     val counterPlusOne = counterRegs(i) + 1.U
     val prescalePlusStartCycles = prescaleRegs(i) +& startCycles
-    val prescalePlusCycles = prescaleRegs(i) +& io.newCycles
+    val prescalePlusIncoming = prescaleRegs(i) +& incomingCycles
     val reloadAfterOverflow = counterRegs(i) - "h10000".U +& reloadRegs(i)
+    val reloadAfterOverflowPlusIncoming = reloadAfterOverflow +& incomingCycles
+    val prescaleAfterBorderPlusIncoming = prescaleRegs(i) - border +& incomingCycles
 
     when(io.newCyclesValid) {
       timerOnRegs(i) := timerOnNext
@@ -118,20 +120,24 @@ final class TimerBlock extends Module {
         }.otherwise {
           prescaleRegs(i) := prescalePlusStartCycles(10, 0)
         }
+      }.elsewhen(active && counterRegs(i)(16)) {
+        when(!countUp && control(1, 0) === 0.U) {
+          counterRegs(i) := reloadAfterOverflowPlusIncoming(16, 0)
+        }.otherwise {
+          counterRegs(i) := reloadAfterOverflow(16, 0)
+        }
+        tickRegs(i) := true.B
       }.elsewhen(active && countUpCycle) {
         counterRegs(i) := counterPlusOne(16, 0)
-      }.elsewhen(active && normalCycle) {
-        when(control(1, 0) === 0.U) {
-          counterRegs(i) := counterPlusCycles(16, 0)
-        }.otherwise {
-          prescaleRegs(i) := prescalePlusCycles(10, 0)
-        }
       }.elsewhen(active && !countUp && prescaleRegs(i) >= border) {
-        prescaleRegs(i) := prescaleRegs(i) - border
+        prescaleRegs(i) := prescaleAfterBorderPlusIncoming(10, 0)
         counterRegs(i) := counterPlusOne(16, 0)
-      }.elsewhen(active && counterRegs(i)(16)) {
-        counterRegs(i) := reloadAfterOverflow(16, 0)
-        tickRegs(i) := true.B
+      }.elsewhen(io.newCyclesValid && active && !countUp) {
+        when(control(1, 0) === 0.U) {
+          counterRegs(i) := counterPlusIncoming(16, 0)
+        }.otherwise {
+          prescaleRegs(i) := prescalePlusIncoming(10, 0)
+        }
       }
     }
     counterReadbackRegs(i) := counterRegs(i)(15, 0)

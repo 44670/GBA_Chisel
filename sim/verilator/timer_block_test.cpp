@@ -113,6 +113,12 @@ void finishAdvance(VTimerBlockCheck &top) {
   top.eval();
 }
 
+void tickContinuousCycles(VTimerBlockCheck &top, uint8_t cycles) {
+  top.io_newCycles = cycles;
+  top.io_newCyclesValid = 1;
+  tick(top);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -350,6 +356,22 @@ int main(int argc, char **argv) {
   expectEq("timer0 same-word start readback is registered", read(top, 0x04000100, 1), 0x0000);
   tick(top);
   expectEq("timer0 same-word start uses new reload", read(top, 0x04000100, 1), 0x1234);
+
+  initialize(top);
+  write(top, 0x04000100, 0x0000fffe, 1, 0x3);
+  write(top, 0x04000102, 0x000000c0, 1, 0xc);
+  tickContinuousCycles(top, 1);
+  tickContinuousCycles(top, 1);
+  tickContinuousCycles(top, 1);
+  expectEq("timer0 continuous cycles no combinational overflow", top.io_timer0Tick, 0);
+  tickContinuousCycles(top, 1);
+  expectEq("timer0 continuous cycles overflow tick", top.io_timer0Tick, 1);
+  expectEq("timer0 continuous cycles overflow irq", top.io_irqFlags, 0x0008);
+  top.io_newCyclesValid = 0;
+  top.io_newCycles = 0;
+  tick(top);
+  expectEq("timer0 continuous cycles tick clears", top.io_timer0Tick, 0);
+
   expectInvalidRead(top, 0x04000110);
   expectInvalidWrite(top, 0x04000110);
 
