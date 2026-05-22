@@ -114,6 +114,11 @@ int main(int argc, char **argv) {
         0x00000002, 0, 0, false,
         Expected{4, 0x00000003, true, true, false, true, false, false});
 
+  check(top, "rsb borrow",
+        dataProc(kRsb, true, true, 1, 4, 0x001),
+        0x00000005, 0, 0, false,
+        Expected{4, 0xfffffffc, true, true, false, false, true, false});
+
   check(top, "sub borrow",
         dataProc(kSub, true, true, 1, 4, 0x001),
         0x00000000, 0, 0, false,
