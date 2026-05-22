@@ -147,6 +147,15 @@ int main(int argc, char **argv) {
   }
   expectEq("wave half volume output", soundOut(top), 7);
 
+  top.io_soundVolume = 3;
+  top.io_soundVolumeWritten = 1;
+  tick(top);
+  top.io_soundVolumeWritten = 0;
+  for (int i = 0; i < 3; ++i) {
+    tick(top);
+  }
+  expectEq("wave quarter volume output", soundOut(top), 3);
+
   top.io_soundVolume = 0;
   top.io_soundVolumeWritten = 1;
   tick(top);
