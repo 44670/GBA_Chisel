@@ -311,6 +311,8 @@ int main(int argc, char **argv) {
 
   write(top, 0x04000004, 0x00000238, 1, 0x3);
   expectEq("dispstat writable bits", read(top, 0x04000004, 1) & 0xfff8, 0x0238);
+  write(top, 0x04000005, 0x0000007c, 0, 0x2);
+  expectEq("dispstat vcounter byte write", read(top, 0x04000004, 1) & 0xff00, 0x7c00);
 
   expectEq("bg2pa reset", top.io_state_bg2pa, 0x0100);
   expectEq("bg2pd reset", top.io_state_bg2pd, 0x0100);
