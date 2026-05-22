@@ -127,6 +127,8 @@ int main(int argc, char **argv) {
   expectEq("hblank entry status bit", read(top, 0x04000004, 1) & 0x0002, 0x0002);
   expectEq("hblank entry irq pulse", top.io_irqFlags & 0x2, 0x2);
   expectEq("hblank entry dot", top.io_state_dot, 1008);
+  write(top, 0x04000004, 0x00000018, 1, 0x3);
+  expectEq("dispstat write preserves live hblank bit", read(top, 0x04000004, 1) & 0x0002, 0x0002);
   advanceCycles(top, 224);
   expectEq("next line vcount", read(top, 0x04000006, 1), 0x0001);
   expectEq("next line hblank clear", read(top, 0x04000004, 1) & 0x0002, 0);
