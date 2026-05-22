@@ -186,6 +186,25 @@ int main(int argc, char **argv) {
   write(top, 0x04000000, 0x00000100, 1, 0x3);
   expectEq("dispcnt read", read(top, 0x04000000, 1), 0x0100);
 
+  write(top, 0x04000008, 0x22221111, 2, 0xf);
+  expectEq("bg0cnt state", top.io_state_bg0cnt, 0x1111);
+  expectEq("bg1cnt state", top.io_state_bg1cnt, 0x2222);
+  write(top, 0x0400000c, 0x44443333, 2, 0xf);
+  expectEq("bg2cnt state", top.io_state_bg2cnt, 0x3333);
+  expectEq("bg3cnt state", top.io_state_bg3cnt, 0x4444);
+  write(top, 0x04000010, 0x01ab00cd, 2, 0xf);
+  expectEq("bg0hofs state", top.io_state_bg0hofs, 0x00cd);
+  expectEq("bg0vofs state", top.io_state_bg0vofs, 0x01ab);
+  write(top, 0x04000014, 0x0137012a, 2, 0xf);
+  expectEq("bg1hofs state", top.io_state_bg1hofs, 0x012a);
+  expectEq("bg1vofs state", top.io_state_bg1vofs, 0x0137);
+  write(top, 0x04000018, 0x00ef01fe, 2, 0xf);
+  expectEq("bg2hofs state", top.io_state_bg2hofs, 0x01fe);
+  expectEq("bg2vofs state", top.io_state_bg2vofs, 0x00ef);
+  write(top, 0x0400001c, 0x01ff0101, 2, 0xf);
+  expectEq("bg3hofs state", top.io_state_bg3hofs, 0x0101);
+  expectEq("bg3vofs state", top.io_state_bg3vofs, 0x01ff);
+
   write(top, 0x04000004, 0x00000238, 1, 0x3);
   expectEq("dispstat writable bits", read(top, 0x04000004, 1) & 0xfff8, 0x0238);
 
