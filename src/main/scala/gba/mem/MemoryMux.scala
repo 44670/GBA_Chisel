@@ -796,10 +796,10 @@ final class MemoryMux extends Module {
       2.U -> psgRightVolume.asSInt
     )
   )
-  val psgLeftOut = psgLeftMixed << 4
-  val psgRightOut = psgRightMixed << 4
-  val audioLeftMixed = (psgLeftOut -& soundDmaA.io.soundOutLeft.asSInt) -& soundDmaB.io.soundOutLeft.asSInt
-  val audioRightMixed = (psgRightOut -& soundDmaA.io.soundOutRight.asSInt) -& soundDmaB.io.soundOutRight.asSInt
+  val audioLeftMixed =
+    ((psgLeftMixed -& soundDmaA.io.soundOutLeft.asSInt) -& soundDmaB.io.soundOutLeft.asSInt) << 4
+  val audioRightMixed =
+    ((psgRightMixed -& soundDmaA.io.soundOutRight.asSInt) -& soundDmaB.io.soundOutRight.asSInt) << 4
   io.audioLeft := Mux(soundGbOn, audioLeftMixed.asUInt(15, 0), 0.U)
   io.audioRight := Mux(soundGbOn, audioRightMixed.asUInt(15, 0), 0.U)
   io.displayState := displayRegs.io.state

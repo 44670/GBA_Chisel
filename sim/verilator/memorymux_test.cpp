@@ -1005,8 +1005,8 @@ int main(int argc, char **argv) {
     tick(top);
     tick(top);
   }
-  expectEq("dma a left subtracts through mixer", top.io_audioLeft, 0xfffe);
-  expectEq("dma a right subtracts through mixer", top.io_audioRight, 0xfffe);
+  expectEq("dma a left subtracts before final output scaling", top.io_audioLeft, 0xffe0);
+  expectEq("dma a right subtracts before final output scaling", top.io_audioRight, 0xffe0);
 
   initialize(top);
   writeRam(top, 0x04000120, 0x11223344, 2);

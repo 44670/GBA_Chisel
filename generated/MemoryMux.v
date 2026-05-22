@@ -6334,13 +6334,15 @@ module MemoryMux(
   assign io_soundFifoCount = {_soundDmaB_io_fifoCount, _soundDmaA_io_fifoCount};
   assign io_audioLeft =
     soundGbOn
-      ? {casez_tmp_2[11:0], 4'h0} - _soundDmaA_io_soundOutLeft
-        - _soundDmaB_io_soundOutLeft
+      ? {casez_tmp_2[11:0] - _soundDmaA_io_soundOutLeft[11:0]
+           - _soundDmaB_io_soundOutLeft[11:0],
+         4'h0}
       : 16'h0;
   assign io_audioRight =
     soundGbOn
-      ? {casez_tmp_3[11:0], 4'h0} - _soundDmaA_io_soundOutRight
-        - _soundDmaB_io_soundOutRight
+      ? {casez_tmp_3[11:0] - _soundDmaA_io_soundOutRight[11:0]
+           - _soundDmaB_io_soundOutRight[11:0],
+         4'h0}
       : 16'h0;
   assign io_saveEeprom = eepromSaveAccess;
   assign io_saveSram = saveMemAccess & ~flashMode;
