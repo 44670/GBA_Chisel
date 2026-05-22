@@ -122,6 +122,9 @@ int main(int argc, char **argv) {
   initialize(top);
 
   expectEq("initial rumble off", top.io_rumble, 0);
+  writeGpio(top, 1, 0xf);
+  writeGpio(top, 0, 0xf);
+  expectEq("gpio data read disabled", readGpio(top, 0), 0);
   writeGpio(top, 2, 1);
   expectEq("enable readback", readGpio(top, 2), 1);
   writeGpio(top, 1, 0x8);
