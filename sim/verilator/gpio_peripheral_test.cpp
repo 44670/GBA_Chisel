@@ -121,6 +121,20 @@ uint8_t readGyroBit(VGpioPeripheralCheck &top, int bitIndex) {
   return (readGpio(top, 0) >> 2) & 1;
 }
 
+void expectSolarThreshold(VGpioPeripheralCheck &top, uint8_t solarIn, uint8_t threshold) {
+  initialize(top);
+  writeGpio(top, 2, 1);
+  writeGpio(top, 1, 0x7);
+  top.io_solarIn = solarIn;
+  writeGpio(top, 0, 0x2);
+  for (int i = 0; i < threshold - 1; ++i) {
+    writeGpio(top, 0, 0x1);
+  }
+  expectEq("solar below selected threshold", readGpio(top, 0), 0x1);
+  writeGpio(top, 0, 0x1);
+  expectEq("solar reaches selected threshold", readGpio(top, 0), 0x9);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -151,6 +165,15 @@ int main(int argc, char **argv) {
   expectEq("solar below threshold", readGpio(top, 0), 1);
   writeGpio(top, 0, 0x1);
   expectEq("solar reaches threshold", readGpio(top, 0), 0x9);
+
+  expectSolarThreshold(top, 0, 0xfa);
+  expectSolarThreshold(top, 1, 0xf0);
+  expectSolarThreshold(top, 2, 0xe9);
+  expectSolarThreshold(top, 3, 0xd5);
+  expectSolarThreshold(top, 4, 0xb4);
+  expectSolarThreshold(top, 5, 0xa7);
+  expectSolarThreshold(top, 6, 0x75);
+  expectSolarThreshold(top, 7, 0x44);
 
   initialize(top);
   writeGpio(top, 2, 1);
