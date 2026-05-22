@@ -454,6 +454,44 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("decrement dma completes", top.io_active, 0);
 
+  writeReg(top, 0x040000b0, 0x02009400);
+  writeReg(top, 0x040000b4, 0x03009400);
+  writeReg(top, 0x040000b8, 0x84400002);
+  top.io_busResp_done = 1;
+  for (uint32_t i = 0; i < 2; ++i) {
+    top.io_busResp_readData = 0x0e000000 | i;
+    top.eval();
+    expectEq("fixed destination dma read increments", top.io_busReq_addr, 0x02009400 + i * 4);
+    tick(top);
+    top.io_busResp_readData = 0;
+    top.eval();
+    expectEq("fixed destination dma write address", top.io_busReq_addr, 0x03009400);
+    expectEq("fixed destination dma write data", top.io_busReq_writeData, 0x0e000000 | i);
+    tick(top);
+  }
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("fixed destination dma completes", top.io_active, 0);
+
+  writeReg(top, 0x040000b0, 0x02009800);
+  writeReg(top, 0x040000b4, 0x03009800);
+  writeReg(top, 0x040000b8, 0x85000002);
+  top.io_busResp_done = 1;
+  for (uint32_t i = 0; i < 2; ++i) {
+    top.io_busResp_readData = 0x0f000000 | i;
+    top.eval();
+    expectEq("fixed source dma read address", top.io_busReq_addr, 0x02009800);
+    tick(top);
+    top.io_busResp_readData = 0;
+    top.eval();
+    expectEq("fixed source dma write increments", top.io_busReq_addr, 0x03009800 + i * 4);
+    expectEq("fixed source dma write data", top.io_busReq_writeData, 0x0f000000 | i);
+    tick(top);
+  }
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("fixed source dma completes", top.io_active, 0);
+
   initialize(top);
   writeReg(top, 0x040000bc, 0x02006000);
   writeReg(top, 0x040000c0, 0x03006000);
