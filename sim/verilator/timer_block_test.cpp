@@ -101,7 +101,12 @@ int main(int argc, char **argv) {
   advance(top, 1);
   expectEq("timer0 no irq before overflow", top.io_irqFlags, 0);
   finishAdvance(top);
-  expectEq("timer0 increment", read(top, 0x04000100, 1), 0xffff);
+  expectEq("timer0 start delay consumes first single cycle", read(top, 0x04000100, 1), 0xfffe);
+
+  advance(top, 1);
+  expectEq("timer0 no irq before overflow", top.io_irqFlags, 0);
+  finishAdvance(top);
+  expectEq("timer0 increment after start delay", read(top, 0x04000100, 1), 0xffff);
 
   advance(top, 1);
   expectEq("timer0 no combinational irq on overflow", top.io_irqFlags, 0);
@@ -127,6 +132,9 @@ int main(int argc, char **argv) {
   write(top, 0x04000102, 0x000000c0, 1, 0xc);
   advance(top, 1);
   finishAdvance(top);
+  expectEq("timer0 cascade start delay", top.io_timer0Tick, 0);
+  advance(top, 1);
+  finishAdvance(top);
   tick(top);
   expectEq("timer0 tick before count-up cascade", top.io_timer0Tick, 1);
   expectEq("timer1 still waits during timer0 tick edge", read(top, 0x04000104, 1), 0x1234);
@@ -134,13 +142,15 @@ int main(int argc, char **argv) {
   expectEq("timer1 increments from registered timer0 tick", read(top, 0x04000104, 1), 0x1235);
 
   write(top, 0x04000102, 0x00000000, 1, 0xc);
+  advance(top, 1);
+  finishAdvance(top);
   write(top, 0x04000100, 0x00000000, 1, 0x3);
   write(top, 0x04000102, 0x00000081, 1, 0xc);
   advance(top, 63);
   expectEq("timer0 prescale waits", top.io_irqFlags, 0);
   finishAdvance(top);
   expectEq("timer0 prescale before border", read(top, 0x04000100, 1), 0x0000);
-  advance(top, 1);
+  advance(top, 3);
   expectEq("timer0 prescale border no irq", top.io_irqFlags, 0);
   finishAdvance(top);
   expectEq("timer0 prescale border pending", read(top, 0x04000100, 1), 0x0000);

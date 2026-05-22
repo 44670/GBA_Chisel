@@ -595,7 +595,7 @@ int main(int argc, char **argv) {
   writeRam(top, 0x040000a0, 0x00000001, 2);
   writeRam(top, 0x04000100, 0x0000ffff, 1);
   writeRam(top, 0x04000102, 0x00000080, 1);
-  for (int i = 0; i < 4; ++i) {
+  for (int i = 0; i < 5; ++i) {
     advanceTimer(top, 1);
     tick(top);
     tick(top);
@@ -642,8 +642,10 @@ int main(int argc, char **argv) {
   writeRam(top, 0x04000200, 0x00000008, 1);
   writeRam(top, 0x04000208, 0x00000001, 1);
   advanceTimer(top, 1);
-  expectEq("timer0 before overflow", readRam(top, 0x04000100, 1), 0xffff);
+  expectEq("timer0 start delay before increment", readRam(top, 0x04000100, 1), 0xfffe);
   expectEq("timer0 no pending irq", top.io_irqPending, 0);
+  advanceTimer(top, 1);
+  expectEq("timer0 before overflow", readRam(top, 0x04000100, 1), 0xffff);
   advanceTimer(top, 1);
   expectEq("timer0 reload through memory mux", readRam(top, 0x04000100, 1), 0xfffe);
   tick(top);

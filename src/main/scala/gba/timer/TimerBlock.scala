@@ -26,6 +26,7 @@ final class TimerBlock extends Module {
 
   val reloadRegs = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
   val controlRegs = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
+  val timerOnRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
   val counterRegs = RegInit(VecInit(Seq.fill(4)(0.U(17.W))))
   val prescaleRegs = RegInit(VecInit(Seq.fill(4)(0.U(11.W))))
   val tickRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
@@ -67,7 +68,7 @@ final class TimerBlock extends Module {
     reloadRegs(timerIndex) := nextReload
   }
   when(writeControl) {
-    val wasStopped = !controlRegs(timerIndex)(7)
+    val wasStopped = !timerOnRegs(timerIndex)
     controlRegs(timerIndex) := nextControl
     when(nextControl(7) && wasStopped) {
       counterRegs(timerIndex) := Cat(0.U(1.W), Mux(writeReload, nextReload, reloadRegs(timerIndex)))
@@ -88,30 +89,45 @@ final class TimerBlock extends Module {
 
   for (i <- 0 until 4) {
     val control = controlRegs(i)
-    val enabled = control(7)
+    val timerOn = timerOnRegs(i)
+    val timerOnNext = control(7)
     val countUp = control(2) && i.U =/= 0.U
     val previousTick = if (i == 0) false.B else tickRegs(i - 1)
-    val normalCycle = io.newCyclesValid && enabled && !countUp
-    val countUpCycle = enabled && countUp && previousTick
+    val active = timerOn && timerOnNext
+    val startCycle = io.newCyclesValid && !timerOn && timerOnNext && !countUp && io.newCycles >= 2.U
+    val normalCycle = io.newCyclesValid && active && !countUp
+    val countUpCycle = active && countUp && previousTick
     val border = prescaleBorder(control)
+    val startCycles = io.newCycles - 2.U
+    val counterPlusStartCycles = counterRegs(i) +& startCycles
     val counterPlusCycles = counterRegs(i) +& io.newCycles
     val counterPlusOne = counterRegs(i) + 1.U
+    val prescalePlusStartCycles = prescaleRegs(i) +& startCycles
     val prescalePlusCycles = prescaleRegs(i) +& io.newCycles
     val reloadAfterOverflow = counterRegs(i) - "h10000".U +& reloadRegs(i)
 
-    when(enabled) {
-      when(countUpCycle) {
+    when(io.newCyclesValid) {
+      timerOnRegs(i) := timerOnNext
+    }
+    when(timerOnNext) {
+      when(startCycle) {
+        when(control(1, 0) === 0.U) {
+          counterRegs(i) := counterPlusStartCycles(16, 0)
+        }.otherwise {
+          prescaleRegs(i) := prescalePlusStartCycles(10, 0)
+        }
+      }.elsewhen(active && countUpCycle) {
         counterRegs(i) := counterPlusOne(16, 0)
-      }.elsewhen(normalCycle) {
+      }.elsewhen(active && normalCycle) {
         when(control(1, 0) === 0.U) {
           counterRegs(i) := counterPlusCycles(16, 0)
         }.otherwise {
           prescaleRegs(i) := prescalePlusCycles(10, 0)
         }
-      }.elsewhen(!countUp && prescaleRegs(i) >= border) {
+      }.elsewhen(active && !countUp && prescaleRegs(i) >= border) {
         prescaleRegs(i) := prescaleRegs(i) - border
         counterRegs(i) := counterPlusOne(16, 0)
-      }.elsewhen(counterRegs(i)(16)) {
+      }.elsewhen(active && counterRegs(i)(16)) {
         counterRegs(i) := reloadAfterOverflow(16, 0)
         tickRegs(i) := true.B
       }
