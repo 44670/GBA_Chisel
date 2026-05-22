@@ -224,6 +224,8 @@ int main(int argc, char **argv) {
   expectEq("dma3 control low byte write", readReg(top, 0x040000de, 1), 0x00e0);
   writeReg(top, 0x040000de, 0x40000000, 0x8);
   expectEq("dma3 control high byte merge", readReg(top, 0x040000de, 1), 0x40e0);
+  expectEq("dma3 control low byte read", readReg(top, 0x040000de, 0), 0x00e0);
+  expectEq("dma3 control high byte read", readReg(top, 0x040000df, 0), 0x0040);
 
   writeReg(top, 0x040000ba, 0x08000000, 0x8);
   expectEq("dma0 game pak drq bit masked from readback", readReg(top, 0x040000ba, 1), 0x0000);
