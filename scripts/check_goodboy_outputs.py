@@ -143,13 +143,41 @@ def check_state(path: Path, frames: int) -> list[str]:
     return errors
 
 
-def check_trace(path: Path) -> list[str]:
+def check_trace(path: Path, expected_rows: int) -> list[str]:
+    errors: list[str] = []
     with path.open(newline="", encoding="utf-8") as handle:
         reader = csv.reader(handle)
         header = next(reader, None)
-    if header != EXPECTED_TRACE_COLUMNS:
-        return [f"{path}: unexpected trace header: {header}"]
-    return []
+        if header != EXPECTED_TRACE_COLUMNS:
+            return [f"{path}: unexpected trace header: {header}"]
+
+        previous_cycle = -1
+        rows = 0
+        for row_number, row in enumerate(reader, start=2):
+            rows += 1
+            if len(row) != len(EXPECTED_TRACE_COLUMNS):
+                errors.append(f"{path}:{row_number}: expected {len(EXPECTED_TRACE_COLUMNS)} columns, got {len(row)}")
+                continue
+            try:
+                cycle = int(row[0], 0)
+                if cycle <= previous_cycle:
+                    errors.append(f"{path}:{row_number}: cycle {cycle} did not increase after {previous_cycle}")
+                previous_cycle = cycle
+            except ValueError:
+                errors.append(f"{path}:{row_number}: invalid cycle value {row[0]!r}")
+            if row[1] != "1":
+                errors.append(f"{path}:{row_number}: expected valid column to be 1, got {row[1]!r}")
+            for column_name, value in zip(EXPECTED_TRACE_COLUMNS[2:], row[2:]):
+                try:
+                    int(value, 0)
+                except ValueError:
+                    errors.append(f"{path}:{row_number}: invalid {column_name} value {value!r}")
+
+    if rows == 0:
+        errors.append(f"{path}: trace has no data rows")
+    if rows != expected_rows:
+        errors.append(f"{path}: expected {expected_rows} trace rows from state, got {rows}")
+    return errors
 
 
 def main() -> int:
@@ -169,7 +197,8 @@ def main() -> int:
     if not errors:
         errors.extend(check_state(args.state, args.frames))
         errors.extend(check_png(args.screenshot, args.width, args.height))
-        errors.extend(check_trace(args.trace))
+        state = json.loads(args.state.read_text(encoding="utf-8"))
+        errors.extend(check_trace(args.trace, state.get("trace_rows", 0)))
 
     if errors:
         for error in errors:
