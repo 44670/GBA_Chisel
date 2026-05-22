@@ -166,6 +166,22 @@ int main(int argc, char **argv) {
   expectEq("mode4 pixel x", top.io_pixel_x, 3);
   expectEq("mode4 pixel data", top.io_pixel_data, expandRgb15(0x7c00));
 
+  top.io_display_dispcnt = (1u << 10) | (1u << 4) | 4u;
+  top.io_display_vcount = 0;
+  top.io_display_dot = 2;
+  top.io_vramScanReadData = 0x00050000;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadData = 0x7c00001f;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  expectEq("mode4 second-frame vram address", top.io_vramScanAddr, 0x2800);
+  tick(top);
+  expectEq("mode4 second-frame palette address", top.io_paletteScanAddr, 2);
+  tick(top);
+  expectEq("mode4 second-frame pixel we", top.io_pixel_we, 1);
+  expectEq("mode4 second-frame pixel x", top.io_pixel_x, 2);
+  expectEq("mode4 second-frame pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
   top.io_display_dispcnt = (1u << 10) | (1u << 4) | 5u;
   top.io_display_vcount = 10;
   top.io_display_dot = 4;
