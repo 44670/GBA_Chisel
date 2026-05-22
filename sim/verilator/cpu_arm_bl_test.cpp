@@ -63,6 +63,15 @@ void fetch(VGbaCpu &top, uint32_t instruction, uint32_t nextAddress) {
   expectEq("next fetch address", top.io_busReq_addr, nextAddress);
 }
 
+void completeStore(VGbaCpu &top, uint32_t expectedAddress, uint32_t expectedData) {
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("store address", top.io_busReq_addr, expectedAddress);
+  expectEq("store data", top.io_busReq_writeData, expectedData);
+  top.io_busResp_done = 1;
+  tick(top);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -87,6 +96,27 @@ int main(int argc, char **argv) {
   expectEq("arm bl jump pulse", top.io_jump, 1);
   fetch(top, 0xe12fff1e, 4);  // BX LR returns to the instruction after BL.
   expectEq("arm bx jump pulse", top.io_jump, 1);
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  expectEq("mode switch initial fetch address", top.io_busReq_addr, 0);
+
+  fetch(top, 0xe3a000df, 4);  // MOV r0,#0xdf
+  fetch(top, 0xe129f000, 8);  // MSR CPSR_fc,r0 -> system mode
+  fetch(top, 0xeb000004, 0x20); // BL 0x20, system LR should become 0x0c.
+  fetch(top, 0xe3a000d3, 0x24); // MOV r0,#0xd3
+  fetch(top, 0xe129f000, 0x28); // MSR CPSR_fc,r0 -> supervisor mode
+  fetch(top, 0xe3a0e000, 0x2c); // MOV lr,#0 in supervisor bank
+  fetch(top, 0xe3a000df, 0x30); // MOV r0,#0xdf
+  fetch(top, 0xe129f000, 0x34); // MSR CPSR_fc,r0 -> system mode
+  fetch(top, 0xe12fff1e, 0x0c); // BX LR returns through preserved system LR.
+  fetch(top, 0xe3a03080, 0x10); // MOV r3,#0x80
+  top.io_busResp_readData = 0xe5830000; // STR r0,[r3]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, 0x80, 0xdf);
 
   if (failures != 0) {
     std::cerr << failures << " ARM BL checks failed\n";
