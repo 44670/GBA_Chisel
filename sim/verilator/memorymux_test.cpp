@@ -637,6 +637,22 @@ int main(int argc, char **argv) {
     expectEq("eeprom long serial read byte", actual, expected);
   }
 
+  VMemoryMux eepromCount11Top{&context};
+  std::array<uint8_t, 8192> eepromCount11Backing{};
+  initialize(eepromCount11Top);
+  eepromCount11Top.io_dmaEepromCount = 0x11;
+  const uint16_t eepromCount11Addr = 0x2aa;
+  const std::array<uint8_t, 8> eepromCount11Payload{{0x0f, 0xf0, 0x33, 0xcc, 0x55, 0xaa, 0x87, 0x78}};
+  writeEepromCommandBits(eepromCount11Top, eepromCount11Backing, 0, eepromCount11Addr, 14);
+  for (uint8_t value : eepromCount11Payload) {
+    for (int bit = 7; bit >= 0; --bit) {
+      writeEepromBit(eepromCount11Top, eepromCount11Backing, static_cast<uint8_t>((value >> bit) & 1));
+    }
+  }
+  for (size_t i = 0; i < eepromCount11Payload.size(); ++i) {
+    expectEq("eeprom dma count 0x11 long write byte", eepromCount11Backing[eepromCount11Addr * 8 + i], eepromCount11Payload[i]);
+  }
+
   initialize(top);
   expectEq("soundbias through memory mux", readRam(top, 0x04000088, 1), 0x0200);
   writeRam(top, 0x04000090, 0x11223344, 2);
