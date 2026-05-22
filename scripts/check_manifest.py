@@ -11,7 +11,7 @@ QIP_FILES = [
     ROOT / "ref" / "GBA_MiSTer" / "rtl" / "mem.qip",
 ]
 MANIFEST = ROOT / "docs" / "translation-manifest.md"
-VALID_STATUSES = {"planned", "partial", "excluded", "generated"}
+VALID_STATUSES = {"planned", "partial", "complete", "excluded", "generated"}
 
 
 def qip_vhdl_files(path: Path) -> set[str]:
