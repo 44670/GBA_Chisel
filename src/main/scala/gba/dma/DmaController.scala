@@ -38,6 +38,10 @@ final class DmaController extends Module {
   val dstRegs = RegInit(VecInit(Seq.fill(4)(0.U(32.W))))
   val countRegs = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
   val controlRegs = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
+  val startSrcRegs = RegInit(VecInit(Seq.fill(4)(0.U(28.W))))
+  val startDstRegs = RegInit(VecInit(Seq.fill(4)(0.U(28.W))))
+  val startCountRegs = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
+  val startControlRegs = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
 
   val activeReg = RegInit(false.B)
   val readPhaseReg = RegInit(true.B)
@@ -119,22 +123,26 @@ final class DmaController extends Module {
     Mux(rawCount === 0.U, Mux(channel === 3.U, "h10000".U(17.W), "h4000".U(17.W)), rawCount)
   }
 
-  def startDma(channel: UInt, control: UInt, rawCount: UInt): Unit = {
+  def startDmaFrom(channel: UInt, control: UInt, rawCount: UInt, rawSource: UInt, rawDest: UInt): Unit = {
     val isWord = control(10)
-    val startSource = maskedSourceAddr(channel, srcRegs(channel)(27, 0))
+    val startSource = maskedSourceAddr(channel, rawSource)
     val videoSpecialDestReload = channel === 3.U && control(13, 12) === 3.U && control(6, 5) === 3.U
     activeReg := true.B
     readPhaseReg := true.B
     requestIssuedReg := false.B
     channelReg := channel
     srcAddrReg := startSource
-    dstAddrReg := maskedDestAddr(channel, dstRegs(channel)(27, 0))
+    dstAddrReg := maskedDestAddr(channel, rawDest)
     remainingReg := fullCountFor(channel, rawCount)
     accessReg := Mux(isWord, AccessSize.word, AccessSize.halfword)
     srcStepReg := sourceStepFor(control(8, 7), isWord, startSource)
     dstStepReg := Mux(videoSpecialDestReload, 0.S, stepFor(control(6, 5), isWord))
     firstCycleReg := true.B
     dmaInitPulse := true.B
+  }
+
+  def startDma(channel: UInt, control: UInt, rawCount: UInt): Unit = {
+    startDmaFrom(channel, control, rawCount, startSrcRegs(channel), startDstRegs(channel))
   }
 
   when(dmaWrite) {
@@ -164,14 +172,21 @@ final class DmaController extends Module {
             io.cpuReq.byteEnable(2),
             io.cpuReq.byteEnable(3)
           )
+          val enableRising = !controlRegs(dmaChannel)(15) && nextControl(15)
+          val rawCount = Mux(io.cpuReq.addr(1), countRegs(dmaChannel), nextCount)
           controlRegs(dmaChannel) := nextControl
+          when(enableRising) {
+            startSrcRegs(dmaChannel) := srcRegs(dmaChannel)(27, 0)
+            startDstRegs(dmaChannel) := dstRegs(dmaChannel)(27, 0)
+            startCountRegs(dmaChannel) := rawCount
+            startControlRegs(dmaChannel) := nextControl
+          }
           when(!nextControl(15) && activeReg && dmaChannel === channelReg) {
             activeReg := false.B
             requestIssuedReg := false.B
             readPhaseReg := true.B
           }.elsewhen(nextControl(15) && nextControl(13, 12) === 0.U && !activeReg) {
-            val rawCount = Mux(io.cpuReq.addr(1), countRegs(dmaChannel), nextCount)
-            startDma(dmaChannel, nextControl, rawCount)
+            startDmaFrom(dmaChannel, nextControl, rawCount, srcRegs(dmaChannel)(27, 0), dstRegs(dmaChannel)(27, 0))
           }
         }
       }
@@ -198,50 +213,50 @@ final class DmaController extends Module {
   }
 
   when(!activeReg) {
-    when(controlRegs(0)(15) && controlRegs(0)(13, 12) === 0.U) {
-      startDma(0.U, controlRegs(0), countRegs(0))
-    }.elsewhen(controlRegs(1)(15) && controlRegs(1)(13, 12) === 0.U) {
-      startDma(1.U, controlRegs(1), countRegs(1))
-    }.elsewhen(controlRegs(2)(15) && controlRegs(2)(13, 12) === 0.U) {
-      startDma(2.U, controlRegs(2), countRegs(2))
-    }.elsewhen(controlRegs(3)(15) && controlRegs(3)(13, 12) === 0.U) {
-      startDma(3.U, controlRegs(3), countRegs(3))
+    when(controlRegs(0)(15) && startControlRegs(0)(13, 12) === 0.U) {
+      startDma(0.U, startControlRegs(0), startCountRegs(0))
+    }.elsewhen(controlRegs(1)(15) && startControlRegs(1)(13, 12) === 0.U) {
+      startDma(1.U, startControlRegs(1), startCountRegs(1))
+    }.elsewhen(controlRegs(2)(15) && startControlRegs(2)(13, 12) === 0.U) {
+      startDma(2.U, startControlRegs(2), startCountRegs(2))
+    }.elsewhen(controlRegs(3)(15) && startControlRegs(3)(13, 12) === 0.U) {
+      startDma(3.U, startControlRegs(3), startCountRegs(3))
     }.elsewhen(controlRegs(0)(15) && blankTrigger(0)) {
-      startDma(0.U, controlRegs(0), countRegs(0))
+      startDma(0.U, startControlRegs(0), startCountRegs(0))
     }.elsewhen(controlRegs(1)(15) && blankTrigger(1)) {
-      startDma(1.U, controlRegs(1), countRegs(1))
+      startDma(1.U, startControlRegs(1), startCountRegs(1))
     }.elsewhen(controlRegs(1)(15) && controlRegs(1)(13, 12) === 3.U && io.soundDmaReq(0)) {
       activeReg := true.B
       readPhaseReg := true.B
       requestIssuedReg := false.B
       channelReg := 1.U
-      srcAddrReg := maskedSourceAddr(1.U, srcRegs(1)(27, 0))
-      dstAddrReg := maskedDestAddr(1.U, dstRegs(1)(27, 0))
+      srcAddrReg := maskedSourceAddr(1.U, startSrcRegs(1))
+      dstAddrReg := maskedDestAddr(1.U, startDstRegs(1))
       remainingReg := 4.U
       accessReg := AccessSize.word
-      srcStepReg := sourceStepFor(controlRegs(1)(8, 7), true.B, maskedSourceAddr(1.U, srcRegs(1)(27, 0)))
+      srcStepReg := sourceStepFor(startControlRegs(1)(8, 7), true.B, maskedSourceAddr(1.U, startSrcRegs(1)))
       dstStepReg := 0.S
       firstCycleReg := true.B
       dmaInitPulse := true.B
     }.elsewhen(controlRegs(2)(15) && blankTrigger(2)) {
-      startDma(2.U, controlRegs(2), countRegs(2))
+      startDma(2.U, startControlRegs(2), startCountRegs(2))
     }.elsewhen(controlRegs(2)(15) && controlRegs(2)(13, 12) === 3.U && io.soundDmaReq(1)) {
       activeReg := true.B
       readPhaseReg := true.B
       requestIssuedReg := false.B
       channelReg := 2.U
-      srcAddrReg := maskedSourceAddr(2.U, srcRegs(2)(27, 0))
-      dstAddrReg := maskedDestAddr(2.U, dstRegs(2)(27, 0))
+      srcAddrReg := maskedSourceAddr(2.U, startSrcRegs(2))
+      dstAddrReg := maskedDestAddr(2.U, startDstRegs(2))
       remainingReg := 4.U
       accessReg := AccessSize.word
-      srcStepReg := sourceStepFor(controlRegs(2)(8, 7), true.B, maskedSourceAddr(2.U, srcRegs(2)(27, 0)))
+      srcStepReg := sourceStepFor(startControlRegs(2)(8, 7), true.B, maskedSourceAddr(2.U, startSrcRegs(2)))
       dstStepReg := 0.S
       firstCycleReg := true.B
       dmaInitPulse := true.B
     }.elsewhen(controlRegs(3)(15) && blankTrigger(3)) {
-      startDma(3.U, controlRegs(3), countRegs(3))
+      startDma(3.U, startControlRegs(3), startCountRegs(3))
     }.elsewhen(controlRegs(3)(15) && controlRegs(3)(13, 12) === 3.U && io.videoDmaStart) {
-      startDma(3.U, controlRegs(3), countRegs(3))
+      startDma(3.U, startControlRegs(3), startCountRegs(3))
     }
   }
 
@@ -284,8 +299,14 @@ final class DmaController extends Module {
         }
         when(repeatActive) {
           srcRegs(channelReg) := Cat(0.U(4.W), nextSrcAddr(27, 0))
+          startSrcRegs(channelReg) := nextSrcAddr(27, 0)
+          startCountRegs(channelReg) := countRegs(channelReg)
+          startControlRegs(channelReg) := controlRegs(channelReg)
           when(!destReload) {
             dstRegs(channelReg) := Cat(0.U(4.W), nextDstAddr(27, 0))
+            startDstRegs(channelReg) := nextDstAddr(27, 0)
+          }.otherwise {
+            startDstRegs(channelReg) := dstRegs(channelReg)(27, 0)
           }
         }.otherwise {
           controlRegs(channelReg) := controlRegs(channelReg) & "h7fff".U

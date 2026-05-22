@@ -322,6 +322,27 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("vblank dma clears enable without repeat", readReg(top, 0x040000ba, 1), 0x1400);
 
+  writeReg(top, 0x040000b0, 0x0200a000);
+  writeReg(top, 0x040000b4, 0x0300a000);
+  writeReg(top, 0x040000b8, 0x94000001);
+  writeReg(top, 0x040000b0, 0x0200b000);
+  writeReg(top, 0x040000b4, 0x0300b000);
+  writeReg(top, 0x040000b8, 0x94000002);
+  triggerVblank(top);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0xaabbccdd;
+  top.eval();
+  expectEq("vblank dma latches source on enable", top.io_busReq_addr, 0x0200a000);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("vblank dma latches destination on enable", top.io_busReq_addr, 0x0300a000);
+  expectEq("vblank dma latched count completes after one beat", top.io_irqFlags, 0x0000);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("vblank dma latched count leaves inactive", top.io_active, 0);
+
   writeReg(top, 0x040000b0, 0x02003000);
   writeReg(top, 0x040000b4, 0x03003000);
   writeReg(top, 0x040000b8, 0x96600001);
