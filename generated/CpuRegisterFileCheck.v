@@ -15,6 +15,8 @@ module CpuRegisterFile(
   output [31:0] io_readDataD,
   output [31:0] io_debugR1,
   output [31:0] io_debugR2,
+  output [31:0] io_debugR3,
+  output [31:0] io_debugR4,
   output [31:0] io_debugR7,
   output [31:0] io_debugR12,
   output [31:0] io_debugR13,
@@ -708,6 +710,8 @@ module CpuRegisterFile(
                                                       : 32'h0;
   assign io_debugR1 = sharedR0ToR7_1;
   assign io_debugR2 = sharedR0ToR7_2;
+  assign io_debugR3 = sharedR0ToR7_3;
+  assign io_debugR4 = sharedR0ToR7_4;
   assign io_debugR7 = sharedR0ToR7_7;
   assign io_debugR12 = _io_debugR14_T ? fiqR8ToR14_4 : userR8ToR14_4;
   assign io_debugR13 =
@@ -748,6 +752,8 @@ module CpuRegisterFileCheck(
   output [31:0] io_readDataD,
   output [31:0] io_debugR1,
   output [31:0] io_debugR2,
+  output [31:0] io_debugR3,
+  output [31:0] io_debugR4,
   output [31:0] io_debugR7,
   output [31:0] io_debugR12,
   output [31:0] io_debugR13,
@@ -778,6 +784,8 @@ module CpuRegisterFileCheck(
     .io_readDataD       (io_readDataD),
     .io_debugR1         (io_debugR1),
     .io_debugR2         (io_debugR2),
+    .io_debugR3         (io_debugR3),
+    .io_debugR4         (io_debugR4),
     .io_debugR7         (io_debugR7),
     .io_debugR12        (io_debugR12),
     .io_debugR13        (io_debugR13),

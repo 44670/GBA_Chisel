@@ -50,6 +50,8 @@ final class GbaCpuIo extends Bundle {
   val debugPc = Output(UInt(32.W))
   val debugR1 = Output(UInt(32.W))
   val debugR2 = Output(UInt(32.W))
+  val debugR3 = Output(UInt(32.W))
+  val debugR4 = Output(UInt(32.W))
   val debugR7 = Output(UInt(32.W))
   val debugR12 = Output(UInt(32.W))
   val debugR13 = Output(UInt(32.W))
@@ -1108,6 +1110,8 @@ final class GbaCpu extends Module {
   io.debugPc := pc
   io.debugR1 := regs.io.debugR1
   io.debugR2 := regs.io.debugR2
+  io.debugR3 := regs.io.debugR3
+  io.debugR4 := regs.io.debugR4
   io.debugR7 := regs.io.debugR7
   io.debugR12 := regs.io.debugR12
   io.debugR13 := regs.io.debugR13

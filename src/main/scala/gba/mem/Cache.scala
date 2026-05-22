@@ -26,7 +26,7 @@ final class Cache(entries: Int = 16, softmapBase: Int = 0) extends Module {
 
   val io = IO(new CacheIo)
   private val indexBits = log2Ceil(entries)
-  private val tagBits = 25 - indexBits
+  private val tagBits = 25 - indexBits - 1
 
   val idle :: clearCache :: readOut :: waitDone :: fillLine :: Nil = Enum(5)
   val state = RegInit(idle)
@@ -42,9 +42,9 @@ final class Cache(entries: Int = 16, softmapBase: Int = 0) extends Module {
   val secondWordReg = RegInit(0.U(32.W))
 
   val requestIndex = io.readAddr(indexBits, 1)
-  val requestTag = io.readAddr(24, indexBits)
+  val requestTag = io.readAddr(24, indexBits + 1)
   val cachedLine = dataMem(indexReg)
-  val fillLineData = Mux(selectUpperReg, Cat(firstWordReg, secondWordReg), Cat(secondWordReg, firstWordReg))
+  val fillLineData = Cat(secondWordReg, firstWordReg)
   val hit = validMem(indexReg) && tagMem(indexReg) === tagReg
 
   when(!io.gbOn) {
@@ -101,7 +101,7 @@ final class Cache(entries: Int = 16, softmapBase: Int = 0) extends Module {
   io.readData := Mux(selectUpperReg, readLine(63, 32), readLine(31, 0))
   io.readDone := (state === readOut && hit) || state === fillLine
   io.memReadEna := state === readOut && !hit
-  io.memReadAddr := softmapBase.U(25.W) + readAddrReg
+  io.memReadAddr := softmapBase.U(25.W) + Cat(readAddrReg(24, 1), 0.U(1.W))
 }
 
 final class CacheCheck extends Module {

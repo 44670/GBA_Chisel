@@ -15,6 +15,8 @@ module CpuRegisterFile(
   output [31:0] io_readDataD,
   output [31:0] io_debugR1,
   output [31:0] io_debugR2,
+  output [31:0] io_debugR3,
+  output [31:0] io_debugR4,
   output [31:0] io_debugR7,
   output [31:0] io_debugR12,
   output [31:0] io_debugR13,
@@ -708,6 +710,8 @@ module CpuRegisterFile(
                                                       : 32'h0;
   assign io_debugR1 = sharedR0ToR7_1;
   assign io_debugR2 = sharedR0ToR7_2;
+  assign io_debugR3 = sharedR0ToR7_3;
+  assign io_debugR4 = sharedR0ToR7_4;
   assign io_debugR7 = sharedR0ToR7_7;
   assign io_debugR12 = _io_debugR14_T ? fiqR8ToR14_4 : userR8ToR14_4;
   assign io_debugR13 =
@@ -754,6 +758,8 @@ module GbaCpu(
   output [31:0] io_debugPc,
   output [31:0] io_debugR1,
   output [31:0] io_debugR2,
+  output [31:0] io_debugR3,
+  output [31:0] io_debugR4,
   output [31:0] io_debugR7,
   output [31:0] io_debugR12,
   output [31:0] io_debugR13,
@@ -3255,6 +3261,8 @@ module GbaCpu(
     .io_readDataD       (_regs_io_readDataD),
     .io_debugR1         (io_debugR1),
     .io_debugR2         (io_debugR2),
+    .io_debugR3         (io_debugR3),
+    .io_debugR4         (io_debugR4),
     .io_debugR7         (io_debugR7),
     .io_debugR12        (io_debugR12),
     .io_debugR13        (io_debugR13),
@@ -10845,22 +10853,22 @@ module Cache(
   reg  [63:0] dataMem_13;
   reg  [63:0] dataMem_14;
   reg  [63:0] dataMem_15;
-  reg  [20:0] tagMem_0;
-  reg  [20:0] tagMem_1;
-  reg  [20:0] tagMem_2;
-  reg  [20:0] tagMem_3;
-  reg  [20:0] tagMem_4;
-  reg  [20:0] tagMem_5;
-  reg  [20:0] tagMem_6;
-  reg  [20:0] tagMem_7;
-  reg  [20:0] tagMem_8;
-  reg  [20:0] tagMem_9;
-  reg  [20:0] tagMem_10;
-  reg  [20:0] tagMem_11;
-  reg  [20:0] tagMem_12;
-  reg  [20:0] tagMem_13;
-  reg  [20:0] tagMem_14;
-  reg  [20:0] tagMem_15;
+  reg  [19:0] tagMem_0;
+  reg  [19:0] tagMem_1;
+  reg  [19:0] tagMem_2;
+  reg  [19:0] tagMem_3;
+  reg  [19:0] tagMem_4;
+  reg  [19:0] tagMem_5;
+  reg  [19:0] tagMem_6;
+  reg  [19:0] tagMem_7;
+  reg  [19:0] tagMem_8;
+  reg  [19:0] tagMem_9;
+  reg  [19:0] tagMem_10;
+  reg  [19:0] tagMem_11;
+  reg  [19:0] tagMem_12;
+  reg  [19:0] tagMem_13;
+  reg  [19:0] tagMem_14;
+  reg  [19:0] tagMem_15;
   reg         validMem_0;
   reg         validMem_1;
   reg         validMem_2;
@@ -10879,14 +10887,13 @@ module Cache(
   reg         validMem_15;
   reg  [3:0]  clearIndexReg;
   reg  [3:0]  indexReg;
-  reg  [20:0] tagReg;
+  reg  [19:0] tagReg;
   reg         selectUpperReg;
   reg  [24:0] readAddrReg;
   reg  [31:0] firstWordReg;
   reg  [31:0] secondWordReg;
-  wire [63:0] fillLineData =
-    selectUpperReg ? {firstWordReg, secondWordReg} : {secondWordReg, firstWordReg};
-  reg  [20:0] casez_tmp;
+  wire [63:0] fillLineData = {secondWordReg, firstWordReg};
+  reg  [19:0] casez_tmp;
   always_comb begin
     casez (indexReg)
       4'b0000:
@@ -11080,22 +11087,22 @@ module Cache(
       dataMem_13 <= 64'h0;
       dataMem_14 <= 64'h0;
       dataMem_15 <= 64'h0;
-      tagMem_0 <= 21'h0;
-      tagMem_1 <= 21'h0;
-      tagMem_2 <= 21'h0;
-      tagMem_3 <= 21'h0;
-      tagMem_4 <= 21'h0;
-      tagMem_5 <= 21'h0;
-      tagMem_6 <= 21'h0;
-      tagMem_7 <= 21'h0;
-      tagMem_8 <= 21'h0;
-      tagMem_9 <= 21'h0;
-      tagMem_10 <= 21'h0;
-      tagMem_11 <= 21'h0;
-      tagMem_12 <= 21'h0;
-      tagMem_13 <= 21'h0;
-      tagMem_14 <= 21'h0;
-      tagMem_15 <= 21'h0;
+      tagMem_0 <= 20'h0;
+      tagMem_1 <= 20'h0;
+      tagMem_2 <= 20'h0;
+      tagMem_3 <= 20'h0;
+      tagMem_4 <= 20'h0;
+      tagMem_5 <= 20'h0;
+      tagMem_6 <= 20'h0;
+      tagMem_7 <= 20'h0;
+      tagMem_8 <= 20'h0;
+      tagMem_9 <= 20'h0;
+      tagMem_10 <= 20'h0;
+      tagMem_11 <= 20'h0;
+      tagMem_12 <= 20'h0;
+      tagMem_13 <= 20'h0;
+      tagMem_14 <= 20'h0;
+      tagMem_15 <= 20'h0;
       validMem_0 <= 1'h0;
       validMem_1 <= 1'h0;
       validMem_2 <= 1'h0;
@@ -11114,7 +11121,7 @@ module Cache(
       validMem_15 <= 1'h0;
       clearIndexReg <= 4'h0;
       indexReg <= 4'h0;
-      tagReg <= 21'h0;
+      tagReg <= 20'h0;
       selectUpperReg <= 1'h0;
       readAddrReg <= 25'h0;
       firstWordReg <= 32'h0;
@@ -11296,7 +11303,7 @@ module Cache(
       end
       else begin
         indexReg <= io_readAddr[4:1];
-        tagReg <= io_readAddr[24:4];
+        tagReg <= io_readAddr[24:5];
         selectUpperReg <= io_readAddr[0];
         readAddrReg <= io_readAddr;
       end
@@ -11319,7 +11326,7 @@ module Cache(
   assign io_readData = selectUpperReg ? readLine[63:32] : readLine[31:0];
   assign io_readDone = _io_memReadEna_T & hit | _io_readDone_T_2;
   assign io_memReadEna = _io_memReadEna_T & ~hit;
-  assign io_memReadAddr = readAddrReg;
+  assign io_memReadAddr = {readAddrReg[24:1], 1'h0};
 endmodule
 
 module GpioPeripheral(
@@ -13335,6 +13342,8 @@ module GbaTop(
   output [31:0] io_debug_cpu_pc,
   output [31:0] io_debug_cpu_r1,
   output [31:0] io_debug_cpu_r2,
+  output [31:0] io_debug_cpu_r3,
+  output [31:0] io_debug_cpu_r4,
   output [31:0] io_debug_cpu_r7,
   output [31:0] io_debug_cpu_r12,
   output [31:0] io_debug_cpu_r13,
@@ -13586,6 +13595,8 @@ module GbaTop(
     .io_debugPc               (io_debug_cpu_pc),
     .io_debugR1               (io_debug_cpu_r1),
     .io_debugR2               (io_debug_cpu_r2),
+    .io_debugR3               (io_debug_cpu_r3),
+    .io_debugR4               (io_debug_cpu_r4),
     .io_debugR7               (io_debug_cpu_r7),
     .io_debugR12              (io_debug_cpu_r12),
     .io_debugR13              (io_debug_cpu_r13),
