@@ -343,6 +343,10 @@ int main(int argc, char **argv) {
   expectEq("winout high byte state mask", top.io_state_winout, 0x2a00);
   write(top, 0x0400004c, 0x0000abcd, 1, 0x3);
   expectEq("mosaic state", top.io_state_mosaic, 0xabcd);
+  write(top, 0x0400004c, 0x00000012, 0, 0x1);
+  expectEq("mosaic low byte write", top.io_state_mosaic, 0xab12);
+  write(top, 0x0400004d, 0x00000034, 0, 0x2);
+  expectEq("mosaic high byte write", top.io_state_mosaic, 0x3412);
 
   write(top, 0x04000050, 0x0000ffff, 1, 0x3);
   expectEq("bldcnt read mask", read(top, 0x04000050, 1), 0x3fff);
