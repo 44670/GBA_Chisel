@@ -59,7 +59,7 @@ final class DrawerMerge extends Module {
       inWindow(io.y, io.win1v(15, 8), io.win1v(7, 0))
   val windowEnables = Mux(
     anyWindow,
-    Mux(inWin0, io.winin(5, 0), Mux(inWin1, io.winin(13, 8), Mux(io.dispcnt(15) && io.objWindow, io.winout(13, 8), io.winout(5, 0)))),
+    Mux(inWin0, io.winin(5, 0), Mux(inWin1, io.winin(13, 8), Mux(io.objWindow, io.winout(13, 8), io.winout(5, 0)))),
     "h3f".U
   )
   val specialEffectsEnabled = windowEnables(5)

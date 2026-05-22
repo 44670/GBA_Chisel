@@ -12891,7 +12891,7 @@ module DrawerMerge(
                   ? _inWin1_T_17 & _inWin1_T_18
                   : _inWin1_T_17 | _inWin1_T_18)
                ? io_winin[13:8]
-               : io_dispcnt[15] & io_objWindow ? io_winout[13:8] : io_winout[5:0])
+               : io_objWindow ? io_winout[13:8] : io_winout[5:0])
       : 6'h3F;
   wire        bgVisible =
     io_bg_valid
