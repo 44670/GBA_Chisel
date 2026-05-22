@@ -93,6 +93,12 @@ int main(int argc, char **argv) {
   writeFifo(top, 0xdeadbeef);
   expectEq("fifo ignores eighth dword", top.io_fifoCount, 7);
 
+  top.io_resetFifo = 1;
+  tick(top);
+  top.io_resetFifo = 0;
+  top.eval();
+  expectEq("reset fifo ignored without settings pulse", top.io_fifoCount, 7);
+
   top.io_settingsNew = 1;
   top.io_resetFifo = 1;
   tick(top);
