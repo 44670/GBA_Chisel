@@ -110,7 +110,7 @@ final class DisplayRegs extends Module {
     val halfBase = i * 2
     val wordBase = halfBase & ~3
     val lane = halfBase & 3
-    val canWrite = i != 3
+    val canWrite = i != 3 && i != 43
     when(write && wordOffset === wordBase.U && canWrite.B) {
       val oldValue = halfRegs(i)
       val lowByte = Mux(io.req.byteEnable(lane), writeBytes(lane), oldValue(7, 0))

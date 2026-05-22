@@ -5604,7 +5604,6 @@ module DisplayRegs(
   reg  [15:0] halfRegs_40;
   reg  [15:0] halfRegs_41;
   reg  [15:0] halfRegs_42;
-  reg  [15:0] halfRegs_43;
   reg  [15:0] halfRegs_44;
   reg  [15:0] halfRegs_45;
   reg  [15:0] halfRegs_46;
@@ -5745,7 +5744,7 @@ module DisplayRegs(
       6'b101010:
         casez_tmp_1 = halfRegs_42;
       6'b101011:
-        casez_tmp_1 = halfRegs_43;
+        casez_tmp_1 = 16'h0;
       6'b101100:
         casez_tmp_1 = halfRegs_44;
       6'b101101:
@@ -5878,7 +5877,7 @@ module DisplayRegs(
       6'b101010:
         casez_tmp_2 = halfRegs_42;
       6'b101011:
-        casez_tmp_2 = halfRegs_43;
+        casez_tmp_2 = 16'h0;
       6'b101100:
         casez_tmp_2 = halfRegs_44;
       6'b101101:
@@ -6028,7 +6027,6 @@ module DisplayRegs(
       halfRegs_40 <= 16'h0;
       halfRegs_41 <= 16'h0;
       halfRegs_42 <= 16'h0;
-      halfRegs_43 <= 16'h0;
       halfRegs_44 <= 16'h0;
       halfRegs_45 <= 16'h0;
       halfRegs_46 <= 16'h0;
@@ -6216,13 +6214,9 @@ module DisplayRegs(
            {io_req_byteEnable[3] ? casez_tmp_0[28:24] : halfRegs_41[12:8],
             io_req_byteEnable[2] ? casez_tmp_0[23:16] : halfRegs_41[7:0]} & 13'h1F1F};
       end
-      if (write & io_req_addr[7:2] == 6'h15) begin
+      if (write & io_req_addr[7:2] == 6'h15)
         halfRegs_42 <=
           {11'h0, io_req_byteEnable[0] ? casez_tmp_0[4:0] : halfRegs_42[4:0]};
-        halfRegs_43 <=
-          {io_req_byteEnable[3] ? casez_tmp_0[31:24] : halfRegs_43[15:8],
-           io_req_byteEnable[2] ? casez_tmp_0[23:16] : halfRegs_43[7:0]};
-      end
       if (write & io_req_addr[7:2] == 6'h16) begin
         halfRegs_44 <=
           {io_req_byteEnable[1] ? casez_tmp_0[15:8] : halfRegs_44[15:8],

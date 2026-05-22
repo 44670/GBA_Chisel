@@ -124,6 +124,8 @@ int main(int argc, char **argv) {
   write(top, 0x04000054, 0x0000ffff, 1, 0x3);
   expectEq("bldy read mask", read(top, 0x04000054, 1), 0x001f);
   expectEq("bldy state", top.io_state_bldy, 0x001f);
+  write(top, 0x04000056, 0x0000ffff, 1, 0xc);
+  expectEq("bldy high half gap reads zero", read(top, 0x04000056, 1), 0x0000);
 
   bool sawVisible = false;
   bool sawVblank = false;
