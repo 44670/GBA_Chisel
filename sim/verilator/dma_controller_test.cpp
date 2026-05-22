@@ -440,6 +440,38 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 0;
   top.eval();
 
+  initialize(top);
+  writeReg(top, 0x040000b0, 0x02003400);
+  writeReg(top, 0x040000b4, 0x03003400);
+  writeReg(top, 0x040000b8, 0x96000001);
+  top.io_displayVblank = 1;
+  tick(top);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0xe0000000;
+  top.eval();
+  expectEq("vblank held-high repeat first read", top.io_busReq_addr, 0x02003400);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("vblank held-high repeat first write", top.io_busReq_addr, 0x03003400);
+  tick(top);
+  top.io_busResp_done = 0;
+  tick(top);
+  top.eval();
+  expectEq("vblank held-high does not retrigger repeat", top.io_active, 0);
+  top.io_displayVblank = 0;
+  tick(top);
+  triggerVblank(top);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0xe0000001;
+  top.eval();
+  expectEq("vblank next rising edge retriggers repeat", top.io_busReq_addr, 0x02003404);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.io_displayVblank = 0;
+  top.eval();
+
+  initialize(top);
   writeReg(top, 0x040000d4, 0x02002000);
   writeReg(top, 0x040000d8, 0x03002000);
   writeReg(top, 0x040000dc, 0xa4000001);
