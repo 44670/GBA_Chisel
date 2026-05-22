@@ -7,6 +7,7 @@ import csv
 import json
 import struct
 import sys
+import zlib
 
 
 EXPECTED_TRACE_COLUMNS = [
@@ -47,7 +48,85 @@ def check_png(path: Path, width: int, height: int) -> list[str]:
         errors.append(f"{path}: expected {width}x{height}, got {actual_width}x{actual_height}")
     if bit_depth != 8 or color_type != 2:
         errors.append(f"{path}: expected 8-bit RGB PNG, got bit_depth={bit_depth} color_type={color_type}")
+    if not errors:
+        errors.extend(check_png_pixels(path, data, width, height))
     return errors
+
+
+def paeth(left: int, up: int, up_left: int) -> int:
+    estimate = left + up - up_left
+    dist_left = abs(estimate - left)
+    dist_up = abs(estimate - up)
+    dist_up_left = abs(estimate - up_left)
+    if dist_left <= dist_up and dist_left <= dist_up_left:
+        return left
+    if dist_up <= dist_up_left:
+        return up
+    return up_left
+
+
+def check_png_pixels(path: Path, data: bytes, width: int, height: int) -> list[str]:
+    chunks: list[bytes] = []
+    offset = 8
+    while offset + 8 <= len(data):
+        length = struct.unpack(">I", data[offset:offset + 4])[0]
+        chunk_type = data[offset + 4:offset + 8]
+        chunk_data_start = offset + 8
+        chunk_data_end = chunk_data_start + length
+        if chunk_data_end + 4 > len(data):
+            return [f"{path}: truncated PNG chunk"]
+        if chunk_type == b"IDAT":
+            chunks.append(data[chunk_data_start:chunk_data_end])
+        offset = chunk_data_end + 4
+
+    if not chunks:
+        return [f"{path}: missing PNG IDAT data"]
+
+    try:
+        raw = zlib.decompress(b"".join(chunks))
+    except zlib.error as exc:
+        return [f"{path}: failed to decompress PNG IDAT data: {exc}"]
+
+    bytes_per_pixel = 3
+    stride = width * bytes_per_pixel
+    expected_size = (stride + 1) * height
+    if len(raw) != expected_size:
+        return [f"{path}: expected {expected_size} decompressed bytes, got {len(raw)}"]
+
+    previous = bytearray(stride)
+    unique_colors: set[bytes] = set()
+    cursor = 0
+    for _ in range(height):
+        filter_type = raw[cursor]
+        cursor += 1
+        row = bytearray(raw[cursor:cursor + stride])
+        cursor += stride
+
+        for index, value in enumerate(row):
+            left = row[index - bytes_per_pixel] if index >= bytes_per_pixel else 0
+            up = previous[index]
+            up_left = previous[index - bytes_per_pixel] if index >= bytes_per_pixel else 0
+            if filter_type == 0:
+                predictor = 0
+            elif filter_type == 1:
+                predictor = left
+            elif filter_type == 2:
+                predictor = up
+            elif filter_type == 3:
+                predictor = (left + up) // 2
+            elif filter_type == 4:
+                predictor = paeth(left, up, up_left)
+            else:
+                return [f"{path}: unsupported PNG filter type {filter_type}"]
+            row[index] = (value + predictor) & 0xff
+
+        for index in range(0, stride, bytes_per_pixel):
+            unique_colors.add(bytes(row[index:index + bytes_per_pixel]))
+            if len(unique_colors) > 1:
+                return []
+        previous = row
+
+    return [f"{path}: screenshot is a single flat color"]
 
 
 def check_state(path: Path, frames: int) -> list[str]:
