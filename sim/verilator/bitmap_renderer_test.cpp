@@ -196,6 +196,15 @@ int main(int argc, char **argv) {
   expectEq("mode5 pixel data", top.io_pixel_data, expandRgb15(0x001f));
 
   initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 5u;
+  top.io_display_vcount = 0;
+  top.io_display_dot = 160;
+  top.io_vramScanReadData = 0x0000001f;
+  top.io_vramScanReadValid = 1;
+  top.eval();
+  expectNoPixelFor(top, "mode5 x out of bounds suppresses output", 8);
+
+  initialize(top);
   top.io_display_dispcnt = (1u << 10) | 3u;
   top.io_display_vcount = 0;
   top.io_display_dot = 0;
