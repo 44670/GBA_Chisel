@@ -100,6 +100,7 @@ int main(int argc, char **argv) {
   expectEq("ewram byte write lane 1", read(top, 0x02000000, 2), 0x1122aa44);
   write(top, 0x02000002, 0x0000bbcc, 1);
   expectEq("ewram high half write", read(top, 0x02000000, 2), 0xbbccaa44);
+  expectEq("ewram mirror", read(top, 0x02040000, 2), 0xbbccaa44);
 
   write(top, 0x03000000, 0x55667788, 2);
   expectEq("iwram word read", read(top, 0x03000000, 2), 0x55667788);
