@@ -324,6 +324,18 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("gpio read data", top.io_resp_readData, 0xa);
   expectEq("gpio read done", top.io_resp_done, 1);
+  top.io_req_addr = 0x080000c4;
+  top.io_req_writeData = 0x0000000b;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 1;
+  top.io_req_byteEnable = 0x3;
+  top.io_gpio_done = 0;
+  top.eval();
+  expectEq("gpio data write enable", top.io_gpio_writeEna, 1);
+  expectEq("gpio data write address", top.io_gpio_addr, 0);
+  expectEq("gpio data write data", top.io_gpio_dout, 0xb);
+  expectEq("gpio data write completes", top.io_resp_done, 1);
   top.io_req_addr = 0x080000c8;
   top.io_req_writeData = 0x00000005;
   top.io_req_readNotWrite = 0;
@@ -439,11 +451,24 @@ int main(int argc, char **argv) {
   expectEq("flash autoselect manufacturer id", flashTop.io_resp_readData, 0x32);
   evalRead(flashTop, 0x0e000001, 0);
   expectEq("flash autoselect device id", flashTop.io_resp_readData, 0x1b);
+  evalRead(flashTop, 0x0e000002, 0);
+  expectEq("flash autoselect unknown id offset", flashTop.io_resp_readData, 0);
   writeRam(flashTop, 0x0e000000, 0x000000f0, 0);
   flashTop.io_saveMemory_writeData = 0x0000005c;
   evalRead(flashTop, 0x0e000000, 0);
   expectEq("flash reset returns to array read", flashTop.io_saveMemory_enable, 1);
   expectEq("flash array read after reset", flashTop.io_resp_readData, 0x5c);
+
+  VMemoryMux flash1mAutoselectTop{&context};
+  initialize(flash1mAutoselectTop);
+  flash1mAutoselectTop.io_cartFlash1m = 1;
+  writeRam(flash1mAutoselectTop, 0x0e005555, 0x000000aa, 0);
+  writeRam(flash1mAutoselectTop, 0x0e002aaa, 0x00000055, 0);
+  writeRam(flash1mAutoselectTop, 0x0e005555, 0x00000090, 0);
+  evalRead(flash1mAutoselectTop, 0x0e000000, 0);
+  expectEq("flash 1m autoselect manufacturer id", flash1mAutoselectTop.io_resp_readData, 0x62);
+  evalRead(flash1mAutoselectTop, 0x0e000001, 0);
+  expectEq("flash 1m autoselect device id", flash1mAutoselectTop.io_resp_readData, 0x13);
 
   VMemoryMux flashProgramTop{&context};
   initialize(flashProgramTop);
