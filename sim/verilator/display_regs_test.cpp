@@ -287,6 +287,14 @@ int main(int argc, char **argv) {
   write(top, 0x04000010, 0xffffeeee, 2, 0xf);
   expectEq("bg0hofs state masks to 9 bits", top.io_state_bg0hofs, 0x00ee);
   expectEq("bg0vofs state masks to 9 bits", top.io_state_bg0vofs, 0x01ff);
+  write(top, 0x04000010, 0x00000034, 0, 0x1);
+  expectEq("bg0hofs low byte write masks to 9 bits", top.io_state_bg0hofs, 0x0034);
+  write(top, 0x04000011, 0x00000003, 0, 0x2);
+  expectEq("bg0hofs high byte write masks to 9 bits", top.io_state_bg0hofs, 0x0134);
+  write(top, 0x04000012, 0x00000078, 0, 0x4);
+  expectEq("bg0vofs low byte write masks to 9 bits", top.io_state_bg0vofs, 0x0178);
+  write(top, 0x04000013, 0x00000002, 0, 0x8);
+  expectEq("bg0vofs high byte write masks to 9 bits", top.io_state_bg0vofs, 0x0078);
 
   write(top, 0x04000004, 0x00000238, 1, 0x3);
   expectEq("dispstat writable bits", read(top, 0x04000004, 1) & 0xfff8, 0x0238);
