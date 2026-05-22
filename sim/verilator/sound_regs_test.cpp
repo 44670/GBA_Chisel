@@ -431,6 +431,21 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("fifo b write-only read", read(top, 0x040000a4, 2), 0);
 
+  top.io_req_addr = 0x040000a5;
+  top.io_req_writeData = 0x000000dd;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x2;
+  top.eval();
+  expectEq("fifo b byte write pulse", top.io_fifoBWriteEnable, 1);
+  expectEq("fifo b byte write data aligns", top.io_fifoBWriteData, 0x0000dd00);
+  expectEq("fifo b byte write enable", top.io_fifoBByteEnable, 0x2);
+  expectEq("fifo a idle during fifo b byte write", top.io_fifoAWriteEnable, 0);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
   if (failures != 0) {
     std::cerr << failures << " sound register checks failed\n";
     return 1;
