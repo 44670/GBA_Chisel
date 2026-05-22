@@ -29,6 +29,10 @@ int16_t soundOut(VSoundNoiseChannelCheck &top) {
   return static_cast<int16_t>(top.io_soundOut);
 }
 
+uint16_t debugLfsr(VSoundNoiseChannelCheck &top) {
+  return static_cast<uint16_t>((top.io_debug >> 5) & 0x7fff);
+}
+
 void initialize(VSoundNoiseChannelCheck &top) {
   top.clock = 0;
   top.reset = 1;
@@ -136,6 +140,20 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_dividingRatioWritten = 0;
   expectEq("noise seven bit mode latched in debug", (top.io_debug >> 31) & 1, 1);
+
+  top.io_initialVolume = 2;
+  top.io_initialVolumeWritten = 1;
+  tick(top);
+  top.io_initialVolumeWritten = 0;
+  top.io_initial = 1;
+  top.io_initialWritten = 1;
+  tick(top);
+  top.io_initialWritten = 0;
+  top.io_initial = 0;
+  expectEq("noise seven bit trigger seeds lfsr", debugLfsr(top), 0x007f);
+  pulseCpuCycles(top, 8);
+  tick(top);
+  expectEq("noise seven bit lfsr feedback step", debugLfsr(top), 0x003f);
 
   initialize(top);
   top.io_gbOn = 1;
