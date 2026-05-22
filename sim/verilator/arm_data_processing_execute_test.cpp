@@ -11,9 +11,16 @@ constexpr uint8_t kSub = 2;
 constexpr uint8_t kRsb = 3;
 constexpr uint8_t kAdd = 4;
 constexpr uint8_t kAdc = 5;
+constexpr uint8_t kSbc = 6;
+constexpr uint8_t kRsc = 7;
 constexpr uint8_t kTst = 8;
+constexpr uint8_t kTeq = 9;
+constexpr uint8_t kCmp = 10;
+constexpr uint8_t kCmn = 11;
+constexpr uint8_t kOrr = 12;
 constexpr uint8_t kMov = 13;
 constexpr uint8_t kBic = 14;
+constexpr uint8_t kMvn = 15;
 
 struct Expected {
   uint8_t rd;
@@ -100,6 +107,16 @@ int main(int argc, char **argv) {
         0xffffffff, 0, 0, true,
         Expected{4, 0x00000001, true, true, false, true, false, false});
 
+  check(top, "sbc borrow in",
+        dataProc(kSbc, true, true, 1, 4, 0x003),
+        0x00000005, 0, 0, false,
+        Expected{4, 0x00000001, true, true, false, true, false, false});
+
+  check(top, "rsc switches operands",
+        dataProc(kRsc, true, true, 1, 4, 0x005),
+        0x00000003, 0, 0, true,
+        Expected{4, 0x00000002, true, true, false, true, false, false});
+
   check(top, "movs immediate keeps old carry",
         dataProc(kMov, true, true, 0, 5, 0x000),
         0, 0, 0, true,
@@ -110,6 +127,26 @@ int main(int argc, char **argv) {
         0x0f0f0000, 0x00ff0000, 0, false,
         Expected{7, 0x000f0000, false, true, false, false, false, false});
 
+  check(top, "teq no writeback",
+        dataProc(kTeq, true, true, 1, 7, 0x00f),
+        0x0000ff00, 0, 0, true,
+        Expected{7, 0x0000ff0f, false, true, false, true, false, false});
+
+  check(top, "cmp no writeback",
+        dataProc(kCmp, true, true, 1, 7, 0x001),
+        0x00000000, 0, 0, false,
+        Expected{7, 0xffffffff, false, true, false, false, true, false});
+
+  check(top, "cmn no writeback",
+        dataProc(kCmn, true, true, 1, 7, 0x001),
+        0xffffffff, 0, 0, false,
+        Expected{7, 0x00000000, false, true, true, true, false, false});
+
+  check(top, "orr immediate",
+        dataProc(kOrr, false, true, 1, 4, 0x0f0),
+        0x00000f00, 0, 0, false,
+        Expected{4, 0x00000ff0, true, false, false, false, false, false});
+
   check(top, "bic immediate clears high byte",
         dataProc(kBic, false, true, 2, 4, 0x4ff),
         0x01001f80, 0, 0, false,
@@ -119,6 +156,11 @@ int main(int argc, char **argv) {
         dataProc(kBic, false, true, 4, 4, 0x60e),
         0x00001f80, 0, 0, false,
         Expected{4, 0x00001f80, true, false, false, false, false, false});
+
+  check(top, "mvn immediate",
+        dataProc(kMvn, true, true, 0, 4, 0x0f0),
+        0, 0, 0, false,
+        Expected{4, 0xffffff0f, true, true, false, false, true, false});
 
   if (failures != 0) {
     std::cerr << failures << " ARM data-processing execute checks failed\n";
