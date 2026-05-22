@@ -286,6 +286,23 @@ int main(int argc, char **argv) {
   expectEq("load base-dest retained loaded store address", top.io_busReq_addr, 0x8c);
   expectEq("load base-dest retained loaded store value", top.io_busReq_writeData, 0x12345678);
 
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("after load base-dest retained loaded store fetch", top.io_busReq_addr, 80);
+
+  top.io_busResp_readData = 0xe3a01080; // MOV r1,#0x80
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("reload base for pc-offset transfer fetch", top.io_busReq_addr, 84);
+
+  top.io_busResp_readData = 0xe781000f; // STR r0,[r1,pc]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("register-offset pc source store address", top.io_busReq_addr, 0xdc);
+  expectEq("register-offset pc source store value", top.io_busReq_writeData, 0x20);
+
   if (failures != 0) {
     std::cerr << failures << " ARM writeback checks failed\n";
     return 1;

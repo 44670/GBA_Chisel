@@ -937,8 +937,9 @@ final class GbaCpu extends Module {
               }
             }.elsewhen(armSingleDataTransfer) {
               val immediateOffset = fetchedInstruction(11, 0)
+              val registerOffsetSource = Mux(fetchedInstruction(3, 0) === 15.U, pc + 8.U, regs.io.readDataC)
               val shiftedRegisterOffset = ArmShifter.compute(
-                regs.io.readDataC,
+                registerOffsetSource,
                 fetchedInstruction(6, 5),
                 Cat(0.U(3.W), fetchedInstruction(11, 7)),
                 false.B,
