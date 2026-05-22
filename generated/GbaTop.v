@@ -12078,16 +12078,16 @@ module DrawerMerge(
     & (objWins
          ? io_obj_firstTarget
          : bgWins ? io_bg_firstTarget : io_bldcnt[5] & windowEnables[5]);
-  wire        bgSecondCandidate = bgVisible & io_bg_secondTarget & windowEnables[5];
-  wire        objSecondCandidate = objVisible & io_obj_secondTarget & windowEnables[5];
+  wire        bgSecondCandidate = bgVisible & windowEnables[5];
+  wire        objSecondCandidate = objVisible & windowEnables[5];
   wire [14:0] secondColor =
     objWins
       ? (bgSecondCandidate ? io_bg_color : io_backdrop)
       : bgWins & objSecondCandidate ? io_obj_color : io_backdrop;
   wire        secondTarget =
     objWins
-      ? bgSecondCandidate | backdropSecondTarget
-      : bgWins & objSecondCandidate | backdropSecondTarget;
+      ? (bgSecondCandidate ? io_bg_secondTarget : backdropSecondTarget)
+      : bgWins & (objSecondCandidate ? io_obj_secondTarget : backdropSecondTarget);
   wire [9:0]  _GEN = {5'h0, io_bldalpha[4:0] > 5'h10 ? 5'h10 : io_bldalpha[4:0]};
   wire [9:0]  _GEN_0 = {5'h0, io_bldalpha[12:8] > 5'h10 ? 5'h10 : io_bldalpha[12:8]};
   wire [10:0] _alphaColor_mixed_T_2 =

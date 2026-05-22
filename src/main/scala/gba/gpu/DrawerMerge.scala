@@ -74,8 +74,8 @@ final class DrawerMerge extends Module {
   val topColor = Mux(objWins, io.obj.color, Mux(bgWins, io.bg.color, io.backdrop))
   val topFirstTarget = specialEffectsEnabled && Mux(objWins, io.obj.firstTarget, Mux(bgWins, io.bg.firstTarget, backdropFirstTarget))
 
-  val bgSecondCandidate = bgVisible && io.bg.secondTarget && specialEffectsEnabled
-  val objSecondCandidate = objVisible && io.obj.secondTarget && specialEffectsEnabled
+  val bgSecondCandidate = bgVisible && specialEffectsEnabled
+  val objSecondCandidate = objVisible && specialEffectsEnabled
   val secondColor = Mux(
     objWins,
     Mux(bgSecondCandidate, io.bg.color, io.backdrop),
@@ -83,8 +83,8 @@ final class DrawerMerge extends Module {
   )
   val secondTarget = Mux(
     objWins,
-    bgSecondCandidate || backdropSecondTarget,
-    Mux(bgWins, objSecondCandidate || backdropSecondTarget, backdropSecondTarget)
+    Mux(bgSecondCandidate, io.bg.secondTarget, backdropSecondTarget),
+    Mux(bgWins, Mux(objSecondCandidate, io.obj.secondTarget, backdropSecondTarget), false.B)
   )
 
   val mode = io.bldcnt(7, 6)

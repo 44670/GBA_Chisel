@@ -163,7 +163,7 @@ int main(int argc, char **argv) {
   top.io_bldcnt = 0x2040;
   top.io_bldalpha = 0x0808;
   top.eval();
-  expectEq("alpha skips non-target obj to backdrop", top.io_outColor, blendRef(0x03e0, 0x001f, 0x0808));
+  expectEq("alpha stops at non-target obj", top.io_outColor, 0x03e0);
 
   setDefaults(top);
   top.io_bgValid = 1;
@@ -192,7 +192,14 @@ int main(int argc, char **argv) {
   top.io_bldcnt = 0x2000;
   top.io_bldalpha = 0x0808;
   top.eval();
-  expectEq("semi-transparent obj skips non-target bg to backdrop", top.io_outColor, blendRef(0x7c00, 0x001f, 0x0808));
+  expectEq("semi-transparent obj stops at non-target bg", top.io_outColor, 0x7c00);
+
+  setDefaults(top);
+  top.io_backdrop = 0x001f;
+  top.io_bldcnt = 0x2040 | 0x0020;
+  top.io_bldalpha = 0x0808;
+  top.eval();
+  expectEq("backdrop first target has no second layer", top.io_outColor, 0x001f);
 
   setDefaults(top);
   top.io_bgValid = 1;
