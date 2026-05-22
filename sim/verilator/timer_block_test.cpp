@@ -190,8 +190,10 @@ int main(int argc, char **argv) {
   finishAdvance(top);
   tick(top);
   expectEq("timer1 overflow pulse before timer2 cascade", top.io_irqFlags, 0x0010);
+  expectEq("timer1 tick pulses on overflow", top.io_timer1Tick, 1);
   tick(top);
   expectEq("timer2 cascade increment is delayed", top.io_irqFlags, 0);
+  expectEq("timer1 tick pulse clears", top.io_timer1Tick, 0);
   tick(top);
   expectEq("timer2 cascade irq bit mapping", top.io_irqFlags, 0x0020);
 
