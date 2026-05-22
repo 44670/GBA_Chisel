@@ -109,6 +109,13 @@ int main(int argc, char **argv) {
   expectEq("ie read", read(top, 0x04000200, 1), 0x00000005);
   expectEq("irq enable output", top.io_irqEnable, 0x0005);
   expectEq("waitcnt reset", top.io_waitCnt, 0);
+  write(top, 0x04000200, 0x00000012, 0, 0x1);
+  expectEq("ie byte lane 0 write", read(top, 0x04000200, 1), 0x0012);
+  expectEq("ie byte lane 0 output", top.io_irqEnable, 0x0012);
+  write(top, 0x04000201, 0x00000034, 0, 0x2);
+  expectEq("ie byte lane 1 write", read(top, 0x04000200, 1), 0x3412);
+  expectEq("ie byte lane 1 output", top.io_irqEnable, 0x3412);
+  write(top, 0x04000200, 0x00000005, 1, 0x3);
 
   top.io_irqLineFlags = 0x0001;
   tick(top);
