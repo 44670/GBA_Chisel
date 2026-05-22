@@ -24,7 +24,7 @@ module SystemRegs(
 
   reg  [15:0] ieReg;
   reg  [15:0] ifReg;
-  reg  [14:0] waitCntReg;
+  reg  [15:0] waitCntReg;
   reg  [31:0] imeReg;
   reg  [31:0] memCtrlReg;
   reg  [7:0]  postFlagReg;
@@ -73,7 +73,7 @@ module SystemRegs(
           : io_req_addr[11:2] == 10'h82
               ? imeReg
               : io_req_addr[11:2] == 10'h81
-                  ? {17'h0, waitCntReg}
+                  ? {16'h0, waitCntReg}
                   : io_req_addr[11:2] == 10'h80 ? {ifReg, ieReg} : 32'h0;
   reg  [7:0]  casez_tmp_1;
   always_comb begin
@@ -139,7 +139,7 @@ module SystemRegs(
     if (reset) begin
       ieReg <= 16'h0;
       ifReg <= 16'h0;
-      waitCntReg <= 15'h0;
+      waitCntReg <= 16'h0;
       imeReg <= 32'h0;
       memCtrlReg <= 32'h0;
       postFlagReg <= 8'h0;
@@ -161,7 +161,7 @@ module SystemRegs(
       end
       else
         waitCntReg <=
-          {io_req_byteEnable[1] ? casez_tmp_0[14:8] : waitCntReg[14:8],
+          {io_req_byteEnable[1] ? casez_tmp_0[15:8] : waitCntReg[15:8],
            io_req_byteEnable[0] ? casez_tmp_0[7:0] : waitCntReg[7:0]};
       if (~write | _GEN | _GEN_1 | ~_GEN_2) begin
       end
@@ -197,7 +197,7 @@ module SystemRegs(
   assign io_irqPending = imeReg[0] & (|_io_irqWake_T);
   assign io_irqEnable = ieReg;
   assign io_irqMasterEnable = imeReg[0];
-  assign io_waitCnt = waitCntReg;
+  assign io_waitCnt = waitCntReg[14:0];
   assign io_waitCntWritten = waitCntWrittenReg;
   assign io_halt = haltPulseReg;
 endmodule

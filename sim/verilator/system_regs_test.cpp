@@ -180,7 +180,7 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("waitcnt write pulse clears", top.io_waitCntWritten, 0);
   write(top, 0x04000204, 0x0000ffff, 1, 0x3);
-  expectEq("waitcnt iscgb reads zero", read(top, 0x04000204, 1), 0x7fff);
+  expectEq("waitcnt iscgb readwrite", read(top, 0x04000204, 1), 0xffff);
   expectEq("waitcnt output masks iscgb", top.io_waitCnt, 0x7fff);
   write(top, 0x04000205, 0x00000012, 0, 0x2);
   expectEq("waitcnt high byte write readback", read(top, 0x04000204, 1), 0x12ff);
