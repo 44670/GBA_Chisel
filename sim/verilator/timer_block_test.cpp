@@ -72,6 +72,34 @@ void write(VTimerBlockCheck &top, uint32_t addr, uint32_t data, uint8_t access, 
   top.eval();
 }
 
+void expectInvalidRead(VTimerBlockCheck &top, uint32_t addr) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = 1;
+  top.io_req_byteEnable = 0x3;
+  top.eval();
+  expectEq("invalid timer read not done", top.io_resp_done, 0);
+  expectEq("invalid timer read unread", top.io_resp_unread, 1);
+  top.io_req_enable = 0;
+  top.eval();
+}
+
+void expectInvalidWrite(VTimerBlockCheck &top, uint32_t addr) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = 0xffff;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 1;
+  top.io_req_byteEnable = 0x3;
+  top.eval();
+  expectEq("invalid timer write not done", top.io_resp_done, 0);
+  expectEq("invalid timer write unread", top.io_resp_unread, 1);
+  top.io_req_enable = 0;
+  top.eval();
+}
+
 void advance(VTimerBlockCheck &top, uint8_t cycles) {
   top.io_newCycles = cycles;
   top.io_newCyclesValid = 1;
@@ -258,6 +286,8 @@ int main(int argc, char **argv) {
   expectEq("timer0 same-word start readback is registered", read(top, 0x04000100, 1), 0x0000);
   tick(top);
   expectEq("timer0 same-word start uses new reload", read(top, 0x04000100, 1), 0x1234);
+  expectInvalidRead(top, 0x04000110);
+  expectInvalidWrite(top, 0x04000110);
 
   if (failures != 0) {
     std::cerr << failures << " timer block checks failed\n";
