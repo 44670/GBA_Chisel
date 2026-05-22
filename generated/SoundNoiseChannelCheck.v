@@ -4,8 +4,6 @@ module SoundNoiseChannel(
   input         reset,
   input         io_gbOn,
   input         io_coreReset,
-  input         io_chOnSaveState,
-  input         io_loadingSaveState,
   input         io_newCyclesValid,
   input  [5:0]  io_soundLength,
   input  [2:0]  io_envelopeStepTime,
@@ -72,9 +70,10 @@ module SoundNoiseChannel(
   wire        _GEN_3 = io_initialWritten & io_initial;
   wire        _GEN_4 = ~channelOn | io_newCyclesValid;
   wire        _GEN_5 = (|lengthLeft) & lengthOn;
-  wire [4:0]  _GEN_6 = {1'h0, volume};
-  wire [4:0]  _soundOutReg_T_3 = waveOn ? _GEN_6 : 5'h0 - _GEN_6;
-  wire        _GEN_7 = _GEN_3 | io_initialVolumeWritten;
+  wire        _GEN_6 = ~io_gbOn | io_coreReset;
+  wire [4:0]  _GEN_7 = {1'h0, volume};
+  wire [4:0]  _soundOutReg_T_3 = waveOn ? _GEN_7 : 5'h0 - _GEN_7;
+  wire        _GEN_8 = _GEN_3 | io_initialVolumeWritten;
   wire        feedback = lfsr[1] ^ lfsr[0];
   always @(posedge clock) begin
     if (reset) begin
@@ -106,17 +105,17 @@ module SoundNoiseChannel(
           else
             lengthLeft <= lengthLeft - 7'h1;
           if (_GEN_4) begin
-            if (_GEN_7)
+            if (_GEN_8)
               envelopeCount <= 6'h0;
           end
           else if (_GEN_0)
             envelopeCount <= 6'h0;
           else if ((|(soundCyclesEnvelope[17:16])) & (|io_envelopeStepTime))
             envelopeCount <= envelopeCount + 6'h1;
-          else if (_GEN_7)
+          else if (_GEN_8)
             envelopeCount <= 6'h0;
           if (~channelOn | io_newCyclesValid | ~(_GEN_0 & envelopeAdd < 6'hF)) begin
-            if (_GEN_7)
+            if (_GEN_8)
               envelopeAdd <= 6'h0;
           end
           else
@@ -172,17 +171,13 @@ module SoundNoiseChannel(
       lengthOn <=
         io_gbOn & (io_coreReset | ~io_initialWritten ? lengthOn : io_lengthEnable);
       channelOn <=
-        io_gbOn
-        & (io_coreReset
-             ? io_chOnSaveState
-             : (~channelOn | io_newCyclesValid
-                | ~((|(soundCyclesLength[16:14])) & _GEN_5 & lengthLeft == 7'h1))
-               & (_GEN_3 ? ~io_loadingSaveState : channelOn));
+        ~_GEN_6
+        & (~channelOn | io_newCyclesValid
+           | ~((|(soundCyclesLength[16:14])) & _GEN_5 & lengthLeft == 7'h1))
+        & (_GEN_3 | channelOn);
       lfsr7Bit <= io_gbOn & (_GEN_2 ? lfsr7Bit : io_counterStepWidth);
       soundOutReg <=
-        ~io_gbOn | io_coreReset | ~channelOn
-          ? 16'h0
-          : {{11{_soundOutReg_T_3[4]}}, _soundOutReg_T_3};
+        _GEN_6 | ~channelOn ? 16'h0 : {{11{_soundOutReg_T_3[4]}}, _soundOutReg_T_3};
     end
   end // always @(posedge)
   assign io_soundOut = soundOutReg;
@@ -195,8 +190,6 @@ module SoundNoiseChannelCheck(
   input         reset,
   input         io_gbOn,
   input         io_coreReset,
-  input         io_chOnSaveState,
-  input         io_loadingSaveState,
   input         io_newCyclesValid,
   input  [5:0]  io_soundLength,
   input  [2:0]  io_envelopeStepTime,
@@ -221,8 +214,6 @@ module SoundNoiseChannelCheck(
     .reset                   (reset),
     .io_gbOn                 (io_gbOn),
     .io_coreReset            (io_coreReset),
-    .io_chOnSaveState        (io_chOnSaveState),
-    .io_loadingSaveState     (io_loadingSaveState),
     .io_newCyclesValid       (io_newCyclesValid),
     .io_soundLength          (io_soundLength),
     .io_envelopeStepTime     (io_envelopeStepTime),

@@ -4,8 +4,6 @@ module SoundWaveChannel(
   input         reset,
   input         io_gbOn,
   input         io_coreReset,
-  input         io_chOnSaveState,
-  input         io_loadingSaveState,
   input         io_newCyclesValid,
   input         io_waveRamDimension,
   input         io_waveRamBank,
@@ -208,6 +206,7 @@ module SoundWaveChannel(
   wire        _GEN_2 = io_sampleRateWritten & io_initial;
   wire        _GEN_3 = freqCount >= freqCheck;
   wire        _GEN_4 = (|lengthLeft) & lengthOn;
+  wire        _GEN_5 = ~io_gbOn | io_coreReset;
   always @(posedge clock) begin
     if (reset) begin
       waveRam_0_0 <= 4'h0;
@@ -459,13 +458,11 @@ module SoundWaveChannel(
       end
       lengthOn <= io_gbOn & (_GEN_1 ? lengthOn : io_lengthEnable);
       channelOn <=
-        io_gbOn
-        & (io_coreReset
-             ? io_chOnSaveState
-             : (~channelOn | io_newCyclesValid
-                | ~((|(soundCyclesLength[16:14])) & _GEN_4 & lengthLeft == 9'h1))
-               & (_GEN_2 ? ~io_loadingSaveState : channelOn));
-      if (~io_gbOn | io_coreReset | ~channelOn)
+        ~_GEN_5
+        & (~channelOn | io_newCyclesValid
+           | ~((|(soundCyclesLength[16:14])) & _GEN_4 & lengthLeft == 9'h1))
+        & (_GEN_2 | channelOn);
+      if (_GEN_5 | ~channelOn)
         soundOutReg <= 16'h0;
       else if (io_newCyclesValid) begin
       end
@@ -488,8 +485,6 @@ module SoundWaveChannelCheck(
   input         reset,
   input         io_gbOn,
   input         io_coreReset,
-  input         io_chOnSaveState,
-  input         io_loadingSaveState,
   input         io_newCyclesValid,
   input         io_waveRamDimension,
   input         io_waveRamBank,
@@ -523,8 +518,6 @@ module SoundWaveChannelCheck(
     .reset                   (reset),
     .io_gbOn                 (io_gbOn),
     .io_coreReset            (io_coreReset),
-    .io_chOnSaveState        (io_chOnSaveState),
-    .io_loadingSaveState     (io_loadingSaveState),
     .io_newCyclesValid       (io_newCyclesValid),
     .io_waveRamDimension     (io_waveRamDimension),
     .io_waveRamBank          (io_waveRamBank),

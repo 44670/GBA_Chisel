@@ -34,8 +34,6 @@ void initialize(VSoundSquareChannelCheck &top) {
   top.reset = 1;
   top.io_gbOn = 0;
   top.io_coreReset = 0;
-  top.io_chOnSaveState = 0;
-  top.io_loadingSaveState = 0;
   top.io_newCyclesValid = 0;
   top.io_sweepShift = 0;
   top.io_sweepDecrease = 0;

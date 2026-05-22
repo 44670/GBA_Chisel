@@ -7,8 +7,6 @@ import chisel3.util.MuxLookup
 final class SoundNoiseChannelIo extends Bundle {
   val gbOn = Input(Bool())
   val coreReset = Input(Bool())
-  val chOnSaveState = Input(Bool())
-  val loadingSaveState = Input(Bool())
   val newCyclesValid = Input(Bool())
   val soundLength = Input(UInt(6.W))
   val envelopeStepTime = Input(UInt(3.W))
@@ -77,7 +75,7 @@ final class SoundNoiseChannel extends Module {
     soundOutReg := 0.S
   }.elsewhen(io.coreReset) {
     soundOutReg := 0.S
-    channelOn := io.chOnSaveState
+    channelOn := false.B
   }.otherwise {
     when(io.soundLengthWritten) {
       lengthLeft := 64.U - io.soundLength
@@ -96,7 +94,7 @@ final class SoundNoiseChannel extends Module {
       when(io.initial) {
         envelopeCount := 0.U
         envelopeAdd := 0.U
-        channelOn := !io.loadingSaveState
+        channelOn := true.B
         waveOn := true.B
         lfsr := Mux(io.counterStepWidth, "h007f".U, "h7fff".U)
       }

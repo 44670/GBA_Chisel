@@ -278,8 +278,6 @@ final class MemoryMux extends Module {
   }
   soundCh1.io.gbOn := soundRegs.io.masterEnable
   soundCh1.io.coreReset := false.B
-  soundCh1.io.chOnSaveState := false.B
-  soundCh1.io.loadingSaveState := false.B
   soundCh1.io.newCyclesValid := psgNewCyclesValid
   soundCh1.io.sweepShift := soundRegs.io.ch1SweepShift
   soundCh1.io.sweepDecrease := soundRegs.io.ch1SweepDecrease
@@ -300,8 +298,6 @@ final class MemoryMux extends Module {
   soundCh1.io.initialWritten := soundRegs.io.ch1InitialWritten
   soundCh2.io.gbOn := soundRegs.io.masterEnable
   soundCh2.io.coreReset := false.B
-  soundCh2.io.chOnSaveState := false.B
-  soundCh2.io.loadingSaveState := false.B
   soundCh2.io.newCyclesValid := psgNewCyclesValid
   soundCh2.io.sweepShift := 0.U
   soundCh2.io.sweepDecrease := false.B
@@ -322,8 +318,6 @@ final class MemoryMux extends Module {
   soundCh2.io.initialWritten := soundRegs.io.ch2InitialWritten
   soundCh3.io.gbOn := soundRegs.io.masterEnable
   soundCh3.io.coreReset := false.B
-  soundCh3.io.chOnSaveState := false.B
-  soundCh3.io.loadingSaveState := false.B
   soundCh3.io.newCyclesValid := psgNewCyclesValid
   soundCh3.io.waveRamDimension := soundRegs.io.ch3WaveRamDimension
   soundCh3.io.waveRamBank := soundRegs.io.ch3WaveRamBank
@@ -349,8 +343,6 @@ final class MemoryMux extends Module {
   soundCh3.io.waveRam3Written := soundRegs.io.waveRam3Written
   soundCh4.io.gbOn := soundRegs.io.masterEnable
   soundCh4.io.coreReset := false.B
-  soundCh4.io.chOnSaveState := false.B
-  soundCh4.io.loadingSaveState := false.B
   soundCh4.io.newCyclesValid := psgNewCyclesValid
   soundCh4.io.soundLength := soundRegs.io.ch4SoundLength
   soundCh4.io.envelopeStepTime := soundRegs.io.ch4EnvelopeStepTime

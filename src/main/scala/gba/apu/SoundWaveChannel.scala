@@ -7,8 +7,6 @@ import chisel3.util.MuxLookup
 final class SoundWaveChannelIo extends Bundle {
   val gbOn = Input(Bool())
   val coreReset = Input(Bool())
-  val chOnSaveState = Input(Bool())
-  val loadingSaveState = Input(Bool())
   val newCyclesValid = Input(Bool())
   val waveRamDimension = Input(Bool())
   val waveRamBank = Input(Bool())
@@ -99,7 +97,7 @@ final class SoundWaveChannel extends Module {
     soundOnReg := false.B
   }.elsewhen(io.coreReset) {
     soundOutReg := 0.S
-    channelOn := io.chOnSaveState
+    channelOn := false.B
   }.otherwise {
     when(io.channelEnableWritten) {
       channelOutputOn := io.channelEnable
@@ -114,7 +112,7 @@ final class SoundWaveChannel extends Module {
       freqDivider := Cat(0.U(1.W), io.sampleRate)
       lengthOn := io.lengthEnable
       when(io.initial) {
-        channelOn := !io.loadingSaveState
+        channelOn := true.B
         freqCount := 0.U
         wavetablePtr := 0.U
       }

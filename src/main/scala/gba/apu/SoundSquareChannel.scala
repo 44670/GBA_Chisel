@@ -7,8 +7,6 @@ import chisel3.util.MuxLookup
 final class SoundSquareChannelIo extends Bundle {
   val gbOn = Input(Bool())
   val coreReset = Input(Bool())
-  val chOnSaveState = Input(Bool())
-  val loadingSaveState = Input(Bool())
   val newCyclesValid = Input(Bool())
   val sweepShift = Input(UInt(3.W))
   val sweepDecrease = Input(Bool())
@@ -86,7 +84,7 @@ final class SoundSquareChannel(hasSweep: Boolean) extends Module {
     soundOutReg := 0.S
   }.elsewhen(io.coreReset) {
     soundOutReg := 0.S
-    channelOn := io.chOnSaveState
+    channelOn := false.B
   }.otherwise {
     when(io.waveDutyWritten) {
       sweepCount := 0.U
@@ -107,7 +105,7 @@ final class SoundSquareChannel(hasSweep: Boolean) extends Module {
       sweepCount := 0.U
       envelopeCount := 0.U
       envelopeAdd := 0.U
-      channelOn := !io.loadingSaveState
+      channelOn := true.B
       freqCount := Mux(frequencyWritten, nextFreqDivider, freqDivider)
       wavetablePtr := 0.U
     }
@@ -199,8 +197,6 @@ final class SoundSquareChannelCheck extends Module {
   def connectInputs(target: SoundSquareChannel): Unit = {
     target.io.gbOn := io.gbOn
     target.io.coreReset := io.coreReset
-    target.io.chOnSaveState := io.chOnSaveState
-    target.io.loadingSaveState := io.loadingSaveState
     target.io.newCyclesValid := io.newCyclesValid
     target.io.sweepShift := io.sweepShift
     target.io.sweepDecrease := io.sweepDecrease
