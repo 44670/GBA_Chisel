@@ -93,11 +93,13 @@ int main(int argc, char **argv) {
 
   write(top, 0x04000200, 0x00000005, 1, 0x3); // IE = VBlank | Timer0
   expectEq("ie read", read(top, 0x04000200, 1), 0x00000005);
+  expectEq("irq enable output", top.io_irqEnable, 0x0005);
   expectEq("waitcnt reset", top.io_waitCnt, 0);
 
   top.io_irqLineFlags = 0x0001;
   tick(top);
   expectEq("if latched", read(top, 0x04000202, 1), 0x00000001);
+  expectEq("irq flags output", top.io_irqFlags, 0x0001);
   expectEq("irq wake ignores ime", top.io_irqWake, 1);
   expectEq("irq disabled by ime", top.io_irqPending, 0);
 
