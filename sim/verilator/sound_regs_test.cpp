@@ -74,6 +74,20 @@ void write(VSoundRegsCheck &top, uint32_t addr, uint32_t data, uint8_t access, u
   top.eval();
 }
 
+void expectInvalidRead(VSoundRegsCheck &top, uint32_t addr) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = 1;
+  top.io_req_byteEnable = 0xf;
+  top.eval();
+  expectEq("invalid sound read not done", top.io_resp_done, 0);
+  expectEq("invalid sound read unread", top.io_resp_unread, 1);
+  top.io_req_enable = 0;
+  top.eval();
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -291,6 +305,8 @@ int main(int argc, char **argv) {
 
   write(top, 0x04000088, 0x0000ffff, 1, 0x3);
   expectEq("soundbias read mask", read(top, 0x04000088, 1), 0xc3ff);
+  expectInvalidRead(top, 0x0400008c);
+  expectInvalidRead(top, 0x0400008e);
 
   write(top, 0x04000090, 0x11223344, 2, 0xf);
   expectEq("wave ram readback", read(top, 0x04000090, 2), 0x11223344);

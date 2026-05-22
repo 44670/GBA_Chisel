@@ -7,6 +7,21 @@ import gba.common._
 import gba.mem.WorkRamReadData
 import gba.mem.WorkRamWriteData
 
+object SoundRegs {
+  def isSoundOffset(offset: UInt): Bool = {
+    val wordBase = Cat(offset(11, 2), 0.U(2.W))
+    wordBase === "h060".U || wordBase === "h064".U ||
+    wordBase === "h068".U || wordBase === "h06c".U ||
+    wordBase === "h070".U || wordBase === "h074".U ||
+    wordBase === "h078".U || wordBase === "h07c".U ||
+    wordBase === "h080".U || wordBase === "h084".U ||
+    wordBase === "h088".U || wordBase === "h090".U ||
+    wordBase === "h094".U || wordBase === "h098".U ||
+    wordBase === "h09c".U || wordBase === "h0a0".U ||
+    wordBase === "h0a4".U
+  }
+}
+
 final class SoundRegsIo extends Bundle {
   val req = Input(new ProcBusRequest)
   val resp = Output(new ProcBusResponse)
@@ -140,7 +155,7 @@ final class SoundRegs extends Module {
     )
   )
 
-  val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && io.req.addr(11, 0) >= "h060".U && io.req.addr(11, 0) < "h0a8".U
+  val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && SoundRegs.isSoundOffset(io.req.addr(11, 0))
   val write = hit && !io.req.readNotWrite
   val slot = ((Cat(0.U(1.W), io.req.addr(7, 2)) - "h18".U)(4, 0))
   val alignedWriteData = WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)

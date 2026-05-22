@@ -2095,6 +2095,7 @@ module SoundRegs(
   input  [3:0]  io_req_byteEnable,
   output [31:0] io_resp_readData,
   output        io_resp_done,
+  output        io_resp_unread,
   input         io_ch1SoundOn,
   input         io_ch2SoundOn,
   input         io_ch3SoundOn,
@@ -2214,8 +2215,16 @@ module SoundRegs(
   reg  [31:0] regs_16;
   reg  [31:0] regs_17;
   wire        hit =
-    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:0] > 12'h5F
-    & io_req_addr[11:0] < 12'hA8;
+    io_req_enable & io_req_addr[27:24] == 4'h4
+    & (io_req_addr[11:2] == 10'h18 | io_req_addr[11:2] == 10'h19
+       | io_req_addr[11:2] == 10'h1A | io_req_addr[11:2] == 10'h1B
+       | io_req_addr[11:2] == 10'h1C | io_req_addr[11:2] == 10'h1D
+       | io_req_addr[11:2] == 10'h1E | io_req_addr[11:2] == 10'h1F
+       | io_req_addr[11:2] == 10'h20 | io_req_addr[11:2] == 10'h21
+       | io_req_addr[11:2] == 10'h22 | io_req_addr[11:2] == 10'h24
+       | io_req_addr[11:2] == 10'h25 | io_req_addr[11:2] == 10'h26
+       | io_req_addr[11:2] == 10'h27 | io_req_addr[11:2] == 10'h28
+       | io_req_addr[11:2] == 10'h29);
   wire        write = hit & ~io_req_readNotWrite;
   wire [4:0]  _slot_T_2 = io_req_addr[6:2] + 5'h8;
   reg  [31:0] casez_tmp;
@@ -2514,6 +2523,7 @@ module SoundRegs(
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_5;
   assign io_resp_done = hit;
+  assign io_resp_unread = io_req_enable & ~hit;
   assign io_soundCntHWritten = write & _io_dmaBResetFifo_T & io_req_byteEnable[3];
   assign io_masterEnable = regs_9[7];
   assign io_ch1SweepShift = liveSound1Cnt[2:0];
@@ -5088,6 +5098,7 @@ module MemoryMux(
   wire        _timerBlock_io_timer1Tick;
   wire [31:0] _soundRegs_io_resp_readData;
   wire        _soundRegs_io_resp_done;
+  wire        _soundRegs_io_resp_unread;
   wire        _soundRegs_io_soundCntHWritten;
   wire        _soundRegs_io_masterEnable;
   wire [2:0]  _soundRegs_io_ch1SweepShift;
@@ -5391,9 +5402,10 @@ module MemoryMux(
                                       ? _oam_io_resp_readData
                                       : _workRam_io_resp_readData;
   wire        openBusResponse =
-    isUnmapped | isReservedIo | isDisplayIo & _displayRegs_io_resp_unread | isSerialIo
-    & _serialBlock_io_resp_unread | isIo & ~isDisplayIo & ~isSoundIo & ~isTimerIo
-    & ~isKeypadIo & ~isSerialIo & _systemRegs_io_resp_unread;
+    isUnmapped | isReservedIo | isDisplayIo & _displayRegs_io_resp_unread | isSoundIo
+    & _soundRegs_io_resp_unread | isSerialIo & _serialBlock_io_resp_unread | isIo
+    & ~isDisplayIo & ~isSoundIo & ~isTimerIo & ~isKeypadIo & ~isSerialIo
+    & _systemRegs_io_resp_unread;
   wire        io_resp_done_0 =
     isBios
       ? _bios_io_resp_done
@@ -5415,7 +5427,9 @@ module MemoryMux(
                                         ? io_req_enable
                                         : _displayRegs_io_resp_done)
                                    : isSoundIo
-                                       ? _soundRegs_io_resp_done
+                                       ? (_soundRegs_io_resp_unread
+                                            ? io_req_enable
+                                            : _soundRegs_io_resp_done)
                                        : isTimerIo
                                            ? _timerBlock_io_resp_done
                                            : isKeypadIo
@@ -5929,6 +5943,7 @@ module MemoryMux(
     .io_req_byteEnable          (io_req_byteEnable),
     .io_resp_readData           (_soundRegs_io_resp_readData),
     .io_resp_done               (_soundRegs_io_resp_done),
+    .io_resp_unread             (_soundRegs_io_resp_unread),
     .io_ch1SoundOn              (_soundCh1_io_soundOn),
     .io_ch2SoundOn              (_soundCh2_io_soundOn),
     .io_ch3SoundOn              (_soundCh3_io_soundOn),

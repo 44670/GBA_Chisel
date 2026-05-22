@@ -132,8 +132,16 @@ module SoundRegs(
   reg  [31:0] regs_16;
   reg  [31:0] regs_17;
   wire        hit =
-    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:0] > 12'h5F
-    & io_req_addr[11:0] < 12'hA8;
+    io_req_enable & io_req_addr[27:24] == 4'h4
+    & (io_req_addr[11:2] == 10'h18 | io_req_addr[11:2] == 10'h19
+       | io_req_addr[11:2] == 10'h1A | io_req_addr[11:2] == 10'h1B
+       | io_req_addr[11:2] == 10'h1C | io_req_addr[11:2] == 10'h1D
+       | io_req_addr[11:2] == 10'h1E | io_req_addr[11:2] == 10'h1F
+       | io_req_addr[11:2] == 10'h20 | io_req_addr[11:2] == 10'h21
+       | io_req_addr[11:2] == 10'h22 | io_req_addr[11:2] == 10'h24
+       | io_req_addr[11:2] == 10'h25 | io_req_addr[11:2] == 10'h26
+       | io_req_addr[11:2] == 10'h27 | io_req_addr[11:2] == 10'h28
+       | io_req_addr[11:2] == 10'h29);
   wire        write = hit & ~io_req_readNotWrite;
   wire [4:0]  _slot_T_2 = io_req_addr[6:2] + 5'h8;
   reg  [31:0] casez_tmp;
