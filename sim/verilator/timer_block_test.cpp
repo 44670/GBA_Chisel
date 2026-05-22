@@ -209,6 +209,22 @@ int main(int argc, char **argv) {
   expectEq("timer2 cascade irq bit mapping", top.io_irqFlags, 0x0020);
 
   initialize(top);
+  write(top, 0x04000108, 0x0000ffff, 1, 0x3);
+  write(top, 0x0400010a, 0x000000c0, 1, 0xc);
+  write(top, 0x0400010c, 0x0000ffff, 1, 0x3);
+  write(top, 0x0400010e, 0x000000c4, 1, 0xc);
+  advance(top, 1);
+  finishAdvance(top);
+  advance(top, 1);
+  finishAdvance(top);
+  tick(top);
+  expectEq("timer2 overflow pulse before timer3 cascade", top.io_irqFlags, 0x0020);
+  tick(top);
+  expectEq("timer3 cascade increment is delayed", top.io_irqFlags, 0);
+  tick(top);
+  expectEq("timer3 cascade irq bit mapping", top.io_irqFlags, 0x0040);
+
+  initialize(top);
   write(top, 0x0400010e, 0x0000ffff, 1, 0xc);
   expectEq("timer3 control masks unused bits", read(top, 0x0400010e, 1), 0x00c7);
 
