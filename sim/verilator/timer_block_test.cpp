@@ -195,6 +195,10 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("timer2 cascade irq bit mapping", top.io_irqFlags, 0x0020);
 
+  initialize(top);
+  write(top, 0x0400010e, 0x0000ffff, 1, 0xc);
+  expectEq("timer3 control masks unused bits", read(top, 0x0400010e, 1), 0x00c7);
+
   if (failures != 0) {
     std::cerr << failures << " timer block checks failed\n";
     return 1;
