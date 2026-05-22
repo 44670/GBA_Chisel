@@ -107,6 +107,22 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("settings reset fifo", top.io_fifoCount, 0);
 
+  initialize(top);
+  top.io_enableLeft = 1;
+  writeFifo(top, 0x01020304);
+  requestSample(top);
+  expectEq("sample request pending before reset", top.io_newSample, 1);
+  top.io_settingsNew = 1;
+  top.io_resetFifo = 1;
+  tick(top);
+  top.io_settingsNew = 0;
+  top.io_resetFifo = 0;
+  top.eval();
+  expectEq("settings reset clears pending sample", top.io_newSample, 0);
+  expectEq("settings reset clears pending fifo count", top.io_fifoCount, 0);
+  serviceSample(top);
+  expectEq("cleared pending sample does not request dma", top.io_dmaReq, 0);
+
   top.io_enableLeft = 1;
   top.io_enableRight = 1;
   writeFifo(top, 0x04fe0201);
