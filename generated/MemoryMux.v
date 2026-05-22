@@ -5216,6 +5216,9 @@ module MemoryMux(
   wire        _displayRegs_io_resp_unread;
   wire [15:0] _displayRegs_io_irqFlags;
   wire [15:0] _displayRegs_io_state_dispcnt;
+  wire [10:0] _displayRegs_io_state_dot;
+  wire        _displayRegs_io_state_hblank;
+  wire        _displayRegs_io_state_vblank;
   wire [31:0] _oam_io_resp_readData;
   wire        _oam_io_resp_done;
   wire [31:0] _vram_io_resp_readData;
@@ -5471,6 +5474,14 @@ module MemoryMux(
                                   ? _paletteRam_io_resp_done
                                   : isVram
                                       ? _vram_io_resp_done
+                                        & ~(isVram & ~io_req_readNotWrite
+                                            & ~(io_req_addr[16])
+                                            & ~_displayRegs_io_state_hblank
+                                            & ~_displayRegs_io_state_vblank
+                                            & _displayRegs_io_state_dot < 11'h3D4
+                                            & _displayRegs_io_state_dispcnt[2:0] == 3'h2
+                                            & _displayRegs_io_state_dispcnt[10]
+                                            & _displayRegs_io_state_dispcnt[11])
                                       : isOam
                                           ? _oam_io_resp_done
                                           : isWorkRam
@@ -5922,9 +5933,9 @@ module MemoryMux(
     .io_state_dispcnt       (_displayRegs_io_state_dispcnt),
     .io_state_dispstat      (io_displayState_dispstat),
     .io_state_vcount        (io_displayState_vcount),
-    .io_state_dot           (io_displayState_dot),
-    .io_state_hblank        (io_displayState_hblank),
-    .io_state_vblank        (io_displayState_vblank),
+    .io_state_dot           (_displayRegs_io_state_dot),
+    .io_state_hblank        (_displayRegs_io_state_hblank),
+    .io_state_vblank        (_displayRegs_io_state_vblank),
     .io_state_videoDmaStart (io_displayState_videoDmaStart),
     .io_state_videoDmaStop  (io_displayState_videoDmaStop),
     .io_state_bg0cnt        (io_displayState_bg0cnt),
@@ -6326,6 +6337,9 @@ module MemoryMux(
          4'h0}
       : 16'h0;
   assign io_displayState_dispcnt = _displayRegs_io_state_dispcnt;
+  assign io_displayState_dot = _displayRegs_io_state_dot;
+  assign io_displayState_hblank = _displayRegs_io_state_hblank;
+  assign io_displayState_vblank = _displayRegs_io_state_vblank;
   assign io_saveEeprom = eepromSaveAccess;
   assign io_saveSram = saveMemAccess & ~flashMode;
   assign io_saveFlash = flashProgramWrite | flashEraseActive;

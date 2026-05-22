@@ -473,6 +473,34 @@ int main(int argc, char **argv) {
     writeRam(top, addr, 0, 2);
   }
   expectEq("iwram stack word survives BIOS clear through mux", readRam(top, 0x03007ef4, 2), 0x00000258);
+
+  writeRam(top, 0x04000000, 0x00000c02, 1);
+  waitIdle(top);
+  top.io_req_addr = 0x06000000;
+  top.io_req_writeData = 0x12345678;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 2;
+  top.io_req_byteEnable = 0xf;
+  tick(top);
+  expectEq("mode2 low vram write blocked while visible", top.io_resp_done, 0);
+  tick(top);
+  expectEq("mode2 low vram write remains blocked", top.io_resp_done, 0);
+  top.io_req_enable = 0;
+  tick(top);
+  waitIdle(top);
+  top.io_req_addr = 0x06010000;
+  top.io_req_writeData = 0x90abcdef;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 2;
+  top.io_req_byteEnable = 0xf;
+  waitDone(top);
+  expectEq("mode2 high vram write bypasses block", top.io_resp_done, 1);
+  top.io_req_enable = 0;
+  tick(top);
+  writeRam(top, 0x04000000, 0x00000000, 1);
+
   evalRead(top, 0x01000000, 2);
   expectEq("unmapped open bus read", top.io_resp_readData, 0x00000258);
   expectEq("unmapped done", top.io_resp_done, 1);

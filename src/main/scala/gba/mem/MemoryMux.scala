@@ -234,6 +234,9 @@ final class MemoryMux extends Module {
   displayRegs.io.newCycles := io.timerNewCycles
   displayRegs.io.newCyclesValid := io.timerNewCyclesValid
   val displayMode = displayRegs.io.state.dispcnt(2, 0)
+  val vramBlockMode = displayMode === 2.U && displayRegs.io.state.dispcnt(10) && displayRegs.io.state.dispcnt(11)
+  val vramBlocked = !displayRegs.io.state.hblank && !displayRegs.io.state.vblank && displayRegs.io.state.dot < 980.U && vramBlockMode
+  val vramLowWriteBlocked = isVram && !io.req.readNotWrite && !io.req.addr(16) && vramBlocked
   vram.io.bitmapMode := displayMode >= 3.U && displayMode <= 5.U
   val soundRegs = Module(new SoundRegs)
   soundRegs.io.req := io.req
@@ -544,7 +547,7 @@ final class MemoryMux extends Module {
             Mux(
               isPalette,
               paletteRam.io.resp.done,
-              Mux(isVram, vram.io.resp.done, Mux(isOam, oam.io.resp.done, Mux(isWorkRam, workRam.io.resp.done, io.req.enable)))
+              Mux(isVram, vram.io.resp.done && !vramLowWriteBlocked, Mux(isOam, oam.io.resp.done, Mux(isWorkRam, workRam.io.resp.done, io.req.enable)))
             )
           )
         )
