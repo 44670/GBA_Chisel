@@ -652,6 +652,17 @@ int main(int argc, char **argv) {
   for (size_t i = 0; i < eepromCount11Payload.size(); ++i) {
     expectEq("eeprom dma count 0x11 long write byte", eepromCount11Backing[eepromCount11Addr * 8 + i], eepromCount11Payload[i]);
   }
+  writeEepromCommandBits(eepromCount11Top, eepromCount11Backing, 1, eepromCount11Addr, 14);
+  for (int i = 0; i < 4; ++i) {
+    expectEq("eeprom dma count 0x11 read dummy bit", readEepromBit(eepromCount11Top, eepromCount11Backing), 0);
+  }
+  for (uint8_t expected : eepromCount11Payload) {
+    uint8_t actual = 0;
+    for (int bit = 7; bit >= 0; --bit) {
+      actual = static_cast<uint8_t>((actual << 1) | readEepromBit(eepromCount11Top, eepromCount11Backing));
+    }
+    expectEq("eeprom dma count 0x11 long read byte", actual, expected);
+  }
 
   initialize(top);
   expectEq("soundbias through memory mux", readRam(top, 0x04000088, 1), 0x0200);
