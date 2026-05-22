@@ -319,6 +319,23 @@ int main(int argc, char **argv) {
 
   setDefaults(top);
   top.io_bgValid = 1;
+  top.io_bgColor = 0x4210;
+  top.io_bgLayer = 0;
+  top.io_bgPriority = 0;
+  top.io_bgFirstTarget = 1;
+  top.io_bldcnt = 0x0080;
+  top.io_bldy = 16;
+  top.io_dispcnt = 1u << 13;
+  top.io_win0h = 0x000a;
+  top.io_win0v = 0x000a;
+  top.io_winin = 0x0001;
+  top.io_x = 4;
+  top.io_y = 4;
+  top.eval();
+  expectEq("win0 disables special effects", top.io_outColor, 0x4210);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
   top.io_bgColor = 0x001f;
   top.io_bgPriority = 2;
   top.io_bgSecondTarget = 1;
