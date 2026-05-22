@@ -139,6 +139,11 @@ int main(int argc, char **argv) {
   write(top, 0x04000300, 0x00008001, 2, 0xf);
   expectEq("stop write does not halt", top.io_halt, 0);
 
+  write(top, 0x04000800, 0x11223344, 2, 0xf);
+  expectEq("memctrl word readback", read(top, 0x04000800, 2), 0x11223344);
+  write(top, 0x04000801, 0x000000aa, 0, 0x2);
+  expectEq("memctrl byte merge readback", read(top, 0x04000800, 2), 0x1122aa44);
+
   if (failures != 0) {
     std::cerr << failures << " system register checks failed\n";
     return 1;

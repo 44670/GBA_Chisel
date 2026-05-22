@@ -609,6 +609,8 @@ int main(int argc, char **argv) {
   expectEq("serial data through memory mux", readRam(top, 0x04000120, 2), 0x11223344);
   writeRam(top, 0x04000128, 0x00004082, 1);
   expectEq("serial start through memory mux", readRam(top, 0x04000128, 1), 0x4082);
+  writeRam(top, 0x04000800, 0x89abcdef, 2);
+  expectEq("memctrl routed through system regs", readRam(top, 0x04000800, 2), 0x89abcdef);
   writeRam(top, 0x04000200, 0x00000080, 1);
   writeRam(top, 0x04000208, 0x00000001, 1);
   for (int i = 0; i < 8; ++i) {

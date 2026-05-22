@@ -29,6 +29,7 @@ final class SystemRegs extends Module {
   val ifReg = RegInit(0.U(16.W))
   val waitCntReg = RegInit(0.U(15.W))
   val imeReg = RegInit(0.U(32.W))
+  val memCtrlReg = RegInit(0.U(32.W))
   val postFlagReg = RegInit(false.B)
   val haltPulseReg = RegInit(false.B)
   val waitCntWrittenReg = RegInit(false.B)
@@ -82,6 +83,9 @@ final class SystemRegs extends Module {
           haltPulseReg := !writeBytes(1)(7)
         }
       }
+      is("h800".U) {
+        memCtrlReg := merged32(memCtrlReg)
+      }
     }
   }
   ifReg := (ifReg & ~ifClearMask) | io.irqLineFlags
@@ -91,7 +95,8 @@ final class SystemRegs extends Module {
       "h200".U -> Cat(ifReg, ieReg),
       "h204".U -> Cat(0.U(17.W), waitCntReg),
       "h208".U -> imeReg,
-      "h300".U -> Cat(0.U(16.W), 0.U(8.W), postFlagReg)
+      "h300".U -> Cat(0.U(16.W), 0.U(8.W), postFlagReg),
+      "h800".U -> memCtrlReg
     )
   )
 

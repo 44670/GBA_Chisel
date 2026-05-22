@@ -25,6 +25,7 @@ module SystemRegs(
   reg  [15:0] ifReg;
   reg  [14:0] waitCntReg;
   reg  [31:0] imeReg;
+  reg  [31:0] memCtrlReg;
   reg         postFlagReg;
   reg         haltPulseReg;
   reg         waitCntWrittenReg;
@@ -59,13 +60,15 @@ module SystemRegs(
     endcase
   end // always_comb
   wire [31:0] readWord =
-    io_req_addr[11:2] == 10'hC0
-      ? {31'h0, postFlagReg}
-      : io_req_addr[11:2] == 10'h82
-          ? imeReg
-          : io_req_addr[11:2] == 10'h81
-              ? {17'h0, waitCntReg}
-              : io_req_addr[11:2] == 10'h80 ? {ifReg, ieReg} : 32'h0;
+    io_req_addr[11:2] == 10'h200
+      ? memCtrlReg
+      : io_req_addr[11:2] == 10'hC0
+          ? {31'h0, postFlagReg}
+          : io_req_addr[11:2] == 10'h82
+              ? imeReg
+              : io_req_addr[11:2] == 10'h81
+                  ? {17'h0, waitCntReg}
+                  : io_req_addr[11:2] == 10'h80 ? {ifReg, ieReg} : 32'h0;
   reg  [7:0]  casez_tmp_1;
   always_comb begin
     casez (io_req_addr[1:0])
@@ -131,6 +134,7 @@ module SystemRegs(
       ifReg <= 16'h0;
       waitCntReg <= 15'h0;
       imeReg <= 32'h0;
+      memCtrlReg <= 32'h0;
       postFlagReg <= 1'h0;
       haltPulseReg <= 1'h0;
       waitCntWrittenReg <= 1'h0;
@@ -160,6 +164,14 @@ module SystemRegs(
            io_req_byteEnable[2] ? casez_tmp_0[23:16] : imeReg[23:16],
            io_req_byteEnable[1] ? casez_tmp_0[15:8] : imeReg[15:8],
            io_req_byteEnable[0] ? casez_tmp_0[7:0] : imeReg[7:0]};
+      if (~write | _GEN | _GEN_1 | _GEN_2 | _GEN_3 | io_req_addr[11:2] != 10'h200) begin
+      end
+      else
+        memCtrlReg <=
+          {io_req_byteEnable[3] ? casez_tmp_0[31:24] : memCtrlReg[31:24],
+           io_req_byteEnable[2] ? casez_tmp_0[23:16] : memCtrlReg[23:16],
+           io_req_byteEnable[1] ? casez_tmp_0[15:8] : memCtrlReg[15:8],
+           io_req_byteEnable[0] ? casez_tmp_0[7:0] : memCtrlReg[7:0]};
       if (~write | _GEN_4 | ~(_GEN_3 & io_req_byteEnable[0])) begin
       end
       else
