@@ -216,6 +216,14 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("timer0 stop prevents further counting", read(top, 0x04000100, 1), 0x0003);
 
+  initialize(top);
+  write(top, 0x04000100, 0x00000034, 0, 0x1);
+  write(top, 0x04000101, 0x00000012, 0, 0x2);
+  write(top, 0x04000102, 0x000000ff, 0, 0x4);
+  expectEq("timer0 control byte write masks unused bits", read(top, 0x04000102, 1), 0x00c7);
+  tick(top);
+  expectEq("timer0 reload byte writes merge on start", read(top, 0x04000100, 1), 0x1234);
+
   if (failures != 0) {
     std::cerr << failures << " timer block checks failed\n";
     return 1;
