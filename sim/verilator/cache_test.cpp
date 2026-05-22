@@ -62,6 +62,12 @@ void fillMiss(VCacheCheck &top, uint32_t first, uint32_t second) {
   top.eval();
 }
 
+void drainClear(VCacheCheck &top) {
+  for (int i = 0; i < 16; ++i) {
+    tick(top);
+  }
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -71,6 +77,7 @@ int main(int argc, char **argv) {
   initialize(top);
 
   top.io_gbOn = 1;
+  drainClear(top);
   request(top, 0x00000010);
   expectEq("miss memory address", top.io_memReadAddr, 0x00000010);
   fillMiss(top, 0x11223344, 0x55667788);
@@ -101,6 +108,10 @@ int main(int argc, char **argv) {
   top.io_gbOn = 0;
   tick(top);
   top.io_gbOn = 1;
+  request(top, 0x00000031);
+  expectEq("cache clear ignores request", top.io_memReadEna, 0);
+  expectEq("cache clear request not done", top.io_readDone, 0);
+  drainClear(top);
   request(top, 0x00000031);
   expectEq("gb off invalidates cache", top.io_memReadEna, 1);
 

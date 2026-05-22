@@ -10348,7 +10348,7 @@ module Cache(
   input  [31:0] io_memReadData2
 );
 
-  reg  [1:0]  state;
+  reg  [2:0]  state;
   reg  [63:0] dataMem_0;
   reg  [63:0] dataMem_1;
   reg  [63:0] dataMem_2;
@@ -10397,6 +10397,7 @@ module Cache(
   reg         validMem_13;
   reg         validMem_14;
   reg         validMem_15;
+  reg  [3:0]  clearIndexReg;
   reg  [3:0]  indexReg;
   reg  [20:0] tagReg;
   reg         selectUpperReg;
@@ -10480,19 +10481,28 @@ module Cache(
     endcase
   end // always_comb
   wire        hit = casez_tmp_0 & casez_tmp == tagReg;
-  reg  [1:0]  casez_tmp_1;
+  reg  [2:0]  casez_tmp_1;
   always_comb begin
     casez (state)
-      2'b00:
-        casez_tmp_1 = io_readEnable ? 2'h1 : state;
-      2'b01:
-        casez_tmp_1 = hit ? 2'h0 : {1'h1, io_memReadDone};
-      2'b10:
-        casez_tmp_1 = io_memReadDone ? 2'h3 : state;
+      3'b000:
+        casez_tmp_1 = io_readEnable ? 3'h2 : state;
+      3'b001:
+        casez_tmp_1 = (&clearIndexReg) ? 3'h0 : state;
+      3'b010:
+        casez_tmp_1 = hit ? 3'h0 : io_memReadDone ? 3'h4 : 3'h3;
+      3'b011:
+        casez_tmp_1 = io_memReadDone ? 3'h4 : state;
+      3'b100:
+        casez_tmp_1 = 3'h0;
+      3'b101:
+        casez_tmp_1 = state;
+      3'b110:
+        casez_tmp_1 = state;
       default:
-        casez_tmp_1 = 2'h0;
+        casez_tmp_1 = state;
     endcase
   end // always_comb
+  wire        _io_readDone_T_2 = state == 3'h4;
   reg  [63:0] casez_tmp_2;
   always_comb begin
     casez (indexReg)
@@ -10530,48 +10540,50 @@ module Cache(
         casez_tmp_2 = dataMem_15;
     endcase
   end // always_comb
-  wire [63:0] readLine = (&state) ? fillLineData : casez_tmp_2;
-  wire        _io_memReadEna_T = state == 2'h1;
-  wire        _GEN = state == 2'h0;
-  wire        _GEN_0 = state == 2'h1;
-  wire        _GEN_1 = state == 2'h2;
-  wire        _GEN_2 = (&state) & indexReg == 4'h0;
-  wire        _GEN_3 = _GEN | _GEN_0 | _GEN_1;
-  wire        _GEN_4 = ~io_gbOn | _GEN_3;
-  wire        _GEN_5 = _GEN_4 | ~_GEN_2;
-  wire        _GEN_6 = (&state) & indexReg == 4'h1;
-  wire        _GEN_7 = _GEN_4 | ~_GEN_6;
-  wire        _GEN_8 = (&state) & indexReg == 4'h2;
-  wire        _GEN_9 = _GEN_4 | ~_GEN_8;
-  wire        _GEN_10 = (&state) & indexReg == 4'h3;
-  wire        _GEN_11 = _GEN_4 | ~_GEN_10;
-  wire        _GEN_12 = (&state) & indexReg == 4'h4;
-  wire        _GEN_13 = _GEN_4 | ~_GEN_12;
-  wire        _GEN_14 = (&state) & indexReg == 4'h5;
-  wire        _GEN_15 = _GEN_4 | ~_GEN_14;
-  wire        _GEN_16 = (&state) & indexReg == 4'h6;
-  wire        _GEN_17 = _GEN_4 | ~_GEN_16;
-  wire        _GEN_18 = (&state) & indexReg == 4'h7;
-  wire        _GEN_19 = _GEN_4 | ~_GEN_18;
-  wire        _GEN_20 = (&state) & indexReg == 4'h8;
-  wire        _GEN_21 = _GEN_4 | ~_GEN_20;
-  wire        _GEN_22 = (&state) & indexReg == 4'h9;
-  wire        _GEN_23 = _GEN_4 | ~_GEN_22;
-  wire        _GEN_24 = (&state) & indexReg == 4'hA;
-  wire        _GEN_25 = _GEN_4 | ~_GEN_24;
-  wire        _GEN_26 = (&state) & indexReg == 4'hB;
-  wire        _GEN_27 = _GEN_4 | ~_GEN_26;
-  wire        _GEN_28 = (&state) & indexReg == 4'hC;
-  wire        _GEN_29 = _GEN_4 | ~_GEN_28;
-  wire        _GEN_30 = (&state) & indexReg == 4'hD;
-  wire        _GEN_31 = _GEN_4 | ~_GEN_30;
-  wire        _GEN_32 = (&state) & indexReg == 4'hE;
-  wire        _GEN_33 = _GEN_4 | ~_GEN_32;
-  wire        _GEN_34 = (&state) & (&indexReg);
-  wire        _GEN_35 = _GEN_4 | ~_GEN_34;
+  wire [63:0] readLine = _io_readDone_T_2 ? fillLineData : casez_tmp_2;
+  wire        _io_memReadEna_T = state == 3'h2;
+  wire        _GEN = state == 3'h1;
+  wire        _GEN_0 = state == 3'h0;
+  wire        _GEN_1 = state == 3'h2;
+  wire        _GEN_2 = state == 3'h3;
+  wire        _GEN_3 = state == 3'h4;
+  wire        _GEN_4 = _GEN_3 & indexReg == 4'h0;
+  wire        _GEN_5 = _GEN_0 | _GEN_1 | _GEN_2;
+  wire        _GEN_6 = ~io_gbOn | _GEN | _GEN_5;
+  wire        _GEN_7 = _GEN_6 | ~_GEN_4;
+  wire        _GEN_8 = _GEN_3 & indexReg == 4'h1;
+  wire        _GEN_9 = _GEN_6 | ~_GEN_8;
+  wire        _GEN_10 = _GEN_3 & indexReg == 4'h2;
+  wire        _GEN_11 = _GEN_6 | ~_GEN_10;
+  wire        _GEN_12 = _GEN_3 & indexReg == 4'h3;
+  wire        _GEN_13 = _GEN_6 | ~_GEN_12;
+  wire        _GEN_14 = _GEN_3 & indexReg == 4'h4;
+  wire        _GEN_15 = _GEN_6 | ~_GEN_14;
+  wire        _GEN_16 = _GEN_3 & indexReg == 4'h5;
+  wire        _GEN_17 = _GEN_6 | ~_GEN_16;
+  wire        _GEN_18 = _GEN_3 & indexReg == 4'h6;
+  wire        _GEN_19 = _GEN_6 | ~_GEN_18;
+  wire        _GEN_20 = _GEN_3 & indexReg == 4'h7;
+  wire        _GEN_21 = _GEN_6 | ~_GEN_20;
+  wire        _GEN_22 = _GEN_3 & indexReg == 4'h8;
+  wire        _GEN_23 = _GEN_6 | ~_GEN_22;
+  wire        _GEN_24 = _GEN_3 & indexReg == 4'h9;
+  wire        _GEN_25 = _GEN_6 | ~_GEN_24;
+  wire        _GEN_26 = _GEN_3 & indexReg == 4'hA;
+  wire        _GEN_27 = _GEN_6 | ~_GEN_26;
+  wire        _GEN_28 = _GEN_3 & indexReg == 4'hB;
+  wire        _GEN_29 = _GEN_6 | ~_GEN_28;
+  wire        _GEN_30 = _GEN_3 & indexReg == 4'hC;
+  wire        _GEN_31 = _GEN_6 | ~_GEN_30;
+  wire        _GEN_32 = _GEN_3 & indexReg == 4'hD;
+  wire        _GEN_33 = _GEN_6 | ~_GEN_32;
+  wire        _GEN_34 = _GEN_3 & indexReg == 4'hE;
+  wire        _GEN_35 = _GEN_6 | ~_GEN_34;
+  wire        _GEN_36 = _GEN_3 & (&indexReg);
+  wire        _GEN_37 = _GEN_6 | ~_GEN_36;
   always @(posedge clock) begin
     if (reset) begin
-      state <= 2'h0;
+      state <= 3'h0;
       dataMem_0 <= 64'h0;
       dataMem_1 <= 64'h0;
       dataMem_2 <= 64'h0;
@@ -10620,6 +10632,7 @@ module Cache(
       validMem_13 <= 1'h0;
       validMem_14 <= 1'h0;
       validMem_15 <= 1'h0;
+      clearIndexReg <= 4'h0;
       indexReg <= 4'h0;
       tagReg <= 21'h0;
       selectUpperReg <= 1'h0;
@@ -10628,162 +10641,187 @@ module Cache(
       secondWordReg <= 32'h0;
     end
     else begin
-      if (io_gbOn)
+      if (io_gbOn) begin
         state <= casez_tmp_1;
-      else
-        state <= 2'h0;
-      if (_GEN_5) begin
+        validMem_0 <=
+          _GEN ? (|clearIndexReg) & validMem_0 : ~_GEN_5 & _GEN_4 | validMem_0;
+        validMem_1 <=
+          _GEN ? clearIndexReg != 4'h1 & validMem_1 : ~_GEN_5 & _GEN_8 | validMem_1;
+        validMem_2 <=
+          _GEN ? clearIndexReg != 4'h2 & validMem_2 : ~_GEN_5 & _GEN_10 | validMem_2;
+        validMem_3 <=
+          _GEN ? clearIndexReg != 4'h3 & validMem_3 : ~_GEN_5 & _GEN_12 | validMem_3;
+        validMem_4 <=
+          _GEN ? clearIndexReg != 4'h4 & validMem_4 : ~_GEN_5 & _GEN_14 | validMem_4;
+        validMem_5 <=
+          _GEN ? clearIndexReg != 4'h5 & validMem_5 : ~_GEN_5 & _GEN_16 | validMem_5;
+        validMem_6 <=
+          _GEN ? clearIndexReg != 4'h6 & validMem_6 : ~_GEN_5 & _GEN_18 | validMem_6;
+        validMem_7 <=
+          _GEN ? clearIndexReg != 4'h7 & validMem_7 : ~_GEN_5 & _GEN_20 | validMem_7;
+        validMem_8 <=
+          _GEN ? clearIndexReg != 4'h8 & validMem_8 : ~_GEN_5 & _GEN_22 | validMem_8;
+        validMem_9 <=
+          _GEN ? clearIndexReg != 4'h9 & validMem_9 : ~_GEN_5 & _GEN_24 | validMem_9;
+        validMem_10 <=
+          _GEN ? clearIndexReg != 4'hA & validMem_10 : ~_GEN_5 & _GEN_26 | validMem_10;
+        validMem_11 <=
+          _GEN ? clearIndexReg != 4'hB & validMem_11 : ~_GEN_5 & _GEN_28 | validMem_11;
+        validMem_12 <=
+          _GEN ? clearIndexReg != 4'hC & validMem_12 : ~_GEN_5 & _GEN_30 | validMem_12;
+        validMem_13 <=
+          _GEN ? clearIndexReg != 4'hD & validMem_13 : ~_GEN_5 & _GEN_32 | validMem_13;
+        validMem_14 <=
+          _GEN ? clearIndexReg != 4'hE & validMem_14 : ~_GEN_5 & _GEN_34 | validMem_14;
+        validMem_15 <=
+          _GEN ? ~(&clearIndexReg) & validMem_15 : ~_GEN_5 & _GEN_36 | validMem_15;
+        if (~_GEN | (&clearIndexReg)) begin
+        end
+        else
+          clearIndexReg <= clearIndexReg + 4'h1;
+      end
+      else begin
+        state <= 3'h1;
+        clearIndexReg <= 4'h0;
+      end
+      if (_GEN_7) begin
       end
       else
         dataMem_0 <= fillLineData;
-      if (_GEN_7) begin
+      if (_GEN_9) begin
       end
       else
         dataMem_1 <= fillLineData;
-      if (_GEN_9) begin
+      if (_GEN_11) begin
       end
       else
         dataMem_2 <= fillLineData;
-      if (_GEN_11) begin
+      if (_GEN_13) begin
       end
       else
         dataMem_3 <= fillLineData;
-      if (_GEN_13) begin
+      if (_GEN_15) begin
       end
       else
         dataMem_4 <= fillLineData;
-      if (_GEN_15) begin
+      if (_GEN_17) begin
       end
       else
         dataMem_5 <= fillLineData;
-      if (_GEN_17) begin
+      if (_GEN_19) begin
       end
       else
         dataMem_6 <= fillLineData;
-      if (_GEN_19) begin
+      if (_GEN_21) begin
       end
       else
         dataMem_7 <= fillLineData;
-      if (_GEN_21) begin
+      if (_GEN_23) begin
       end
       else
         dataMem_8 <= fillLineData;
-      if (_GEN_23) begin
+      if (_GEN_25) begin
       end
       else
         dataMem_9 <= fillLineData;
-      if (_GEN_25) begin
+      if (_GEN_27) begin
       end
       else
         dataMem_10 <= fillLineData;
-      if (_GEN_27) begin
+      if (_GEN_29) begin
       end
       else
         dataMem_11 <= fillLineData;
-      if (_GEN_29) begin
+      if (_GEN_31) begin
       end
       else
         dataMem_12 <= fillLineData;
-      if (_GEN_31) begin
+      if (_GEN_33) begin
       end
       else
         dataMem_13 <= fillLineData;
-      if (_GEN_33) begin
+      if (_GEN_35) begin
       end
       else
         dataMem_14 <= fillLineData;
-      if (_GEN_35) begin
+      if (_GEN_37) begin
       end
       else
         dataMem_15 <= fillLineData;
-      if (_GEN_5) begin
-      end
-      else
-        tagMem_0 <= tagReg;
       if (_GEN_7) begin
       end
       else
-        tagMem_1 <= tagReg;
+        tagMem_0 <= tagReg;
       if (_GEN_9) begin
       end
       else
-        tagMem_2 <= tagReg;
+        tagMem_1 <= tagReg;
       if (_GEN_11) begin
       end
       else
-        tagMem_3 <= tagReg;
+        tagMem_2 <= tagReg;
       if (_GEN_13) begin
       end
       else
-        tagMem_4 <= tagReg;
+        tagMem_3 <= tagReg;
       if (_GEN_15) begin
       end
       else
-        tagMem_5 <= tagReg;
+        tagMem_4 <= tagReg;
       if (_GEN_17) begin
       end
       else
-        tagMem_6 <= tagReg;
+        tagMem_5 <= tagReg;
       if (_GEN_19) begin
       end
       else
-        tagMem_7 <= tagReg;
+        tagMem_6 <= tagReg;
       if (_GEN_21) begin
       end
       else
-        tagMem_8 <= tagReg;
+        tagMem_7 <= tagReg;
       if (_GEN_23) begin
       end
       else
-        tagMem_9 <= tagReg;
+        tagMem_8 <= tagReg;
       if (_GEN_25) begin
       end
       else
-        tagMem_10 <= tagReg;
+        tagMem_9 <= tagReg;
       if (_GEN_27) begin
       end
       else
-        tagMem_11 <= tagReg;
+        tagMem_10 <= tagReg;
       if (_GEN_29) begin
       end
       else
-        tagMem_12 <= tagReg;
+        tagMem_11 <= tagReg;
       if (_GEN_31) begin
       end
       else
-        tagMem_13 <= tagReg;
+        tagMem_12 <= tagReg;
       if (_GEN_33) begin
       end
       else
-        tagMem_14 <= tagReg;
+        tagMem_13 <= tagReg;
       if (_GEN_35) begin
       end
       else
+        tagMem_14 <= tagReg;
+      if (_GEN_37) begin
+      end
+      else
         tagMem_15 <= tagReg;
-      validMem_0 <= io_gbOn & (~_GEN_3 & _GEN_2 | validMem_0);
-      validMem_1 <= io_gbOn & (~_GEN_3 & _GEN_6 | validMem_1);
-      validMem_2 <= io_gbOn & (~_GEN_3 & _GEN_8 | validMem_2);
-      validMem_3 <= io_gbOn & (~_GEN_3 & _GEN_10 | validMem_3);
-      validMem_4 <= io_gbOn & (~_GEN_3 & _GEN_12 | validMem_4);
-      validMem_5 <= io_gbOn & (~_GEN_3 & _GEN_14 | validMem_5);
-      validMem_6 <= io_gbOn & (~_GEN_3 & _GEN_16 | validMem_6);
-      validMem_7 <= io_gbOn & (~_GEN_3 & _GEN_18 | validMem_7);
-      validMem_8 <= io_gbOn & (~_GEN_3 & _GEN_20 | validMem_8);
-      validMem_9 <= io_gbOn & (~_GEN_3 & _GEN_22 | validMem_9);
-      validMem_10 <= io_gbOn & (~_GEN_3 & _GEN_24 | validMem_10);
-      validMem_11 <= io_gbOn & (~_GEN_3 & _GEN_26 | validMem_11);
-      validMem_12 <= io_gbOn & (~_GEN_3 & _GEN_28 | validMem_12);
-      validMem_13 <= io_gbOn & (~_GEN_3 & _GEN_30 | validMem_13);
-      validMem_14 <= io_gbOn & (~_GEN_3 & _GEN_32 | validMem_14);
-      validMem_15 <= io_gbOn & (~_GEN_3 & _GEN_34 | validMem_15);
-      if (io_gbOn & _GEN & io_readEnable) begin
+      if (~io_gbOn | _GEN | ~(_GEN_0 & io_readEnable)) begin
+      end
+      else begin
         indexReg <= io_readAddr[4:1];
         tagReg <= io_readAddr[24:4];
         selectUpperReg <= io_readAddr[0];
         readAddrReg <= io_readAddr;
       end
-      if (~(~io_gbOn | _GEN)) begin
-        if (_GEN_0) begin
+      if (~(~io_gbOn | _GEN | _GEN_0)) begin
+        if (_GEN_1) begin
           if (hit | ~io_memReadDone) begin
           end
           else begin
@@ -10791,7 +10829,7 @@ module Cache(
             secondWordReg <= io_memReadData2;
           end
         end
-        else if (_GEN_1 & io_memReadDone) begin
+        else if (_GEN_2 & io_memReadDone) begin
           firstWordReg <= io_memReadData;
           secondWordReg <= io_memReadData2;
         end
@@ -10799,7 +10837,7 @@ module Cache(
     end
   end // always @(posedge)
   assign io_readData = selectUpperReg ? readLine[63:32] : readLine[31:0];
-  assign io_readDone = _io_memReadEna_T & hit | (&state);
+  assign io_readDone = _io_memReadEna_T & hit | _io_readDone_T_2;
   assign io_memReadEna = _io_memReadEna_T & ~hit;
   assign io_memReadAddr = readAddrReg;
 endmodule

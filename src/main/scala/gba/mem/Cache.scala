@@ -28,11 +28,12 @@ final class Cache(entries: Int = 16, softmapBase: Int = 0) extends Module {
   private val indexBits = log2Ceil(entries)
   private val tagBits = 25 - indexBits
 
-  val idle :: readOut :: waitDone :: fillLine :: Nil = Enum(4)
+  val idle :: clearCache :: readOut :: waitDone :: fillLine :: Nil = Enum(5)
   val state = RegInit(idle)
   val dataMem = RegInit(VecInit(Seq.fill(entries)(0.U(64.W))))
   val tagMem = RegInit(VecInit(Seq.fill(entries)(0.U(tagBits.W))))
   val validMem = RegInit(VecInit(Seq.fill(entries)(false.B)))
+  val clearIndexReg = RegInit(0.U(indexBits.W))
   val indexReg = RegInit(0.U(indexBits.W))
   val tagReg = RegInit(0.U(tagBits.W))
   val selectUpperReg = RegInit(false.B)
@@ -47,12 +48,18 @@ final class Cache(entries: Int = 16, softmapBase: Int = 0) extends Module {
   val hit = validMem(indexReg) && tagMem(indexReg) === tagReg
 
   when(!io.gbOn) {
-    for (i <- 0 until entries) {
-      validMem(i) := false.B
-    }
-    state := idle
+    clearIndexReg := 0.U
+    state := clearCache
   }.otherwise {
     switch(state) {
+      is(clearCache) {
+        validMem(clearIndexReg) := false.B
+        when(clearIndexReg === (entries - 1).U) {
+          state := idle
+        }.otherwise {
+          clearIndexReg := clearIndexReg + 1.U
+        }
+      }
       is(idle) {
         when(io.readEnable) {
           indexReg := requestIndex
