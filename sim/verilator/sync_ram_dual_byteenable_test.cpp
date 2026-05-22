@@ -95,6 +95,16 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("port b sees byte-enabled result", top.io_b_dataout, 0x11bb33dd);
 
+  top.io_b_addr = 4;
+  setBData(top, 0x55667788);
+  top.io_b_be = 0xa;
+  top.io_b_we = 1;
+  tick(top);
+  top.io_b_we = 0;
+  top.io_a_addr = 4;
+  tick(top);
+  expectEq("port a sees port b byte-enabled result", top.io_a_dataout, 0x55007700);
+
   if (failures != 0) {
     std::cerr << failures << " sync byte-enable RAM checks failed\n";
     return 1;
