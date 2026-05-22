@@ -314,6 +314,28 @@ int main(int argc, char **argv) {
   expectEq("timer0 restart uses updated reload", read(top, 0x04000100, 1), 0xff00);
 
   initialize(top);
+  write(top, 0x04000100, 0x00000000, 1, 0x3);
+  write(top, 0x04000102, 0x00000080, 1, 0xc);
+  advance(top, 2);
+  finishAdvance(top);
+  advance(top, 3);
+  finishAdvance(top);
+  tick(top);
+  expectEq("timer0 running before same-word rewrite", read(top, 0x04000100, 1), 0x0003);
+  write(top, 0x04000100, 0x00805555, 2, 0xf);
+  expectEq("timer0 running same-word rewrite does not reload", read(top, 0x04000100, 1), 0x0003);
+  advance(top, 1);
+  finishAdvance(top);
+  tick(top);
+  expectEq("timer0 running same-word rewrite keeps counting", read(top, 0x04000100, 1), 0x0004);
+  write(top, 0x04000102, 0x00000000, 1, 0xc);
+  advance(top, 1);
+  finishAdvance(top);
+  write(top, 0x04000102, 0x00000080, 1, 0xc);
+  tick(top);
+  expectEq("timer0 restart after same-word rewrite uses new reload", read(top, 0x04000100, 1), 0x5555);
+
+  initialize(top);
   write(top, 0x04000100, 0x00000034, 0, 0x1);
   write(top, 0x04000101, 0x00000012, 0, 0x2);
   write(top, 0x04000102, 0x000000ff, 0, 0x4);
