@@ -123,6 +123,10 @@ int main(int argc, char **argv) {
   expectEq("irq flags output", top.io_irqFlags, 0x0001);
   expectEq("irq wake ignores ime", top.io_irqWake, 1);
   expectEq("irq disabled by ime", top.io_irqPending, 0);
+  write(top, 0x04000200, 0x00000004, 0, 0x1);
+  expectEq("ie byte write preserves latched if", read(top, 0x04000202, 1), 0x0001);
+  expectEq("ie byte write updates wake mask", top.io_irqWake, 0);
+  write(top, 0x04000200, 0x00000005, 1, 0x3);
 
   top.io_irqLineFlags = 0;
   write(top, 0x04000202, 0x00000001, 1, 0xc); // IF halfword write-one-to-clear at +2.
