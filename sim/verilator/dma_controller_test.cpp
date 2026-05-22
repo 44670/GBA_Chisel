@@ -267,6 +267,25 @@ int main(int argc, char **argv) {
   top.io_busResp_unread = 0;
   top.eval();
 
+  writeReg(top, 0x040000b0, 0x02001200);
+  writeReg(top, 0x040000b4, 0x03001200);
+  writeReg(top, 0x040000b8, 0x84000000);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0x01010101;
+  top.eval();
+  expectEq("dma0 zero count starts read", top.io_busReq_addr, 0x02001200);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("dma0 zero count first write", top.io_busReq_addr, 0x03001200);
+  expectEq("dma0 zero count first data", top.io_busReq_writeData, 0x01010101);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("dma0 zero count remains active after one beat", top.io_active, 1);
+  writeReg(top, 0x040000ba, 0x00000000);
+  expectEq("dma0 zero count disable stops transfer", top.io_active, 0);
+
   initialize(top);
   writeReg(top, 0x040000b0, 0x02000000);
   writeReg(top, 0x040000b0, 0x00005600, 0x2);
