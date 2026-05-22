@@ -206,6 +206,38 @@ int main(int argc, char **argv) {
   expectEq("timer0 prescale increment", read(top, 0x04000100, 1), 0x0001);
 
   initialize(top);
+  write(top, 0x04000100, 0x00000000, 1, 0x3);
+  write(top, 0x04000102, 0x00000082, 1, 0xc);
+  advance(top, 255);
+  finishAdvance(top);
+  expectEq("timer0 prescale 256 before border", read(top, 0x04000100, 1), 0x0000);
+  advance(top, 3);
+  finishAdvance(top);
+  tick(top);
+  expectEq("timer0 prescale 256 increment readback delayed", read(top, 0x04000100, 1), 0x0000);
+  tick(top);
+  expectEq("timer0 prescale 256 increment", read(top, 0x04000100, 1), 0x0001);
+
+  initialize(top);
+  write(top, 0x04000100, 0x00000000, 1, 0x3);
+  write(top, 0x04000102, 0x00000083, 1, 0xc);
+  advance(top, 255);
+  finishAdvance(top);
+  advance(top, 255);
+  finishAdvance(top);
+  advance(top, 255);
+  finishAdvance(top);
+  advance(top, 255);
+  finishAdvance(top);
+  expectEq("timer0 prescale 1024 before border", read(top, 0x04000100, 1), 0x0000);
+  advance(top, 8);
+  finishAdvance(top);
+  tick(top);
+  expectEq("timer0 prescale 1024 increment readback delayed", read(top, 0x04000100, 1), 0x0000);
+  tick(top);
+  expectEq("timer0 prescale 1024 increment", read(top, 0x04000100, 1), 0x0001);
+
+  initialize(top);
   write(top, 0x04000100, 0x0000ffff, 1, 0x3);
   write(top, 0x04000102, 0x00000080, 1, 0xc);
   advance(top, 1);
