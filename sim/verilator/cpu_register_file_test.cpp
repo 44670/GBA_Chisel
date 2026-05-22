@@ -147,6 +147,19 @@ int main(int argc, char **argv) {
   expectEq("fiq r8", readReg(top, kFiq, 8), 0xf1f10008);
   expectEq("fiq user-bank r8", readReg(top, kFiq, 8, true), 0x88880000);
   expectEq("user r8 preserved", readReg(top, kUser, 8), 0x88880000);
+  writeReg(top, kUser, 9, 0x99990000);
+  writeReg(top, kFiq, 9, 0xf1f10009);
+  writeReg(top, kFiq, 12, 0xf1f10012);
+  writeReg(top, kFiq, 13, 0xf1f10013);
+  writeReg(top, kFiq, 14, 0xf1f10014);
+  expectEq("fiq r9 banked", readReg(top, kFiq, 9), 0xf1f10009);
+  expectEq("fiq r12 banked", readReg(top, kFiq, 12), 0xf1f10012);
+  expectEq("fiq r13 banked", readReg(top, kFiq, 13), 0xf1f10013);
+  expectEq("fiq r14 banked", readReg(top, kFiq, 14), 0xf1f10014);
+  expectEq("fiq user-bank r9", readReg(top, kFiq, 9, true), 0x99990000);
+  writeReg(top, kFiq, 10, 0xaaaa0010, true);
+  expectEq("fiq user-bank write r10", readReg(top, kUser, 10), 0xaaaa0010);
+  expectEq("fiq bank r10 unaffected by user-bank write", readReg(top, kFiq, 10), 0);
 
   writeReg(top, kSupervisor, 17, 0x600000d3);
   expectEq("supervisor spsr", readReg(top, kSupervisor, 17), 0x600000d3);
@@ -157,9 +170,19 @@ int main(int argc, char **argv) {
   writeSpsr(top, kIrq, 0x800000d2);
   expectEq("dedicated irq spsr write", readReg(top, kIrq, 17), 0x800000d2);
   writeReg(top, kAbort, 13, 0x77770013);
+  writeReg(top, kAbort, 14, 0x77770014);
+  writeSpsr(top, kAbort, 0x700000d7);
+  writeReg(top, kUndefined, 13, 0xbbbb0013);
   writeReg(top, kUndefined, 14, 0xbbbb0014);
+  writeSpsr(top, kUndefined, 0xb00000db);
   expectEq("abort r13", readReg(top, kAbort, 13), 0x77770013);
+  expectEq("abort r14", readReg(top, kAbort, 14), 0x77770014);
+  expectEq("abort spsr", readReg(top, kAbort, 17), 0x700000d7);
+  expectEq("undefined r13", readReg(top, kUndefined, 13), 0xbbbb0013);
   expectEq("undefined r14", readReg(top, kUndefined, 14), 0xbbbb0014);
+  expectEq("undefined spsr", readReg(top, kUndefined, 17), 0xb00000db);
+  writeSpsr(top, kFiq, 0xf00000d1);
+  expectEq("fiq spsr", readReg(top, kFiq, 17), 0xf00000d1);
 
   if (failures != 0) {
     std::cerr << failures << " CPU register file checks failed\n";
