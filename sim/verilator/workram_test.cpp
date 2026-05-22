@@ -103,8 +103,12 @@ int main(int argc, char **argv) {
 
   write(top, 0x03000000, 0x55667788, 2);
   expectEq("iwram word read", read(top, 0x03000000, 2), 0x55667788);
+  write(top, 0x03000001, 0x000000aa, 0);
+  expectEq("iwram byte write lane 1", read(top, 0x03000000, 2), 0x5566aa88);
+  write(top, 0x03000002, 0x0000bbcc, 1);
+  expectEq("iwram high half write", read(top, 0x03000000, 2), 0xbbccaa88);
   expectEq("ewram independent", read(top, 0x02000000, 2), 0xbbccaa44);
-  expectEq("iwram mirror", read(top, 0x03008000, 2), 0x55667788);
+  expectEq("iwram mirror", read(top, 0x03008000, 2), 0xbbccaa88);
 
   write(top, 0x03007ef4, 0x00000258, 2);
   for (uint32_t addr = 0x03000000; addr < 0x03007e00; addr += 4) {
