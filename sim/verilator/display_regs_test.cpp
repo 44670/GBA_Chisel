@@ -110,6 +110,10 @@ int main(int argc, char **argv) {
   initialize(top);
 
   expectEq("dispcnt reset forced blank", read(top, 0x04000000, 1), 0x0080);
+  write(top, 0x04000000, 0x00000003, 0, 0x1);
+  expectEq("dispcnt low byte write", read(top, 0x04000000, 1), 0x0003);
+  write(top, 0x04000001, 0x00000012, 0, 0x2);
+  expectEq("dispcnt high byte write", read(top, 0x04000000, 1), 0x1203);
   for (int i = 0; i < 64; ++i) {
     tick(top);
   }
