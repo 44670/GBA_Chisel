@@ -20,10 +20,10 @@ that prevent declaring the Chisel core complete.
 | State snapshot comes from real core state | Runner JSON records visible CPU registers, PC, debug words, frame counts, and observed pixel status. | Smoke passed |
 | Trace comes from real CPU trace signals | Runner CSV records `io_trace_valid`, `io_trace_pc`, `io_trace_instr`, mixed CPU status, and visible registers. | Smoke passed |
 | CPU true behavior is fully translated | Manifest CPU row remains `partial`; most ARM/Thumb execution and exact wait-state timing are still incomplete. | Missing |
-| GPU/video true behavior is fully translated | Manifest video rows remain `partial`; exact PPU timing, full layer scheduling, VRAM/OAM/palette blocking, windows, mosaic, and complete mode interactions remain incomplete. | Missing |
+| GPU/video true behavior is fully translated | Manifest video rows remain `partial`; initial mode-2 low-VRAM write completion blocking is covered, but exact PPU timing, full layer scheduling, remaining VRAM/OAM/palette blocking windows, windows, mosaic, and complete mode interactions remain incomplete. | Missing |
 | APU/audio true behavior is fully translated | Manifest audio rows remain `partial`; exact PSG frame sequencer edges, DMA timing, and full top-level audio behavior remain incomplete. | Missing |
 | DMA/timers/interrupt behavior is fully translated | DMA and timer rows remain `partial`; exact DMA wait scheduling and full CPU/display cycle accounting remain incomplete. | Missing |
-| Memory map/cartridge behavior is fully translated | Memory mux row remains `partial`; exact cartridge wait-state/prefetch timing, video port arbitration, and precise open-bus values remain incomplete. | Missing |
+| Memory map/cartridge behavior is fully translated | Memory mux row remains `partial`; initial visible-line low-VRAM write blocking is implemented, but exact cartridge wait-state/prefetch timing, remaining video port arbitration details, and precise open-bus values remain incomplete. | Missing |
 | Real ROM support beyond GoodBoy is proven | Current evidence is GoodBoy-focused plus unit tests; broader ROM compatibility is not demonstrated. | Missing |
 
 ## Current Gates
