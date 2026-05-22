@@ -104,6 +104,20 @@ void waitUntilDriven(VBitmapRendererCheck &top, const char *name, Driver drive, 
   ++failures;
 }
 
+template <typename Driver, typename Predicate>
+void waitUntilDrivenFor(VBitmapRendererCheck &top, const char *name, Driver drive, Predicate pred, int cycles) {
+  for (int i = 0; i < cycles; ++i) {
+    drive();
+    top.eval();
+    if (pred()) {
+      return;
+    }
+    tick(top);
+  }
+  std::cerr << name << ": timed out\n";
+  ++failures;
+}
+
 constexpr uint32_t expandRgb15(uint16_t color) {
   const uint32_t r = ((color >> 10) & 0x1f) << 1 | ((color >> 14) & 1);
   const uint32_t g = ((color >> 5) & 0x1f) << 1 | ((color >> 9) & 1);
@@ -388,6 +402,28 @@ int main(int argc, char **argv) {
   expectEq("mode0 mosaic pixel x0 data", top.io_pixel_data, expandRgb15(0x03e0));
   waitUntilDriven(top, "mode0 mosaic pixel x1", driveMode0Mosaic, [&] { return top.io_pixel_we == 1 && top.io_pixel_x == 1; });
   expectEq("mode0 mosaic pixel x1 data", top.io_pixel_data, expandRgb15(0x03e0));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 8);
+  top.io_display_bg0cnt = (1u << 6) | (2u << 8); // BG0 mosaic, screen block 2, char block 0, 4bpp.
+  top.io_display_mosaic = 1u << 4;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  auto driveMode0VerticalMosaic = [&] {
+    if (top.io_vramScanAddr == 0x400) {
+      top.io_vramScanReadData = 0x00000001; // Tile 1, palette bank 0.
+    } else if (top.io_vramScanAddr == 8) {
+      top.io_vramScanReadData = 0x00000005; // Source y0 is index 5; y1 would read a different word without mosaic.
+    } else {
+      top.io_vramScanReadData = 0;
+    }
+    top.io_paletteScanReadData = 0x7c00001f;
+  };
+  waitUntilDrivenFor(top, "mode0 vertical mosaic pixel y1", driveMode0VerticalMosaic, [&] {
+    return top.io_pixel_we == 1 && top.io_pixel_x == 0 && top.io_pixel_y == 1;
+  }, 4096);
+  expectEq("mode0 vertical mosaic pixel y1 data", top.io_pixel_data, expandRgb15(0x7c00));
 
   initialize(top);
   top.io_display_dispcnt = (1u << 8);
