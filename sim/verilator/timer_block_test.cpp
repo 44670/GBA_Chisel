@@ -166,6 +166,35 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("timer0 prescale increment", read(top, 0x04000100, 1), 0x0001);
 
+  initialize(top);
+  write(top, 0x04000100, 0x0000ffff, 1, 0x3);
+  write(top, 0x04000102, 0x00000080, 1, 0xc);
+  advance(top, 1);
+  finishAdvance(top);
+  advance(top, 1);
+  finishAdvance(top);
+  tick(top);
+  expectEq("timer0 tick still pulses with irq disabled", top.io_timer0Tick, 1);
+  expectEq("timer0 irq gate suppresses overflow irq", top.io_irqFlags, 0);
+  tick(top);
+  expectEq("timer0 disabled irq tick clears", top.io_timer0Tick, 0);
+
+  initialize(top);
+  write(top, 0x04000104, 0x0000ffff, 1, 0x3);
+  write(top, 0x04000106, 0x000000c0, 1, 0xc);
+  write(top, 0x04000108, 0x0000ffff, 1, 0x3);
+  write(top, 0x0400010a, 0x000000c4, 1, 0xc);
+  advance(top, 1);
+  finishAdvance(top);
+  advance(top, 1);
+  finishAdvance(top);
+  tick(top);
+  expectEq("timer1 overflow pulse before timer2 cascade", top.io_irqFlags, 0x0010);
+  tick(top);
+  expectEq("timer2 cascade increment is delayed", top.io_irqFlags, 0);
+  tick(top);
+  expectEq("timer2 cascade irq bit mapping", top.io_irqFlags, 0x0020);
+
   if (failures != 0) {
     std::cerr << failures << " timer block checks failed\n";
     return 1;
