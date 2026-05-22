@@ -231,6 +231,17 @@ int main(int argc, char **argv) {
   expectEq("semi-transparent obj stops at non-target bg", top.io_outColor, 0x7c00);
 
   setDefaults(top);
+  top.io_objValid = 1;
+  top.io_objColor = 0x7c00;
+  top.io_objPriority = 0;
+  top.io_objSemiTransparent = 1;
+  top.io_backdrop = 0x001f;
+  top.io_bldcnt = 0x2000;
+  top.io_bldalpha = 0x0808;
+  top.eval();
+  expectEq("semi-transparent obj blends with backdrop second target", top.io_outColor, blendRef(0x7c00, 0x001f, 0x0808));
+
+  setDefaults(top);
   top.io_backdrop = 0x001f;
   top.io_bldcnt = 0x2040 | 0x0020;
   top.io_bldalpha = 0x0808;
