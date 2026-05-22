@@ -60,3 +60,9 @@ final class SyncFifoCheck extends Module {
   val fifo = Module(new SyncFifo(size = 8, dataWidth = 32, nearFullDistance = 4))
   fifo.io <> io
 }
+
+final class SyncFifoNearZeroCheck extends Module {
+  val io = IO(new SyncFifoIo(32))
+  val fifo = Module(new SyncFifo(size = 8, dataWidth = 32, nearFullDistance = 0))
+  fifo.io <> io
+}

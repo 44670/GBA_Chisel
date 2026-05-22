@@ -28,6 +28,7 @@ import gba.mem.OamRamCheck
 import gba.mem.VramCheck
 import gba.mem.WorkRamCheck
 import gba.mem.SyncFifoCheck
+import gba.mem.SyncFifoNearZeroCheck
 import gba.mem.SyncRamCheck
 import gba.mem.SyncRamDualByteEnableCheck
 import gba.mem.SyncRamDualCheck
@@ -80,6 +81,8 @@ object Elaborate extends App {
   val biosVerilogPath = generatedDir.resolve("BiosCheck.v")
   val syncFifoFirrtlPath = intermediateDir.resolve("SyncFifoCheck.fir")
   val syncFifoVerilogPath = generatedDir.resolve("SyncFifoCheck.v")
+  val syncFifoNearZeroFirrtlPath = intermediateDir.resolve("SyncFifoNearZeroCheck.fir")
+  val syncFifoNearZeroVerilogPath = generatedDir.resolve("SyncFifoNearZeroCheck.v")
   val syncRamFirrtlPath = intermediateDir.resolve("SyncRamCheck.fir")
   val syncRamVerilogPath = generatedDir.resolve("SyncRamCheck.v")
   val syncRamDualFirrtlPath = intermediateDir.resolve("SyncRamDualCheck.fir")
@@ -160,6 +163,11 @@ object Elaborate extends App {
   Files.writeString(oamRamFirrtlPath, ChiselStage.emitCHIRRTL(new OamRamCheck), StandardCharsets.UTF_8)
   Files.writeString(biosFirrtlPath, ChiselStage.emitCHIRRTL(new BiosCheck), StandardCharsets.UTF_8)
   Files.writeString(syncFifoFirrtlPath, ChiselStage.emitCHIRRTL(new SyncFifoCheck), StandardCharsets.UTF_8)
+  Files.writeString(
+    syncFifoNearZeroFirrtlPath,
+    ChiselStage.emitCHIRRTL(new SyncFifoNearZeroCheck),
+    StandardCharsets.UTF_8
+  )
   Files.writeString(syncRamFirrtlPath, ChiselStage.emitCHIRRTL(new SyncRamCheck), StandardCharsets.UTF_8)
   Files.writeString(syncRamDualFirrtlPath, ChiselStage.emitCHIRRTL(new SyncRamDualCheck), StandardCharsets.UTF_8)
   Files.writeString(
@@ -249,6 +257,7 @@ object Elaborate extends App {
   runFirtool(oamRamFirrtlPath, oamRamVerilogPath)
   runFirtool(biosFirrtlPath, biosVerilogPath)
   runFirtool(syncFifoFirrtlPath, syncFifoVerilogPath)
+  runFirtool(syncFifoNearZeroFirrtlPath, syncFifoNearZeroVerilogPath)
   runFirtool(syncRamFirrtlPath, syncRamVerilogPath)
   runFirtool(syncRamDualFirrtlPath, syncRamDualVerilogPath)
   runFirtool(syncRamDualNotPow2FirrtlPath, syncRamDualNotPow2VerilogPath)
