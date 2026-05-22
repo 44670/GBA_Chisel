@@ -120,6 +120,7 @@ int main(int argc, char **argv) {
   check(top, "asr positive over thirty two", 0x70000000, kAsr, 33, true, true);
   check(top, "asr negative over thirty two", 0x80000000, kAsr, 33, true, false);
   check(top, "ror immediate zero is rrx", 0x00000003, kRor, 0, false, true);
+  check(top, "ror immediate zero rrx carry clear", 0x80000001, kRor, 0, false, false);
   check(top, "ror normal", 0x80000001, kRor, 4, false, false);
   check(top, "ror thirty two", 0x80000001, kRor, 32, true, false);
   check(top, "ror register wraps over thirty two", 0x80000001, kRor, 33, true, false);
