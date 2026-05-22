@@ -255,6 +255,19 @@ int main(int argc, char **argv) {
   expectEq("vcounter setting zero triggers at frame wrap", sawWrapVcounterIrq ? 1 : 0, 1);
   initialize(top);
 
+  write(top, 0x04000004, 0x00000520, 1, 0x3);
+  advanceCycles(top, 1232 * 4);
+  expectEq("vcounter setting five before match line", read(top, 0x04000006, 1), 4);
+  expectEq("vcounter setting five no early status", read(top, 0x04000004, 1) & 0x0004, 0);
+  expectEq("vcounter setting five no early irq", top.io_irqFlags & 0x4, 0);
+  advanceCycles(top, 1232);
+  expectEq("vcounter setting five match line", read(top, 0x04000006, 1), 5);
+  expectEq("vcounter setting five status bit", read(top, 0x04000004, 1) & 0x0004, 0x0004);
+  expectEq("vcounter setting five irq pulse", top.io_irqFlags & 0x4, 0x4);
+  advance(top);
+  expectEq("vcounter setting five irq pulse clears", top.io_irqFlags & 0x4, 0);
+  initialize(top);
+
   write(top, 0x04000000, 0x00000100, 1, 0x3);
   expectEq("dispcnt read", read(top, 0x04000000, 1), 0x0100);
 
