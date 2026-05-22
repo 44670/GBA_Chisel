@@ -661,6 +661,7 @@ int main(int argc, char **argv) {
   bool sawVblankIrq = false;
   for (int i = 0; i < 400000; ++i) {
     top.io_req_enable = 0;
+    advanceTimer(top, 1);
     tick(top);
     if ((top.io_irqFlags & 0x1) != 0) {
       sawVblankIrq = true;

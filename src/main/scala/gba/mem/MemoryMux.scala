@@ -230,6 +230,8 @@ final class MemoryMux extends Module {
   oam.io.scanAddr2 := 0.U
   val displayRegs = Module(new DisplayRegs)
   displayRegs.io.req := io.req
+  displayRegs.io.newCycles := io.timerNewCycles
+  displayRegs.io.newCyclesValid := io.timerNewCyclesValid
   val soundRegs = Module(new SoundRegs)
   soundRegs.io.req := io.req
   val timerBlock = Module(new TimerBlock)

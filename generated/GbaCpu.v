@@ -1697,6 +1697,9 @@ module GbaCpu(
     endcase
   end // always_comb
   wire         memoryState = state == 3'h2 | (&state);
+  wire         requestState_1 = state == 3'h1 | memoryState | _io_busReq_byteEnable_T;
+  wire         io_busReq_enable_0 =
+    requestState_1 & ~requestIssuedReg & ~io_dmaOn & ~haltReg & io_gbaOn & ~io_coreReset;
   wire [1:0]   fetchAccess = thumbReg ? 2'h1 : 2'h2;
   wire [6:0]   io_busReq_byteEnable_byteMask_1 = 7'h1 << memAddrReg[1:0];
   reg  [6:0]   casez_tmp_9;
@@ -1861,7 +1864,9 @@ module GbaCpu(
     endcase
   end // always_comb
   wire         dmaCycleValid = io_dmaCycles_initCycles | io_dmaCycles_newCycles;
-  wire         completedCpuBeat = io_busResp_done & io_gbaOn & ~io_coreReset;
+  wire         completedCpuBeat =
+    requestState_1 & (io_busReq_enable_0 | requestIssuedReg) & io_busResp_done & io_gbaOn
+    & ~io_coreReset;
   wire [23:0]  thumbBranchResult_imm24 =
     thumbBranchControl_isConditionalGroup
       ? {{16{io_busResp_readData[7]}}, io_busResp_readData[7:0]}
@@ -3325,9 +3330,7 @@ module GbaCpu(
       : memoryState ? memWriteDataReg : 32'h0;
   assign io_busReq_readNotWrite =
     _io_busReq_byteEnable_T ? blockLoadReg : ~memoryState | ~memWriteReg;
-  assign io_busReq_enable =
-    (state == 3'h1 | memoryState | _io_busReq_byteEnable_T) & ~requestIssuedReg
-    & ~io_dmaOn & ~haltReg & io_gbaOn & ~io_coreReset;
+  assign io_busReq_enable = io_busReq_enable_0;
   assign io_busReq_access =
     _io_busReq_byteEnable_T ? 2'h2 : memoryState ? memAccessReg : fetchAccess;
   assign io_busReq_byteEnable =

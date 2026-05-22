@@ -1124,7 +1124,7 @@ final class GbaCpu extends Module {
   )
   val dmaCycleCount = Mux(io.dmaCycles.initCycles, 2.U, Mux(io.dmaCycles.firstCycles, dmaFirstCycles, dmaSeqCycles))
   val dmaCycleValid = io.dmaCycles.initCycles || io.dmaCycles.newCycles
-  val completedCpuBeat = io.busResp.done && io.gbaOn && !io.coreReset
+  val completedCpuBeat = requestState && (io.busReq.enable || requestIssuedReg) && io.busResp.done && io.gbaOn && !io.coreReset
   io.newCycles := Mux(dmaCycleValid, dmaCycleCount, Mux(haltCycleReg, 6.U, Mux(completedCpuBeat, 1.U, 0.U)))
   io.newCyclesValid := dmaCycleValid || haltCycleReg || completedCpuBeat
 

@@ -36,6 +36,8 @@ void initialize(VDisplayRegsCheck &top) {
   top.io_req_access = 2;
   top.io_req_byteEnable = 0xf;
   top.io_req_reset = 0;
+  top.io_newCycles = 0;
+  top.io_newCyclesValid = 0;
   tick(top);
   top.reset = 0;
   tick(top);
@@ -69,6 +71,15 @@ void write(VDisplayRegsCheck &top, uint32_t addr, uint32_t data, uint8_t access,
   top.eval();
 }
 
+void advance(VDisplayRegsCheck &top, uint8_t cycles = 1) {
+  top.io_newCycles = cycles;
+  top.io_newCyclesValid = 1;
+  tick(top);
+  top.io_newCyclesValid = 0;
+  top.io_newCycles = 0;
+  top.eval();
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -78,13 +89,18 @@ int main(int argc, char **argv) {
   initialize(top);
 
   expectEq("dispcnt reset forced blank", read(top, 0x04000000, 1), 0x0080);
+  for (int i = 0; i < 64; ++i) {
+    tick(top);
+  }
+  expectEq("vcount does not advance without cycle pulses", read(top, 0x04000006, 1), 0x0000);
+
   write(top, 0x04000004, 0x00000008, 1, 0x3);
   bool sawForcedBlankVblankIrq = false;
   for (int i = 0; i < 200000; ++i) {
     if (top.io_irqFlags & 0x1) {
       sawForcedBlankVblankIrq = true;
     }
-    tick(top);
+    advance(top);
   }
   expectEq("forced blank still emits vblank irq", sawForcedBlankVblankIrq ? 1 : 0, 1);
   initialize(top);
@@ -95,7 +111,7 @@ int main(int argc, char **argv) {
     if (top.io_irqFlags & 0x4) {
       sawImmediateVcounterIrq = true;
     }
-    tick(top);
+    advance(top);
   }
   expectEq("vcounter setting zero waits for line boundary", sawImmediateVcounterIrq ? 1 : 0, 0);
   bool sawWrapVcounterIrq = false;
@@ -103,7 +119,7 @@ int main(int argc, char **argv) {
     if (top.io_irqFlags & 0x4) {
       sawWrapVcounterIrq = true;
     }
-    tick(top);
+    advance(top);
   }
   expectEq("vcounter setting zero triggers at frame wrap", sawWrapVcounterIrq ? 1 : 0, 1);
   initialize(top);
@@ -187,7 +203,7 @@ int main(int argc, char **argv) {
     if (vcount > 159) {
       sawVblank = true;
     }
-    tick(top);
+    advance(top);
   }
   expectEq("visible lines observed", sawVisible ? 1 : 0, 1);
   expectEq("vblank line observed", sawVblank ? 1 : 0, 1);

@@ -2,7 +2,10 @@ package gba.reg
 
 import chisel3._
 import chisel3.util.Cat
+import chisel3.util.Enum
 import chisel3.util.MuxLookup
+import chisel3.util.is
+import chisel3.util.switch
 import gba.common._
 import gba.mem.WorkRamReadData
 import gba.mem.WorkRamWriteData
@@ -55,6 +58,8 @@ final class DisplayState extends Bundle {
 final class DisplayRegsIo extends Bundle {
   val req = Input(new ProcBusRequest)
   val resp = Output(new ProcBusResponse)
+  val newCycles = Input(UInt(8.W))
+  val newCyclesValid = Input(Bool())
   val irqFlags = Output(UInt(16.W))
   val debug = Output(UInt(32.W))
   val state = Output(new DisplayState)
@@ -70,30 +75,95 @@ final class DisplayRegs extends Module {
   }
   val halfRegs = RegInit(VecInit(halfRegInit))
   val lineCounter = RegInit(0.U(8.W))
-  val dotCounter = RegInit(0.U(11.W))
+  val cycleCounter = RegInit(0.U(12.W))
   val vblankReg = RegInit(false.B)
   val hblankReg = RegInit(false.B)
   val vcounterReg = RegInit(false.B)
-
-  val nextDotWrap = dotCounter === 1231.U
-  val nextDot = Mux(nextDotWrap, 0.U, dotCounter + 1.U)
-  val nextLine = Mux(nextDotWrap, Mux(lineCounter === 227.U, 0.U, lineCounter + 1.U), lineCounter)
-  dotCounter := nextDot
-  lineCounter := nextLine
+  val visible :: hblank :: vblank :: vblankHblank :: Nil = Enum(4)
+  val gpuState = RegInit(visible)
 
   val vcountSetting = halfRegs(2)(15, 8)
-  val nextHblank = nextDot >= 1008.U
-  val nextVblank = nextLine >= 160.U && nextLine <= 226.U
-  val lineStepVcounter = nextLine === vcountSetting
-  val nextVcounter = Mux(nextDotWrap, lineStepVcounter, vcounterReg)
-  val hblankEnter = !hblankReg && nextHblank
-  val vblankEnter = !vblankReg && nextVblank
-  val vcounterEnter = nextDotWrap && !vcounterReg && lineStepVcounter
-  val videoDmaStart = hblankEnter && lineCounter >= 2.U && lineCounter < 162.U
-  val videoDmaStop = hblankEnter && lineCounter === 162.U
-  hblankReg := nextHblank
-  vblankReg := nextVblank
-  vcounterReg := nextVcounter
+  val hblankEnterReg = RegInit(false.B)
+  val vblankEnterReg = RegInit(false.B)
+  val vcounterEnterReg = RegInit(false.B)
+  val videoDmaStartReg = RegInit(false.B)
+  val videoDmaStopReg = RegInit(false.B)
+  val nextLineCounter = lineCounter + 1.U
+
+  hblankEnterReg := false.B
+  vblankEnterReg := false.B
+  vcounterEnterReg := false.B
+  videoDmaStartReg := false.B
+  videoDmaStopReg := false.B
+
+  val nextCycleCounter = Mux(io.newCyclesValid, cycleCounter + io.newCycles, cycleCounter)
+  cycleCounter := nextCycleCounter
+  switch(gpuState) {
+    is(visible) {
+      when(nextCycleCounter >= 1008.U) {
+        cycleCounter := nextCycleCounter - 1008.U
+        gpuState := hblank
+        hblankReg := true.B
+        hblankEnterReg := true.B
+        when(lineCounter >= 2.U) {
+          videoDmaStartReg := true.B
+        }
+      }
+    }
+
+    is(hblank) {
+      when(nextCycleCounter >= 224.U) {
+        cycleCounter := nextCycleCounter - 224.U
+        lineCounter := nextLineCounter
+        val nextVcounter = nextLineCounter === vcountSetting
+        vcounterReg := nextVcounter
+        vcounterEnterReg := nextVcounter
+        hblankReg := false.B
+        when(nextLineCounter < 160.U) {
+          gpuState := visible
+        }.otherwise {
+          gpuState := vblank
+          vblankReg := true.B
+          vblankEnterReg := true.B
+        }
+      }
+    }
+
+    is(vblank) {
+      when(nextCycleCounter >= 1008.U) {
+        cycleCounter := nextCycleCounter - 1008.U
+        gpuState := vblankHblank
+        hblankReg := true.B
+        hblankEnterReg := true.B
+        when(lineCounter < 162.U) {
+          videoDmaStartReg := true.B
+        }
+        when(lineCounter === 162.U) {
+          videoDmaStopReg := true.B
+        }
+      }
+    }
+
+    is(vblankHblank) {
+      when(nextCycleCounter >= 224.U) {
+        cycleCounter := nextCycleCounter - 224.U
+        lineCounter := nextLineCounter
+        val nextVcounter = nextLineCounter === vcountSetting || (nextLineCounter === 228.U && vcountSetting === 0.U)
+        vcounterReg := nextVcounter
+        vcounterEnterReg := nextVcounter
+        hblankReg := false.B
+        when(nextLineCounter === 228.U) {
+          lineCounter := 0.U
+          gpuState := visible
+        }.otherwise {
+          gpuState := vblank
+          when(nextLineCounter === 227.U) {
+            vblankReg := false.B
+          }
+        }
+      }
+    }
+  }
 
   val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && io.req.addr(11, 8) === 0.U && io.req.addr(7, 0) < "h60".U
   val write = hit && !io.req.readNotWrite
@@ -145,19 +215,19 @@ final class DisplayRegs extends Module {
   io.resp.unread := io.req.enable && !hit
   io.irqFlags := Cat(
     0.U(13.W),
-    vcounterEnter && halfRegs(2)(5),
-    hblankEnter && halfRegs(2)(4),
-    vblankEnter && halfRegs(2)(3)
+    vcounterEnterReg && halfRegs(2)(5),
+    hblankEnterReg && halfRegs(2)(4),
+    vblankEnterReg && halfRegs(2)(3)
   )
   io.debug := Cat(0.U(8.W), lineCounter, dispstat)
   io.state.dispcnt := halfRegs(0)
   io.state.dispstat := dispstat
   io.state.vcount := lineCounter
-  io.state.dot := dotCounter
+  io.state.dot := Mux(gpuState === hblank || gpuState === vblankHblank, (1008.U + cycleCounter)(10, 0), cycleCounter(10, 0))
   io.state.hblank := hblankReg
   io.state.vblank := vblankReg
-  io.state.videoDmaStart := videoDmaStart
-  io.state.videoDmaStop := videoDmaStop
+  io.state.videoDmaStart := videoDmaStartReg
+  io.state.videoDmaStop := videoDmaStopReg
   io.state.bg0cnt := halfRegs(4)
   io.state.bg0hofs := halfRegs(8)(8, 0)
   io.state.bg0vofs := halfRegs(9)(8, 0)
