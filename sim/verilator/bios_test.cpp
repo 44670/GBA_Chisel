@@ -107,6 +107,10 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("out of range unread", top.io_resp_unread, 1);
   expectEq("out of range done", top.io_resp_done, 0);
+  top.io_req_readNotWrite = 0;
+  top.eval();
+  expectEq("out of range write unread", top.io_resp_unread, 1);
+  expectEq("out of range write not done", top.io_resp_done, 0);
 
   if (failures != 0) {
     std::cerr << failures << " BIOS checks failed\n";
