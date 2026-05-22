@@ -93,6 +93,14 @@ void advance(VDisplayRegsCheck &top, uint8_t cycles = 1) {
   top.eval();
 }
 
+void advanceCycles(VDisplayRegsCheck &top, int cycles) {
+  while (cycles > 0) {
+    const uint8_t step = cycles > 255 ? 255 : cycles;
+    advance(top, step);
+    cycles -= step;
+  }
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -106,6 +114,30 @@ int main(int argc, char **argv) {
     tick(top);
   }
   expectEq("vcount does not advance without cycle pulses", read(top, 0x04000006, 1), 0x0000);
+
+  write(top, 0x04000004, 0x00000018, 1, 0x3);
+  advanceCycles(top, 1007);
+  expectEq("pre-hblank vcount", read(top, 0x04000006, 1), 0x0000);
+  expectEq("pre-hblank dispstat hblank clear", read(top, 0x04000004, 1) & 0x0002, 0);
+  expectEq("pre-hblank dot", top.io_state_dot, 1007);
+  advance(top);
+  expectEq("hblank entry vcount unchanged", read(top, 0x04000006, 1), 0x0000);
+  expectEq("hblank entry status bit", read(top, 0x04000004, 1) & 0x0002, 0x0002);
+  expectEq("hblank entry irq pulse", top.io_irqFlags & 0x2, 0x2);
+  expectEq("hblank entry dot", top.io_state_dot, 1008);
+  advanceCycles(top, 224);
+  expectEq("next line vcount", read(top, 0x04000006, 1), 0x0001);
+  expectEq("next line hblank clear", read(top, 0x04000004, 1) & 0x0002, 0);
+  expectEq("next line dot reset", top.io_state_dot, 0);
+
+  advanceCycles(top, 1232 * 158 + 1008);
+  expectEq("line 159 hblank vcount", read(top, 0x04000006, 1), 159);
+  expectEq("line 159 hblank status", read(top, 0x04000004, 1) & 0x0002, 0x0002);
+  advanceCycles(top, 224);
+  expectEq("vblank entry vcount", read(top, 0x04000006, 1), 160);
+  expectEq("vblank entry status bit", read(top, 0x04000004, 1) & 0x0001, 0x0001);
+  expectEq("vblank entry irq pulse", top.io_irqFlags & 0x1, 0x1);
+  initialize(top);
 
   write(top, 0x04000004, 0x00000008, 1, 0x3);
   bool sawForcedBlankVblankIrq = false;
