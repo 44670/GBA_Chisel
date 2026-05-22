@@ -175,6 +175,7 @@ final class ObjRenderer extends Module {
   val tileByteOffset8bpp = Cat(tileIndex, 0.U(5.W)) + Cat(0.U(5.W), localY(2, 0), 0.U(3.W)) + Cat(0.U(8.W), localX(2, 0))
   val tileByteOffset = Mux(color256, tileByteOffset8bpp, tileByteOffset4bpp)
   val tileWordAddr = "h4000".U(15.W) + tileByteOffset(14, 2)
+  val bitmapModeObjGap = io.display.dispcnt(2, 0) >= 3.U && tileByteOffset < "h4000".U
   val tileByteLane = tileByteOffset(1, 0)
   val tileByte = MuxLookup(tileByteLane, io.vramScanReadData(7, 0))(
     Seq(
@@ -331,13 +332,13 @@ final class ObjRenderer extends Module {
       }
       is(tileWait1) {
         when(io.vramScanReadValid) {
-          objColorIndex := nextColorIndex
+          objColorIndex := Mux(bitmapModeObjGap, 0.U, nextColorIndex)
           objPaletteHalf := nextPaletteIndex(0)
           objPaletteAddr := "h80".U(8.W) + nextPaletteIndex(7, 1)
-          when(nextColorIndex =/= 0.U) {
+          when(!bitmapModeObjGap && nextColorIndex =/= 0.U) {
             nonzeroCount := nonzeroCount + 1.U
           }
-          when(nextColorIndex === 0.U) {
+          when(bitmapModeObjGap || nextColorIndex === 0.U) {
             state := nextPixel
           }.elsewhen(objMode === 2.U) {
             objPixelWindow := true.B

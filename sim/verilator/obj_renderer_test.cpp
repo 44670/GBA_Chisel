@@ -220,6 +220,43 @@ int main(int argc, char **argv) {
   }
 
   initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6) | 3u; // Bitmap mode 3 reserves low OBJ tile VRAM.
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  tick(top);
+  for (int i = 0; i < 384; ++i) {
+    top.io_oamScanReadData = (top.io_oamScanAddr & 1) == 0 ? ((0x0007u << 16) | 0x0005u) : 0x2003u;
+    top.io_vramScanReadData = 0x00000005u;
+    top.io_paletteScanReadData = 0x7c00001fu;
+    top.eval();
+    if (top.io_pixel_we) {
+      std::cerr << "bitmap-mode low OBJ tile emitted pixel at cycle " << i << "\n";
+      ++failures;
+      break;
+    }
+    tick(top);
+  }
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6) | 3u;
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  tick(top);
+  top.io_oamScanReadData = (0x0007u << 16) | 0x0005u; // 8x8 4bpp OBJ at x=7, y=5.
+  waitUntil(top, "bitmap-mode high object attr2 address", [&] { return top.io_oamScanAddr == 1; });
+  top.io_oamScanReadData = 0x2200u; // Tile 512, palette bank 2: first legal OBJ tile in bitmap modes.
+  waitUntil(top, "bitmap-mode high object tile address", [&] { return top.io_vramScanAddr == 0x5000; });
+  top.io_vramScanReadData = 0x00000005u;
+  waitUntil(top, "bitmap-mode high object palette address", [&] { return top.io_paletteScanAddr == 0x92; });
+  top.io_paletteScanReadData = 0x7c00001fu;
+  waitUntil(top, "bitmap-mode high object pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("bitmap-mode high object pixel x", top.io_pixel_x, 7);
+  expectEq("bitmap-mode high object pixel y", top.io_pixel_y, 5);
+  expectEq("bitmap-mode high object pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
   top.io_display_dispcnt = (1u << 12) | (1u << 6);
   top.io_display_mosaic = 1u << 8; // OBJ horizontal mosaic size 1, two-pixel source block.
   top.io_oamScanReadValid = 1;
