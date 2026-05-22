@@ -84,7 +84,10 @@ int main(int argc, char **argv) {
   top.io_pcInBios = 0;
   expectEq("last BIOS word tracks most recent read", read(top, 0x00000000, 2), 0x55667788);
   top.io_pcInBios = 1;
-  expectEq("byte read", read(top, 0x00000002, 0), 0x00000022);
+  expectEq("byte lane 0 read", read(top, 0x00000000, 0), 0x00000044);
+  expectEq("byte lane 1 read", read(top, 0x00000001, 0), 0x00000033);
+  expectEq("byte lane 2 read", read(top, 0x00000002, 0), 0x00000022);
+  expectEq("byte lane 3 read", read(top, 0x00000003, 0), 0x00000011);
   expectEq("half read", read(top, 0x00000000, 1), 0x00003344);
   expectEq("rotated word read", read(top, 0x00000001, 2), 0x44112233);
   top.io_req_addr = 0x00000000;
