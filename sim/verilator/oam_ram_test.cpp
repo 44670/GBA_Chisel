@@ -94,9 +94,13 @@ int main(int argc, char **argv) {
   expectEq("half write", read(top, 0x07000000, 2), 0x12347788);
 
   top.io_scanAddr = 0;
+  top.io_scanAddr2 = 1;
+  write(top, 0x07000004, 0x99aabbcc, 2);
   tick(top);
   expectEq("scan read first word", top.io_scanReadData, 0x12347788);
   expectEq("scan read valid", top.io_scanReadValid, 1);
+  expectEq("scan port 2 reads second word", top.io_scanReadData2, 0x99aabbcc);
+  expectEq("scan port 2 read valid", top.io_scanReadValid2, 1);
 
   if (failures != 0) {
     std::cerr << failures << " OAM RAM checks failed\n";
