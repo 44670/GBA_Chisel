@@ -106,6 +106,13 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("noise lfsr low bit drives negative phase", soundOut(top), -3);
 
+  initialize(top);
+  trigger(top, 2);
+  expectEq("noise fifteen bit trigger seeds lfsr", debugLfsr(top), 0x7fff);
+  pulseCpuCycles(top, 8);
+  tick(top);
+  expectEq("noise fifteen bit lfsr feedback step", debugLfsr(top), 0x3fff);
+
   top.io_gbOn = 0;
   tick(top);
   expectEq("gb off clears noise sound on", top.io_soundOn, 0);
