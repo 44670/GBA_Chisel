@@ -644,6 +644,27 @@ int main(int argc, char **argv) {
   expectEq("flash sector erase read resumes array", flashSectorEraseTop.io_saveMemory_enable, 1);
   expectEq("flash sector erase array data", flashSectorEraseTop.io_resp_readData, 0x42);
 
+  VMemoryMux flashBankEraseTop{&context};
+  initialize(flashBankEraseTop);
+  flashBankEraseTop.io_cartFlash1m = 1;
+  writeRam(flashBankEraseTop, 0x0e005555, 0x000000aa, 0);
+  writeRam(flashBankEraseTop, 0x0e002aaa, 0x00000055, 0);
+  writeRam(flashBankEraseTop, 0x0e005555, 0x000000b0, 0);
+  writeRam(flashBankEraseTop, 0x0e000000, 0x00000001, 0);
+  writeRam(flashBankEraseTop, 0x0e005555, 0x000000aa, 0);
+  writeRam(flashBankEraseTop, 0x0e002aaa, 0x00000055, 0);
+  writeRam(flashBankEraseTop, 0x0e005555, 0x00000080, 0);
+  writeRam(flashBankEraseTop, 0x0e005555, 0x000000aa, 0);
+  writeRam(flashBankEraseTop, 0x0e002aaa, 0x00000055, 0);
+  flashBankEraseTop.io_req_addr = 0x0e004000;
+  flashBankEraseTop.io_req_writeData = 0x00000030;
+  flashBankEraseTop.io_req_readNotWrite = 0;
+  flashBankEraseTop.io_req_enable = 1;
+  flashBankEraseTop.io_req_access = 0;
+  flashBankEraseTop.io_req_byteEnable = 0x1;
+  flashBankEraseTop.io_saveMemory_done = 1;
+  expectFlashErase(flashBankEraseTop, 0x14000, 4096);
+
   VMemoryMux flashChipEraseTop{&context};
   initialize(flashChipEraseTop);
   writeRam(flashChipEraseTop, 0x0e005555, 0x000000aa, 0);
