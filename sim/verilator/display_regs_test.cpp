@@ -296,15 +296,27 @@ int main(int argc, char **argv) {
   write(top, 0x04000028, 0xffffffff, 2, 0xf);
   expectEq("bg2x read mask", read(top, 0x04000028, 2), 0x0fffffff);
   expectEq("bg2x state", top.io_state_bg2x, 0x0fffffff);
+  write(top, 0x0400002b, 0x000000ab, 0, 0x8);
+  expectEq("bg2x high byte write mask", read(top, 0x04000028, 2), 0x0bffffff);
+  expectEq("bg2x high byte state mask", top.io_state_bg2x, 0x0bffffff);
   write(top, 0x0400002c, 0xfedcba98, 2, 0xf);
   expectEq("bg2y read mask", read(top, 0x0400002c, 2), 0x0edcba98);
   expectEq("bg2y state", top.io_state_bg2y, 0x0edcba98);
+  write(top, 0x0400002f, 0x000000cd, 0, 0x8);
+  expectEq("bg2y high byte write mask", read(top, 0x0400002c, 2), 0x0ddcba98);
+  expectEq("bg2y high byte state mask", top.io_state_bg2y, 0x0ddcba98);
   write(top, 0x04000038, 0x89abcdef, 2, 0xf);
   expectEq("bg3x read mask", read(top, 0x04000038, 2), 0x09abcdef);
   expectEq("bg3x state", top.io_state_bg3x, 0x09abcdef);
+  write(top, 0x0400003b, 0x000000ef, 0, 0x8);
+  expectEq("bg3x high byte write mask", read(top, 0x04000038, 2), 0x0fabcdef);
+  expectEq("bg3x high byte state mask", top.io_state_bg3x, 0x0fabcdef);
   write(top, 0x0400003c, 0xf7654321, 2, 0xf);
   expectEq("bg3y read mask", read(top, 0x0400003c, 2), 0x07654321);
   expectEq("bg3y state", top.io_state_bg3y, 0x07654321);
+  write(top, 0x0400003f, 0x00000089, 0, 0x8);
+  expectEq("bg3y high byte write mask", read(top, 0x0400003c, 2), 0x09654321);
+  expectEq("bg3y high byte state mask", top.io_state_bg3y, 0x09654321);
 
   write(top, 0x04000040, 0x44332211, 2, 0xf);
   expectEq("win0h state", top.io_state_win0h, 0x2211);
