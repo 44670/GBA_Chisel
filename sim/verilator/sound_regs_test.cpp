@@ -311,6 +311,15 @@ int main(int argc, char **argv) {
   write(top, 0x04000090, 0x11223344, 2, 0xf);
   expectEq("wave ram readback", read(top, 0x04000090, 2), 0x11223344);
   expectEq("wave ram live output", top.io_waveRam0, 0x11223344);
+  write(top, 0x04000094, 0x55667788, 2, 0xf);
+  expectEq("wave ram 1 readback", read(top, 0x04000094, 2), 0x55667788);
+  expectEq("wave ram 1 live output", top.io_waveRam1, 0x55667788);
+  write(top, 0x04000098, 0x99aabbcc, 2, 0xf);
+  expectEq("wave ram 2 readback", read(top, 0x04000098, 2), 0x99aabbcc);
+  expectEq("wave ram 2 live output", top.io_waveRam2, 0x99aabbcc);
+  write(top, 0x0400009c, 0xddeeff00, 2, 0xf);
+  expectEq("wave ram 3 readback", read(top, 0x0400009c, 2), 0xddeeff00);
+  expectEq("wave ram 3 live output", top.io_waveRam3, 0xddeeff00);
 
   top.io_req_addr = 0x040000a0;
   top.io_req_writeData = 0x55667788;
