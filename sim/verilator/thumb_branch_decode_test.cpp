@@ -61,6 +61,7 @@ int main(int argc, char **argv) {
   check(top, "unconditional negative", unconditional(0x7fc), branchArm(0xfffffc), 0xe, false, false);
   check(top, "long branch low", longBranch(0x123, false), branchArm(0x000123), 0xe, false, true);
   check(top, "long branch high", longBranch(0x123, true), branchArm(0x000123), 0xe, false, true);
+  check(top, "long branch sign extension", longBranch(0x7ff, true), branchArm(0xffffff), 0xe, false, true);
 
   if (failures != 0) {
     std::cerr << failures << " Thumb branch decode checks failed\n";
