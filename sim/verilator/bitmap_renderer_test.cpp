@@ -152,6 +152,15 @@ int main(int argc, char **argv) {
   expectEq("mode3 pixel data", top.io_pixel_data, expandRgb15(0x03e0));
 
   initialize(top);
+  top.io_display_dispcnt = 3u;
+  top.io_display_vcount = 0;
+  top.io_display_dot = 0;
+  top.io_vramScanReadData = 0x7c1f03e0;
+  top.io_vramScanReadValid = 1;
+  top.eval();
+  expectNoPixelFor(top, "mode3 bg2 disabled suppresses output", 8);
+
+  initialize(top);
   top.io_display_dispcnt = 1u << 7;
   top.io_display_vcount = 2;
   top.io_display_dot = 4;
