@@ -174,6 +174,11 @@ int main(int argc, char **argv) {
         0x00000f00, 0, 0, false,
         Expected{4, 0x00000ff0, true, false, false, false, false, false});
 
+  check(top, "orr shifted register carry",
+        dataProc(kOrr, true, false, 1, 4, shiftedRegister(3, 1, 1)),
+        0x00000000, 0x00000003, 0, false,
+        Expected{4, 0x00000001, true, true, false, true, false, false});
+
   check(top, "bic immediate clears high byte",
         dataProc(kBic, false, true, 2, 4, 0x4ff),
         0x01001f80, 0, 0, false,
