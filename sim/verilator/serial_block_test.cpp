@@ -225,11 +225,31 @@ int main(int argc, char **argv) {
   expectEq("joy recv read", read(top, 0x04000150, 2), 0xaabbccdd);
   expectEq("joy trans read", read(top, 0x04000154, 2), 0x55667788);
   expectEq("joystat read", read(top, 0x04000158, 1), 0x0009);
+  write(top, 0x04000150, 0x00000012, 0, 0x1);
+  expectEq("joy recv byte lane 0 write", read(top, 0x04000150, 2), 0xaabbcc12);
+  write(top, 0x04000151, 0x00000034, 0, 0x2);
+  expectEq("joy recv byte lane 1 write", read(top, 0x04000150, 2), 0xaabb3412);
+  write(top, 0x04000152, 0x00000056, 0, 0x4);
+  expectEq("joy recv byte lane 2 write", read(top, 0x04000150, 2), 0xaa563412);
+  write(top, 0x04000153, 0x00000078, 0, 0x8);
+  expectEq("joy recv byte lane 3 write", read(top, 0x04000150, 2), 0x78563412);
+  write(top, 0x04000154, 0x00000021, 0, 0x1);
+  expectEq("joy trans byte lane 0 write", read(top, 0x04000154, 2), 0x55667721);
+  write(top, 0x04000155, 0x00000043, 0, 0x2);
+  expectEq("joy trans byte lane 1 write", read(top, 0x04000154, 2), 0x55664321);
+  write(top, 0x04000156, 0x00000065, 0, 0x4);
+  expectEq("joy trans byte lane 2 write", read(top, 0x04000154, 2), 0x55654321);
+  write(top, 0x04000157, 0x00000087, 0, 0x8);
+  expectEq("joy trans byte lane 3 write", read(top, 0x04000154, 2), 0x87654321);
+  write(top, 0x04000158, 0x000000ef, 0, 0x1);
+  expectEq("joystat byte lane 0 write", read(top, 0x04000158, 1), 0x00ef);
+  write(top, 0x04000159, 0x000000ab, 0, 0x2);
+  expectEq("joystat byte lane 1 write", read(top, 0x04000158, 1), 0xabef);
   expectInvalidRead(top, 0x04000142);
   expectInvalidWrite(top, 0x0400015a);
   expectInvalidRead(top, 0x0400012c);
   expectEq("joycnt unchanged by invalid upper half", read(top, 0x04000140, 1), 0x40a5);
-  expectEq("joystat unchanged by invalid upper half", read(top, 0x04000158, 1), 0x0009);
+  expectEq("joystat unchanged by invalid upper half", read(top, 0x04000158, 1), 0xabef);
 
   if (failures != 0) {
     std::cerr << failures << " serial block checks failed\n";
