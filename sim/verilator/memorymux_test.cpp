@@ -248,6 +248,38 @@ uint8_t readEepromBit(VMemoryMux &top, std::array<uint8_t, 8192> &eeprom) {
   return bit;
 }
 
+uint8_t readEepromBitDelayed(VMemoryMux &top, std::array<uint8_t, 8192> &eeprom, int waitCycles) {
+  waitIdle(top);
+  top.io_req_addr = 0x0d000000;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x1;
+  top.io_saveMemory_done = 0;
+  top.eval();
+  expectEq("eeprom delayed read save enable", top.io_saveMemory_enable, 1);
+  expectEq("eeprom delayed read direction", top.io_saveMemory_readNotWrite, 1);
+  expectEq("eeprom delayed read not done early", top.io_resp_done, 0);
+  const uint32_t heldAddr = top.io_saveMemory_addr;
+  for (int i = 0; i < waitCycles; ++i) {
+    tick(top);
+    expectEq("eeprom delayed read keeps save enable", top.io_saveMemory_enable, 1);
+    expectEq("eeprom delayed read keeps address", top.io_saveMemory_addr, heldAddr);
+    expectEq("eeprom delayed read stays pending", top.io_resp_done, 0);
+  }
+  top.io_saveMemory_writeData = eeprom[heldAddr % eeprom.size()];
+  top.io_saveMemory_done = 1;
+  top.eval();
+  const uint8_t bit = static_cast<uint8_t>(top.io_resp_readData & 1);
+  expectEq("eeprom delayed read completes on save done", top.io_resp_done, 1);
+  tick(top);
+  top.io_req_enable = 0;
+  top.io_saveMemory_done = 1;
+  tick(top);
+  return bit;
+}
+
 void writeEepromCommandBits(VMemoryMux &top, std::array<uint8_t, 8192> &eeprom, uint8_t op, uint16_t addr, int addrBits) {
   writeEepromBit(top, eeprom, 1);
   writeEepromBit(top, eeprom, op);
@@ -637,6 +669,16 @@ int main(int argc, char **argv) {
     }
     expectEq("eeprom serial read byte", actual, expected);
   }
+
+  writeEepromCommand(eepromSerialTop, eepromBacking, 1, eepromAddr);
+  for (int i = 0; i < 4; ++i) {
+    expectEq("eeprom delayed read dummy bit", readEepromBit(eepromSerialTop, eepromBacking), 0);
+  }
+  uint8_t delayedActual = 0;
+  for (int bit = 7; bit >= 0; --bit) {
+    delayedActual = static_cast<uint8_t>((delayedActual << 1) | readEepromBitDelayed(eepromSerialTop, eepromBacking, 2));
+  }
+  expectEq("eeprom delayed save read byte", delayedActual, eepromPayload[0]);
 
   VMemoryMux eepromZeroCountTop{&context};
   std::array<uint8_t, 8192> eepromZeroCountBacking{};
