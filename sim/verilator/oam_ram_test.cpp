@@ -109,8 +109,10 @@ int main(int argc, char **argv) {
   expectEq("byte lane 3 read", read(top, 0x07000003, 0), 0x55);
   write(top, 0x07000001, 0x000000aa, 0);
   expectEq("byte write ignored", read(top, 0x07000000, 2), 0x55667788);
+  write(top, 0x07000000, 0x0000cdef, 1);
+  expectEq("low half write", read(top, 0x07000000, 2), 0x5566cdef);
   write(top, 0x07000002, 0x00001234, 1);
-  expectEq("half write", read(top, 0x07000000, 2), 0x12347788);
+  expectEq("high half write", read(top, 0x07000000, 2), 0x1234cdef);
   write(top, 0x07000400, 0x01020304, 2);
   expectEq("oam 1kb mirror writes base", read(top, 0x07000000, 2), 0x01020304);
 
