@@ -633,6 +633,18 @@ int main(int argc, char **argv) {
   expectEq("mode1 bg0 8bpp pixel x3 data", top.io_pixel_data, expandRgb15(0x7c00));
 
   initialize(top);
+  top.io_display_dispcnt = (1u << 8) | 1u;
+  top.io_display_bg0cnt = (1u << 7) | (24u << 8); // mode1 BG0, 8bpp, screen block 24.
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  waitUntil(top, "mode1 bg0 8bpp transparent map address", [&] { return top.io_vramScanAddr == 0x3000; });
+  top.io_vramScanReadData = 0x00000002; // Tile 2.
+  waitUntil(top, "mode1 bg0 8bpp transparent tile address", [&] { return top.io_vramScanAddr == 0x20; });
+  top.io_vramScanReadData = 0x00000000; // 8bpp color index 0 is transparent.
+  expectNoPixelFor(top, "mode1 bg0 8bpp transparent index suppresses output", 40);
+
+  initialize(top);
   top.io_display_dispcnt = (1u << 10) | 1u;
   top.io_display_bg2cnt = (2u << 2) | (4u << 8); // Mode 1 BG2 affine fallback: char block 2, screen block 4.
   top.io_vramScanReadData = 0;
