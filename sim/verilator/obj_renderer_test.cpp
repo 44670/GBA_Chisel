@@ -201,6 +201,28 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_display_mosaic = 1u << 12; // OBJ vertical mosaic size 1, two-line source block.
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  tick(top);
+  auto driveObjVerticalMosaic = [&] {
+    top.io_oamScanReadData =
+        top.io_oamScanAddr == 0 ? ((0x0007u << 16) | 0x1005u) : 0x2003u; // Mosaic 8x8 OBJ at x=7,y=5.
+    top.io_vramScanReadData = top.io_vramScanAddr == 0x4018 ? 0x00000005u : 0u;
+    top.io_paletteScanReadData = 0x7c00001fu;
+  };
+  waitUntilDriven(top, "vertical mosaic object pixel y5", driveObjVerticalMosaic, [&] {
+    return top.io_pixel_we == 1 && top.io_pixel_x == 7 && top.io_pixel_y == 5;
+  });
+  expectEq("vertical mosaic object pixel y5 data", top.io_pixel_data, expandRgb15(0x7c00));
+  waitUntilDriven(top, "vertical mosaic object pixel y6", driveObjVerticalMosaic, [&] {
+    return top.io_pixel_we == 1 && top.io_pixel_x == 7 && top.io_pixel_y == 6;
+  });
+  expectEq("vertical mosaic object pixel y6 data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6);
   top.io_oamScanReadValid = 1;
   top.io_vramScanReadValid = 1;
   top.io_paletteScanReadValid = 1;
