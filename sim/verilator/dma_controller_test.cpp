@@ -429,6 +429,7 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("dma to rom write address", top.io_busReq_addr, 0x08000000);
   expectEq("dma to rom write data", top.io_busReq_writeData, 0x13579bdf);
+  expectEq("dma to rom write metadata flag", top.io_dmaToRom, 1);
   tick(top);
   top.io_busResp_done = 0;
   top.eval();
