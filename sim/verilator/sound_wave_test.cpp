@@ -143,6 +143,25 @@ int main(int argc, char **argv) {
   }
   expectEq("wave half volume output", soundOut(top), 7);
 
+  top.io_channelEnable = 0;
+  top.io_channelEnableWritten = 1;
+  tick(top);
+  top.io_channelEnableWritten = 0;
+  for (int i = 0; i < 3; ++i) {
+    tick(top);
+  }
+  expectEq("wave output enable clears sound on", top.io_soundOn, 0);
+  expectEq("wave output enable mutes output", soundOut(top), 0);
+
+  top.io_channelEnable = 1;
+  top.io_channelEnableWritten = 1;
+  tick(top);
+  top.io_channelEnableWritten = 0;
+  for (int i = 0; i < 3; ++i) {
+    tick(top);
+  }
+  expectEq("wave output enable resumes sound on", top.io_soundOn, 1);
+
   top.io_gbOn = 0;
   tick(top);
   expectEq("gb off clears wave sound on", top.io_soundOn, 0);
