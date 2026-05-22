@@ -553,12 +553,21 @@ int main(int argc, char **argv) {
   top.io_req_enable = 1;
   top.io_req_access = 0;
   top.io_req_byteEnable = 0x2;
-  top.io_saveMemory_done = 1;
+  top.io_saveMemory_done = 0;
   top.eval();
   expectEq("sram write enable", top.io_saveMemory_enable, 1);
   expectEq("sram write addr", top.io_saveMemory_addr, 0x1235);
   expectEq("sram write direction", top.io_saveMemory_readNotWrite, 0);
   expectEq("sram write data", top.io_saveMemory_readData, 0xa5);
+  expectEq("sram write waits for save done", top.io_resp_done, 0);
+  for (int i = 0; i < 2; ++i) {
+    tick(top);
+    expectEq("sram write keeps enable", top.io_saveMemory_enable, 1);
+    expectEq("sram write keeps addr", top.io_saveMemory_addr, 0x1235);
+    expectEq("sram write stays pending", top.io_resp_done, 0);
+  }
+  top.io_saveMemory_done = 1;
+  top.eval();
   expectEq("sram write done", top.io_resp_done, 1);
   expectEq("sram write flag", top.io_saveSram, 1);
 
