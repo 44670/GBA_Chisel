@@ -1152,7 +1152,7 @@ module GbaCpu(
     endcase
   end // always_comb
   wire         conditionPass = executeInstruction[31:28] == 4'hE | casez_tmp_1;
-  wire [31:0]  _registerOffsetSource_T_2 = pc + 32'h8;
+  wire [31:0]  _registerOffsetSource_T_6 = pc + 32'h8;
   wire [31:0]  cpsrBeforeInstruction =
     {negativeReg,
      zeroReg,
@@ -1467,12 +1467,12 @@ module GbaCpu(
   wire         _GEN_31 = armDataProcessing & dataProcessingResult_writeBack;
   wire         _GEN_32 = armHalfwordTransfer | armBlockTransfer;
   wire         _GEN_33 = _GEN_32 | ~_GEN_31 | (&(executeInstruction[15:12]));
-  wire [31:0]  registerOffsetSource =
-    (&(io_busResp_readData[3:0])) ? _registerOffsetSource_T_2 : _regs_io_readDataC;
+  wire [31:0]  registerOffsetSource_1 =
+    (&(io_busResp_readData[3:0])) ? _registerOffsetSource_T_6 : _regs_io_readDataC;
   wire         shiftedRegisterOffset_immZero = io_busResp_readData[11:7] == 5'h0;
   reg  [286:0] casez_tmp_5;
-  wire [286:0] _GEN_34 = {255'h0, registerOffsetSource};
-  wire [94:0]  _GEN_35 = {63'h0, registerOffsetSource};
+  wire [286:0] _GEN_34 = {255'h0, registerOffsetSource_1};
+  wire [94:0]  _GEN_35 = {63'h0, registerOffsetSource_1};
   wire [7:0]   shiftedRegisterOffset_amount =
     shiftedRegisterOffset_immZero
     & (io_busResp_readData[6:5] == 2'h1 | io_busResp_readData[6:5] == 2'h2)
@@ -1494,21 +1494,21 @@ module GbaCpu(
            shiftedRegisterOffset_amount[5]
              ? 32'h0
              : (|(shiftedRegisterOffset_amount[5:0]))
-                 ? registerOffsetSource >> _GEN_36
-                 : registerOffsetSource};
+                 ? registerOffsetSource_1 >> _GEN_36
+                 : registerOffsetSource_1};
       2'b10:
         casez_tmp_5 =
           {255'h0,
            shiftedRegisterOffset_amount[5]
-             ? {32{registerOffsetSource[31]}}
+             ? {32{registerOffsetSource_1[31]}}
              : (|(shiftedRegisterOffset_amount[5:0]))
-                 ? $signed($signed(registerOffsetSource) >>> _GEN_36)
-                 : registerOffsetSource};
+                 ? $signed($signed(registerOffsetSource_1) >>> _GEN_36)
+                 : registerOffsetSource_1};
       default:
         casez_tmp_5 =
           {192'h0,
            shiftedRegisterOffset_amount < 8'h20 & (|(shiftedRegisterOffset_amount[5:0]))
-             ? {63'h0, registerOffsetSource >> shiftedRegisterOffset_amount[4:0]}
+             ? {63'h0, registerOffsetSource_1 >> shiftedRegisterOffset_amount[4:0]}
                | _GEN_35 << 6'h20 - {1'h0, shiftedRegisterOffset_amount[4:0]}
              : _GEN_35};
     endcase
@@ -1990,7 +1990,7 @@ module GbaCpu(
       : {{13{io_busResp_readData[10]}}, io_busResp_readData[10:0]};
   wire [31:0]  _pc_T_1 = pc + {29'h0, thumbReg ? 3'h2 : 3'h4};
   wire [31:0]  _branchResult_immediateTarget_T_1 =
-    _registerOffsetSource_T_2
+    _registerOffsetSource_T_6
     + {{6{executeInstruction[23]}}, executeInstruction[23:0], 2'h0};
   wire [31:0]  _target_T_4 =
     {thumbBlBaseReg[31:1], 1'h0} + {20'h0, io_busResp_readData[10:0], 1'h0};
@@ -2027,7 +2027,7 @@ module GbaCpu(
   wire [31:0]  offset_5 =
     io_busResp_readData[22]
       ? {24'h0, io_busResp_readData[11:8], io_busResp_readData[3:0]}
-      : _regs_io_readDataC;
+      : (&(io_busResp_readData[3:0])) ? _registerOffsetSource_T_6 : _regs_io_readDataC;
   wire [31:0]  offsetAddress =
     io_busResp_readData[23] ? rnValue + offset_5 : rnValue - offset_5;
   wire         emptyRegList_2 = io_busResp_readData[15:0] == 16'h0;
@@ -2059,7 +2059,7 @@ module GbaCpu(
   wire [31:0]  offset_6 =
     io_busResp_readData[25]
       ? (shiftedRegisterOffset_immZero & (&(io_busResp_readData[6:5]))
-           ? {carryReg, registerOffsetSource[31:1]}
+           ? {carryReg, registerOffsetSource_1[31:1]}
            : casez_tmp_5[31:0])
       : {20'h0, io_busResp_readData[11:0]};
   wire [31:0]  offsetAddress_1 =

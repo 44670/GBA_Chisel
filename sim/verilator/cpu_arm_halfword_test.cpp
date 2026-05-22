@@ -230,6 +230,21 @@ int main(int argc, char **argv) {
   expectEq("ldrsh odd signed-byte store address", top.io_busReq_addr, 8);
   expectEq("ldrsh odd signed-byte store value", top.io_busReq_writeData, 0xffffff80);
 
+  finishRequest(top, 72);
+
+  top.io_busResp_readData = 0xe3a02004; // MOV r2,#4
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("reload base for halfword pc-offset transfer fetch", top.io_busReq_addr, 76);
+
+  top.io_busResp_readData = 0xe18200bf; // STRH r0,[r2,pc]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("halfword register-offset pc source store address", top.io_busReq_addr, 0x58);
+  expectEq("halfword register-offset pc source store value", top.io_busReq_writeData, 0x55);
+
   if (failures != 0) {
     std::cerr << failures << " ARM halfword checks failed\n";
     return 1;

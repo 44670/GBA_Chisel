@@ -861,7 +861,8 @@ final class GbaCpu extends Module {
               }
             }.elsewhen(armHalfwordTransfer) {
               val immediateOffset = Cat(0.U(24.W), fetchedInstruction(11, 8), fetchedInstruction(3, 0))
-              val offset = Mux(fetchedInstruction(22), immediateOffset, regs.io.readDataC)
+              val registerOffsetSource = Mux(fetchedInstruction(3, 0) === 15.U, pc + 8.U, regs.io.readDataC)
+              val offset = Mux(fetchedInstruction(22), immediateOffset, registerOffsetSource)
               val offsetAddress = Mux(fetchedInstruction(23), rnValue + offset, rnValue - offset)
               val preIndexed = fetchedInstruction(24)
               val transferAddress = Mux(preIndexed, offsetAddress, rnValue)
