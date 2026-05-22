@@ -145,6 +145,20 @@ int main(int argc, char **argv) {
   expectEq("backdrop fallback color", top.io_outColor, 0x001f);
 
   setDefaults(top);
+  top.io_backdrop = 0x4210;
+  top.io_bldcnt = 0x00a0;
+  top.io_bldy = 8;
+  top.eval();
+  expectEq("backdrop brightness first target", top.io_outColor, brightenRef(0x4210, 8));
+
+  setDefaults(top);
+  top.io_backdrop = 0x4210;
+  top.io_bldcnt = 0x00e0;
+  top.io_bldy = 8;
+  top.eval();
+  expectEq("backdrop darkness first target", top.io_outColor, darkenRef(0x4210, 8));
+
+  setDefaults(top);
   top.io_bgValid = 1;
   top.io_bgColor = 0x001f;
   top.io_bgPriority = 2;
