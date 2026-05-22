@@ -261,6 +261,14 @@ int main(int argc, char **argv) {
   write(top, 0x04000008, 0x22221111, 2, 0xf);
   expectEq("bg0cnt state", top.io_state_bg0cnt, 0x1111);
   expectEq("bg1cnt state", top.io_state_bg1cnt, 0x2222);
+  write(top, 0x04000008, 0x00000034, 0, 0x1);
+  expectEq("bg0cnt low byte write", top.io_state_bg0cnt, 0x1134);
+  write(top, 0x04000009, 0x00000012, 0, 0x2);
+  expectEq("bg0cnt high byte write", top.io_state_bg0cnt, 0x1234);
+  write(top, 0x0400000a, 0x00000078, 0, 0x4);
+  expectEq("bg1cnt low byte write", top.io_state_bg1cnt, 0x2278);
+  write(top, 0x0400000b, 0x00000056, 0, 0x8);
+  expectEq("bg1cnt high byte write", top.io_state_bg1cnt, 0x5678);
   write(top, 0x0400000c, 0x44443333, 2, 0xf);
   expectEq("bg2cnt state", top.io_state_bg2cnt, 0x3333);
   expectEq("bg3cnt state", top.io_state_bg3cnt, 0x4444);
