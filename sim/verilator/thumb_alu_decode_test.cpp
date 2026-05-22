@@ -51,6 +51,7 @@ int main(int argc, char **argv) {
   VThumbAluDecodeCheck top{&context};
 
   check(top, "and", 0x0, 3, 2, armDataProc(0x0, 2, 2, regOp2(3)), false);
+  check(top, "and max low registers", 0x0, 7, 7, armDataProc(0x0, 7, 7, regOp2(7)), false);
   check(top, "eor", 0x1, 3, 2, armDataProc(0x1, 2, 2, regOp2(3)), false);
   check(top, "lsl register", 0x2, 3, 2, armDataProc(0xd, 2, 2, regShiftOp2(3, 0, 2)), false);
   check(top, "lsr register", 0x3, 3, 2, armDataProc(0xd, 2, 2, regShiftOp2(3, 1, 2)), false);
