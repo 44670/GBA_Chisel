@@ -361,7 +361,7 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
             }
           }
         }.otherwise {
-          retvalReg := io.gpio.dout
+          retvalReg := Mux(selectedReg === "hb".U, io.gpio.dout & selectedReg, io.gpio.dout)
         }
       }
       is(1.U) {

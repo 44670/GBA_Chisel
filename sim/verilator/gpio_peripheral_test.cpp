@@ -183,6 +183,9 @@ int main(int argc, char **argv) {
     writeGpio(top, 0, 0x2);
   }
   expectEq("gyro middle bit read", readGpio(top, 0), 0x4);
+  writeGpio(top, 0, 0x4);
+  writeGpio(top, 1, 0x4);
+  expectEq("gyro masks retained retval with selected bits", readGpio(top, 0), 0x0);
 
   initialize(top);
   writeGpio(top, 2, 1);

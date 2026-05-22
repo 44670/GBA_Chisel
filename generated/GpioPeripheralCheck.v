@@ -122,7 +122,7 @@ module GpioPeripheral(
   wire        carryDay = carryHour & tmHourReg == 6'h23;
   wire        carryMonth = carryDay & tmMdayReg == monthMaxDay;
   wire        _solarHigh_T = selectedReg == 4'h7;
-  wire        _gyroHigh_T = selectedReg == 4'hB;
+  wire        _retvalReg_T_5 = selectedReg == 4'hB;
   wire [14:0] _commandNext_T_4 = 15'h1 << 3'h7 - bitsReg[2:0];
   wire [7:0]  _commandNext_T_6 = io_gpio_dout[1] ? _commandNext_T_4[7:0] : 8'h0;
   wire [7:0]  commandNext = commandReg | _commandNext_T_6;
@@ -196,7 +196,7 @@ module GpioPeripheral(
       if (io_gpio_writeEna & (|io_gpio_addr) & _GEN_16)
         selectedReg <= io_gpio_dout;
       if (_GEN) begin
-        if (_gyroHigh_T) begin
+        if (_retvalReg_T_5) begin
           if (io_gpio_dout[0])
             clockSlowReg <= 8'hF;
           else if (io_gpio_dout[1])
@@ -211,9 +211,13 @@ module GpioPeripheral(
             clockSlowReg <= _clockSlowReg_T;
         end
         retvalReg <=
-          _GEN_0 | ~_GEN_1 | _GEN_2 | ~(_GEN_11 & selectedReg[2])
+          _GEN_0
             ? io_gpio_dout
-            : {io_gpio_dout[3:2], _retvalReg_T_1[0], io_gpio_dout[0]};
+            : _GEN_1
+                ? (_GEN_2 | ~(_GEN_11 & selectedReg[2])
+                     ? io_gpio_dout
+                     : {io_gpio_dout[3:2], _retvalReg_T_1[0], io_gpio_dout[0]})
+                : ({4{~_retvalReg_T_5}} | selectedReg) & io_gpio_dout;
         commandReg <=
           _GEN_0 ? 8'h0 : {8{_GEN_1 & _GEN_2}} & _commandNext_T_6 | commandReg;
         if (_GEN_0) begin
@@ -266,7 +270,7 @@ module GpioPeripheral(
                 : ~(|io_gpio_addr) & enableReg
                     ? (selectedReg[2] ? retvalReg : 4'h0)
                       | {_solarHigh_T & clockSlowReg >= casez_tmp,
-                         _gyroHigh_T & _gyroHigh_T_2[0],
+                         _retvalReg_T_5 & _gyroHigh_T_2[0],
                          2'h0}
                     : 4'h0;
       if (~_GEN | _GEN_0 | ~(_GEN_1 & _GEN_2 & _GEN_3) | _GEN_4) begin
