@@ -214,6 +214,10 @@ int main(int argc, char **argv) {
   expectEq("dma3 count high byte write", top.io_eepromCount, 0x1234);
   writeReg(top, 0x040000dc, 0x000000ab, 0x1);
   expectEq("dma3 count low byte merge", top.io_eepromCount, 0x12ab);
+  writeReg(top, 0x040000de, 0x00e00000, 0x4);
+  expectEq("dma3 control low byte write", readReg(top, 0x040000de, 1), 0x00e0);
+  writeReg(top, 0x040000de, 0x40000000, 0x8);
+  expectEq("dma3 control high byte merge", readReg(top, 0x040000de, 1), 0x40e0);
 
   writeReg(top, 0x040000b0, 0x02002000);
   writeReg(top, 0x040000b4, 0x03002000);
