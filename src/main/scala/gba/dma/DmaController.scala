@@ -122,6 +122,7 @@ final class DmaController extends Module {
   def startDma(channel: UInt, control: UInt, rawCount: UInt): Unit = {
     val isWord = control(10)
     val startSource = maskedSourceAddr(channel, srcRegs(channel)(27, 0))
+    val videoSpecialDestReload = channel === 3.U && control(13, 12) === 3.U && control(6, 5) === 3.U
     activeReg := true.B
     readPhaseReg := true.B
     requestIssuedReg := false.B
@@ -131,7 +132,7 @@ final class DmaController extends Module {
     remainingReg := fullCountFor(channel, rawCount)
     accessReg := Mux(isWord, AccessSize.word, AccessSize.halfword)
     srcStepReg := sourceStepFor(control(8, 7), isWord, startSource)
-    dstStepReg := stepFor(control(6, 5), isWord)
+    dstStepReg := Mux(videoSpecialDestReload, 0.S, stepFor(control(6, 5), isWord))
     firstCycleReg := true.B
     dmaInitPulse := true.B
   }

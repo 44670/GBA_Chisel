@@ -434,6 +434,25 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("video dma3 clears enable without repeat", readReg(top, 0x040000de, 1), 0x3400);
 
+  writeReg(top, 0x040000d4, 0x02008800);
+  writeReg(top, 0x040000d8, 0x03008800);
+  writeReg(top, 0x040000dc, 0xb4600002);
+  triggerVideoDmaStart(top);
+  top.io_busResp_done = 1;
+  for (uint32_t i = 0; i < 2; ++i) {
+    top.io_busResp_readData = 0x76540000 | i;
+    top.eval();
+    expectEq("video dma3 reload read address", top.io_busReq_addr, 0x02008800 + i * 4);
+    tick(top);
+    top.io_busResp_readData = 0;
+    top.eval();
+    expectEq("video dma3 reload keeps destination fixed", top.io_busReq_addr, 0x03008800);
+    expectEq("video dma3 reload write data", top.io_busReq_writeData, 0x76540000 | i);
+    tick(top);
+  }
+  top.io_busResp_done = 0;
+  top.eval();
+
   writeReg(top, 0x040000d4, 0x02009000);
   writeReg(top, 0x040000d8, 0x03009000);
   writeReg(top, 0x040000dc, 0xb6000001);

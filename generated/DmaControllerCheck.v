@@ -492,6 +492,10 @@ module DmaController(
       : _srcStepReg_T == 2'h2
           ? 4'h0
           : _srcStepReg_T == 2'h1 ? 4'h0 - srcStepReg_amount : srcStepReg_amount;
+  wire [3:0]  _dstStepReg_T_10 =
+    (&dmaChannel) & (&(_nextControl_T_3[5:4])) & (&(_nextControl_T_5[6:5]))
+      ? 4'h0
+      : casez_tmp_5;
   wire        _GEN_34 = io_videoDmaStop & controlRegs_3[15] & (&(controlRegs_3[13:12]));
   wire        _GEN_35 = _GEN_34 & activeReg & (&channelReg);
   wire        _GEN_36 =
@@ -675,7 +679,7 @@ module DmaController(
           channelReg <= dmaChannel;
           accessReg <= _accessReg_T;
           srcStepReg <= _srcStepReg_T_10;
-          dstStepReg <= casez_tmp_5;
+          dstStepReg <= _dstStepReg_T_10;
         end
       end
       else if (_GEN_9) begin
@@ -721,7 +725,8 @@ module DmaController(
                 : controlRegs_3[8:7] == 2'h1
                     ? 4'h0 - srcStepReg_amount_8
                     : srcStepReg_amount_8;
-        dstStepReg <= casez_tmp_10;
+        dstStepReg <=
+          (&(controlRegs_3[13:12])) & (&(controlRegs_3[6:5])) ? 4'h0 : casez_tmp_10;
       end
       else if (_GEN_14) begin
         channelReg <= 2'h0;
@@ -790,7 +795,8 @@ module DmaController(
                   : controlRegs_3[8:7] == 2'h1
                       ? 4'h0 - dstStepReg_amount_8
                       : dstStepReg_amount_8;
-          dstStepReg <= casez_tmp_15;
+          dstStepReg <=
+            (&(controlRegs_3[13:12])) & (&(controlRegs_3[6:5])) ? 4'h0 : casez_tmp_15;
         end
         else if (_GEN_20) begin
           accessReg <= controlRegs_3[10] ? 2'h2 : 2'h1;
@@ -802,14 +808,15 @@ module DmaController(
                   : controlRegs_3[8:7] == 2'h1
                       ? 4'h0 - dstStepReg_amount_9
                       : dstStepReg_amount_9;
-          dstStepReg <= casez_tmp_16;
+          dstStepReg <=
+            (&(controlRegs_3[13:12])) & (&(controlRegs_3[6:5])) ? 4'h0 : casez_tmp_16;
         end
         else if (_GEN_33) begin
         end
         else begin
           accessReg <= _accessReg_T;
           srcStepReg <= _srcStepReg_T_10;
-          dstStepReg <= casez_tmp_5;
+          dstStepReg <= _dstStepReg_T_10;
         end
       end
       if (~_GEN_23 | readPhaseReg) begin
