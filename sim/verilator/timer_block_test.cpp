@@ -127,6 +127,10 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("timer0 reload on start", read(top, 0x04000100, 1), 0xfffe);
   expectEq("timer0 control read", read(top, 0x04000102, 1), 0x00c0);
+  expectEq("timer0 counter low byte read", read(top, 0x04000100, 0), 0x00fe);
+  expectEq("timer0 counter high byte read", read(top, 0x04000101, 0), 0x00ff);
+  expectEq("timer0 control low byte read", read(top, 0x04000102, 0), 0x00c0);
+  expectEq("timer0 control upper byte reads zero", read(top, 0x04000103, 0), 0x0000);
 
   advance(top, 1);
   expectEq("timer0 no irq before overflow", top.io_irqFlags, 0);
