@@ -104,6 +104,8 @@ int main(int argc, char **argv) {
 
   write(top, 0x03000000, 0x55667788, 2);
   expectEq("iwram word read", read(top, 0x03000000, 2), 0x55667788);
+  expectEq("iwram byte lane 0", read(top, 0x03000000, 0), 0x00000088);
+  expectEq("iwram byte lane 3", read(top, 0x03000003, 0), 0x00000055);
   write(top, 0x03000001, 0x000000aa, 0);
   expectEq("iwram byte write lane 1", read(top, 0x03000000, 2), 0x5566aa88);
   write(top, 0x03000002, 0x0000bbcc, 1);
