@@ -324,6 +324,34 @@ int main(int argc, char **argv) {
   top.io_req_byteEnable = 0x8;
   top.eval();
   expectEq("soundcnt_h upper byte pulses dma settings", top.io_soundCntHWritten, 1);
+  expectEq("soundcnt_h upper byte without reset does not pulse dma a reset", top.io_dmaAResetFifo, 0);
+  expectEq("soundcnt_h upper byte without reset does not pulse dma b reset", top.io_dmaBResetFifo, 0);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
+  top.io_req_addr = 0x04000083;
+  top.io_req_writeData = 0x00000008;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x8;
+  top.eval();
+  expectEq("soundcnt_h upper byte pulses only dma a reset", top.io_dmaAResetFifo, 1);
+  expectEq("soundcnt_h upper byte does not pulse dma b reset", top.io_dmaBResetFifo, 0);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
+  top.io_req_addr = 0x04000083;
+  top.io_req_writeData = 0x00000080;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x8;
+  top.eval();
+  expectEq("soundcnt_h upper byte does not pulse dma a reset", top.io_dmaAResetFifo, 0);
+  expectEq("soundcnt_h upper byte pulses only dma b reset", top.io_dmaBResetFifo, 1);
   tick(top);
   top.io_req_enable = 0;
   top.eval();
