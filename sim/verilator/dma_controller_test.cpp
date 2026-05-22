@@ -293,6 +293,25 @@ int main(int argc, char **argv) {
   expectEq("dma0 zero count disable stops transfer", top.io_active, 0);
 
   initialize(top);
+  writeReg(top, 0x040000b0, 0x02001800);
+  writeReg(top, 0x040000b4, 0x03001800);
+  writeReg(top, 0x040000b8, 0x84008001);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0x1234abcd;
+  top.eval();
+  expectEq("dma0 high count bits ignored read", top.io_busReq_addr, 0x02001800);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("dma0 high count bits ignored write", top.io_busReq_addr, 0x03001800);
+  expectEq("dma0 high count bits ignored data", top.io_busReq_writeData, 0x1234abcd);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("dma0 high count bits ignored completes", top.io_active, 0);
+  expectEq("dma0 high count bits ignored clears enable", readReg(top, 0x040000ba, 1), 0x0400);
+
+  initialize(top);
   writeReg(top, 0x040000b0, 0x02000000);
   writeReg(top, 0x040000b0, 0x00005600, 0x2);
   writeReg(top, 0x040000b4, 0x03000000);

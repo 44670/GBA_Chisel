@@ -126,7 +126,12 @@ final class DmaController extends Module {
   }
 
   def fullCountFor(channel: UInt, rawCount: UInt): UInt = {
-    Mux(rawCount === 0.U, Mux(channel === 3.U, "h10000".U(17.W), "h4000".U(17.W)), rawCount)
+    val count14 = rawCount(13, 0)
+    Mux(
+      channel === 3.U,
+      Mux(rawCount === 0.U, "h10000".U(17.W), rawCount),
+      Mux(count14 === 0.U, "h4000".U(17.W), count14)
+    )
   }
 
   def startDmaFrom(channel: UInt, control: UInt, rawCount: UInt, rawSource: UInt, rawDest: UInt, initPulse: Bool = true.B): Unit = {
