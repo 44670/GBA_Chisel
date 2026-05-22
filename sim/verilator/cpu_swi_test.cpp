@@ -133,6 +133,17 @@ int main(int argc, char **argv) {
   expectEq("thumb undefined return access", top.io_busReq_access, 1);
   expectEq("thumb undefined restored mixed", top.io_trace_mixed, 0xce0);
 
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  fetch(top, 0xe3a00020, 4);  // MOV r0,#0x20; flags remain Z=0.
+  fetch(top, 0xe3a01080, 8);  // MOV r1,#0x80.
+  fetch(top, 0x05810000, 12); // STREQ r0,[r1] is skipped because Z=0.
+  expectEq("failed ARM memory condition keeps fetch direction", top.io_busReq_readNotWrite, 1);
+  expectEq("failed ARM memory condition keeps word fetch", top.io_busReq_access, 2);
+  expectEq("failed ARM memory condition does not jump", top.io_jump, 0);
+
   if (failures != 0) {
     std::cerr << failures << " SWI checks failed\n";
     return 1;
