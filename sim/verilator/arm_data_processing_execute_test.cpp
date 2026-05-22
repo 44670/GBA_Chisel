@@ -144,6 +144,11 @@ int main(int argc, char **argv) {
         0x00000003, 0, 0, true,
         Expected{4, 0x00000002, true, true, false, true, false, false});
 
+  check(top, "rsc borrow in",
+        dataProc(kRsc, true, true, 1, 4, 0x003),
+        0x00000005, 0, 0, false,
+        Expected{4, 0xfffffffd, true, true, false, false, true, false});
+
   check(top, "movs immediate keeps old carry",
         dataProc(kMov, true, true, 0, 5, 0x000),
         0, 0, 0, true,
