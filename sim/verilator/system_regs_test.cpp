@@ -113,6 +113,7 @@ int main(int argc, char **argv) {
 
   write(top, 0x04000208, 0x12345679, 2, 0xf);
   expectEq("ime full readback", read(top, 0x04000208, 2), 0x12345679);
+  expectEq("ime bit0 drives master enable", top.io_irqMasterEnable, 1);
 
   top.io_irqLineFlags = 0x0001;
   tick(top);
