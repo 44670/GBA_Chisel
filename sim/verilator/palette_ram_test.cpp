@@ -89,6 +89,10 @@ int main(int argc, char **argv) {
 
   write(top, 0x05000000, 0x11223344, 2);
   expectEq("word read", read(top, 0x05000000, 2), 0x11223344);
+  expectEq("byte lane 0 read", read(top, 0x05000000, 0), 0x44);
+  expectEq("byte lane 1 read", read(top, 0x05000001, 0), 0x33);
+  expectEq("byte lane 2 read", read(top, 0x05000002, 0), 0x22);
+  expectEq("byte lane 3 read", read(top, 0x05000003, 0), 0x11);
   expectEq("word write updates backdrop", top.io_backdropColor, 0x3344);
   write(top, 0x05000001, 0x000000aa, 0);
   expectEq("byte write ignored", read(top, 0x05000000, 2), 0x11223344);
