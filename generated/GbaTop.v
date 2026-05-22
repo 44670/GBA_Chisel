@@ -8020,6 +8020,8 @@ module SoundDma(
   reg  [31:0] fifoDinReg;
   reg  [1:0]  afterFifoCountReg;
   reg  [31:0] afterFifoDataReg;
+  reg  [7:0]  soundRawReg;
+  reg  [15:0] soundOutReg;
   reg         sampleRequestReg;
   reg         dmaReqReg;
   reg  [7:0]  casez_tmp;
@@ -8056,35 +8058,32 @@ module SoundDma(
         casez_tmp_0 = fifo_7;
     endcase
   end // always_comb
-  wire [15:0] _GEN =
-    {{6{casez_tmp[7]}},
-     io_volumeHigh ? {casez_tmp, 2'h0} : {casez_tmp[7], casez_tmp, 1'h0}};
-  wire        _GEN_0 = io_settingsNew & io_resetFifo;
-  wire        _GEN_1 = io_fifoWriteEnable | ~sampleRequestReg;
-  wire        _GEN_2 = afterFifoCountReg != 2'h3;
-  wire        _GEN_3 = io_fifoWriteEnable | ~sampleRequestReg | _GEN_2 | ~(|fifoCountReg);
+  wire        _GEN = io_settingsNew & io_resetFifo;
+  wire        _GEN_0 = io_fifoWriteEnable | ~sampleRequestReg;
+  wire        _GEN_1 = afterFifoCountReg != 2'h3;
+  wire        _GEN_2 = io_fifoWriteEnable | ~sampleRequestReg | _GEN_1 | ~(|fifoCountReg);
   wire [31:0] nextFifoDin =
     {io_fifoByteEnable[3] ? io_fifoWriteData[31:24] : fifoDinReg[31:24],
      io_fifoByteEnable[2] ? io_fifoWriteData[23:16] : fifoDinReg[23:16],
      io_fifoByteEnable[1] ? io_fifoWriteData[15:8] : fifoDinReg[15:8],
      io_fifoByteEnable[0] ? io_fifoWriteData[7:0] : fifoDinReg[7:0]};
-  wire        _GEN_4 = fifoCountReg < 4'h7;
+  wire        _GEN_3 = fifoCountReg < 4'h7;
   always @(posedge clock) begin
-    if (io_fifoWriteEnable & _GEN_4 & writePtrReg == 3'h0)
+    if (io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h0)
       fifo_0 <= nextFifoDin;
-    if (io_fifoWriteEnable & _GEN_4 & writePtrReg == 3'h1)
+    if (io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h1)
       fifo_1 <= nextFifoDin;
-    if (io_fifoWriteEnable & _GEN_4 & writePtrReg == 3'h2)
+    if (io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h2)
       fifo_2 <= nextFifoDin;
-    if (io_fifoWriteEnable & _GEN_4 & writePtrReg == 3'h3)
+    if (io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h3)
       fifo_3 <= nextFifoDin;
-    if (io_fifoWriteEnable & _GEN_4 & writePtrReg == 3'h4)
+    if (io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h4)
       fifo_4 <= nextFifoDin;
-    if (io_fifoWriteEnable & _GEN_4 & writePtrReg == 3'h5)
+    if (io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h5)
       fifo_5 <= nextFifoDin;
-    if (io_fifoWriteEnable & _GEN_4 & writePtrReg == 3'h6)
+    if (io_fifoWriteEnable & _GEN_3 & writePtrReg == 3'h6)
       fifo_6 <= nextFifoDin;
-    if (io_fifoWriteEnable & _GEN_4 & (&writePtrReg))
+    if (io_fifoWriteEnable & _GEN_3 & (&writePtrReg))
       fifo_7 <= nextFifoDin;
     if (reset) begin
       writePtrReg <= 3'h0;
@@ -8093,55 +8092,61 @@ module SoundDma(
       fifoDinReg <= 32'h0;
       afterFifoCountReg <= 2'h0;
       afterFifoDataReg <= 32'h0;
+      soundRawReg <= 8'h0;
+      soundOutReg <= 16'h0;
       sampleRequestReg <= 1'h0;
       dmaReqReg <= 1'h0;
     end
     else begin
-      if (io_fifoWriteEnable & _GEN_4)
+      if (io_fifoWriteEnable & _GEN_3)
         writePtrReg <= writePtrReg + 3'h1;
-      else if (_GEN_0)
+      else if (_GEN)
         writePtrReg <= 3'h0;
-      if (_GEN_3) begin
-        if (_GEN_0)
+      if (_GEN_2) begin
+        if (_GEN)
           readPtrReg <= 3'h0;
       end
       else
         readPtrReg <= readPtrReg + 3'h1;
       if (io_fifoWriteEnable) begin
-        if (_GEN_4)
+        if (_GEN_3)
           fifoCountReg <= fifoCountReg + 4'h1;
-        else if (_GEN_0)
+        else if (_GEN)
           fifoCountReg <= 4'h0;
         fifoDinReg <= nextFifoDin;
       end
-      else if (~sampleRequestReg | _GEN_2 | ~(|fifoCountReg)) begin
-        if (_GEN_0)
+      else if (~sampleRequestReg | _GEN_1 | ~(|fifoCountReg)) begin
+        if (_GEN)
           fifoCountReg <= 4'h0;
       end
       else
         fifoCountReg <= fifoCountReg - 4'h1;
-      if (_GEN_1) begin
-        if (_GEN_0)
+      if (_GEN_0) begin
+        if (_GEN)
           afterFifoCountReg <= 2'h0;
       end
-      else if (_GEN_2)
+      else if (_GEN_1)
         afterFifoCountReg <= afterFifoCountReg + 2'h1;
-      else if ((|fifoCountReg) | _GEN_0)
+      else if ((|fifoCountReg) | _GEN)
         afterFifoCountReg <= 2'h0;
-      if (_GEN_3) begin
+      if (_GEN_2) begin
       end
       else
         afterFifoDataReg <= casez_tmp_0;
+      soundRawReg <= casez_tmp;
+      soundOutReg <=
+        {{6{soundRawReg[7]}},
+         io_volumeHigh ? {soundRawReg, 2'h0} : {soundRawReg[7], soundRawReg, 1'h0}};
       sampleRequestReg <=
-        _GEN_1
+        _GEN_0
         & ((io_enableLeft | io_enableRight)
            & (io_timerSelect ? io_timer1Tick : io_timer0Tick) | sampleRequestReg);
       dmaReqReg <= ~io_fifoWriteEnable & sampleRequestReg & fifoCountReg < 4'h4;
     end
   end // always @(posedge)
   assign io_dmaReq = dmaReqReg;
-  assign io_soundOutLeft = io_enableLeft ? _GEN : 16'h0;
-  assign io_soundOutRight = io_enableRight ? _GEN : 16'h0;
+  assign io_soundOutLeft = io_enableLeft ? soundOutReg : 16'h0;
+  assign io_soundOutRight = io_enableRight ? soundOutReg : 16'h0;
 endmodule
 
 module SoundSquareChannel(

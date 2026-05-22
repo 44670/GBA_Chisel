@@ -197,17 +197,20 @@ int main(int argc, char **argv) {
   requestSample(top);
   serviceSample(top);
   expectEq("fifo word consumed after four samples", top.io_fifoCount, 0);
-  expectEq("sample byte0 left", top.io_soundOutLeft, 0x0002);
-  expectEq("sample byte0 right", top.io_soundOutRight, 0x0002);
+  expectEq("registered output still holds previous byte after consume", top.io_soundOutLeft, 0x0000);
+  expectEq("registered right output still holds previous byte after consume", top.io_soundOutRight, 0x0000);
 
   requestSample(top);
   serviceSample(top);
-  expectEq("sample byte1", top.io_soundOutLeft, 0x0004);
+  expectEq("registered sample byte0 left", top.io_soundOutLeft, 0x0002);
   top.io_enableRight = 0;
   top.eval();
   expectEq("right gate", top.io_soundOutRight, 0);
 
   top.io_volumeHigh = 1;
+  requestSample(top);
+  serviceSample(top);
+  expectEq("registered sample byte1 high volume", top.io_soundOutLeft, 0x0008);
   requestSample(top);
   serviceSample(top);
   expectEq("signed byte2 high volume", top.io_soundOutLeft, 0xfff8);
@@ -222,6 +225,9 @@ int main(int argc, char **argv) {
     requestSample(top);
     serviceSample(top);
   }
+  expectEq("masked fifo registered output trails with first word byte3", top.io_soundOutLeft, 0x0022);
+  requestSample(top);
+  serviceSample(top);
   expectEq("masked fifo byte0 keeps merged low byte", top.io_soundOutLeft, 0xff54);
   requestSample(top);
   serviceSample(top);

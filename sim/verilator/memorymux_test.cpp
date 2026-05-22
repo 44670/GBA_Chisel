@@ -803,7 +803,7 @@ int main(int argc, char **argv) {
   writeRam(top, 0x040000a0, 0x00000001, 2);
   writeRam(top, 0x04000100, 0x0000ffff, 1);
   writeRam(top, 0x04000102, 0x00000080, 1);
-  for (int i = 0; i < 5; ++i) {
+  for (int i = 0; i < 6; ++i) {
     advanceTimer(top, 1);
     tick(top);
     tick(top);

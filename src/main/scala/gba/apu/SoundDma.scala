@@ -35,6 +35,8 @@ final class SoundDma extends Module {
   val fifoDinReg = RegInit(0.U(32.W))
   val afterFifoCountReg = RegInit(0.U(2.W))
   val afterFifoDataReg = RegInit(0.U(32.W))
+  val soundRawReg = RegInit(0.U(8.W))
+  val soundOutReg = RegInit(0.S(16.W))
   val sampleRequestReg = RegInit(false.B)
   val dmaReqReg = RegInit(false.B)
 
@@ -54,14 +56,16 @@ final class SoundDma extends Module {
       3.U -> afterFifoDataReg(31, 24)
     )
   )
-  val signedSample = currentByte.asSInt.pad(16)
+  val signedSample = soundRawReg.asSInt.pad(16)
   val scaledSample = Mux(
     io.volumeHigh,
     (signedSample << 2).asSInt,
     (signedSample << 1).asSInt
-  ).asUInt
+  )
 
   dmaReqReg := false.B
+  soundRawReg := currentByte
+  soundOutReg := scaledSample
 
   when(io.settingsNew && io.resetFifo) {
     writePtrReg := 0.U
@@ -99,8 +103,8 @@ final class SoundDma extends Module {
   io.dmaReq := dmaReqReg
   io.soundOn := anyOn
   io.newSample := sampleRequestReg
-  io.soundOutLeft := Mux(io.enableLeft, scaledSample, 0.U)
-  io.soundOutRight := Mux(io.enableRight, scaledSample, 0.U)
+  io.soundOutLeft := Mux(io.enableLeft, soundOutReg.asUInt, 0.U)
+  io.soundOutRight := Mux(io.enableRight, soundOutReg.asUInt, 0.U)
   io.fifoCount := fifoCountReg
 }
 
