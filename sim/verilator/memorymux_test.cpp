@@ -532,6 +532,26 @@ int main(int argc, char **argv) {
   expectEq("flash banked program addr", flashBankTop.io_saveMemory_addr, 0x10004);
   expectEq("flash banked program data", flashBankTop.io_saveMemory_readData, 0x88);
 
+  VMemoryMux flash512BankIgnoredTop{&context};
+  initialize(flash512BankIgnoredTop);
+  writeRam(flash512BankIgnoredTop, 0x0e005555, 0x000000aa, 0);
+  writeRam(flash512BankIgnoredTop, 0x0e002aaa, 0x00000055, 0);
+  writeRam(flash512BankIgnoredTop, 0x0e005555, 0x000000b0, 0);
+  writeRam(flash512BankIgnoredTop, 0x0e000000, 0x00000001, 0);
+  writeRam(flash512BankIgnoredTop, 0x0e005555, 0x000000aa, 0);
+  writeRam(flash512BankIgnoredTop, 0x0e002aaa, 0x00000055, 0);
+  writeRam(flash512BankIgnoredTop, 0x0e005555, 0x000000a0, 0);
+  flash512BankIgnoredTop.io_req_addr = 0x0e000004;
+  flash512BankIgnoredTop.io_req_writeData = 0x00000099;
+  flash512BankIgnoredTop.io_req_readNotWrite = 0;
+  flash512BankIgnoredTop.io_req_enable = 1;
+  flash512BankIgnoredTop.io_req_access = 0;
+  flash512BankIgnoredTop.io_req_byteEnable = 0x1;
+  flash512BankIgnoredTop.io_saveMemory_done = 1;
+  flash512BankIgnoredTop.eval();
+  expectEq("flash 512k ignores bank select addr", flash512BankIgnoredTop.io_saveMemory_addr, 0x0004);
+  expectEq("flash 512k program data after ignored bank select", flash512BankIgnoredTop.io_saveMemory_readData, 0x99);
+
   VMemoryMux flashSectorEraseTop{&context};
   initialize(flashSectorEraseTop);
   writeRam(flashSectorEraseTop, 0x0e005555, 0x000000aa, 0);
