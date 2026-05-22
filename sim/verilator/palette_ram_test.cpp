@@ -124,9 +124,18 @@ int main(int argc, char **argv) {
   expectEq("byte lane 2 read", read(top, 0x05000002, 0), 0x22);
   expectEq("byte lane 3 read", read(top, 0x05000003, 0), 0x11);
   expectEq("word write updates backdrop", top.io_backdropColor, 0x3344);
-  write(top, 0x05000001, 0x000000aa, 0);
-  expectEq("byte write ignored", read(top, 0x05000000, 2), 0x11223344);
-  expectEq("byte write does not update backdrop", top.io_backdropColor, 0x3344);
+  write(top, 0x05000000, 0x000000aa, 0);
+  expectEq("byte lane 0 write ignored", read(top, 0x05000000, 2), 0x11223344);
+  expectEq("byte lane 0 write leaves backdrop", top.io_backdropColor, 0x3344);
+  write(top, 0x05000001, 0x000000bb, 0);
+  expectEq("byte lane 1 write ignored", read(top, 0x05000000, 2), 0x11223344);
+  expectEq("byte lane 1 write leaves backdrop", top.io_backdropColor, 0x3344);
+  write(top, 0x05000002, 0x000000cc, 0);
+  expectEq("byte lane 2 write ignored", read(top, 0x05000000, 2), 0x11223344);
+  expectEq("byte lane 2 write leaves backdrop", top.io_backdropColor, 0x3344);
+  write(top, 0x05000003, 0x000000dd, 0);
+  expectEq("byte lane 3 write ignored", read(top, 0x05000000, 2), 0x11223344);
+  expectEq("byte lane 3 write leaves backdrop", top.io_backdropColor, 0x3344);
   expectEq("half low", read(top, 0x05000000, 1), 0x3344);
   expectEq("half high", read(top, 0x05000002, 1), 0x1122);
 
