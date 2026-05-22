@@ -95,6 +95,8 @@ int main(int argc, char **argv) {
   expectEq("siomulti1 half read", read(top, 0x04000122, 1), 0x1122);
 
   write(top, 0x04000128, 0x00004082, 1, 0x3);
+  expectEq("siocnt start delayed after write", read(top, 0x04000128, 1), 0x4002);
+  tick(top);
   expectEq("siocnt start readback", read(top, 0x04000128, 1), 0x4082);
   for (int i = 0; i < 7; ++i) {
     advance(top, 8);
@@ -111,6 +113,8 @@ int main(int argc, char **argv) {
   expectEq("serial irq pulse clears", top.io_irqFlags, 0);
 
   write(top, 0x04000128, 0x00005080, 1, 0x3);
+  expectEq("siocnt 32-bit start delayed after write", read(top, 0x04000128, 1), 0x5000);
+  tick(top);
   expectEq("siocnt 32-bit slow start readback", read(top, 0x04000128, 1), 0x5080);
   for (int i = 0; i < 31; ++i) {
     advance(top, 64);

@@ -20,6 +20,7 @@ final class SerialBlock extends Module {
 
   val regs = RegInit(VecInit(Seq.fill(8)(0.U(32.W))))
   val startReg = RegInit(false.B)
+  val startPendingReg = RegInit(false.B)
   val cyclesReg = RegInit(0.U(12.W))
   val bitCountReg = RegInit(0.U(5.W))
   val irqPulseReg = RegInit(false.B)
@@ -60,15 +61,6 @@ final class SerialBlock extends Module {
     Mux(io.req.byteEnable(0), writeBytes(0), regs(slot)(7, 0))
   )
 
-  when(write) {
-    regs(slot) := mergedWrite
-    when(slot === 2.U && (io.req.byteEnable(0) || io.req.byteEnable(1)) && mergedWrite(7)) {
-      startReg := true.B
-      cyclesReg := 0.U
-      bitCountReg := 0.U
-    }
-  }
-
   when(startReg) {
     val bitCycles = Mux(regs(2)(1), 8.U(13.W), 64.U(13.W))
     when(io.newCyclesValid) {
@@ -84,6 +76,20 @@ final class SerialBlock extends Module {
           bitCountReg := bitCountReg + 1.U
         }
       }
+    }
+  }
+
+  when(startPendingReg) {
+    startReg := true.B
+    cyclesReg := 0.U
+    bitCountReg := 0.U
+    startPendingReg := false.B
+  }
+
+  when(write) {
+    regs(slot) := mergedWrite
+    when(slot === 2.U && (io.req.byteEnable(0) || io.req.byteEnable(1)) && mergedWrite(7)) {
+      startPendingReg := true.B
     }
   }
 
