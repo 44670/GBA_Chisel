@@ -16,7 +16,7 @@ namespace {
 
 constexpr int kWidth = 240;
 constexpr int kHeight = 160;
-constexpr uint64_t kCyclesPerFrame = 280896;
+constexpr uint64_t kMaxTicksPerRequestedFrame = 2500000;
 constexpr size_t kSaveMemoryBytes = 128 * 1024;
 
 struct Options {
@@ -350,7 +350,8 @@ int main(int argc, char **argv) {
   }
 
   const uint64_t cycleLimit =
-      opts.cycles != 0 ? opts.cycles : opts.frames * kCyclesPerFrame;
+      opts.cycles != 0 ? opts.cycles : opts.frames * kMaxTicksPerRequestedFrame;
+  const uint64_t targetFrames = opts.cycles == 0 ? opts.frames : 0;
 
   VerilatedContext context;
   VGbaTop top{&context};
@@ -360,6 +361,9 @@ int main(int argc, char **argv) {
   std::array<uint32_t, kWidth * kHeight> framebuffer{};
   std::array<uint8_t, kSaveMemoryBytes> saveMemory{};
   bool sawPixel = false;
+  bool prevVblank = false;
+  uint64_t framesObserved = 0;
+  uint64_t cyclesExecuted = 0;
   uint64_t simTime = 0;
 
   for (int i = 0; i < 8; ++i) tick(top, &simTime);
@@ -382,6 +386,13 @@ int main(int argc, char **argv) {
     driveRomPort(top, rom);
     driveExternalMemory(top, saveMemory);
     tick(top, &simTime);
+    cyclesExecuted = cycle + 1;
+
+    const bool vblank = (top.io_debug_display & 0x1) != 0;
+    if (vblank && !prevVblank) {
+      ++framesObserved;
+    }
+    prevVblank = vblank;
 
     if (top.io_pixel_out_we) {
       const auto x = static_cast<unsigned>(top.io_pixel_out_x);
@@ -436,6 +447,10 @@ int main(int argc, char **argv) {
                 << " bus_data=0x" << top.io_debug_bus_writeData
                 << " last_read=0x" << top.io_debug_mem << std::dec << "\n";
     }
+
+    if (targetFrames != 0 && framesObserved >= targetFrames) {
+      break;
+    }
   }
 
   if (!opts.screenshot.empty()) {
@@ -458,6 +473,9 @@ int main(int argc, char **argv) {
         << "  \"rom_bytes\": " << rom.size() << ",\n"
         << "  \"bios_bytes\": " << bios.size() << ",\n"
         << "  \"cycles_requested\": " << cycleLimit << ",\n"
+        << "  \"cycles_executed\": " << cyclesExecuted << ",\n"
+        << "  \"frames_requested\": " << opts.frames << ",\n"
+        << "  \"frames_observed\": " << framesObserved << ",\n"
         << "  \"trace_start\": " << opts.traceStart << ",\n"
         << "  \"trace_rows\": " << traceRows << ",\n"
         << "  \"pixels_observed\": " << (sawPixel ? "true" : "false") << ",\n"

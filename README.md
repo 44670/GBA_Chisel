@@ -79,3 +79,6 @@ gba-chisel-run \
 16 KiB GBA BIOS image loaded through the generated core's BIOS write port. If
 not supplied, the runner looks for `samples/gba_bios.bin` and then
 `../gpsp/bios/open_gba_bios.bin`; it exits with an error if neither exists.
+When `--frames` is used, the runner counts VBlank rising edges from the
+generated display status and stops after that many observed frames. `--cycles`
+still runs for a fixed number of top-level simulation ticks.
