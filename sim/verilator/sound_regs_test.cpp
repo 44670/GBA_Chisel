@@ -337,6 +337,20 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("fifo a write-only read", read(top, 0x040000a0, 2), 0);
 
+  top.io_req_addr = 0x040000a1;
+  top.io_req_writeData = 0x000000cc;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x2;
+  top.eval();
+  expectEq("fifo a byte write pulse", top.io_fifoAWriteEnable, 1);
+  expectEq("fifo a byte write data aligns", top.io_fifoAWriteData, 0x0000cc00);
+  expectEq("fifo a byte write enable", top.io_fifoAByteEnable, 0x2);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
   top.io_req_addr = 0x040000a4;
   top.io_req_writeData = 0x0000aa55;
   top.io_req_readNotWrite = 0;
