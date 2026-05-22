@@ -92,12 +92,14 @@ int main(int argc, char **argv) {
   expectEq("byte write ignored", read(top, 0x07000000, 2), 0x55667788);
   write(top, 0x07000002, 0x00001234, 1);
   expectEq("half write", read(top, 0x07000000, 2), 0x12347788);
+  write(top, 0x07000400, 0x01020304, 2);
+  expectEq("oam 1kb mirror writes base", read(top, 0x07000000, 2), 0x01020304);
 
   top.io_scanAddr = 0;
   top.io_scanAddr2 = 1;
   write(top, 0x07000004, 0x99aabbcc, 2);
   tick(top);
-  expectEq("scan read first word", top.io_scanReadData, 0x12347788);
+  expectEq("scan read first word", top.io_scanReadData, 0x01020304);
   expectEq("scan read valid", top.io_scanReadValid, 1);
   expectEq("scan port 2 reads second word", top.io_scanReadData2, 0x99aabbcc);
   expectEq("scan port 2 read valid", top.io_scanReadValid2, 1);
