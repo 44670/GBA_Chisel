@@ -9,6 +9,12 @@ namespace {
 
 int failures = 0;
 
+constexpr uint32_t flagZ = 1u << 1;
+constexpr uint32_t flagC = 1u << 2;
+constexpr uint32_t flagN = 1u << 3;
+constexpr uint32_t flagV = 1u << 4;
+constexpr uint32_t flagsMask = flagZ | flagC | flagN | flagV;
+
 void tick(VGbaCpu &top) {
   top.clock = 0;
   top.eval();
@@ -187,6 +193,44 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 1;
   tick(top);
   completeStore(top, 0x8c, 0xffffff10);
+
+  top.reset = 1;
+  tick(top);
+  top.reset = 0;
+  top.eval();
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  expectEq("thumb flag alu initial fetch address", top.io_busReq_addr, 0);
+
+  fetch(top, 0xe3a00080, 4);  // MOV r0,#0x80
+  fetch(top, 0xe3a020a1, 8);  // MOV r2,#0xa1
+  fetch(top, 0xe12fff12, 0xa0); // BX r2 -> Thumb 0xa0
+
+  fetch(top, 0x00002155, 0xa2); // MOVS r1,#0x55
+  fetch(top, 0x000022aa, 0xa4); // MOVS r2,#0xaa
+  fetch(top, 0x00004211, 0xa6); // TST r1,r2
+  expectEq("thumb tst zero flag", top.io_trace_mixed & flagsMask, flagZ);
+  fetch(top, 0x00004291, 0xa8); // CMP r1,r2
+  expectEq("thumb cmp negative borrow flags", top.io_trace_mixed & flagsMask, flagN);
+
+  fetch(top, 0x00002505, 0xaa); // MOVS r5,#5
+  fetch(top, 0x00002601, 0xac); // MOVS r6,#1
+  fetch(top, 0x00004291, 0xae); // CMP r1,r2 clears carry
+  expectEq("thumb cmp carry clear", top.io_trace_mixed & flagC, 0);
+  fetch(top, 0x000041b5, 0xb0); // SBCS r5,r6 consumes carry clear: 5 - 1 - 1
+  top.io_busResp_readData = 0x00006005; // STR r5,[r0,#0]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, 0x80, 3);
+
+  fetch(top, 0x00002300, 0xb4); // MOVS r3,#0
+  fetch(top, 0x000043db, 0xb6); // MVNS r3,r3
+  fetch(top, 0x00002401, 0xb8); // MOVS r4,#1
+  fetch(top, 0x000042e3, 0xba); // CMNS r3,r4
+  expectEq("thumb cmn zero carry flags", top.io_trace_mixed & flagsMask, flagZ | flagC);
 
   if (failures != 0) {
     std::cerr << failures << " Thumb ALU checks failed\n";
