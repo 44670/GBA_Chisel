@@ -199,6 +199,21 @@ int main(int argc, char **argv) {
   write(top, 0x0400010e, 0x0000ffff, 1, 0xc);
   expectEq("timer3 control masks unused bits", read(top, 0x0400010e, 1), 0x00c7);
 
+  initialize(top);
+  write(top, 0x04000100, 0x00000000, 1, 0x3);
+  write(top, 0x04000102, 0x00000080, 1, 0xc);
+  advance(top, 2);
+  finishAdvance(top);
+  advance(top, 3);
+  finishAdvance(top);
+  tick(top);
+  expectEq("timer0 advanced before stop", read(top, 0x04000100, 1), 0x0003);
+  write(top, 0x04000102, 0x00000000, 1, 0xc);
+  advance(top, 8);
+  finishAdvance(top);
+  tick(top);
+  expectEq("timer0 stop prevents further counting", read(top, 0x04000100, 1), 0x0003);
+
   if (failures != 0) {
     std::cerr << failures << " timer block checks failed\n";
     return 1;
