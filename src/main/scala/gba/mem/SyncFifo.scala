@@ -26,6 +26,7 @@ final class SyncFifo(size: Int, dataWidth: Int, nearFullDistance: Int) extends M
   val readPtrReg = RegInit(0.U(pointerWidth.W))
   val countReg = RegInit(0.U(countWidth.W))
   val doutReg = RegInit(0.U(dataWidth.W))
+  val nearFullReg = RegInit(false.B)
 
   val fullWire = countReg === (size - 1).U
   val emptyWire = countReg === 0.U
@@ -46,9 +47,10 @@ final class SyncFifo(size: Int, dataWidth: Int, nearFullDistance: Int) extends M
   }.elsewhen(doRead && !doWrite) {
     countReg := countReg - 1.U
   }
+  nearFullReg := countReg >= nearFullDistance.U
 
   io.full := fullWire
-  io.nearFull := countReg >= nearFullDistance.U
+  io.nearFull := nearFullReg
   io.dout := doutReg
   io.empty := emptyWire
 }

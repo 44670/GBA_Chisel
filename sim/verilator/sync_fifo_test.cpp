@@ -70,6 +70,8 @@ int main(int argc, char **argv) {
   for (uint32_t i = 0; i < 4; ++i) {
     write(top, 0x1000 + i);
   }
+  expectEq("near full threshold is registered", top.io_nearFull, 0);
+  tick(top);
   expectEq("near full threshold", top.io_nearFull, 1);
   expectEq("not full at four entries", top.io_full, 0);
 

@@ -23,6 +23,7 @@ module SyncFifo(
   reg  [2:0]  readPtrReg;
   reg  [3:0]  countReg;
   reg  [31:0] doutReg;
+  reg         nearFullReg;
   reg  [31:0] casez_tmp;
   always_comb begin
     casez (readPtrReg)
@@ -68,6 +69,7 @@ module SyncFifo(
       readPtrReg <= 3'h0;
       countReg <= 4'h0;
       doutReg <= 32'h0;
+      nearFullReg <= 1'h0;
     end
     else begin
       if (doWrite)
@@ -80,10 +82,11 @@ module SyncFifo(
         countReg <= countReg + 4'h1;
       else if (doRead & ~doWrite)
         countReg <= countReg - 4'h1;
+      nearFullReg <= |(countReg[3:2]);
     end
   end // always @(posedge)
   assign io_full = countReg == 4'h7;
-  assign io_nearFull = |(countReg[3:2]);
+  assign io_nearFull = nearFullReg;
   assign io_dout = doutReg;
   assign io_empty = ~(|countReg);
 endmodule
