@@ -221,6 +221,24 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_masterEnable = 1;
+  top.io_enableRight = 1;
+  writeFifo(top, 0x00000003);
+  requestSample(top);
+  serviceSample(top);
+  requestSample(top);
+  serviceSample(top);
+  requestSample(top);
+  serviceSample(top);
+  requestSample(top);
+  serviceSample(top);
+  for (int i = 0; i < 4; ++i) {
+    tick(top);
+  }
+  expectEq("right-only route outputs sample", top.io_soundOutRight, 0x0006);
+  expectEq("right-only route keeps left muted", top.io_soundOutLeft, 0);
+
+  initialize(top);
+  top.io_masterEnable = 1;
   top.io_enableLeft = 1;
   top.io_timerSelect = 0;
   writeFifo(top, 0x00000008);
