@@ -433,8 +433,7 @@ module SoundRegs(
   assign io_resp_readData = casez_tmp_5;
   assign io_resp_done = hit;
   assign io_resp_unread = io_req_enable & ~hit;
-  assign io_soundCntHWritten =
-    write & _io_dmaBResetFifo_T & (io_req_byteEnable[2] | io_req_byteEnable[3]);
+  assign io_soundCntHWritten = write & _io_dmaBResetFifo_T & io_req_byteEnable[3];
   assign io_masterEnable = regs_9[7];
   assign io_ch1SweepShift = liveSound1Cnt[2:0];
   assign io_ch1SweepDecrease = liveSound1Cnt[3];

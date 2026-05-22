@@ -200,7 +200,7 @@ final class SoundRegs extends Module {
   io.resp.readData := WorkRamReadData.rotate(readWord, io.req.addr(1, 0), io.req.access)
   io.resp.done := hit
   io.resp.unread := io.req.enable && !hit
-  io.soundCntHWritten := write && slot === 8.U && (io.req.byteEnable(2) || io.req.byteEnable(3))
+  io.soundCntHWritten := write && slot === 8.U && io.req.byteEnable(3)
   io.masterEnable := regs(9)(7)
   val liveSound1Cnt = Mux(write && slot === 0.U, mergedWrite, regs(0))
   val liveSound1CntX = Mux(write && slot === 1.U, mergedWrite, regs(1))

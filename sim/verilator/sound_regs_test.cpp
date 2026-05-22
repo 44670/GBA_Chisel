@@ -242,6 +242,31 @@ int main(int argc, char **argv) {
   expectEq("dma b left enable", top.io_dmaBEnableLeft, 1);
   expectEq("dma b timer select", top.io_dmaBTimerSelect, 1);
 
+  top.io_req_addr = 0x04000082;
+  top.io_req_writeData = 0x00000002;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x4;
+  top.eval();
+  expectEq("soundcnt_h lower byte does not pulse dma settings", top.io_soundCntHWritten, 0);
+  expectEq("soundcnt_h lower byte live psg mix volume", top.io_psgMixVolume, 2);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
+  top.io_req_addr = 0x04000083;
+  top.io_req_writeData = 0x00000011;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x8;
+  top.eval();
+  expectEq("soundcnt_h upper byte pulses dma settings", top.io_soundCntHWritten, 1);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
   write(top, 0x04000084, 0x000000ff, 1, 0x3);
   expectEq("soundcnt_x master enable", read(top, 0x04000084, 1), 0x0080);
   expectEq("soundcnt_x master output", top.io_masterEnable, 1);
