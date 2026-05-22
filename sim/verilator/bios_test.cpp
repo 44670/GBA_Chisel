@@ -84,6 +84,18 @@ int main(int argc, char **argv) {
   expectEq("byte read", read(top, 0x00000002, 0), 0x00000022);
   expectEq("half read", read(top, 0x00000000, 1), 0x00003344);
   expectEq("rotated word read", read(top, 0x00000001, 2), 0x44112233);
+  top.io_req_addr = 0x00000000;
+  top.io_req_writeData = 0xffffffff;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 2;
+  top.eval();
+  expectEq("in-range BIOS write done", top.io_resp_done, 1);
+  expectEq("in-range BIOS write mapped", top.io_resp_unread, 0);
+  top.io_req_enable = 0;
+  top.io_req_readNotWrite = 1;
+  tick(top);
+  expectEq("in-range BIOS write ignored", read(top, 0x00000000, 2), 0x11223344);
   top.io_pcInBios = 0;
   expectEq("last BIOS word when PC outside BIOS", read(top, 0x00000000, 2), 0x11223344);
   expectEq("rotated last BIOS word when PC outside BIOS", read(top, 0x00000002, 1), 0x00001122);
