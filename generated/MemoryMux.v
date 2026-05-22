@@ -4247,7 +4247,6 @@ module KeypadRegs(
         casez_tmp_4 = casez_tmp_3;
     endcase
   end // always_comb
-  wire [9:0]  pressedMask = keysReg & keyCntReg[9:0];
   always @(posedge clock) begin
     if (reset) begin
       keyCntReg <= 16'h0;
@@ -4267,8 +4266,8 @@ module KeypadRegs(
       irqPulseReg <=
         (keysPrevReg != keysReg | keyCntPrevReg != keyCntReg) & keyCntReg[14]
         & (keyCntReg[15]
-             ? pressedMask == keyCntReg[9:0] & (|(keyCntReg[9:0]))
-             : (|pressedMask));
+             ? keysReg == keyCntReg[9:0] & (|(keyCntReg[9:0]))
+             : (|(keysReg & keyCntReg[9:0])));
     end
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_4;

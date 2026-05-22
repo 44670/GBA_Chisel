@@ -112,6 +112,19 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("keypad irq and pulse", top.io_irqFlags, 0x1000);
 
+  write(top, 0x04000132, 0x0000c003, 1, 0xc);
+  top.io_keypad = 0x000;
+  tick(top);
+  top.io_keypad = 0x007;
+  tick(top);
+  tick(top);
+  expectEq("keypad irq and requires exact selected mask", top.io_irqFlags, 0);
+  top.io_keypad = 0x003;
+  tick(top);
+  expectEq("keypad irq and exact mask waits for sampled keys", top.io_irqFlags, 0);
+  tick(top);
+  expectEq("keypad irq and exact selected mask pulse", top.io_irqFlags, 0x1000);
+
   if (failures != 0) {
     std::cerr << failures << " keypad register checks failed\n";
     return 1;
