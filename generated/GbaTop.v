@@ -6247,7 +6247,7 @@ module DisplayRegs(
     {13'h0,
      ~vcounterReg & nextVcounter & halfRegs_2[5],
      hblankEnter & halfRegs_2[4],
-     ~vblankReg & nextVblank & halfRegs_2[3] & ~(halfRegs_0[7])};
+     ~vblankReg & nextVblank & halfRegs_2[3]};
   assign io_debug = io_debug_0;
   assign io_state_dispcnt = halfRegs_0;
   assign io_state_vcount = lineCounter;

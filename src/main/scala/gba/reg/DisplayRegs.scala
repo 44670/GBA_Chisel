@@ -90,7 +90,6 @@ final class DisplayRegs extends Module {
   val vcounterEnter = !vcounterReg && nextVcounter
   val videoDmaStart = hblankEnter && lineCounter >= 2.U && lineCounter < 162.U
   val videoDmaStop = hblankEnter && lineCounter === 162.U
-  val forcedBlank = halfRegs(0)(7)
   hblankReg := nextHblank
   vblankReg := nextVblank
   vcounterReg := nextVcounter
@@ -147,7 +146,7 @@ final class DisplayRegs extends Module {
     0.U(13.W),
     vcounterEnter && halfRegs(2)(5),
     hblankEnter && halfRegs(2)(4),
-    vblankEnter && halfRegs(2)(3) && !forcedBlank
+    vblankEnter && halfRegs(2)(3)
   )
   io.debug := Cat(0.U(8.W), lineCounter, dispstat)
   io.state.dispcnt := halfRegs(0)

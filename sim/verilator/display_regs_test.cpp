@@ -78,6 +78,17 @@ int main(int argc, char **argv) {
   initialize(top);
 
   expectEq("dispcnt reset forced blank", read(top, 0x04000000, 1), 0x0080);
+  write(top, 0x04000004, 0x00000008, 1, 0x3);
+  bool sawForcedBlankVblankIrq = false;
+  for (int i = 0; i < 200000; ++i) {
+    if (top.io_irqFlags & 0x1) {
+      sawForcedBlankVblankIrq = true;
+    }
+    tick(top);
+  }
+  expectEq("forced blank still emits vblank irq", sawForcedBlankVblankIrq ? 1 : 0, 1);
+  initialize(top);
+
   write(top, 0x04000000, 0x00000100, 1, 0x3);
   expectEq("dispcnt read", read(top, 0x04000000, 1), 0x0100);
 
