@@ -151,6 +151,10 @@ int main(int argc, char **argv) {
   expectEq("enable readback", readGpio(top, 2), 1);
   writeGpio(top, 1, 0x8);
   expectEq("select readback", readGpio(top, 1), 0x8);
+  writeGpio(top, 3, 0xf);
+  expectEq("unused gpio addr 3 reads zero", readGpio(top, 3), 0x0);
+  expectEq("unused gpio addr 3 write leaves select", readGpio(top, 1), 0x8);
+  expectEq("unused gpio addr 3 write leaves enable", readGpio(top, 2), 0x1);
   writeGpio(top, 0, 0x8);
   expectEq("rumble set by selected data bit", top.io_rumble, 1);
   writeGpio(top, 1, 0x0);
