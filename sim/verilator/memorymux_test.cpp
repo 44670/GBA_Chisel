@@ -523,6 +523,30 @@ int main(int argc, char **argv) {
   expectEq("sram word read addr", top.io_saveMemory_addr, 0x1234);
   expectEq("sram word read direction", top.io_saveMemory_readNotWrite, 1);
   expectEq("sram word read repeats byte", top.io_resp_readData, 0x5a5a5a5a);
+  top.io_req_addr = 0x0e001236;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x4;
+  top.io_saveMemory_done = 0;
+  top.eval();
+  expectEq("sram delayed read enable", top.io_saveMemory_enable, 1);
+  expectEq("sram delayed read addr", top.io_saveMemory_addr, 0x1236);
+  expectEq("sram delayed read direction", top.io_saveMemory_readNotWrite, 1);
+  expectEq("sram delayed read flag", top.io_saveSram, 1);
+  expectEq("sram delayed read waits for save done", top.io_resp_done, 0);
+  for (int i = 0; i < 2; ++i) {
+    tick(top);
+    expectEq("sram delayed read keeps enable", top.io_saveMemory_enable, 1);
+    expectEq("sram delayed read keeps addr", top.io_saveMemory_addr, 0x1236);
+    expectEq("sram delayed read stays pending", top.io_resp_done, 0);
+  }
+  top.io_saveMemory_writeData = 0x0000006b;
+  top.io_saveMemory_done = 1;
+  top.eval();
+  expectEq("sram delayed read completes", top.io_resp_done, 1);
+  expectEq("sram delayed read data", top.io_resp_readData, 0x6b);
   top.io_req_addr = 0x0e001235;
   top.io_req_writeData = 0x000000a5;
   top.io_req_readNotWrite = 0;
