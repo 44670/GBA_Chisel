@@ -348,11 +348,13 @@ final class GbaCpu extends Module {
     pc + 4.U,
     true.B,
     true.B,
-    regs.io.readDataB,
+    Mux(regs.io.readIndexB === 15.U, pc + 4.U, regs.io.readDataB),
     true.B
   )
-  val thumbHighAdd = ArmAlu.compute(ArmAluOp.add, regs.io.readDataA, regs.io.readDataB, carryReg, false.B)
-  val thumbHighCmp = ArmAlu.compute(ArmAluOp.sub, regs.io.readDataA, regs.io.readDataB, carryReg, false.B)
+  val thumbHighReadA = Mux(regs.io.readIndexA === 15.U, pc + 4.U, regs.io.readDataA)
+  val thumbHighReadB = Mux(regs.io.readIndexB === 15.U, pc + 4.U, regs.io.readDataB)
+  val thumbHighAdd = ArmAlu.compute(ArmAluOp.add, thumbHighReadA, thumbHighReadB, carryReg, false.B)
+  val thumbHighCmp = ArmAlu.compute(ArmAluOp.sub, thumbHighReadA, thumbHighReadB, carryReg, false.B)
   val thumbPcPlusFour = pc + 4.U
   val thumbPcRelativeAddress =
     Cat(thumbPcPlusFour(31, 2), 0.U(2.W)) + Cat(0.U(22.W), fetchedThumbInstruction(7, 0), 0.U(2.W))
@@ -600,11 +602,11 @@ final class GbaCpu extends Module {
                 is("b10".U) {
                   when(regs.io.readIndexA === 15.U) {
                     jumpReg := true.B
-                    pc := Cat(regs.io.readDataB(31, 1), 0.U(1.W))
+                    pc := Cat(thumbHighReadB(31, 1), 0.U(1.W))
                   }.otherwise {
                     regs.io.writeEnable := true.B
                     regs.io.writeIndex := regs.io.readIndexA
-                    regs.io.writeData := regs.io.readDataB
+                    regs.io.writeData := thumbHighReadB
                   }
                 }
               }

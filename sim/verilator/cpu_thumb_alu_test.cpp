@@ -129,6 +129,23 @@ int main(int argc, char **argv) {
   tick(top);
   completeStore(top, 0x80, 1);
 
+  top.reset = 1;
+  tick(top);
+  top.reset = 0;
+  top.eval();
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  expectEq("thumb high pc source initial fetch address", top.io_busReq_addr, 0);
+
+  fetch(top, 0xe3a00008, 4);  // MOV r0,#8
+  fetch(top, 0xe3a02041, 8);  // MOV r2,#0x41
+  fetch(top, 0xe12fff12, 0x40); // BX r2 -> Thumb 0x40
+  fetch(top, 0x00004478, 0x42); // ADD r0,pc, must read current Thumb PC+4
+  fetch(top, 0x00004687, 0x4c); // MOV pc,r0, branches to 8 + (0x40 + 4)
+
   if (failures != 0) {
     std::cerr << failures << " Thumb ALU checks failed\n";
     return 1;
