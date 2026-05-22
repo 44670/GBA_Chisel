@@ -425,6 +425,31 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("hblank dma clears enable without repeat", readReg(top, 0x040000de, 1), 0x2400);
 
+  initialize(top);
+  writeReg(top, 0x040000b0, 0x0200c000);
+  writeReg(top, 0x040000b4, 0x0300c000);
+  writeReg(top, 0x040000b8, 0x94000001);
+  top.io_cpuBusBusy = 1;
+  triggerVblank(top);
+  expectEq("vblank dma waits while cpu bus busy", top.io_active, 0);
+  expectEq("vblank dma bus request held while cpu busy", top.io_busReq_enable, 0);
+  top.io_cpuBusBusy = 0;
+  tick(top);
+  top.eval();
+  expectEq("vblank dma starts after cpu bus releases", top.io_active, 1);
+  expectEq("vblank dma pending read address", top.io_busReq_addr, 0x0200c000);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0xc0decafe;
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("vblank dma pending write address", top.io_busReq_addr, 0x0300c000);
+  expectEq("vblank dma pending write data", top.io_busReq_writeData, 0xc0decafe);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("vblank dma pending completes", top.io_active, 0);
+
   top.io_cpuReq_enable = 0;
   top.io_busResp_done = 0;
   writeReg(top, 0x040000bc, 0x02000100);
