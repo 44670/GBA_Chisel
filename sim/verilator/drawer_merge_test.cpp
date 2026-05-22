@@ -274,6 +274,21 @@ int main(int argc, char **argv) {
 
   setDefaults(top);
   top.io_bgValid = 1;
+  top.io_bgColor = 0x03e0;
+  top.io_bgLayer = 1;
+  top.io_bgPriority = 0;
+  top.io_dispcnt = 1u << 14;
+  top.io_win1h = 0xfa05;
+  top.io_win1v = 0x000a;
+  top.io_winin = 0x3d00;
+  top.io_x = 252;
+  top.io_y = 4;
+  top.eval();
+  expectEq("win1 wrapped window disables selected bg layer", top.io_outLayer, 2);
+  expectEq("win1 wrapped disabled bg falls to backdrop", top.io_outColor, 0x001f);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
   top.io_bgColor = 0x4210;
   top.io_bgPriority = 0;
   top.io_bgFirstTarget = 1;
