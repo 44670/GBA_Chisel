@@ -97,6 +97,10 @@ int main(int argc, char **argv) {
   initialize(top);
 
   expectEq("soundbias reset", read(top, 0x04000088, 1), 0x0200);
+  write(top, 0x04000088, 0x00000055, 0, 0x1);
+  expectEq("soundbias low byte write", read(top, 0x04000088, 1), 0x0255);
+  write(top, 0x04000089, 0x000000c1, 0, 0x2);
+  expectEq("soundbias high byte write mask", read(top, 0x04000088, 1), 0xc155);
   write(top, 0x04000088, 0xffffffff, 2, 0xf);
   expectEq("soundbias write mask", read(top, 0x04000088, 1), 0xc3ff);
 
