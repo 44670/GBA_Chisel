@@ -566,6 +566,19 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("fifo a write-only read", read(top, 0x040000a0, 2), 0);
 
+  top.io_req_addr = 0x040000a0;
+  top.io_req_writeData = 0x000000aa;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x1;
+  top.eval();
+  expectEq("fifo a byte lane 0 write data aligns", top.io_fifoAWriteData, 0x000000aa);
+  expectEq("fifo a byte lane 0 enable", top.io_fifoAByteEnable, 0x1);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
   top.io_req_addr = 0x040000a1;
   top.io_req_writeData = 0x000000cc;
   top.io_req_readNotWrite = 0;
@@ -576,6 +589,32 @@ int main(int argc, char **argv) {
   expectEq("fifo a byte write pulse", top.io_fifoAWriteEnable, 1);
   expectEq("fifo a byte write data aligns", top.io_fifoAWriteData, 0x0000cc00);
   expectEq("fifo a byte write enable", top.io_fifoAByteEnable, 0x2);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
+  top.io_req_addr = 0x040000a2;
+  top.io_req_writeData = 0x000000dd;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x4;
+  top.eval();
+  expectEq("fifo a byte lane 2 write data aligns", top.io_fifoAWriteData, 0x00dd0000);
+  expectEq("fifo a byte lane 2 enable", top.io_fifoAByteEnable, 0x4);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
+  top.io_req_addr = 0x040000a3;
+  top.io_req_writeData = 0x000000ee;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x8;
+  top.eval();
+  expectEq("fifo a byte lane 3 write data aligns", top.io_fifoAWriteData, 0xee000000);
+  expectEq("fifo a byte lane 3 enable", top.io_fifoAByteEnable, 0x8);
   tick(top);
   top.io_req_enable = 0;
   top.eval();
@@ -595,6 +634,19 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("fifo b write-only read", read(top, 0x040000a4, 2), 0);
 
+  top.io_req_addr = 0x040000a4;
+  top.io_req_writeData = 0x000000aa;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x1;
+  top.eval();
+  expectEq("fifo b byte lane 0 write data aligns", top.io_fifoBWriteData, 0x000000aa);
+  expectEq("fifo b byte lane 0 enable", top.io_fifoBByteEnable, 0x1);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
   top.io_req_addr = 0x040000a5;
   top.io_req_writeData = 0x000000dd;
   top.io_req_readNotWrite = 0;
@@ -606,6 +658,33 @@ int main(int argc, char **argv) {
   expectEq("fifo b byte write data aligns", top.io_fifoBWriteData, 0x0000dd00);
   expectEq("fifo b byte write enable", top.io_fifoBByteEnable, 0x2);
   expectEq("fifo a idle during fifo b byte write", top.io_fifoAWriteEnable, 0);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
+  top.io_req_addr = 0x040000a6;
+  top.io_req_writeData = 0x000000ee;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x4;
+  top.eval();
+  expectEq("fifo b byte lane 2 write data aligns", top.io_fifoBWriteData, 0x00ee0000);
+  expectEq("fifo b byte lane 2 enable", top.io_fifoBByteEnable, 0x4);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
+  top.io_req_addr = 0x040000a7;
+  top.io_req_writeData = 0x000000ff;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x8;
+  top.eval();
+  expectEq("fifo b byte lane 3 write data aligns", top.io_fifoBWriteData, 0xff000000);
+  expectEq("fifo b byte lane 3 enable", top.io_fifoBByteEnable, 0x8);
+  expectEq("fifo a idle during fifo b byte lane 3 write", top.io_fifoAWriteEnable, 0);
   tick(top);
   top.io_req_enable = 0;
   top.eval();
