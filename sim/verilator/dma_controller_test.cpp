@@ -326,6 +326,24 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("halfword dma completes", top.io_active, 0);
 
+  writeReg(top, 0x040000d4, 0x0200d000);
+  writeReg(top, 0x040000d8, 0x08000000);
+  writeReg(top, 0x040000dc, 0x84000001);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0x13579bdf;
+  top.eval();
+  expectEq("dma to rom metadata flag", top.io_dmaToRom, 1);
+  expectEq("dma to rom read address", top.io_busReq_addr, 0x0200d000);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("dma to rom write address", top.io_busReq_addr, 0x08000000);
+  expectEq("dma to rom write data", top.io_busReq_writeData, 0x13579bdf);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("dma to rom completes", top.io_active, 0);
+
   writeReg(top, 0x040000b0, 0x02009004);
   writeReg(top, 0x040000b4, 0x03009004);
   writeReg(top, 0x040000b8, 0x84a00002);
