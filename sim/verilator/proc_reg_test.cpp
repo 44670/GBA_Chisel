@@ -89,6 +89,12 @@ int main(int argc, char **argv) {
   idle(top);
   expectEq("readwrite byte merge value", top.io_lowValue, 0xab34);
   expectEq("readwrite write pulse clears", top.io_lowWritten, 0);
+  evalWrite(top, 0x04000100, 0x000000cd, 0, 0x1);
+  expectEq("readwrite low byte write pulse", top.io_lowWritten, 1);
+  expectEq("readwrite low byte-enable pulse", top.io_lowByteEnableWritten, 0x1);
+  tick(top);
+  idle(top);
+  expectEq("readwrite low byte merge value", top.io_lowValue, 0xabcd);
 
   evalWrite(top, 0x04000105, 0x0000003c, 0, 0x2);
   expectEq("writeonly high field pulse", top.io_highWriteOnlyWritten, 1);
