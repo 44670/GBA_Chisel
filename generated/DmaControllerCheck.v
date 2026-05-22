@@ -90,8 +90,8 @@ module DmaController(
   reg  [1:0]  pendingSoundReg;
   reg         pendingVideoReg;
   wire        dmaHit =
-    io_cpuReq_enable & io_cpuReq_addr[27:24] == 4'h4 & io_cpuReq_addr[11:0] > 12'hAF
-    & io_cpuReq_addr[11:0] < 12'hE0;
+    io_cpuReq_enable & io_cpuReq_addr[27:24] == 4'h4 & io_cpuReq_addr < 28'h4000400
+    & io_cpuReq_addr[11:0] > 12'hAF & io_cpuReq_addr[11:0] < 12'hE0;
   wire [11:0] _dmaRelativeOffset_T = io_cpuReq_addr[11:0] - 12'hB0;
   wire [1:0]  dmaChannel =
     _dmaRelativeOffset_T < 12'hC

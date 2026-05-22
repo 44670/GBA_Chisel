@@ -190,6 +190,12 @@ int main(int argc, char **argv) {
   expectEq("dma inactive after one word", top.io_active, 0);
   expectEq("irq pulse clears", top.io_irqFlags, 0x0000);
 
+  writeReg(top, 0x040010b0, 0x02000000);
+  writeReg(top, 0x040010b4, 0x03000000);
+  writeReg(top, 0x040010b8, 0x84000001);
+  expectEq("high dma register mirror does not start", top.io_active, 0);
+  expectEq("high dma register mirror write ignored", readReg(top, 0x040000ba, 1), 0x4400);
+
   (void)readReg(top, 0x040000b0, 2);
   expectEq("source register does not complete reads", top.io_cpuResp_done, 0);
   expectEq("source register read is unread", top.io_cpuResp_unread, 1);

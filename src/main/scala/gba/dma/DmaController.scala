@@ -63,7 +63,8 @@ final class DmaController extends Module {
   val irqPulse = WireDefault(0.U(16.W))
   val dmaInitPulse = WireDefault(false.B)
 
-  val hit = io.cpuReq.enable && io.cpuReq.addr(27, 24) === "h4".U
+  val hit = io.cpuReq.enable && io.cpuReq.addr(27, 24) === "h4".U &&
+    io.cpuReq.addr(27, 0) < "h4000400".U(28.W)
   val offset = io.cpuReq.addr(11, 0)
   val dmaHit = hit && offset >= "h0b0".U && offset < "h0e0".U
   val dmaRelativeOffset = offset - "h0b0".U
