@@ -159,6 +159,16 @@ int main(int argc, char **argv) {
   write(top, 0x0400020b, 0x00000089, 0, 0x8);
   expectEq("ime byte lane 3 write", read(top, 0x04000208, 2), 0x89efcdab);
 
+  write(top, 0x04000208, 0x12345678, 2, 0xf);
+  expectEq("ime high bits read back without master enable", read(top, 0x04000208, 2), 0x12345678);
+  expectEq("ime bit0 clear disables master enable", top.io_irqMasterEnable, 0);
+  top.io_irqLineFlags = 0x0001;
+  tick(top);
+  expectEq("irq wake ignores high ime bits", top.io_irqWake, 1);
+  expectEq("irq pending ignores high ime bits", top.io_irqPending, 0);
+  write(top, 0x04000208, 0x12345679, 2, 0xf);
+  expectEq("ime bit0 set re-enables pending irq", top.io_irqPending, 1);
+
   top.io_irqLineFlags = 0x0001;
   tick(top);
   expectEq("irq wake", top.io_irqWake, 1);
