@@ -5299,9 +5299,13 @@ module MemoryMux(
   wire        firstFlashDetect =
     saveWrite & ~flashSramDecided & _firstFlashDetect_T_2 & saveAddr5555;
   wire        flashMode = flashNotSram | firstFlashDetect;
-  wire        flashAutoselectRead = isRead & isSram & flashMode & flashReadState == 4'h3;
+  wire        _flashEraseCompleteRead_T = isRead & isSram;
+  wire        flashAutoselectRead =
+    _flashEraseCompleteRead_T & flashMode & flashReadState == 4'h3;
+  wire        flashEraseCompleteRead =
+    _flashEraseCompleteRead_T & flashMode & flashReadState == 4'h7;
   wire        _flashImmediateWrite_T = saveWrite & flashMode;
-  wire        _flashProgramWrite_T_1 = flashState == 4'h7;
+  wire        _flashProgramWrite_T_1 = flashState == 4'h8;
   wire        flashProgramWrite = _flashImmediateWrite_T & _flashProgramWrite_T_1;
   wire        _flashEraseStart_T_1 = flashState == 4'h6;
   wire        flashEraseStart =
@@ -5312,7 +5316,7 @@ module MemoryMux(
     _flashImmediateWrite_T & ~flashProgramWrite & ~flashEraseStart & ~flashEraseActive;
   wire        saveMemAccess =
     flashEraseActive | _saveMemAccess_T & ~isTiltRegionRead & ~flashAutoselectRead
-    & ~flashImmediateWrite & ~flashEraseStart;
+    & ~flashEraseCompleteRead & ~flashImmediateWrite & ~flashEraseStart;
   reg  [31:0] openBusReg;
   reg         pendingOpenBusUpdateReg;
   reg  [9:0]  psgCycleSum;
@@ -5347,11 +5351,13 @@ module MemoryMux(
   end // always_comb
   reg  [31:0] casez_tmp_1;
   wire [7:0]  selectedSaveReadByte =
-    flashAutoselectRead
-      ? (io_req_addr[7:0] == 8'h1
-           ? {4'h1, ~io_cartFlash1m, 3'h3}
-           : io_req_addr[7:0] == 8'h0 ? (io_cartFlash1m ? 8'h62 : 8'h32) : 8'h0)
-      : io_saveMemory_writeData[7:0];
+    flashEraseCompleteRead
+      ? 8'hFF
+      : flashAutoselectRead
+          ? (io_req_addr[7:0] == 8'h1
+               ? {4'h1, ~io_cartFlash1m, 3'h3}
+               : io_req_addr[7:0] == 8'h0 ? (io_cartFlash1m ? 8'h62 : 8'h32) : 8'h0)
+          : io_saveMemory_writeData[7:0];
   always_comb begin
     casez (io_req_access)
       2'b00:
@@ -5427,9 +5433,9 @@ module MemoryMux(
               : isEeprom
                   ? eepromDone
                   : isSram
-                      ? isTiltRegionRead | flashAutoselectRead | flashImmediateWrite
-                        | _flashEraseDone_T & _flashEraseDone_T_1 | saveMemAccess
-                        & io_saveMemory_done & ~flashEraseActive
+                      ? isTiltRegionRead | flashAutoselectRead | flashEraseCompleteRead
+                        | flashImmediateWrite | _flashEraseDone_T & _flashEraseDone_T_1
+                        | saveMemAccess & io_saveMemory_done & ~flashEraseActive
                       : isReservedIo
                           ? io_req_enable
                           : isIo
@@ -5554,7 +5560,7 @@ module MemoryMux(
   wire        _GEN_19 = _GEN_9 | _GEN_11 | _GEN_13 | _GEN_15 | _GEN_16 | _GEN_17;
   wire        _GEN_20 = saveWrite & flashMode & ~flashEraseActive;
   wire        _GEN_21 = ~_GEN_20 | _GEN_19 | ~_flashEraseStart_T_1;
-  wire        _GEN_22 = flashState == 4'h8;
+  wire        _GEN_22 = flashState == 4'h9;
   wire        _GEN_23 = _flashProgramWrite_T_1 ? io_saveMemory_done : _GEN_22;
   wire        _GEN_24 = _flashEraseDone_T & _flashEraseDone_T_1;
   always @(posedge clock) begin
@@ -5712,7 +5718,7 @@ module MemoryMux(
             eepromBuffer <= {eepromBuffer[6:0], io_req_writeData[0]};
         end
       end
-      if (_GEN_24)
+      if (flashEraseCompleteRead | _GEN_24)
         flashState <= 4'h0;
       else if (_GEN_20) begin
         if (_GEN_9) begin
@@ -5728,7 +5734,7 @@ module MemoryMux(
                    ? 4'h3
                    : saveWrite80
                        ? 4'h4
-                       : saveWriteF0 ? 4'h0 : saveWriteA0 ? 4'h7 : {_GEN_14, 3'h0})
+                       : saveWriteF0 ? 4'h0 : saveWriteA0 ? 4'h8 : _GEN_14 ? 4'h9 : 4'h0)
               : 4'h0;
         else if (_GEN_15)
           flashState <= saveWriteF0 ? 4'h0 : {3'h0, _GEN_10};
@@ -5739,7 +5745,9 @@ module MemoryMux(
         else if (_flashEraseStart_T_1 | _GEN_23)
           flashState <= 4'h0;
       end
-      if (~_GEN_20 | _GEN_9 | _GEN_11) begin
+      if (flashEraseCompleteRead)
+        flashReadState <= 4'h0;
+      else if (~_GEN_20 | _GEN_9 | _GEN_11) begin
       end
       else if (_GEN_13) begin
         if (saveAddr5555) begin
@@ -5766,7 +5774,7 @@ module MemoryMux(
           flashReadState <= 4'h0;
       end
       else if (_flashEraseStart_T_1)
-        flashReadState <= _GEN_18 ? 4'h3 : 4'h0;
+        flashReadState <= _GEN_18 ? 4'h7 : 4'h0;
       else if (_GEN_23)
         flashReadState <= 4'h0;
       flashNotSram <= firstFlashDetect | flashNotSram;

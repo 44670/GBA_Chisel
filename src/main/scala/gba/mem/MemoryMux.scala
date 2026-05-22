@@ -169,9 +169,9 @@ final class MemoryMux extends Module {
   val eepromDone = Mux(eepromSaveAccess, io.saveMemory.done, io.req.enable)
   val saveWrite = io.req.enable && isSram && !io.req.readNotWrite
   val (
-    flashReadArray :: flashCmd1 :: flashCmd2 :: flashAutoselect :: flashCmd3 :: flashCmd4 :: flashCmd5 ::
+    flashReadArray :: flashCmd1 :: flashCmd2 :: flashAutoselect :: flashCmd3 :: flashCmd4 :: flashCmd5 :: flashEraseComplete ::
       flashProgram :: flashSetBank :: Nil
-  ) = Enum(9)
+  ) = Enum(10)
   val flashState = RegInit(flashReadArray)
   val flashReadState = RegInit(flashReadArray)
   val flashNotSram = RegInit(false.B)
@@ -196,11 +196,13 @@ final class MemoryMux extends Module {
   val firstFlashDetect = saveWrite && !flashSramDecided && region === "hE".U && saveAddr5555
   val flashMode = flashNotSram || firstFlashDetect
   val flashAutoselectRead = isRead && isSram && flashMode && flashReadState === flashAutoselect
+  val flashEraseCompleteRead = isRead && isSram && flashMode && flashReadState === flashEraseComplete
   val flashProgramWrite = saveWrite && flashMode && flashState === flashProgram
   val flashEraseStart = saveWrite && flashMode && flashState === flashCmd5 && (saveWrite30 || saveWrite10)
   val flashEraseDone = flashEraseActive && io.saveMemory.done && flashEraseRemaining === 1.U
   val flashImmediateWrite = saveWrite && flashMode && !flashProgramWrite && !flashEraseStart && !flashEraseActive
-  val saveMemAccess = flashEraseActive || (io.req.enable && isSram && !isTiltRegionRead && !flashAutoselectRead && !flashImmediateWrite && !flashEraseStart)
+  val saveMemAccess = flashEraseActive || (io.req.enable && isSram && !isTiltRegionRead &&
+    !flashAutoselectRead && !flashEraseCompleteRead && !flashImmediateWrite && !flashEraseStart)
   val openBusReg = RegInit(0.U(32.W))
   val pendingOpenBusUpdateReg = RegInit(false.B)
   val bios = Module(new Bios)
@@ -419,7 +421,7 @@ final class MemoryMux extends Module {
       1.U -> flashDeviceId
     )
   )
-  val selectedSaveReadByte = Mux(flashAutoselectRead, flashAutoselectByte, saveReadByte)
+  val selectedSaveReadByte = Mux(flashEraseCompleteRead, "hff".U, Mux(flashAutoselectRead, flashAutoselectByte, saveReadByte))
   val saveReadData = MuxLookup(io.req.access, Fill(4, saveReadByte))(
     Seq(
       AccessSize.byte -> Cat(0.U(24.W), selectedSaveReadByte),
@@ -503,7 +505,11 @@ final class MemoryMux extends Module {
         eepromDone,
         Mux(
         isSram,
-        Mux(isTiltRegionRead || flashAutoselectRead || flashImmediateWrite || flashEraseDone, true.B, saveMemAccess && io.saveMemory.done && !flashEraseActive),
+        Mux(
+          isTiltRegionRead || flashAutoselectRead || flashEraseCompleteRead || flashImmediateWrite || flashEraseDone,
+          true.B,
+          saveMemAccess && io.saveMemory.done && !flashEraseActive
+        ),
         Mux(
           isReservedIo,
           io.req.enable,
@@ -694,13 +700,13 @@ final class MemoryMux extends Module {
             flashEraseAddr := Cat(flashBank, io.req.addr(15, 12), 0.U(12.W))
             flashEraseRemaining := 4096.U
             flashState := flashReadArray
-            flashReadState := flashAutoselect
+            flashReadState := flashEraseComplete
           }.elsewhen(saveWrite10) {
             flashEraseActive := true.B
             flashEraseAddr := 0.U
             flashEraseRemaining := 131072.U
             flashState := flashReadArray
-            flashReadState := flashAutoselect
+            flashReadState := flashEraseComplete
           }.otherwise {
             flashState := flashReadArray
             flashReadState := flashReadArray
@@ -731,6 +737,10 @@ final class MemoryMux extends Module {
       flashEraseAddr := flashEraseAddr + 1.U
       flashEraseRemaining := flashEraseRemaining - 1.U
     }
+  }
+  when(flashEraseCompleteRead) {
+    flashState := flashReadArray
+    flashReadState := flashReadArray
   }
   val mappedReadDone = io.req.enable && io.req.readNotWrite && io.resp.done && !openBusResponse
   when((mappedReadDone || (pendingOpenBusUpdateReg && io.resp.done)) && !openBusResponse) {

@@ -581,6 +581,16 @@ int main(int argc, char **argv) {
   flashSectorEraseTop.io_req_byteEnable = 0x1;
   flashSectorEraseTop.io_saveMemory_done = 1;
   expectFlashErase(flashSectorEraseTop, 0x3000, 4096);
+  waitIdle(flashSectorEraseTop);
+  evalRead(flashSectorEraseTop, 0x0e003000, 0);
+  expectEq("flash sector erase complete read returns ff", flashSectorEraseTop.io_resp_readData, 0xff);
+  tick(flashSectorEraseTop);
+  flashSectorEraseTop.io_req_enable = 0;
+  tick(flashSectorEraseTop);
+  flashSectorEraseTop.io_saveMemory_writeData = 0x00000042;
+  evalRead(flashSectorEraseTop, 0x0e003000, 0);
+  expectEq("flash sector erase read resumes array", flashSectorEraseTop.io_saveMemory_enable, 1);
+  expectEq("flash sector erase array data", flashSectorEraseTop.io_resp_readData, 0x42);
 
   VMemoryMux flashChipEraseTop{&context};
   initialize(flashChipEraseTop);
@@ -597,6 +607,9 @@ int main(int argc, char **argv) {
   flashChipEraseTop.io_req_byteEnable = 0x1;
   flashChipEraseTop.io_saveMemory_done = 1;
   expectFlashErase(flashChipEraseTop, 0x00000, 131072);
+  waitIdle(flashChipEraseTop);
+  evalRead(flashChipEraseTop, 0x0e000000, 2);
+  expectEq("flash chip erase complete word read returns ff", flashChipEraseTop.io_resp_readData, 0xffffffff);
 
   VMemoryMux eepromSerialTop{&context};
   std::array<uint8_t, 8192> eepromBacking{};
