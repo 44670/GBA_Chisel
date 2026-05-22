@@ -131,6 +131,9 @@ int main(int argc, char **argv) {
   expectEq("keycnt high byte write", read(top, 0x04000132, 1), 0x8005);
   write(top, 0x04000133, 0x00000040, 0, 0x8);
   expectEq("keycnt high byte merge", read(top, 0x04000132, 1), 0x4005);
+  expectEq("keycnt low byte read", read(top, 0x04000132, 0), 0x0005);
+  expectEq("keycnt high byte read", read(top, 0x04000133, 0), 0x0040);
+  expectEq("keyinput keycnt word read", read(top, 0x04000130, 2), 0x4005fffc);
   write(top, 0x04000132, 0x00004003, 1, 0xc);
 
   top.io_keypad = 0x000;
