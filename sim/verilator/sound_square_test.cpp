@@ -119,6 +119,24 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_gbOn = 1;
+  top.io_initialVolume = 4;
+  top.io_initialVolumeWritten = 1;
+  tick(top);
+  top.io_initialVolumeWritten = 0;
+  top.io_initial = 1;
+  top.io_initialWritten = 1;
+  tick(top);
+  top.io_initialWritten = 0;
+  top.io_initial = 0;
+  expectEq("core reset test starts", top.io_soundOn, 1);
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  expectEq("core reset clears sound on", top.io_soundOn, 0);
+  expectEq("core reset clears output", soundOut(top), 0);
+
+  initialize(top);
+  top.io_gbOn = 1;
   top.io_initialVolume = 2;
   top.io_initialVolumeWritten = 1;
   tick(top);
