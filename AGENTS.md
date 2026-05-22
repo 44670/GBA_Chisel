@@ -76,6 +76,8 @@ snapshot, and optional CPU trace.
   do not depend on build artifacts inside `../GBA_SystemVerilog/`.
 - Preserve deterministic run limits by frames, milliseconds, or cycles.
 - Write screenshots as PNG files directly.
+- Validate GoodBoy runner artifacts with `scripts/check_goodboy_outputs.py`
+  after producing screenshot/state/trace files.
 
 Expected CLI shape:
 

@@ -59,6 +59,11 @@ sim/verilator/gba-chisel-run \
   --state out/goodboy.json \
   --trace out/goodboy_trace.csv \
   --trace-limit 200
+scripts/check_goodboy_outputs.py \
+  --state out/goodboy.json \
+  --screenshot out/goodboy.png \
+  --trace out/goodboy_trace.csv \
+  --frames 180
 ```
 
 The current partial core emits real pixels through the generated top-level
