@@ -157,6 +157,32 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("msr cpsr control store address", top.io_busReq_addr, 0x94);
   expectEq("msr cpsr control store value", top.io_busReq_writeData, 0x800000df);
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("post cpsr control store fetch", top.io_busReq_addr, 76);
+
+  fetch(top, 0xe321f0d0, 80);  // MSR CPSR_c,#0xd0 -> user mode, preserving flags
+  fetch(top, 0xe10f8000, 84);  // MRS r8,CPSR
+  top.io_busResp_readData = 0xe5818018;  // STR r8,[r1,#24]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("msr cpsr user mode store address", top.io_busReq_addr, 0x98);
+  expectEq("msr cpsr user mode store value", top.io_busReq_writeData, 0x800000d0);
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("post cpsr user mode store fetch", top.io_busReq_addr, 88);
+
+  fetch(top, 0xe321f0df, 92);  // User-mode MSR CPSR_c must not regain privileged mode
+  fetch(top, 0xe10f9000, 96);  // MRS r9,CPSR
+  top.io_busResp_readData = 0xe581901c;  // STR r9,[r1,#28]
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("user msr cpsr control ignored store address", top.io_busReq_addr, 0x9c);
+  expectEq("user msr cpsr control ignored store value", top.io_busReq_writeData, 0x800000d0);
 
   if (failures != 0) {
     std::cerr << failures << " ARM PSR checks failed\n";
