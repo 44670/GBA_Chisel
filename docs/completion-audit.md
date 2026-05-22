@@ -1,0 +1,51 @@
+# Completion Audit
+
+This audit maps the project objective to concrete artifacts in this repository.
+It is not a completion claim; it records the current evidence and the known gaps
+that prevent declaring the Chisel core complete.
+
+## Objective Checklist
+
+| Requirement | Current evidence | Status |
+|---|---|---|
+| Primary implementation is Chisel/Scala | Sources live under `src/main/scala/`; `sbt 'runMain gba.Elaborate'` emits FIRRTL/Verilog from these sources. | Partial |
+| Reference GBA VHDL files are accounted for | `docs/translation-manifest.md`; `scripts/check_manifest.py` reports all 44 qip-listed VHDL files covered. | Accounted |
+| Non-GBA platform features are excluded | Manifest marks cheats, savestates, rewind/statemanager, and savestate registers as excluded with reasons. | Accounted |
+| `ref/` is read-only reference material | No tracked edits under `ref/`; it is untracked reference input in this workspace. | Accounted |
+| Generated RTL is Verilog `.v`, not `.sv` | `src/main/scala/gba/Elaborate.scala` invokes `firtool --verilog --lowering-options=disallowPackedArrays,disallowLocalVariables,disallowPortDeclSharing`; `scripts/check_verilog_dialect.py` rejects `.sv` files and common SystemVerilog-only constructs. | Accounted |
+| Verilator validates Chisel-generated RTL | `sim/verilator/Makefile` builds from `../../generated/*.v`; no VHDL files are used by the Verilator targets. | Accounted |
+| CLI runner is self-contained in this repo | `sim/verilator/runner.cpp`, `sim/verilator/Makefile`, and root `gba-chisel-run` wrapper. | Accounted |
+| Required GoodBoy CLI shape runs | `./gba-chisel-run --rom samples/goodBoyAdv.gba --frames 180 --screenshot out/goodboy.png --state out/goodboy.json --trace out/goodboy_trace.csv --trace-limit 200` completed and `scripts/check_goodboy_outputs.py` passed. | Smoke passed |
+| PNG screenshot comes from real pixel signals | Runner only writes a non-placeholder PNG after observing `io_pixel_out_we`; checker validates PNG dimensions and non-flat pixels. | Smoke passed |
+| State snapshot comes from real core state | Runner JSON records visible CPU registers, PC, debug words, frame counts, and observed pixel status. | Smoke passed |
+| Trace comes from real CPU trace signals | Runner CSV records `io_trace_valid`, `io_trace_pc`, `io_trace_instr`, mixed CPU status, and visible registers. | Smoke passed |
+| CPU true behavior is fully translated | Manifest CPU row remains `partial`; most ARM/Thumb execution and exact wait-state timing are still incomplete. | Missing |
+| GPU/video true behavior is fully translated | Manifest video rows remain `partial`; exact PPU timing, full layer scheduling, VRAM/OAM/palette blocking, windows, mosaic, and complete mode interactions remain incomplete. | Missing |
+| APU/audio true behavior is fully translated | Manifest audio rows remain `partial`; exact PSG frame sequencer edges, final mixer scaling, DMA timing, and full top-level audio behavior remain incomplete. | Missing |
+| DMA/timers/interrupt behavior is fully translated | DMA and timer rows remain `partial`; exact DMA wait scheduling and full CPU/display cycle accounting remain incomplete. | Missing |
+| Memory map/cartridge behavior is fully translated | Memory mux row remains `partial`; exact cartridge wait-state/prefetch timing, video port arbitration, and precise open-bus values remain incomplete. | Missing |
+| Real ROM support beyond GoodBoy is proven | Current evidence is GoodBoy-focused plus unit tests; broader ROM compatibility is not demonstrated. | Missing |
+
+## Current Gates
+
+The following gates are useful evidence, but they do not prove full completion:
+
+```sh
+scripts/check_manifest.py
+scripts/check_verilog_dialect.py
+make -C sim/verilator test-goodboy
+scripts/check_goodboy_outputs.py \
+  --screenshot out/goodboy.png \
+  --state out/goodboy.json \
+  --trace out/goodboy_trace.csv \
+  --frames 180
+```
+
+## Completion Decision
+
+The objective is not complete. The strongest current evidence is that the
+Chisel-generated Verilog can run `samples/goodBoyAdv.gba` for 180 frames and
+emit real PNG/state/trace artifacts, but the manifest still records major
+CPU/GPU/APU/DMA/memory behavior as partial or weakly verified. Do not mark the
+goal complete until those manifest gaps are translated, verified, and no row
+has remaining true GBA behavior listed as missing.
