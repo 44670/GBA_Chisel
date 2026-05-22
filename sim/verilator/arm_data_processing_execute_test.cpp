@@ -154,6 +154,11 @@ int main(int argc, char **argv) {
         0x00000005, 0, 0, false,
         Expected{4, 0xfffffffd, true, true, false, false, true, false});
 
+  check(top, "rsc signed overflow",
+        dataProc(kRsc, true, false, 1, 4, shiftedRegister(3, 0, 0)),
+        0xffffffff, 0x7fffffff, 0, true,
+        Expected{4, 0x80000000, true, true, false, false, true, true});
+
   check(top, "movs immediate keeps old carry",
         dataProc(kMov, true, true, 0, 5, 0x000),
         0, 0, 0, true,
