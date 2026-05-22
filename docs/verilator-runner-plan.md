@@ -68,6 +68,9 @@ scripts/check_goodboy_outputs.py \
   --frames 180
 ```
 
+`--cycles` may be supplied with `--frames` as a safety cap; the frame target
+remains the normal stopping condition.
+
 The current partial core emits real pixels through the generated top-level
 pixel ports and the runner writes a PNG only after observing those events. The
 core is not yet a complete GBA implementation; see

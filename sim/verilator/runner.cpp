@@ -383,9 +383,11 @@ int main(int argc, char **argv) {
     return 1;
   }
 
+  // When both are provided, --cycles is a safety cap and --frames remains the
+  // requested stopping condition.
   const uint64_t cycleLimit =
       opts.cycles != 0 ? opts.cycles : opts.frames * kMaxTicksPerRequestedFrame;
-  const uint64_t targetFrames = opts.cycles == 0 ? opts.frames : 0;
+  const uint64_t targetFrames = opts.frames;
 
   VerilatedContext context;
   VGbaTop top{&context};
