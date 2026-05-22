@@ -610,8 +610,16 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000c8, 0x02002000);
   writeReg(top, 0x040000cc, 0x0c0000a4);
   writeReg(top, 0x040000d0, 0xb6000000);
-  triggerSoundDma(top, 3);
+  top.io_cpuReq_enable = 0;
+  top.io_busResp_done = 0;
+  top.io_soundDmaReq = 3;
+  top.eval();
+  expectEq("simultaneous sound lower pending suppresses dma1 init", top.io_dmaInitCycles, 0);
+  tick(top);
+  top.io_soundDmaReq = 0;
   serviceFourWordDma(top, 0x02001000, 0x040000a0, 0xc1000000);
+  top.eval();
+  expectEq("simultaneous sound pending dma2 init", top.io_dmaInitCycles, 1);
   tick(top);
   top.eval();
   expectEq("simultaneous sound request starts pending dma2", top.io_active, 1);
