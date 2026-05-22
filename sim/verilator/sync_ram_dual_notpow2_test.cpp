@@ -73,6 +73,21 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("out-of-range write ignored", top.io_b_dataout, 0x9009);
 
+  top.io_a_addr = 4;
+  top.io_a_datain = 0xaaaa;
+  top.io_a_we = 1;
+  top.io_a_re = 0;
+  top.io_b_addr = 4;
+  top.io_b_datain = 0xbbbb;
+  top.io_b_we = 1;
+  top.io_b_re = 0;
+  tick(top);
+  top.io_a_we = 0;
+  top.io_a_re = 1;
+  top.io_b_we = 0;
+  tick(top);
+  expectEq("port b write wins same-address collision", top.io_a_dataout, 0xbbbb);
+
   if (failures != 0) {
     std::cerr << failures << " sync not-pow2 RAM checks failed\n";
     return 1;
