@@ -148,6 +148,7 @@ module DrawerMerge(
      finalColor[4]};
   assign io_outLayer = objWins ? 2'h1 : {~bgWins, 1'h0};
 endmodule
+
 module DrawerMergeCheck(
   input         clock,
   input         reset,

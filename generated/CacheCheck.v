@@ -509,6 +509,7 @@ module Cache(
   assign io_memReadEna = _io_memReadEna_T & ~hit;
   assign io_memReadAddr = readAddrReg;
 endmodule
+
 module CacheCheck(
   input         clock,
   input         reset,

@@ -130,13 +130,14 @@ int main(int argc, char **argv) {
   expectEq("waitcnt iscgb reads zero", read(top, 0x04000204, 1), 0x7fff);
   expectEq("waitcnt output masks iscgb", top.io_waitCnt, 0x7fff);
 
-  write(top, 0x04000300, 0x00000001, 2, 0xf);
-  expectEq("postflg read", read(top, 0x04000300, 0), 1);
+  write(top, 0x04000300, 0x000000a5, 2, 0xf);
+  expectEq("postflg full byte read", read(top, 0x04000300, 0), 0xa5);
   expectEq("halt pulse", top.io_halt, 1);
   tick(top);
   expectEq("halt pulse clears", top.io_halt, 0);
 
-  write(top, 0x04000300, 0x00008001, 2, 0xf);
+  write(top, 0x04000300, 0x0000803c, 2, 0xf);
+  expectEq("postflg updates without halt", read(top, 0x04000300, 0), 0x3c);
   expectEq("stop write does not halt", top.io_halt, 0);
 
   write(top, 0x04000800, 0x11223344, 2, 0xf);

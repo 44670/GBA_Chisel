@@ -8952,7 +8952,7 @@ module SystemRegs(
   reg  [14:0] waitCntReg;
   reg  [31:0] imeReg;
   reg  [31:0] memCtrlReg;
-  reg         postFlagReg;
+  reg  [7:0]  postFlagReg;
   reg         haltPulseReg;
   reg         waitCntWrittenReg;
   wire        hit = io_req_enable & io_req_addr[27:24] == 4'h4;
@@ -8989,7 +8989,7 @@ module SystemRegs(
     io_req_addr[11:2] == 10'h200
       ? memCtrlReg
       : io_req_addr[11:2] == 10'hC0
-          ? {31'h0, postFlagReg}
+          ? {24'h0, postFlagReg}
           : io_req_addr[11:2] == 10'h82
               ? imeReg
               : io_req_addr[11:2] == 10'h81
@@ -9061,7 +9061,7 @@ module SystemRegs(
       waitCntReg <= 15'h0;
       imeReg <= 32'h0;
       memCtrlReg <= 32'h0;
-      postFlagReg <= 1'h0;
+      postFlagReg <= 8'h0;
       haltPulseReg <= 1'h0;
       waitCntWrittenReg <= 1'h0;
     end
@@ -9101,7 +9101,7 @@ module SystemRegs(
       if (~write | _GEN_4 | ~(_GEN_3 & io_req_byteEnable[0])) begin
       end
       else
-        postFlagReg <= casez_tmp_0[0];
+        postFlagReg <= casez_tmp_0[7:0];
       haltPulseReg <=
         write & ~_GEN_4 & _GEN_3 & io_req_byteEnable[1] & ~(casez_tmp_0[15]);
       waitCntWrittenReg <=

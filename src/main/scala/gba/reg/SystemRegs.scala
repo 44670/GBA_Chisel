@@ -30,7 +30,7 @@ final class SystemRegs extends Module {
   val waitCntReg = RegInit(0.U(15.W))
   val imeReg = RegInit(0.U(32.W))
   val memCtrlReg = RegInit(0.U(32.W))
-  val postFlagReg = RegInit(false.B)
+  val postFlagReg = RegInit(0.U(8.W))
   val haltPulseReg = RegInit(false.B)
   val waitCntWrittenReg = RegInit(false.B)
 
@@ -77,7 +77,7 @@ final class SystemRegs extends Module {
       }
       is("h300".U) {
         when(io.req.byteEnable(0)) {
-          postFlagReg := writeBytes(0)(0)
+          postFlagReg := writeBytes(0)
         }
         when(io.req.byteEnable(1)) {
           haltPulseReg := !writeBytes(1)(7)
