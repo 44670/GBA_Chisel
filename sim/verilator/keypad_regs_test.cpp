@@ -134,6 +134,12 @@ int main(int argc, char **argv) {
   expectEq("keycnt low byte read", read(top, 0x04000132, 0), 0x0005);
   expectEq("keycnt high byte read", read(top, 0x04000133, 0), 0x0040);
   expectEq("keyinput keycnt word read", read(top, 0x04000130, 2), 0x4005fffc);
+  write(top, 0x04000132, 0x00007c00, 1, 0xc);
+  expectEq("keycnt unused bits readwrite", read(top, 0x04000132, 1), 0x7c00);
+  top.io_keypad = 0x3ff;
+  tick(top);
+  tick(top);
+  expectEq("keycnt unused bits ignored by irq match", top.io_irqFlags, 0);
   write(top, 0x04000132, 0x00004003, 1, 0xc);
 
   top.io_keypad = 0x000;
