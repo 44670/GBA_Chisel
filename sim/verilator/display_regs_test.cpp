@@ -329,6 +329,18 @@ int main(int argc, char **argv) {
   expectEq("winout read mask", read(top, 0x0400004a, 1), 0x3f3f);
   expectEq("winin state", top.io_state_winin, 0x3f3f);
   expectEq("winout state", top.io_state_winout, 0x3f3f);
+  write(top, 0x04000048, 0x00000080, 0, 0x1);
+  expectEq("winin low byte write mask", read(top, 0x04000048, 1), 0x3f00);
+  expectEq("winin low byte state mask", top.io_state_winin, 0x3f00);
+  write(top, 0x04000049, 0x000000aa, 0, 0x2);
+  expectEq("winin high byte write mask", read(top, 0x04000048, 1), 0x2a00);
+  expectEq("winin high byte state mask", top.io_state_winin, 0x2a00);
+  write(top, 0x0400004a, 0x00000080, 0, 0x4);
+  expectEq("winout low byte write mask", read(top, 0x0400004a, 1), 0x3f00);
+  expectEq("winout low byte state mask", top.io_state_winout, 0x3f00);
+  write(top, 0x0400004b, 0x000000aa, 0, 0x8);
+  expectEq("winout high byte write mask", read(top, 0x0400004a, 1), 0x2a00);
+  expectEq("winout high byte state mask", top.io_state_winout, 0x2a00);
   write(top, 0x0400004c, 0x0000abcd, 1, 0x3);
   expectEq("mosaic state", top.io_state_mosaic, 0xabcd);
 
