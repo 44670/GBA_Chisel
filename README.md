@@ -1,6 +1,6 @@
 # GBA Chisel
 
-Initial Chisel project skeleton for a Game Boy Advance core translation.
+Chisel/Scala Game Boy Advance core translation in progress.
 
 ## Generate Verilog
 
@@ -63,8 +63,8 @@ Shared Chisel bus and address-map types are under `src/main/scala/gba/common/`.
 
 ## Runner Output
 
-The Verilator CLI runner should write PNG screenshots directly once real pixel
-events are emitted:
+The Verilator CLI runner writes PNG screenshots directly from generated
+`pixel_out_*` signals once real pixel events are emitted:
 
 ```sh
 gba-chisel-run \

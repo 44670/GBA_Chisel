@@ -18,7 +18,7 @@ platform/emulator convenience ports.
   and RTC timestamp/state signals. These are cartridge hardware features rather
   than MiSTer convenience features.
 - Video: `pixel_out_x`, `pixel_out_y`, `pixel_out_addr`, `pixel_out_data`, and
-  `pixel_out_we` equivalents for future PNG capture.
+  `pixel_out_we` equivalents used by the Verilator runner for PNG capture.
 - Audio: left and right 16-bit sample outputs.
 - Debug/trace: debug bus, IRQ/DMA/memory debug words, and CPU trace outputs for
   Verilator state/CSV capture.
@@ -37,6 +37,8 @@ platform/emulator convenience ports.
 - Platform SDRAM pinout details are represented as a simpler ROM read port for
   the Verilator runner boundary.
 
-The current implementation is still a non-behavioral placeholder. These ports
-exist to stabilize the generated Verilog interface before translating internal
-modules.
+The current implementation is a partial behavioral core. The public boundary is
+stable enough for the self-contained Verilator runner to load
+`samples/goodBoyAdv.gba`, count generated VBlank edges, and emit PNG/state/CSV
+outputs from generated Verilog, but the manifest still lists many incomplete
+CPU, PPU, APU, DMA, cartridge, and timing behaviors.

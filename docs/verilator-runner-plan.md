@@ -17,17 +17,18 @@ gba-chisel-run \
   --trace out/goodboy_trace.csv
 ```
 
-Initial output contracts:
+Output contracts:
 
 - `--screenshot` writes a PNG image only after real `pixel_out_we` events have
   been observed. The runner must not create placeholder screenshots.
 - `--state` writes a JSON CPU state snapshot.
-- `--trace` optionally writes a CSV CPU trace.
+- `--trace` optionally writes a CSV CPU trace. By default the trace is
+  unbounded after `--trace-start`; use `--trace-limit` for focused debug runs.
 - `--bios` optionally loads a 16 KiB BIOS image through the generated top-level
   BIOS write port before reset is released.
 - Run limits must be deterministic by frame count, cycle count, or time limit.
 
-Current skeleton validation:
+Current validation:
 
 ```sh
 make -C sim/verilator
@@ -48,13 +49,17 @@ make -C sim/verilator test-thumb-alu-decode
 make -C sim/verilator test-thumb-branch-decode
 make -C sim/verilator test-thumb-format0-decode
 make -C sim/verilator test-thumb-immediate-decode
+make -C sim/verilator gba-chisel-run
 sim/verilator/gba-chisel-run \
   --rom samples/goodBoyAdv.gba \
-  --cycles 16 \
+  --frames 180 \
+  --screenshot out/goodboy.png \
   --state out/goodboy.json \
-  --trace out/goodboy_trace.csv
+  --trace out/goodboy_trace.csv \
+  --trace-limit 200
 ```
 
-The current placeholder core does not emit pixels, so the full command with
-`--screenshot out/goodboy.png` intentionally refuses to write a fake PNG until
-the GPU path is translated.
+The current partial core emits real pixels through the generated top-level
+pixel ports and the runner writes a PNG only after observing those events. The
+core is not yet a complete GBA implementation; see
+`docs/translation-manifest.md` for the remaining untranslated behavior.
