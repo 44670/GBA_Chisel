@@ -5694,6 +5694,7 @@ module Vram(
   input         io_req_readNotWrite,
   input         io_req_enable,
   input  [1:0]  io_req_access,
+  input         io_bitmapMode,
   output [31:0] io_resp_readData,
   output        io_resp_done,
   input  [14:0] io_scanAddr,
@@ -5707,7 +5708,7 @@ module Vram(
   wire [31:0] _ram_io_cpu_readData;
   wire        _ram_io_cpu_done;
   wire [16:0] _mirroredOffset_T_1 = io_req_addr[16:0] - 17'h8000;
-  wire        _byteEnable_T_4 = io_req_access == 2'h0;
+  wire        _writeAllowed_T = io_req_access == 2'h0;
   wire        _GEN = io_req_access == 2'h2 | io_req_access != 2'h1;
   wire [15:0] _GEN_0 = {2{io_req_writeData[7:0]}};
   reg  [1:0]  accessReg;
@@ -5791,7 +5792,7 @@ module Vram(
     .io_cpu_addr
       (io_req_addr[16:0] > 17'h17FFF ? _mirroredOffset_T_1[16:2] : io_req_addr[16:2]),
     .io_cpu_writeData
-      (_byteEnable_T_4
+      (_writeAllowed_T
          ? (io_req_addr[1] ? {_GEN_0, 16'h0} : {16'h0, _GEN_0})
          : _GEN
              ? io_req_writeData
@@ -5799,9 +5800,13 @@ module Vram(
                  ? {io_req_writeData[15:0], 16'h0}
                  : {16'h0, io_req_writeData[15:0]}),
     .io_cpu_byteEnable
-      (_byteEnable_T_4
-         ? (io_req_addr[1] ? 4'hC : 4'h3)
-         : _GEN ? 4'hF : io_req_addr[1] ? 4'hC : 4'h3),
+      ((_writeAllowed_T
+          ? (io_bitmapMode ? io_req_addr[16:0] < 17'h14000 : ~(io_req_addr[16]))
+          : ~io_bitmapMode | io_req_addr[16:14] != 3'h6)
+         ? (_writeAllowed_T
+              ? (io_req_addr[1] ? 4'hC : 4'h3)
+              : _GEN ? 4'hF : io_req_addr[1] ? 4'hC : 4'h3)
+         : 4'h0),
     .io_cpu_readData   (_ram_io_cpu_readData),
     .io_cpu_done       (_ram_io_cpu_done),
     .io_scanAddr       (io_scanAddr),
@@ -9992,6 +9997,7 @@ module MemoryMux(
   wire        _displayRegs_io_resp_done;
   wire        _displayRegs_io_resp_unread;
   wire [15:0] _displayRegs_io_irqFlags;
+  wire [15:0] _displayRegs_io_state_dispcnt;
   wire [31:0] _oam_io_resp_readData;
   wire        _oam_io_resp_done;
   wire [31:0] _vram_io_resp_readData;
@@ -10653,6 +10659,9 @@ module MemoryMux(
     .io_req_readNotWrite (io_req_readNotWrite),
     .io_req_enable       (io_req_enable),
     .io_req_access       (io_req_access),
+    .io_bitmapMode
+      (_displayRegs_io_state_dispcnt[2:0] > 3'h2
+       & _displayRegs_io_state_dispcnt[2:1] != 2'h3),
     .io_resp_readData    (_vram_io_resp_readData),
     .io_resp_done        (_vram_io_resp_done),
     .io_scanAddr         (io_vramScanAddr),
@@ -10692,7 +10701,7 @@ module MemoryMux(
     .io_newCyclesValid      (io_timerNewCyclesValid),
     .io_irqFlags            (_displayRegs_io_irqFlags),
     .io_debug               (io_displayDebug),
-    .io_state_dispcnt       (io_displayState_dispcnt),
+    .io_state_dispcnt       (_displayRegs_io_state_dispcnt),
     .io_state_vcount        (io_displayState_vcount),
     .io_state_dot           (io_displayState_dot),
     .io_state_hblank        (io_displayState_hblank),
@@ -11088,6 +11097,7 @@ module MemoryMux(
            - _soundDmaB_io_soundOutRight[11:0],
          4'h0}
       : 16'h0;
+  assign io_displayState_dispcnt = _displayRegs_io_state_dispcnt;
   assign io_saveEeprom = eepromSaveAccess;
   assign io_saveSram = saveMemAccess & ~flashMode;
   assign io_saveFlash = flashProgramWrite | flashEraseActive;

@@ -233,6 +233,8 @@ final class MemoryMux extends Module {
   displayRegs.io.req := io.req
   displayRegs.io.newCycles := io.timerNewCycles
   displayRegs.io.newCyclesValid := io.timerNewCyclesValid
+  val displayMode = displayRegs.io.state.dispcnt(2, 0)
+  vram.io.bitmapMode := displayMode >= 3.U && displayMode <= 5.U
   val soundRegs = Module(new SoundRegs)
   soundRegs.io.req := io.req
   val timerBlock = Module(new TimerBlock)

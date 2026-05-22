@@ -36,6 +36,7 @@ void initialize(VVramCheck &top) {
   top.io_req_access = 2;
   top.io_req_byteEnable = 0xf;
   top.io_req_reset = 0;
+  top.io_bitmapMode = 0;
   top.io_scanAddr = 0;
   top.io_scanAddr2 = 0;
   tick(top);
@@ -134,8 +135,22 @@ int main(int argc, char **argv) {
 
   write(top, 0x06010000, 0xaabbccdd, 2);
   expectEq("mirror high block", read(top, 0x06018000, 2), 0xaabbccdd);
+  write(top, 0x06010000, 0x01020304, 0);
+  expectEq("non-bitmap obj byte write ignored", read(top, 0x06010000, 2), 0xaabbccdd);
   write(top, 0x06020000, 0x01020304, 2);
   expectEq("vram 128kb wrap writes base", read(top, 0x06000000, 2), 0x01020304);
+
+  top.io_bitmapMode = 1;
+  write(top, 0x06014000, 0x11112222, 2);
+  write(top, 0x06014000, 0x000000aa, 0);
+  expectEq("bitmap obj byte write ignored", read(top, 0x06014000, 2), 0x11112222);
+  write(top, 0x06013ffc, 0x33334444, 2);
+  write(top, 0x06013fff, 0x000000bb, 0);
+  expectEq("bitmap byte before obj gap duplicates", read(top, 0x06013ffc, 2), 0xbbbb4444);
+  write(top, 0x06010000, 0x55667788, 2);
+  write(top, 0x06018000, 0xdeadbeef, 2);
+  expectEq("bitmap mirrored wide write ignored", read(top, 0x06010000, 2), 0x55667788);
+  top.io_bitmapMode = 0;
 
   top.io_scanAddr = 0;
   top.io_scanAddr2 = 1;

@@ -6,6 +6,7 @@ import gba.common._
 
 final class VramIo extends Bundle {
   val req = Input(new ProcBusRequest)
+  val bitmapMode = Input(Bool())
   val resp = Output(new ProcBusResponse)
   val scanAddr = Input(UInt(15.W))
   val scanReadData = Output(UInt(32.W))
@@ -21,12 +22,17 @@ final class Vram extends Module {
   val hit = io.req.enable && io.req.addr(27, 24) === "h6".U
   val offset = io.req.addr(16, 0)
   val mirroredOffset = Mux(offset >= "h18000".U, offset - "h8000".U, offset)
+  val byteWriteAllowed =
+    Mux(io.bitmapMode, offset <= "h13fff".U, offset <= "h0ffff".U)
+  val wideWriteAllowed = !io.bitmapMode || io.req.addr(16, 14) =/= "b110".U
   val alignedWriteData = WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
   val duplicatedByte = Cat(io.req.writeData(7, 0), io.req.writeData(7, 0))
   val byteWriteData = Mux(io.req.addr(1), Cat(duplicatedByte, 0.U(16.W)), Cat(0.U(16.W), duplicatedByte))
   val writeData = Mux(io.req.access === AccessSize.byte, byteWriteData, alignedWriteData)
-  val byteEnable =
+  val rawByteEnable =
     Mux(io.req.access === AccessSize.byte, Mux(io.req.addr(1), "b1100".U, "b0011".U), AccessSize.byteEnable(io.req.addr(1, 0), io.req.access))
+  val writeAllowed = Mux(io.req.access === AccessSize.byte, byteWriteAllowed, wideWriteAllowed)
+  val byteEnable = Mux(writeAllowed, rawByteEnable, 0.U(4.W))
   val ram = Module(new ScannableMaskedRam(words = 24576, addressWidth = 15))
   ram.io.cpu.enable := hit
   ram.io.cpu.write := !io.req.readNotWrite

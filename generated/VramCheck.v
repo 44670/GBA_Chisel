@@ -138,6 +138,7 @@ module Vram(
   input         io_req_readNotWrite,
   input         io_req_enable,
   input  [1:0]  io_req_access,
+  input         io_bitmapMode,
   output [31:0] io_resp_readData,
   output        io_resp_done,
   output        io_resp_unread,
@@ -153,7 +154,7 @@ module Vram(
   wire        _ram_io_cpu_done;
   wire        hit = io_req_enable & io_req_addr[27:24] == 4'h6;
   wire [16:0] _mirroredOffset_T_1 = io_req_addr[16:0] - 17'h8000;
-  wire        _byteEnable_T_4 = io_req_access == 2'h0;
+  wire        _writeAllowed_T = io_req_access == 2'h0;
   wire        _GEN = io_req_access == 2'h2 | io_req_access != 2'h1;
   wire [15:0] _GEN_0 = {2{io_req_writeData[7:0]}};
   reg  [1:0]  accessReg;
@@ -237,7 +238,7 @@ module Vram(
     .io_cpu_addr
       (io_req_addr[16:0] > 17'h17FFF ? _mirroredOffset_T_1[16:2] : io_req_addr[16:2]),
     .io_cpu_writeData
-      (_byteEnable_T_4
+      (_writeAllowed_T
          ? (io_req_addr[1] ? {_GEN_0, 16'h0} : {16'h0, _GEN_0})
          : _GEN
              ? io_req_writeData
@@ -245,9 +246,13 @@ module Vram(
                  ? {io_req_writeData[15:0], 16'h0}
                  : {16'h0, io_req_writeData[15:0]}),
     .io_cpu_byteEnable
-      (_byteEnable_T_4
-         ? (io_req_addr[1] ? 4'hC : 4'h3)
-         : _GEN ? 4'hF : io_req_addr[1] ? 4'hC : 4'h3),
+      ((_writeAllowed_T
+          ? (io_bitmapMode ? io_req_addr[16:0] < 17'h14000 : ~(io_req_addr[16]))
+          : ~io_bitmapMode | io_req_addr[16:14] != 3'h6)
+         ? (_writeAllowed_T
+              ? (io_req_addr[1] ? 4'hC : 4'h3)
+              : _GEN ? 4'hF : io_req_addr[1] ? 4'hC : 4'h3)
+         : 4'h0),
     .io_cpu_readData   (_ram_io_cpu_readData),
     .io_cpu_done       (_ram_io_cpu_done),
     .io_scanAddr       (io_scanAddr),
@@ -272,6 +277,7 @@ module VramCheck(
   input  [1:0]  io_req_access,
   input  [3:0]  io_req_byteEnable,
   input         io_req_reset,
+  input         io_bitmapMode,
   output [31:0] io_resp_readData,
   output        io_resp_done,
   output        io_resp_unread,
@@ -291,6 +297,7 @@ module VramCheck(
     .io_req_readNotWrite (io_req_readNotWrite),
     .io_req_enable       (io_req_enable),
     .io_req_access       (io_req_access),
+    .io_bitmapMode       (io_bitmapMode),
     .io_resp_readData    (io_resp_readData),
     .io_resp_done        (io_resp_done),
     .io_resp_unread      (io_resp_unread),
@@ -302,4 +309,3 @@ module VramCheck(
     .io_scanReadValid2   (io_scanReadValid2)
   );
 endmodule
-
