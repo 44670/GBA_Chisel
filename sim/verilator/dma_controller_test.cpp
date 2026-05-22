@@ -597,6 +597,21 @@ int main(int argc, char **argv) {
   triggerSoundDma(top, 2);
   serviceFourWordDma(top, 0x02000210, 0x040000a4, 0xb1000000);
 
+  initialize(top);
+  writeReg(top, 0x040000bc, 0x02001000);
+  writeReg(top, 0x040000c0, 0x0c0000a0);
+  writeReg(top, 0x040000c4, 0xb6000000);
+  writeReg(top, 0x040000c8, 0x02002000);
+  writeReg(top, 0x040000cc, 0x0c0000a4);
+  writeReg(top, 0x040000d0, 0xb6000000);
+  triggerSoundDma(top, 3);
+  serviceFourWordDma(top, 0x02001000, 0x040000a0, 0xc1000000);
+  tick(top);
+  top.eval();
+  expectEq("simultaneous sound request starts pending dma2", top.io_active, 1);
+  expectEq("simultaneous sound pending dma2 read address", top.io_busReq_addr, 0x02002000);
+  serviceFourWordDma(top, 0x02002000, 0x040000a4, 0xc2000000);
+
   writeReg(top, 0x040000d4, 0x08000000);
   writeReg(top, 0x040000d8, 0x03000020);
   writeReg(top, 0x040000dc, 0x85000002);

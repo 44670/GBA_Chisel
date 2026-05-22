@@ -215,9 +215,11 @@ final class DmaController extends Module {
       pendingBlankRegs(i) := false.B
     }
   }
-  pendingSoundReg := (pendingSoundReg | io.soundDmaReq) &
+  val soundEnabledMask =
     Cat(controlRegs(2)(15) && controlRegs(2)(13, 12) === 3.U, controlRegs(1)(15) && controlRegs(1)(13, 12) === 3.U)
-  val startSound = pendingSoundReg | io.soundDmaReq
+  val nextPendingSound = (pendingSoundReg | io.soundDmaReq) & soundEnabledMask
+  pendingSoundReg := nextPendingSound
+  val startSound = nextPendingSound
   when(io.videoDmaStart) {
     pendingVideoReg := true.B
   }
@@ -249,7 +251,7 @@ final class DmaController extends Module {
       pendingBlankRegs(1) := false.B
       startDma(1.U, startControlRegs(1), startCountRegs(1))
     }.elsewhen(controlRegs(1)(15) && controlRegs(1)(13, 12) === 3.U && startSound(0)) {
-      pendingSoundReg := pendingSoundReg & "b10".U
+      pendingSoundReg := nextPendingSound & "b10".U
       activeReg := true.B
       readPhaseReg := true.B
       requestIssuedReg := false.B
@@ -266,7 +268,7 @@ final class DmaController extends Module {
       pendingBlankRegs(2) := false.B
       startDma(2.U, startControlRegs(2), startCountRegs(2))
     }.elsewhen(controlRegs(2)(15) && controlRegs(2)(13, 12) === 3.U && startSound(1)) {
-      pendingSoundReg := pendingSoundReg & "b01".U
+      pendingSoundReg := nextPendingSound & "b01".U
       activeReg := true.B
       readPhaseReg := true.B
       requestIssuedReg := false.B
