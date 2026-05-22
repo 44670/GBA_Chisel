@@ -153,105 +153,77 @@ module PaletteRam(
   wire [31:0] _ram_io_cpu_readData;
   wire        _ram_io_cpu_done;
   wire        hit = io_req_enable & io_req_addr[27:24] == 4'h5;
-  wire        ram_io_cpu_write = ~io_req_readNotWrite & (|io_req_access);
-  reg  [31:0] casez_tmp;
-  always_comb begin
-    casez (io_req_addr[1:0])
-      2'b00:
-        casez_tmp = {24'h0, io_req_writeData[7:0]};
-      2'b01:
-        casez_tmp = {16'h0, io_req_writeData[7:0], 8'h0};
-      2'b10:
-        casez_tmp = {8'h0, io_req_writeData[7:0], 16'h0};
-      default:
-        casez_tmp = {io_req_writeData[7:0], 24'h0};
-    endcase
-  end // always_comb
-  reg  [31:0] casez_tmp_0;
-  always_comb begin
-    casez (io_req_access)
-      2'b00:
-        casez_tmp_0 = casez_tmp;
-      2'b01:
-        casez_tmp_0 =
-          io_req_addr[1]
-            ? {io_req_writeData[15:0], 16'h0}
-            : {16'h0, io_req_writeData[15:0]};
-      2'b10:
-        casez_tmp_0 = io_req_writeData;
-      default:
-        casez_tmp_0 = io_req_writeData;
-    endcase
-  end // always_comb
-  reg  [6:0]  casez_tmp_1;
-  always_comb begin
-    casez (io_req_access)
-      2'b00:
-        casez_tmp_1 = 7'h1 << io_req_addr[1:0];
-      2'b01:
-        casez_tmp_1 = {3'h0, io_req_addr[1] ? 4'hC : 4'h3};
-      2'b10:
-        casez_tmp_1 = 7'hF;
-      default:
-        casez_tmp_1 = 7'hF;
-    endcase
-  end // always_comb
+  wire [15:0] _GEN = {2{io_req_writeData[7:0]}};
+  wire        _byteEnable_T_4 = io_req_access == 2'h0;
+  wire        _GEN_0 = io_req_access == 2'h2 | io_req_access != 2'h1;
+  wire [31:0] writeData =
+    _byteEnable_T_4
+      ? (io_req_addr[1] ? {_GEN, 16'h0} : {16'h0, _GEN})
+      : _GEN_0
+          ? io_req_writeData
+          : io_req_addr[1]
+              ? {io_req_writeData[15:0], 16'h0}
+              : {16'h0, io_req_writeData[15:0]};
+  wire [3:0]  byteEnable =
+    _byteEnable_T_4
+      ? (io_req_addr[1] ? 4'hC : 4'h3)
+      : _GEN_0 ? 4'hF : io_req_addr[1] ? 4'hC : 4'h3;
   reg  [1:0]  accessReg;
   reg  [1:0]  addrLowReg;
   reg  [1:0]  accessReg2;
   reg  [1:0]  addrLowReg2;
   reg         doneReg;
   reg  [14:0] backdropReg;
-  reg  [7:0]  casez_tmp_2;
+  reg  [7:0]  casez_tmp;
   always_comb begin
     casez (addrLowReg2)
       2'b00:
-        casez_tmp_2 = _ram_io_cpu_readData[7:0];
+        casez_tmp = _ram_io_cpu_readData[7:0];
       2'b01:
-        casez_tmp_2 = _ram_io_cpu_readData[15:8];
+        casez_tmp = _ram_io_cpu_readData[15:8];
       2'b10:
-        casez_tmp_2 = _ram_io_cpu_readData[23:16];
+        casez_tmp = _ram_io_cpu_readData[23:16];
       default:
-        casez_tmp_2 = _ram_io_cpu_readData[31:24];
+        casez_tmp = _ram_io_cpu_readData[31:24];
     endcase
   end // always_comb
-  reg  [31:0] casez_tmp_3;
+  reg  [31:0] casez_tmp_0;
   always_comb begin
     casez (addrLowReg2)
       2'b00:
-        casez_tmp_3 = {16'h0, _ram_io_cpu_readData[15:0]};
+        casez_tmp_0 = {16'h0, _ram_io_cpu_readData[15:0]};
       2'b01:
-        casez_tmp_3 = {_ram_io_cpu_readData[7:0], 16'h0, _ram_io_cpu_readData[15:8]};
+        casez_tmp_0 = {_ram_io_cpu_readData[7:0], 16'h0, _ram_io_cpu_readData[15:8]};
       2'b10:
-        casez_tmp_3 = {16'h0, _ram_io_cpu_readData[31:16]};
+        casez_tmp_0 = {16'h0, _ram_io_cpu_readData[31:16]};
       default:
-        casez_tmp_3 = {_ram_io_cpu_readData[23:16], 16'h0, _ram_io_cpu_readData[31:24]};
+        casez_tmp_0 = {_ram_io_cpu_readData[23:16], 16'h0, _ram_io_cpu_readData[31:24]};
     endcase
   end // always_comb
-  reg  [31:0] casez_tmp_4;
+  reg  [31:0] casez_tmp_1;
   always_comb begin
     casez (addrLowReg2)
       2'b00:
-        casez_tmp_4 = _ram_io_cpu_readData;
+        casez_tmp_1 = _ram_io_cpu_readData;
       2'b01:
-        casez_tmp_4 = {_ram_io_cpu_readData[7:0], _ram_io_cpu_readData[31:8]};
+        casez_tmp_1 = {_ram_io_cpu_readData[7:0], _ram_io_cpu_readData[31:8]};
       2'b10:
-        casez_tmp_4 = {_ram_io_cpu_readData[15:0], _ram_io_cpu_readData[31:16]};
+        casez_tmp_1 = {_ram_io_cpu_readData[15:0], _ram_io_cpu_readData[31:16]};
       default:
-        casez_tmp_4 = {_ram_io_cpu_readData[23:0], _ram_io_cpu_readData[31:24]};
+        casez_tmp_1 = {_ram_io_cpu_readData[23:0], _ram_io_cpu_readData[31:24]};
     endcase
   end // always_comb
-  reg  [31:0] casez_tmp_5;
+  reg  [31:0] casez_tmp_2;
   always_comb begin
     casez (accessReg2)
       2'b00:
-        casez_tmp_5 = {24'h0, casez_tmp_2};
+        casez_tmp_2 = {24'h0, casez_tmp};
       2'b01:
-        casez_tmp_5 = casez_tmp_3;
+        casez_tmp_2 = casez_tmp_0;
       2'b10:
-        casez_tmp_5 = casez_tmp_4;
+        casez_tmp_2 = casez_tmp_1;
       default:
-        casez_tmp_5 = casez_tmp_4;
+        casez_tmp_2 = casez_tmp_1;
     endcase
   end // always_comb
   always @(posedge clock) begin
@@ -269,21 +241,21 @@ module PaletteRam(
       accessReg2 <= accessReg;
       addrLowReg2 <= addrLowReg;
       doneReg <= _ram_io_cpu_done;
-      if (hit & ram_io_cpu_write & io_req_addr[9:2] == 8'h0
-          & (casez_tmp_1[0] | casez_tmp_1[1]))
+      if (hit & ~io_req_readNotWrite & io_req_addr[9:2] == 8'h0
+          & (byteEnable[0] | byteEnable[1]))
         backdropReg <=
-          {casez_tmp_1[1] ? casez_tmp_0[14:8] : backdropReg[14:8],
-           casez_tmp_1[0] ? casez_tmp_0[7:0] : backdropReg[7:0]};
+          {byteEnable[1] ? writeData[14:8] : backdropReg[14:8],
+           byteEnable[0] ? writeData[7:0] : backdropReg[7:0]};
     end
   end // always @(posedge)
   ScannableMaskedRam ram (
     .clock             (clock),
     .reset             (reset),
     .io_cpu_enable     (hit),
-    .io_cpu_write      (ram_io_cpu_write),
+    .io_cpu_write      (~io_req_readNotWrite),
     .io_cpu_addr       (io_req_addr[9:2]),
-    .io_cpu_writeData  (casez_tmp_0),
-    .io_cpu_byteEnable (casez_tmp_1[3:0]),
+    .io_cpu_writeData  (writeData),
+    .io_cpu_byteEnable (byteEnable),
     .io_cpu_readData   (_ram_io_cpu_readData),
     .io_cpu_done       (_ram_io_cpu_done),
     .io_scanAddr       (io_scanAddr),
@@ -293,7 +265,7 @@ module PaletteRam(
     .io_scanReadData2  (io_scanReadData2),
     .io_scanReadValid2 (io_scanReadValid2)
   );
-  assign io_resp_readData = casez_tmp_5;
+  assign io_resp_readData = casez_tmp_2;
   assign io_resp_done = doneReg;
   assign io_resp_unread = io_req_enable & ~hit;
   assign io_backdropColor = backdropReg;
@@ -341,4 +313,3 @@ module PaletteRamCheck(
     .io_backdropColor    (io_backdropColor)
   );
 endmodule
-

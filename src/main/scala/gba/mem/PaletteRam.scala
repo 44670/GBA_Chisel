@@ -20,12 +20,22 @@ final class PaletteRam extends Module {
   val io = IO(new PaletteRamIo)
 
   val hit = io.req.enable && io.req.addr(27, 24) === "h5".U
+  val duplicatedByte = Cat(io.req.writeData(7, 0), io.req.writeData(7, 0))
+  val byteWriteData = Mux(io.req.addr(1), Cat(duplicatedByte, 0.U(16.W)), Cat(0.U(16.W), duplicatedByte))
+  val alignedWriteData = WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
+  val writeData = Mux(io.req.access === AccessSize.byte, byteWriteData, alignedWriteData)
+  val byteEnable =
+    Mux(
+      io.req.access === AccessSize.byte,
+      Mux(io.req.addr(1), "b1100".U, "b0011".U),
+      AccessSize.byteEnable(io.req.addr(1, 0), io.req.access)
+    )
   val ram = Module(new ScannableMaskedRam(words = 256, addressWidth = 8))
   ram.io.cpu.enable := hit
-  ram.io.cpu.write := !io.req.readNotWrite && io.req.access =/= AccessSize.byte
+  ram.io.cpu.write := !io.req.readNotWrite
   ram.io.cpu.addr := io.req.addr(9, 2)
-  ram.io.cpu.writeData := WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
-  ram.io.cpu.byteEnable := AccessSize.byteEnable(io.req.addr(1, 0), io.req.access)
+  ram.io.cpu.writeData := writeData
+  ram.io.cpu.byteEnable := byteEnable
   ram.io.scanAddr := io.scanAddr
   ram.io.scanAddr2 := io.scanAddr2
 
