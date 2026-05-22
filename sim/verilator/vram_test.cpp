@@ -96,12 +96,14 @@ int main(int argc, char **argv) {
 
   write(top, 0x06010000, 0xaabbccdd, 2);
   expectEq("mirror high block", read(top, 0x06018000, 2), 0xaabbccdd);
+  write(top, 0x06020000, 0x01020304, 2);
+  expectEq("vram 128kb wrap writes base", read(top, 0x06000000, 2), 0x01020304);
 
   top.io_scanAddr = 0;
   top.io_scanAddr2 = 1;
   write(top, 0x06000004, 0x66778899, 2);
   tick(top);
-  expectEq("scan read first word", top.io_scanReadData, 0x5555aaaa);
+  expectEq("scan read first word", top.io_scanReadData, 0x01020304);
   expectEq("scan read valid", top.io_scanReadValid, 1);
   expectEq("scan port 2 reads second word", top.io_scanReadData2, 0x66778899);
   expectEq("scan port 2 read valid", top.io_scanReadValid2, 1);
