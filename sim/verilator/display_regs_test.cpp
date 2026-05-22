@@ -98,13 +98,32 @@ void expectInvalidWrite(VDisplayRegsCheck &top, uint32_t addr) {
   top.eval();
 }
 
-void advance(VDisplayRegsCheck &top, uint8_t cycles = 1) {
+void pulseCycles(VDisplayRegsCheck &top, uint8_t cycles = 1) {
   top.io_newCycles = cycles;
   top.io_newCyclesValid = 1;
   tick(top);
   top.io_newCyclesValid = 0;
   top.io_newCycles = 0;
   top.eval();
+}
+
+void idleTick(VDisplayRegsCheck &top) {
+  top.io_newCyclesValid = 0;
+  top.io_newCycles = 0;
+  tick(top);
+}
+
+void advance(VDisplayRegsCheck &top, uint8_t cycles = 1) {
+  pulseCycles(top, cycles);
+  idleTick(top);
+}
+
+void pulseOnlyCycles(VDisplayRegsCheck &top, int cycles) {
+  while (cycles > 0) {
+    const uint8_t step = cycles > 255 ? 255 : cycles;
+    pulseCycles(top, step);
+    cycles -= step;
+  }
 }
 
 void advanceCycles(VDisplayRegsCheck &top, int cycles) {
@@ -139,6 +158,15 @@ int main(int argc, char **argv) {
   expectEq("vcount does not advance without cycle pulses", read(top, 0x04000006, 1), 0x0000);
   write(top, 0x04000006, 0x0000007b, 1, 0xc);
   expectEq("vcount ignores writes", read(top, 0x04000006, 1), 0x0000);
+
+  write(top, 0x04000004, 0x00000010, 1, 0x3);
+  pulseOnlyCycles(top, 1008);
+  expectEq("hblank waits for idle tick after cycle pulse", read(top, 0x04000004, 1) & 0x0002, 0);
+  expectEq("hblank irq waits for idle tick after cycle pulse", top.io_irqFlags & 0x2, 0);
+  idleTick(top);
+  expectEq("hblank enters on idle tick after threshold", read(top, 0x04000004, 1) & 0x0002, 0x0002);
+  expectEq("hblank irq enters on idle tick after threshold", top.io_irqFlags & 0x2, 0x2);
+  initialize(top);
 
   write(top, 0x04000004, 0x00000018, 1, 0x3);
   advanceCycles(top, 1007);

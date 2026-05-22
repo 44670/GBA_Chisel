@@ -106,69 +106,71 @@ final class DisplayRegs extends Module {
   videoDmaStartReg := false.B
   videoDmaStopReg := false.B
 
-  val nextCycleCounter = Mux(io.newCyclesValid, cycleCounter + io.newCycles, cycleCounter)
-  cycleCounter := nextCycleCounter
-  switch(gpuState) {
-    is(visible) {
-      when(nextCycleCounter >= 1008.U) {
-        cycleCounter := nextCycleCounter - 1008.U
-        gpuState := hblank
-        hblankReg := true.B
-        hblankEnterReg := true.B
-        when(lineCounter >= 2.U) {
-          videoDmaStartReg := true.B
+  when(io.newCyclesValid) {
+    cycleCounter := cycleCounter + io.newCycles
+  }.otherwise {
+    switch(gpuState) {
+      is(visible) {
+        when(cycleCounter >= 1008.U) {
+          cycleCounter := cycleCounter - 1008.U
+          gpuState := hblank
+          hblankReg := true.B
+          hblankEnterReg := true.B
+          when(lineCounter >= 2.U) {
+            videoDmaStartReg := true.B
+          }
         }
       }
-    }
 
-    is(hblank) {
-      when(nextCycleCounter >= 224.U) {
-        cycleCounter := nextCycleCounter - 224.U
-        lineCounter := nextLineCounter
-        val nextVcounter = nextLineCounter === vcountSetting
-        vcounterReg := nextVcounter
-        vcounterEnterReg := nextVcounter
-        hblankReg := false.B
-        when(nextLineCounter < 160.U) {
-          gpuState := visible
-        }.otherwise {
-          gpuState := vblank
-          vblankReg := true.B
-          vblankEnterReg := true.B
+      is(hblank) {
+        when(cycleCounter >= 224.U) {
+          cycleCounter := cycleCounter - 224.U
+          lineCounter := nextLineCounter
+          val nextVcounter = nextLineCounter === vcountSetting
+          vcounterReg := nextVcounter
+          vcounterEnterReg := nextVcounter
+          hblankReg := false.B
+          when(nextLineCounter < 160.U) {
+            gpuState := visible
+          }.otherwise {
+            gpuState := vblank
+            vblankReg := true.B
+            vblankEnterReg := true.B
+          }
         }
       }
-    }
 
-    is(vblank) {
-      when(nextCycleCounter >= 1008.U) {
-        cycleCounter := nextCycleCounter - 1008.U
-        gpuState := vblankHblank
-        hblankReg := true.B
-        hblankEnterReg := true.B
-        when(lineCounter < 162.U) {
-          videoDmaStartReg := true.B
-        }
-        when(lineCounter === 162.U) {
-          videoDmaStopReg := true.B
+      is(vblank) {
+        when(cycleCounter >= 1008.U) {
+          cycleCounter := cycleCounter - 1008.U
+          gpuState := vblankHblank
+          hblankReg := true.B
+          hblankEnterReg := true.B
+          when(lineCounter < 162.U) {
+            videoDmaStartReg := true.B
+          }
+          when(lineCounter === 162.U) {
+            videoDmaStopReg := true.B
+          }
         }
       }
-    }
 
-    is(vblankHblank) {
-      when(nextCycleCounter >= 224.U) {
-        cycleCounter := nextCycleCounter - 224.U
-        lineCounter := nextLineCounter
-        val nextVcounter = nextLineCounter === vcountSetting || (nextLineCounter === 228.U && vcountSetting === 0.U)
-        vcounterReg := nextVcounter
-        vcounterEnterReg := nextVcounter
-        hblankReg := false.B
-        when(nextLineCounter === 228.U) {
-          lineCounter := 0.U
-          gpuState := visible
-        }.otherwise {
-          gpuState := vblank
-          when(nextLineCounter === 227.U) {
-            vblankReg := false.B
+      is(vblankHblank) {
+        when(cycleCounter >= 224.U) {
+          cycleCounter := cycleCounter - 224.U
+          lineCounter := nextLineCounter
+          val nextVcounter = nextLineCounter === vcountSetting || (nextLineCounter === 228.U && vcountSetting === 0.U)
+          vcounterReg := nextVcounter
+          vcounterEnterReg := nextVcounter
+          hblankReg := false.B
+          when(nextLineCounter === 228.U) {
+            lineCounter := 0.U
+            gpuState := visible
+          }.otherwise {
+            gpuState := vblank
+            when(nextLineCounter === 227.U) {
+              vblankReg := false.B
+            }
           }
         }
       }
