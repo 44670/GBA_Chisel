@@ -168,6 +168,19 @@ int main(int argc, char **argv) {
   expectEq("serial irq disabled no pulse", top.io_irqFlags, 0);
   expectEq("siocnt irq-disabled start clears", read(top, 0x04000128, 1), 0x0002);
 
+  initialize(top);
+  write(top, 0x04000128, 0x00004082, 1, 0x3);
+  tick(top);
+  for (int i = 0; i < 7; ++i) {
+    advance(top, 8);
+    tick(top);
+  }
+  advance(top, 3);
+  advance(top, 5);
+  expectEq("serial split final bit waits for idle", top.io_irqFlags, 0);
+  tick(top);
+  expectEq("serial split final bit irq pulse", top.io_irqFlags, 0x0080);
+
   write(top, 0x04000150, 0xaabbccdd, 2, 0xf);
   write(top, 0x04000154, 0x55667788, 2, 0xf);
   write(top, 0x04000158, 0x00000009, 1, 0x3);
