@@ -174,6 +174,20 @@ int main(int argc, char **argv) {
 
   setDefaults(top);
   top.io_bgValid = 1;
+  top.io_bgColor = 0x0100;
+  top.io_bgPriority = 2;
+  top.io_bgSecondTarget = 1;
+  top.io_objValid = 1;
+  top.io_objColor = 0x0008;
+  top.io_objPriority = 0;
+  top.io_objFirstTarget = 1;
+  top.io_bldcnt = 0x0040;
+  top.io_bldalpha = 0x1f1f;
+  top.eval();
+  expectEq("alpha blend clamps coefficients", top.io_outColor, blendRef(0x0008, 0x0100, 0x1f1f));
+
+  setDefaults(top);
+  top.io_bgValid = 1;
   top.io_bgColor = 0x03e0;
   top.io_bgPriority = 0;
   top.io_bgFirstTarget = 1;
