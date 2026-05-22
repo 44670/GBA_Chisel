@@ -7,6 +7,8 @@
 
 namespace {
 
+constexpr uint8_t kAnd = 0;
+constexpr uint8_t kEor = 1;
 constexpr uint8_t kSub = 2;
 constexpr uint8_t kRsb = 3;
 constexpr uint8_t kAdd = 4;
@@ -86,6 +88,16 @@ int main(int argc, char **argv) {
         dataProc(kAdd, false, false, 1, 2, shiftedRegister(3, 0, 0)),
         0x00000010, 0x00000020, 0, false,
         Expected{2, 0x00000030, true, false, false, false, false, false});
+
+  check(top, "and register writeback",
+        dataProc(kAnd, true, false, 1, 2, shiftedRegister(3, 0, 0)),
+        0xf0f00000, 0xff000000, 0, true,
+        Expected{2, 0xf0000000, true, true, false, true, true, false});
+
+  check(top, "eor immediate writeback",
+        dataProc(kEor, true, true, 1, 2, 0x0ff),
+        0x000000ff, 0, 0, false,
+        Expected{2, 0x00000000, true, true, true, false, false, false});
 
   check(top, "add shifted register",
         dataProc(kAdd, true, false, 1, 2, shiftedRegister(3, 0, 2)),
