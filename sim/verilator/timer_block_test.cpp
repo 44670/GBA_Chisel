@@ -308,6 +308,10 @@ int main(int argc, char **argv) {
   finishAdvance(top);
   tick(top);
   expectEq("timer0 stop prevents further counting", read(top, 0x04000100, 1), 0x0003);
+  write(top, 0x04000102, 0x000000c0, 1, 0xc);
+  expectEq("timer0 restart readback is registered", read(top, 0x04000100, 1), 0x0003);
+  tick(top);
+  expectEq("timer0 restart uses updated reload", read(top, 0x04000100, 1), 0xff00);
 
   initialize(top);
   write(top, 0x04000100, 0x00000034, 0, 0x1);
