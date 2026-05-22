@@ -32,6 +32,13 @@ def main() -> int:
         print(f"missing generated directory: {GENERATED}", file=sys.stderr)
         return 2
 
+    sv_files = sorted(GENERATED.glob("*.sv"))
+    if sv_files:
+        print("generated RTL must use .v files, not .sv:", file=sys.stderr)
+        for path in sv_files:
+            print(f"  {path.relative_to(ROOT)}", file=sys.stderr)
+        return 1
+
     findings: list[tuple[Path, int, str, str]] = []
     for path in sorted(GENERATED.glob("*.v")):
         for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
