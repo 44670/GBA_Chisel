@@ -261,6 +261,25 @@ int main(int argc, char **argv) {
   top.io_busResp_unread = 0;
   top.eval();
 
+  initialize(top);
+  writeReg(top, 0x040000b0, 0x02000000);
+  writeReg(top, 0x040000b0, 0x00005600, 0x2);
+  writeReg(top, 0x040000b4, 0x03000000);
+  writeReg(top, 0x040000b4, 0x00000078, 0x1);
+  writeReg(top, 0x040000b8, 0x84000001);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0x2468ace0;
+  top.eval();
+  expectEq("dma source byte write affects read address", top.io_busReq_addr, 0x02005600);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("dma destination byte write affects write address", top.io_busReq_addr, 0x03000078);
+  expectEq("dma address byte write transfer data", top.io_busReq_writeData, 0x2468ace0);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+
   writeReg(top, 0x040000b0, 0x0a000002);
   writeReg(top, 0x040000b4, 0x0b000006);
   writeReg(top, 0x040000b8, 0x84000001);
