@@ -126,6 +126,13 @@ int main(int argc, char **argv) {
   expectEq("wave channel starts", top.io_soundOn, 1);
   expectEq("wave first sample reaches output", soundOut(top), 14);
 
+  top.io_forceVolume = 1;
+  for (int i = 0; i < 3; ++i) {
+    tick(top);
+  }
+  expectEq("wave forced three-quarter volume output", soundOut(top), 10);
+  top.io_forceVolume = 0;
+
   top.io_soundVolume = 2;
   top.io_soundVolumeWritten = 1;
   tick(top);
