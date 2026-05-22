@@ -13,8 +13,12 @@ module CpuRegisterFile(
   output [31:0] io_readDataB,
   output [31:0] io_readDataC,
   output [31:0] io_readDataD,
+  output [31:0] io_debugR1,
+  output [31:0] io_debugR2,
   output [31:0] io_debugR7,
   output [31:0] io_debugR12,
+  output [31:0] io_debugR13,
+  output [31:0] io_debugR14,
   input         io_writeEnable,
   input  [3:0]  io_writeMode,
   input  [4:0]  io_writeIndex,
@@ -61,10 +65,10 @@ module CpuRegisterFile(
   reg  [31:0] supervisorSpsr;
   reg  [31:0] abortSpsr;
   reg  [31:0] undefinedSpsr;
-  wire        _io_readDataD_userBank_T = io_mode == 4'h0;
+  wire        _io_debugR14_userBank_T = io_mode == 4'h0;
   wire        io_readDataA_userBank =
-    io_readUserBank | _io_readDataD_userBank_T | (&io_mode);
-  wire        _io_debugR12_T = io_mode == 4'h1;
+    io_readUserBank | _io_debugR14_userBank_T | (&io_mode);
+  wire        _io_debugR14_T = io_mode == 4'h1;
   reg  [31:0] casez_tmp;
   always_comb begin
     casez (io_readIndexA[2:0])
@@ -108,12 +112,12 @@ module CpuRegisterFile(
     endcase
   end // always_comb
   wire        _io_readDataA_r13ToR14_r13Offset_T = io_readIndexA[0] - 1'h1;
-  wire        _io_readDataD_T_2 = io_mode == 4'h2;
-  wire        _io_readDataD_T_4 = io_mode == 4'h3;
-  wire        _io_readDataD_T_6 = io_mode == 4'h7;
-  wire        _io_readDataD_T_8 = io_mode == 4'hB;
+  wire        _io_debugR14_T_2 = io_mode == 4'h2;
+  wire        _io_debugR14_T_4 = io_mode == 4'h3;
+  wire        _io_debugR14_T_6 = io_mode == 4'h7;
+  wire        _io_debugR14_T_8 = io_mode == 4'hB;
   wire        io_readDataB_userBank =
-    io_readUserBank | _io_readDataD_userBank_T | (&io_mode);
+    io_readUserBank | _io_debugR14_userBank_T | (&io_mode);
   reg  [31:0] casez_tmp_1;
   always_comb begin
     casez (io_readIndexB[2:0])
@@ -158,7 +162,7 @@ module CpuRegisterFile(
   end // always_comb
   wire        _io_readDataB_r13ToR14_r13Offset_T = io_readIndexB[0] - 1'h1;
   wire        io_readDataC_userBank =
-    io_readUserBank | _io_readDataD_userBank_T | (&io_mode);
+    io_readUserBank | _io_debugR14_userBank_T | (&io_mode);
   reg  [31:0] casez_tmp_3;
   always_comb begin
     casez (io_readIndexC[2:0])
@@ -203,7 +207,7 @@ module CpuRegisterFile(
   end // always_comb
   wire        _io_readDataC_r13ToR14_r13Offset_T = io_readIndexC[0] - 1'h1;
   wire        io_readDataD_userBank =
-    io_readUserBank | _io_readDataD_userBank_T | (&io_mode);
+    io_readUserBank | _io_debugR14_userBank_T | (&io_mode);
   reg  [31:0] casez_tmp_5;
   always_comb begin
     casez (io_readIndexD[2:0])
@@ -247,6 +251,10 @@ module CpuRegisterFile(
     endcase
   end // always_comb
   wire        _io_readDataD_r13ToR14_r13Offset_T = io_readIndexD[0] - 1'h1;
+  wire        io_debugR13_userBank =
+    io_readUserBank | _io_debugR14_userBank_T | (&io_mode);
+  wire        io_debugR14_userBank =
+    io_readUserBank | _io_debugR14_userBank_T | (&io_mode);
   wire        _userBank_T = io_writeMode == 4'h0;
   wire        userBank = io_writeUserBank | _userBank_T | (&io_writeMode);
   wire        _GEN = io_writeIndex == 5'h8;
@@ -448,48 +456,48 @@ module CpuRegisterFile(
   end // always @(posedge)
   assign io_readDataA =
     io_readIndexA == 5'h11
-      ? (_io_readDataD_T_8
+      ? (_io_debugR14_T_8
            ? undefinedSpsr
-           : _io_readDataD_T_6
+           : _io_debugR14_T_6
                ? abortSpsr
-               : _io_readDataD_T_4
+               : _io_debugR14_T_4
                    ? supervisorSpsr
-                   : _io_readDataD_T_2 ? irqSpsr : _io_debugR12_T ? fiqSpsr : io_cpsr)
+                   : _io_debugR14_T_2 ? irqSpsr : _io_debugR14_T ? fiqSpsr : io_cpsr)
       : io_readIndexA == 5'h10
           ? io_cpsr
           : io_readIndexA == 5'hF
               ? pc
               : io_readIndexA == 5'hE | io_readIndexA == 5'hD
-                  ? (_io_readDataD_T_8
+                  ? (_io_debugR14_T_8
                        ? (io_readDataA_userBank
                             ? casez_tmp_0
                             : _io_readDataA_r13ToR14_r13Offset_T
                                 ? undefinedR13ToR14_1
                                 : undefinedR13ToR14_0)
-                       : _io_readDataD_T_6
+                       : _io_debugR14_T_6
                            ? (io_readDataA_userBank
                                 ? casez_tmp_0
                                 : _io_readDataA_r13ToR14_r13Offset_T
                                     ? abortR13ToR14_1
                                     : abortR13ToR14_0)
-                           : _io_readDataD_T_4
+                           : _io_debugR14_T_4
                                ? (io_readDataA_userBank
                                     ? casez_tmp_0
                                     : _io_readDataA_r13ToR14_r13Offset_T
                                         ? supervisorR13ToR14_1
                                         : supervisorR13ToR14_0)
-                               : _io_readDataD_T_2
+                               : _io_debugR14_T_2
                                    ? (io_readDataA_userBank
                                         ? casez_tmp_0
                                         : _io_readDataA_r13ToR14_r13Offset_T
                                             ? irqR13ToR14_1
                                             : irqR13ToR14_0)
-                                   : ~_io_debugR12_T | io_readDataA_userBank
+                                   : ~_io_debugR14_T | io_readDataA_userBank
                                        ? casez_tmp_0
                                        : casez_tmp)
                   : io_readIndexA == 5'hC | io_readIndexA == 5'hB | io_readIndexA == 5'hA
                     | io_readIndexA == 5'h9 | io_readIndexA == 5'h8
-                      ? (_io_debugR12_T & ~io_readDataA_userBank
+                      ? (_io_debugR14_T & ~io_readDataA_userBank
                            ? casez_tmp
                            : casez_tmp_0)
                       : io_readIndexA == 5'h7
@@ -511,48 +519,48 @@ module CpuRegisterFile(
                                                       : 32'h0;
   assign io_readDataB =
     io_readIndexB == 5'h11
-      ? (_io_readDataD_T_8
+      ? (_io_debugR14_T_8
            ? undefinedSpsr
-           : _io_readDataD_T_6
+           : _io_debugR14_T_6
                ? abortSpsr
-               : _io_readDataD_T_4
+               : _io_debugR14_T_4
                    ? supervisorSpsr
-                   : _io_readDataD_T_2 ? irqSpsr : _io_debugR12_T ? fiqSpsr : io_cpsr)
+                   : _io_debugR14_T_2 ? irqSpsr : _io_debugR14_T ? fiqSpsr : io_cpsr)
       : io_readIndexB == 5'h10
           ? io_cpsr
           : io_readIndexB == 5'hF
               ? pc
               : io_readIndexB == 5'hE | io_readIndexB == 5'hD
-                  ? (_io_readDataD_T_8
+                  ? (_io_debugR14_T_8
                        ? (io_readDataB_userBank
                             ? casez_tmp_2
                             : _io_readDataB_r13ToR14_r13Offset_T
                                 ? undefinedR13ToR14_1
                                 : undefinedR13ToR14_0)
-                       : _io_readDataD_T_6
+                       : _io_debugR14_T_6
                            ? (io_readDataB_userBank
                                 ? casez_tmp_2
                                 : _io_readDataB_r13ToR14_r13Offset_T
                                     ? abortR13ToR14_1
                                     : abortR13ToR14_0)
-                           : _io_readDataD_T_4
+                           : _io_debugR14_T_4
                                ? (io_readDataB_userBank
                                     ? casez_tmp_2
                                     : _io_readDataB_r13ToR14_r13Offset_T
                                         ? supervisorR13ToR14_1
                                         : supervisorR13ToR14_0)
-                               : _io_readDataD_T_2
+                               : _io_debugR14_T_2
                                    ? (io_readDataB_userBank
                                         ? casez_tmp_2
                                         : _io_readDataB_r13ToR14_r13Offset_T
                                             ? irqR13ToR14_1
                                             : irqR13ToR14_0)
-                                   : ~_io_debugR12_T | io_readDataB_userBank
+                                   : ~_io_debugR14_T | io_readDataB_userBank
                                        ? casez_tmp_2
                                        : casez_tmp_1)
                   : io_readIndexB == 5'hC | io_readIndexB == 5'hB | io_readIndexB == 5'hA
                     | io_readIndexB == 5'h9 | io_readIndexB == 5'h8
-                      ? (_io_debugR12_T & ~io_readDataB_userBank
+                      ? (_io_debugR14_T & ~io_readDataB_userBank
                            ? casez_tmp_1
                            : casez_tmp_2)
                       : io_readIndexB == 5'h7
@@ -574,48 +582,48 @@ module CpuRegisterFile(
                                                       : 32'h0;
   assign io_readDataC =
     io_readIndexC == 5'h11
-      ? (_io_readDataD_T_8
+      ? (_io_debugR14_T_8
            ? undefinedSpsr
-           : _io_readDataD_T_6
+           : _io_debugR14_T_6
                ? abortSpsr
-               : _io_readDataD_T_4
+               : _io_debugR14_T_4
                    ? supervisorSpsr
-                   : _io_readDataD_T_2 ? irqSpsr : _io_debugR12_T ? fiqSpsr : io_cpsr)
+                   : _io_debugR14_T_2 ? irqSpsr : _io_debugR14_T ? fiqSpsr : io_cpsr)
       : io_readIndexC == 5'h10
           ? io_cpsr
           : io_readIndexC == 5'hF
               ? pc
               : io_readIndexC == 5'hE | io_readIndexC == 5'hD
-                  ? (_io_readDataD_T_8
+                  ? (_io_debugR14_T_8
                        ? (io_readDataC_userBank
                             ? casez_tmp_4
                             : _io_readDataC_r13ToR14_r13Offset_T
                                 ? undefinedR13ToR14_1
                                 : undefinedR13ToR14_0)
-                       : _io_readDataD_T_6
+                       : _io_debugR14_T_6
                            ? (io_readDataC_userBank
                                 ? casez_tmp_4
                                 : _io_readDataC_r13ToR14_r13Offset_T
                                     ? abortR13ToR14_1
                                     : abortR13ToR14_0)
-                           : _io_readDataD_T_4
+                           : _io_debugR14_T_4
                                ? (io_readDataC_userBank
                                     ? casez_tmp_4
                                     : _io_readDataC_r13ToR14_r13Offset_T
                                         ? supervisorR13ToR14_1
                                         : supervisorR13ToR14_0)
-                               : _io_readDataD_T_2
+                               : _io_debugR14_T_2
                                    ? (io_readDataC_userBank
                                         ? casez_tmp_4
                                         : _io_readDataC_r13ToR14_r13Offset_T
                                             ? irqR13ToR14_1
                                             : irqR13ToR14_0)
-                                   : ~_io_debugR12_T | io_readDataC_userBank
+                                   : ~_io_debugR14_T | io_readDataC_userBank
                                        ? casez_tmp_4
                                        : casez_tmp_3)
                   : io_readIndexC == 5'hC | io_readIndexC == 5'hB | io_readIndexC == 5'hA
                     | io_readIndexC == 5'h9 | io_readIndexC == 5'h8
-                      ? (_io_debugR12_T & ~io_readDataC_userBank
+                      ? (_io_debugR14_T & ~io_readDataC_userBank
                            ? casez_tmp_3
                            : casez_tmp_4)
                       : io_readIndexC == 5'h7
@@ -637,48 +645,48 @@ module CpuRegisterFile(
                                                       : 32'h0;
   assign io_readDataD =
     io_readIndexD == 5'h11
-      ? (_io_readDataD_T_8
+      ? (_io_debugR14_T_8
            ? undefinedSpsr
-           : _io_readDataD_T_6
+           : _io_debugR14_T_6
                ? abortSpsr
-               : _io_readDataD_T_4
+               : _io_debugR14_T_4
                    ? supervisorSpsr
-                   : _io_readDataD_T_2 ? irqSpsr : _io_debugR12_T ? fiqSpsr : io_cpsr)
+                   : _io_debugR14_T_2 ? irqSpsr : _io_debugR14_T ? fiqSpsr : io_cpsr)
       : io_readIndexD == 5'h10
           ? io_cpsr
           : io_readIndexD == 5'hF
               ? pc
               : io_readIndexD == 5'hE | io_readIndexD == 5'hD
-                  ? (_io_readDataD_T_8
+                  ? (_io_debugR14_T_8
                        ? (io_readDataD_userBank
                             ? casez_tmp_6
                             : _io_readDataD_r13ToR14_r13Offset_T
                                 ? undefinedR13ToR14_1
                                 : undefinedR13ToR14_0)
-                       : _io_readDataD_T_6
+                       : _io_debugR14_T_6
                            ? (io_readDataD_userBank
                                 ? casez_tmp_6
                                 : _io_readDataD_r13ToR14_r13Offset_T
                                     ? abortR13ToR14_1
                                     : abortR13ToR14_0)
-                           : _io_readDataD_T_4
+                           : _io_debugR14_T_4
                                ? (io_readDataD_userBank
                                     ? casez_tmp_6
                                     : _io_readDataD_r13ToR14_r13Offset_T
                                         ? supervisorR13ToR14_1
                                         : supervisorR13ToR14_0)
-                               : _io_readDataD_T_2
+                               : _io_debugR14_T_2
                                    ? (io_readDataD_userBank
                                         ? casez_tmp_6
                                         : _io_readDataD_r13ToR14_r13Offset_T
                                             ? irqR13ToR14_1
                                             : irqR13ToR14_0)
-                                   : ~_io_debugR12_T | io_readDataD_userBank
+                                   : ~_io_debugR14_T | io_readDataD_userBank
                                        ? casez_tmp_6
                                        : casez_tmp_5)
                   : io_readIndexD == 5'hC | io_readIndexD == 5'hB | io_readIndexD == 5'hA
                     | io_readIndexD == 5'h9 | io_readIndexD == 5'h8
-                      ? (_io_debugR12_T & ~io_readDataD_userBank
+                      ? (_io_debugR14_T & ~io_readDataD_userBank
                            ? casez_tmp_5
                            : casez_tmp_6)
                       : io_readIndexD == 5'h7
@@ -698,8 +706,30 @@ module CpuRegisterFile(
                                                   : io_readIndexD == 5'h0
                                                       ? sharedR0ToR7_0
                                                       : 32'h0;
+  assign io_debugR1 = sharedR0ToR7_1;
+  assign io_debugR2 = sharedR0ToR7_2;
   assign io_debugR7 = sharedR0ToR7_7;
-  assign io_debugR12 = _io_debugR12_T ? fiqR8ToR14_4 : userR8ToR14_4;
+  assign io_debugR12 = _io_debugR14_T ? fiqR8ToR14_4 : userR8ToR14_4;
+  assign io_debugR13 =
+    _io_debugR14_T_8
+      ? (io_debugR13_userBank ? userR8ToR14_5 : undefinedR13ToR14_0)
+      : _io_debugR14_T_6
+          ? (io_debugR13_userBank ? userR8ToR14_5 : abortR13ToR14_0)
+          : _io_debugR14_T_4
+              ? (io_debugR13_userBank ? userR8ToR14_5 : supervisorR13ToR14_0)
+              : _io_debugR14_T_2
+                  ? (io_debugR13_userBank ? userR8ToR14_5 : irqR13ToR14_0)
+                  : ~_io_debugR14_T | io_debugR13_userBank ? userR8ToR14_5 : fiqR8ToR14_5;
+  assign io_debugR14 =
+    _io_debugR14_T_8
+      ? (io_debugR14_userBank ? userR8ToR14_6 : undefinedR13ToR14_1)
+      : _io_debugR14_T_6
+          ? (io_debugR14_userBank ? userR8ToR14_6 : abortR13ToR14_1)
+          : _io_debugR14_T_4
+              ? (io_debugR14_userBank ? userR8ToR14_6 : supervisorR13ToR14_1)
+              : _io_debugR14_T_2
+                  ? (io_debugR14_userBank ? userR8ToR14_6 : irqR13ToR14_1)
+                  : ~_io_debugR14_T | io_debugR14_userBank ? userR8ToR14_6 : fiqR8ToR14_6;
 endmodule
 
 module GbaCpu(
@@ -722,8 +752,12 @@ module GbaCpu(
   output        io_pcInBios,
   output [31:0] io_lastRead,
   output [31:0] io_debugPc,
+  output [31:0] io_debugR1,
+  output [31:0] io_debugR2,
   output [31:0] io_debugR7,
   output [31:0] io_debugR12,
+  output [31:0] io_debugR13,
+  output [31:0] io_debugR14,
   output [7:0]  io_newCycles,
   output        io_newCyclesValid,
   input         io_dmaCycles_newCycles,
@@ -3219,8 +3253,12 @@ module GbaCpu(
     .io_readDataB       (_regs_io_readDataB),
     .io_readDataC       (_regs_io_readDataC),
     .io_readDataD       (_regs_io_readDataD),
+    .io_debugR1         (io_debugR1),
+    .io_debugR2         (io_debugR2),
     .io_debugR7         (io_debugR7),
     .io_debugR12        (io_debugR12),
+    .io_debugR13        (io_debugR13),
+    .io_debugR14        (io_debugR14),
     .io_writeEnable
       (~_GEN_6 & ~haltReg & ~_GEN_7
        & (_requestState_T
@@ -13289,8 +13327,12 @@ module GbaTop(
   output [1:0]  io_debug_bus_access,
   output [3:0]  io_debug_bus_byteEnable,
   output [31:0] io_debug_cpu_pc,
+  output [31:0] io_debug_cpu_r1,
+  output [31:0] io_debug_cpu_r2,
   output [31:0] io_debug_cpu_r7,
   output [31:0] io_debug_cpu_r12,
+  output [31:0] io_debug_cpu_r13,
+  output [31:0] io_debug_cpu_r14,
   output        io_trace_valid,
   output [31:0] io_trace_pc,
   output [31:0] io_trace_instr,
@@ -13536,8 +13578,12 @@ module GbaTop(
     .io_pcInBios              (_cpu_io_pcInBios),
     .io_lastRead              (io_debug_mem),
     .io_debugPc               (io_debug_cpu_pc),
+    .io_debugR1               (io_debug_cpu_r1),
+    .io_debugR2               (io_debug_cpu_r2),
     .io_debugR7               (io_debug_cpu_r7),
     .io_debugR12              (io_debug_cpu_r12),
+    .io_debugR13              (io_debug_cpu_r13),
+    .io_debugR14              (io_debug_cpu_r14),
     .io_newCycles             (_cpu_io_newCycles),
     .io_newCyclesValid        (_cpu_io_newCyclesValid),
     .io_dmaCycles_newCycles   (_dma_io_dmaNewCycles),

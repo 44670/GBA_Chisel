@@ -48,8 +48,12 @@ final class GbaCpuIo extends Bundle {
   val pcInBios = Output(Bool())
   val lastRead = Output(UInt(32.W))
   val debugPc = Output(UInt(32.W))
+  val debugR1 = Output(UInt(32.W))
+  val debugR2 = Output(UInt(32.W))
   val debugR7 = Output(UInt(32.W))
   val debugR12 = Output(UInt(32.W))
+  val debugR13 = Output(UInt(32.W))
+  val debugR14 = Output(UInt(32.W))
   val jump = Output(Bool())
 
   val newCycles = Output(UInt(8.W))
@@ -1102,8 +1106,12 @@ final class GbaCpu extends Module {
   io.pcInBios := pc(27, 14) === 0.U
   io.lastRead := lastReadReg
   io.debugPc := pc
+  io.debugR1 := regs.io.debugR1
+  io.debugR2 := regs.io.debugR2
   io.debugR7 := regs.io.debugR7
   io.debugR12 := regs.io.debugR12
+  io.debugR13 := regs.io.debugR13
+  io.debugR14 := regs.io.debugR14
   io.jump := jumpReg
 
   def memoryWait16(region: UInt): UInt = memoryWait16Regs(region)

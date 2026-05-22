@@ -379,7 +379,7 @@ int main(int argc, char **argv) {
   const bool traceEnabled = !opts.trace.empty();
   if (traceEnabled) {
     trace.open(opts.trace);
-    trace << "cycle,valid,pc,instr,mixed,r7,r12\n";
+    trace << "cycle,valid,pc,instr,mixed,r1,r2,r7,r12,r13,r14\n";
   }
 
   for (uint64_t cycle = 0; cycle < cycleLimit && !context.gotFinish(); ++cycle) {
@@ -407,7 +407,9 @@ int main(int argc, char **argv) {
         (opts.traceLimit == 0 || traceRows < opts.traceLimit)) {
       trace << cycle << ",1,0x" << std::hex << top.io_trace_pc << ",0x"
             << top.io_trace_instr << ",0x" << top.io_trace_mixed << ",0x"
-            << top.io_debug_cpu_r7 << ",0x" << top.io_debug_cpu_r12 << std::dec << "\n";
+            << top.io_debug_cpu_r1 << ",0x" << top.io_debug_cpu_r2 << ",0x"
+            << top.io_debug_cpu_r7 << ",0x" << top.io_debug_cpu_r12 << ",0x"
+            << top.io_debug_cpu_r13 << ",0x" << top.io_debug_cpu_r14 << std::dec << "\n";
       ++traceRows;
     }
     if (opts.watchWriteAddr != UINT64_MAX && top.io_debug_bus_write &&
@@ -418,8 +420,11 @@ int main(int argc, char **argv) {
                 << top.io_debug_bus_addr << " data=0x" << top.io_debug_bus_writeData
                 << " access=" << std::dec << static_cast<unsigned>(top.io_debug_bus_access)
                 << " be=0x" << std::hex << static_cast<unsigned>(top.io_debug_bus_byteEnable)
-                << " cpu_pc=0x" << top.io_debug_cpu_pc << " r7=0x" << top.io_debug_cpu_r7
+                << " cpu_pc=0x" << top.io_debug_cpu_pc << " r1=0x" << top.io_debug_cpu_r1
+                << " r2=0x" << top.io_debug_cpu_r2 << " r7=0x" << top.io_debug_cpu_r7
                 << " r12=0x" << top.io_debug_cpu_r12
+                << " r13=0x" << top.io_debug_cpu_r13
+                << " r14=0x" << top.io_debug_cpu_r14
                 << " pc=0x" << top.io_trace_pc << " instr=0x" << top.io_trace_instr
                 << " mixed=0x" << top.io_trace_mixed << std::dec << "\n";
     }
@@ -431,8 +436,11 @@ int main(int argc, char **argv) {
                 << top.io_debug_bus_addr << " data=0x" << top.io_debug_bus_readData
                 << " access=" << std::dec << static_cast<unsigned>(top.io_debug_bus_access)
                 << " be=0x" << std::hex << static_cast<unsigned>(top.io_debug_bus_byteEnable)
-                << " cpu_pc=0x" << top.io_debug_cpu_pc << " r7=0x" << top.io_debug_cpu_r7
+                << " cpu_pc=0x" << top.io_debug_cpu_pc << " r1=0x" << top.io_debug_cpu_r1
+                << " r2=0x" << top.io_debug_cpu_r2 << " r7=0x" << top.io_debug_cpu_r7
                 << " r12=0x" << top.io_debug_cpu_r12
+                << " r13=0x" << top.io_debug_cpu_r13
+                << " r14=0x" << top.io_debug_cpu_r14
                 << " pc=0x" << top.io_trace_pc << " instr=0x" << top.io_trace_instr
                 << " mixed=0x" << top.io_trace_mixed << std::dec << "\n";
     }
@@ -440,8 +448,11 @@ int main(int argc, char **argv) {
         top.io_debug_cpu_pc >= opts.watchPcAddr &&
         top.io_debug_cpu_pc < opts.watchPcAddr + opts.watchPcSize) {
       std::cerr << "watch_pc cycle=" << cycle << " cpu_pc=0x" << std::hex
-                << top.io_debug_cpu_pc << " r7=0x" << top.io_debug_cpu_r7
-                << " r12=0x" << top.io_debug_cpu_r12 << " bus_addr=0x"
+                << top.io_debug_cpu_pc << " r1=0x" << top.io_debug_cpu_r1
+                << " r2=0x" << top.io_debug_cpu_r2 << " r7=0x" << top.io_debug_cpu_r7
+                << " r12=0x" << top.io_debug_cpu_r12
+                << " r13=0x" << top.io_debug_cpu_r13
+                << " r14=0x" << top.io_debug_cpu_r14 << " bus_addr=0x"
                 << top.io_debug_bus_addr << " bus_write=" << std::dec
                 << static_cast<int>(top.io_debug_bus_write) << std::hex
                 << " bus_data=0x" << top.io_debug_bus_writeData
@@ -488,8 +499,12 @@ int main(int argc, char **argv) {
         << "  \"debug_obj\": " << top.io_debug_obj << ",\n"
         << "  \"debug_mem\": " << top.io_debug_mem << ",\n"
         << "  \"debug_cpu_pc\": " << top.io_debug_cpu_pc << ",\n"
+        << "  \"debug_cpu_r1\": " << top.io_debug_cpu_r1 << ",\n"
+        << "  \"debug_cpu_r2\": " << top.io_debug_cpu_r2 << ",\n"
         << "  \"debug_cpu_r7\": " << top.io_debug_cpu_r7 << ",\n"
         << "  \"debug_cpu_r12\": " << top.io_debug_cpu_r12 << ",\n"
+        << "  \"debug_cpu_r13\": " << top.io_debug_cpu_r13 << ",\n"
+        << "  \"debug_cpu_r14\": " << top.io_debug_cpu_r14 << ",\n"
         << "  \"trace_pc\": " << top.io_trace_pc << ",\n"
         << "  \"trace_instr\": " << top.io_trace_instr << "\n"
         << "}\n";
