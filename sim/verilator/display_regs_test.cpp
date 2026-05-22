@@ -137,6 +137,16 @@ int main(int argc, char **argv) {
   expectEq("vblank entry vcount", read(top, 0x04000006, 1), 160);
   expectEq("vblank entry status bit", read(top, 0x04000004, 1) & 0x0001, 0x0001);
   expectEq("vblank entry irq pulse", top.io_irqFlags & 0x1, 0x1);
+  advanceCycles(top, 1232 * 66);
+  expectEq("last vblank-active line", read(top, 0x04000006, 1), 226);
+  expectEq("line 226 vblank status", read(top, 0x04000004, 1) & 0x0001, 0x0001);
+  advanceCycles(top, 1232);
+  expectEq("line 227 vblank clear", read(top, 0x04000006, 1), 227);
+  expectEq("line 227 vblank status clear", read(top, 0x04000004, 1) & 0x0001, 0);
+  advanceCycles(top, 1232);
+  expectEq("frame wrap vcount", read(top, 0x04000006, 1), 0);
+  expectEq("frame wrap status clear", read(top, 0x04000004, 1) & 0x0003, 0);
+  expectEq("frame wrap dot reset", top.io_state_dot, 0);
   initialize(top);
 
   write(top, 0x04000004, 0x00000008, 1, 0x3);
