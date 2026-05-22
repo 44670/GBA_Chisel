@@ -78,6 +78,11 @@ int main(int argc, char **argv) {
   expectEq("not full after reset", top.io_full, 0);
   expectEq("near full after reset", top.io_nearFull, 0);
 
+  expectEq("empty simultaneous read/write keeps old output", readWrite(top, 0x01020304), 0x00000000);
+  expectEq("empty simultaneous read/write queues data", top.io_empty, 0);
+  expectEq("empty simultaneous read/write readback", read(top), 0x01020304);
+  expectEq("empty after empty simultaneous read/write drain", top.io_empty, 1);
+
   write(top, 0x11111111);
   expectEq("simultaneous read/write returns old head", readWrite(top, 0x22222222), 0x11111111);
   expectEq("simultaneous read/write keeps fifo non-empty", top.io_empty, 0);
