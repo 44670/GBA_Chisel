@@ -71,6 +71,20 @@ void write(VKeypadRegsCheck &top, uint32_t addr, uint32_t data, uint8_t access, 
   top.eval();
 }
 
+void expectInvalidRead(VKeypadRegsCheck &top, uint32_t addr) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = 1;
+  top.io_req_byteEnable = 0xf;
+  top.eval();
+  expectEq("invalid keypad read not done", top.io_resp_done, 0);
+  expectEq("invalid keypad read unread", top.io_resp_unread, 1);
+  top.io_req_enable = 0;
+  top.eval();
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -87,6 +101,7 @@ int main(int argc, char **argv) {
   write(top, 0x04000130, 0x00000000, 1, 0x3);
   expectEq("keyinput low half ignores writes", read(top, 0x04000130, 1), 0xfffc);
   expectEq("keycnt unaffected by keyinput write", read(top, 0x04000132, 1), 0x0000);
+  expectInvalidRead(top, 0x04000134);
 
   write(top, 0x04000132, 0x00004003, 1, 0xc);
   expectEq("keycnt read", read(top, 0x04000132, 1), 0x4003);
