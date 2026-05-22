@@ -62,6 +62,23 @@ void fillMiss(VCacheCheck &top, uint32_t first, uint32_t second) {
   top.eval();
 }
 
+void fillDelayedMiss(VCacheCheck &top, uint32_t first, uint32_t second, uint32_t selected) {
+  expectEq("delayed miss asserts memory read", top.io_memReadEna, 1);
+  tick(top);
+  expectEq("delayed miss waits without done", top.io_readDone, 0);
+  top.io_memReadDone = 1;
+  top.io_memReadData = first;
+  top.io_memReadData2 = second;
+  tick(top);
+  expectEq("delayed miss returns done", top.io_readDone, 1);
+  expectEq("delayed miss returns selected word", top.io_readData, selected);
+  tick(top);
+  top.io_memReadDone = 0;
+  top.io_memReadData = 0;
+  top.io_memReadData2 = 0;
+  top.eval();
+}
+
 void drainClear(VCacheCheck &top) {
   for (int i = 0; i < 16; ++i) {
     tick(top);
@@ -120,6 +137,10 @@ int main(int argc, char **argv) {
   drainClear(top);
   request(top, 0x00000031);
   expectEq("gb off invalidates cache", top.io_memReadEna, 1);
+  fillDelayedMiss(top, 0x13572468, 0x24681357, 0x24681357);
+  request(top, 0x00000031);
+  expectEq("delayed-filled upper hit done", top.io_readDone, 1);
+  expectEq("delayed-filled upper hit data", top.io_readData, 0x24681357);
 
   if (failures != 0) {
     std::cerr << failures << " cache checks failed\n";
