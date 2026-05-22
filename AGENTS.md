@@ -30,7 +30,8 @@ snapshot, and optional CPU trace.
   `--lowering-options=disallowPackedArrays,disallowLocalVariables,disallowPortDeclSharing`.
   `always_comb` output is acceptable. Any other unavoidable SystemVerilog-only
   construct emitted by firtool must be documented as a deviation with the reason
-  and validation status.
+  and validation status. Run `scripts/check_verilog_dialect.py` after
+  elaboration to gate generated RTL dialect drift.
 - No feature may be stubbed, simplified, or removed unless it is platform-only
   MiSTer/vendor glue outside the GBA core and is explicitly isolated.
 - Target `samples/goodBoyAdv.gba` first.
