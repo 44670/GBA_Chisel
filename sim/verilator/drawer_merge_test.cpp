@@ -53,6 +53,13 @@ uint16_t darkenRef(uint16_t color, uint8_t coeff) {
   return out;
 }
 
+uint32_t rgb18Ref(uint16_t color) {
+  const uint32_t r = (color >> 10) & 0x1f;
+  const uint32_t g = (color >> 5) & 0x1f;
+  const uint32_t b = color & 0x1f;
+  return ((r << 1 | (r >> 4)) << 12) | ((g << 1 | (g >> 4)) << 6) | (b << 1 | (b >> 4));
+}
+
 void setDefaults(VDrawerMergeCheck &top) {
   top.io_bgValid = 0;
   top.io_bgColor = 0;
@@ -97,6 +104,7 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("bg-only layer", top.io_outLayer, 0);
   expectEq("bg-only color", top.io_outColor, 0x03e0);
+  expectEq("bg-only rgb18 expansion", top.io_outRgb18, rgb18Ref(0x03e0));
 
   setDefaults(top);
   top.io_bgValid = 1;
