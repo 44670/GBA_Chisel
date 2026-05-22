@@ -311,6 +311,42 @@ int main(int argc, char **argv) {
   expectEq("dma0 high count bits ignored completes", top.io_active, 0);
   expectEq("dma0 high count bits ignored clears enable", readReg(top, 0x040000ba, 1), 0x0400);
 
+  writeReg(top, 0x040000bc, 0x02001c00);
+  writeReg(top, 0x040000c0, 0x03001c00);
+  writeReg(top, 0x040000c4, 0x8400c001);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0x55667788;
+  top.eval();
+  expectEq("dma1 high count bits ignored read", top.io_busReq_addr, 0x02001c00);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("dma1 high count bits ignored write", top.io_busReq_addr, 0x03001c00);
+  expectEq("dma1 high count bits ignored data", top.io_busReq_writeData, 0x55667788);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("dma1 high count bits ignored completes", top.io_active, 0);
+  expectEq("dma1 high count bits ignored clears enable", readReg(top, 0x040000c6, 1), 0x0400);
+
+  writeReg(top, 0x040000c8, 0x02002000);
+  writeReg(top, 0x040000cc, 0x03002000);
+  writeReg(top, 0x040000d0, 0x84004001);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0x99aabbcc;
+  top.eval();
+  expectEq("dma2 high count bits ignored read", top.io_busReq_addr, 0x02002000);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("dma2 high count bits ignored write", top.io_busReq_addr, 0x03002000);
+  expectEq("dma2 high count bits ignored data", top.io_busReq_writeData, 0x99aabbcc);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("dma2 high count bits ignored completes", top.io_active, 0);
+  expectEq("dma2 high count bits ignored clears enable", readReg(top, 0x040000d2, 1), 0x0400);
+
   initialize(top);
   writeReg(top, 0x040000b0, 0x02000000);
   writeReg(top, 0x040000b0, 0x00005600, 0x2);
