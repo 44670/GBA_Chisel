@@ -633,7 +633,7 @@ int main(int argc, char **argv) {
   flashProgramTop.io_req_enable = 1;
   flashProgramTop.io_req_access = 0;
   flashProgramTop.io_req_byteEnable = 0x1;
-  flashProgramTop.io_saveMemory_done = 1;
+  flashProgramTop.io_saveMemory_done = 0;
   flashProgramTop.eval();
   expectEq("flash program enable", flashProgramTop.io_saveMemory_enable, 1);
   expectEq("flash program addr", flashProgramTop.io_saveMemory_addr, 0x1234);
@@ -641,7 +641,23 @@ int main(int argc, char **argv) {
   expectEq("flash program data", flashProgramTop.io_saveMemory_readData, 0x77);
   expectEq("flash program flag", flashProgramTop.io_saveFlash, 1);
   expectEq("flash program not sram flag", flashProgramTop.io_saveSram, 0);
+  expectEq("flash program waits for save done", flashProgramTop.io_resp_done, 0);
+  for (int i = 0; i < 2; ++i) {
+    tick(flashProgramTop);
+    expectEq("flash program keeps enable", flashProgramTop.io_saveMemory_enable, 1);
+    expectEq("flash program keeps addr", flashProgramTop.io_saveMemory_addr, 0x1234);
+    expectEq("flash program stays pending", flashProgramTop.io_resp_done, 0);
+  }
+  flashProgramTop.io_saveMemory_done = 1;
+  flashProgramTop.eval();
   expectEq("flash program done", flashProgramTop.io_resp_done, 1);
+  tick(flashProgramTop);
+  flashProgramTop.io_req_enable = 0;
+  tick(flashProgramTop);
+  flashProgramTop.io_saveMemory_writeData = 0x00000077;
+  evalRead(flashProgramTop, 0x0e001234, 0);
+  expectEq("flash program returns to array read", flashProgramTop.io_saveMemory_enable, 1);
+  expectEq("flash program array read data", flashProgramTop.io_resp_readData, 0x77);
 
   VMemoryMux flashBankTop{&context};
   initialize(flashBankTop);
