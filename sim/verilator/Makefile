@@ -276,9 +276,29 @@ GOODBOY_TRACE ?= ../../out/goodboy-smoke.csv
 GOODBOY_FRAMES ?= 180
 GOODBOY_TIMEOUT ?= 240s
 
-.PHONY: all clean test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cache test-cache-softmap test-color-effects test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-swap test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-dma-controller test-drawer-merge test-gba-top-debug-bus test-goodboy test-gpio-peripheral test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-proc-bus-hold test-proc-reg test-serial-block test-sound-dma test-sound-noise test-sound-regs test-sound-square test-sound-wave test-sync-fifo test-sync-fifo-near-zero test-sync-ram test-sync-ram-dual test-sync-ram-dual-byteenable test-sync-ram-dual-notpow2 test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-loadstore test-thumb-stack test-timer-block test-vram test-workram
+.PHONY: all clean test test-focused test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cache test-cache-softmap test-color-effects test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-swap test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-dma-controller test-drawer-merge test-gba-top-debug-bus test-goodboy test-gpio-peripheral test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-proc-bus-hold test-proc-reg test-serial-block test-sound-dma test-sound-noise test-sound-regs test-sound-square test-sound-wave test-sync-fifo test-sync-fifo-near-zero test-sync-ram test-sync-ram-dual test-sync-ram-dual-byteenable test-sync-ram-dual-notpow2 test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-loadstore test-thumb-stack test-timer-block test-vram test-workram
 
 all: $(BIN)
+
+test-focused: test-gba-top-debug-bus test-memorymux test-cache test-cache-softmap \
+	test-proc-bus-hold test-proc-reg test-masked-ram test-workram test-palette-ram \
+	test-vram test-oam-ram test-bios test-sync-fifo test-sync-fifo-near-zero \
+	test-sync-ram test-sync-ram-dual test-sync-ram-dual-notpow2 \
+	test-sync-ram-dual-byteenable test-system-regs test-display-regs \
+	test-keypad-regs test-timer-block test-serial-block test-sound-regs \
+	test-sound-dma test-sound-square test-sound-noise test-sound-wave \
+	test-color-effects test-drawer-merge test-dma-controller test-bitmap-renderer \
+	test-obj-renderer test-gpio-peripheral test-cpu-boundary test-cpu-arm-bl \
+	test-cpu-arm-halfword test-cpu-arm-block test-cpu-arm-writeback \
+	test-cpu-arm-multiply test-cpu-arm-long-multiply test-cpu-arm-loop \
+	test-cpu-arm-psr test-cpu-arm-swap test-cpu-swi test-cpu-irq \
+	test-cpu-register-file test-thumb-alu-decode test-thumb-branch-decode \
+	test-thumb-format0-decode test-thumb-immediate-decode test-thumb-alu \
+	test-thumb-block test-thumb-stack test-thumb-bl test-thumb-loadstore \
+	test-arm-condition test-arm-branch test-arm-data-processing-decode \
+	test-arm-data-processing-execute test-arm-immediate test-arm-alu test-arm-shifter
+
+test: test-focused test-goodboy
 
 $(BIN): $(VERILOG) $(RUNNER)
 	verilator --cc $(VERILOG) --exe $(RUNNER) --top-module $(TOP) \
