@@ -55,6 +55,15 @@ void writeFifo(VSoundDmaCheck &top, uint32_t value) {
   top.eval();
 }
 
+void writeFifoMasked(VSoundDmaCheck &top, uint32_t value, uint8_t byteEnable) {
+  top.io_fifoWriteData = value;
+  top.io_fifoByteEnable = byteEnable;
+  top.io_fifoWriteEnable = 1;
+  tick(top);
+  top.io_fifoWriteEnable = 0;
+  top.eval();
+}
+
 void requestSample(VSoundDmaCheck &top) {
   top.io_timer0Tick = 1;
   tick(top);
@@ -152,6 +161,27 @@ int main(int argc, char **argv) {
   requestSample(top);
   serviceSample(top);
   expectEq("signed byte2 high volume", top.io_soundOutLeft, 0xfff8);
+
+  initialize(top);
+  top.io_masterEnable = 1;
+  top.io_enableLeft = 1;
+  writeFifo(top, 0x11223344);
+  writeFifoMasked(top, 0x0000bbaa, 0x3);
+  expectEq("masked fifo writes enqueue two dwords", top.io_fifoCount, 2);
+  for (int i = 0; i < 8; ++i) {
+    requestSample(top);
+    serviceSample(top);
+  }
+  expectEq("masked fifo byte0 keeps merged low byte", top.io_soundOutLeft, 0xff54);
+  requestSample(top);
+  serviceSample(top);
+  expectEq("masked fifo byte1 keeps merged second byte", top.io_soundOutLeft, 0xff76);
+  requestSample(top);
+  serviceSample(top);
+  expectEq("masked fifo byte2 preserves previous latched byte", top.io_soundOutLeft, 0x0044);
+  requestSample(top);
+  serviceSample(top);
+  expectEq("masked fifo byte3 preserves previous latched byte", top.io_soundOutLeft, 0x0022);
 
   initialize(top);
   top.io_masterEnable = 1;
