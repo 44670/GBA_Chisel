@@ -135,6 +135,14 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("keypad irq and zero mask exact match", top.io_irqFlags, 0x1000);
 
+  initialize(top);
+  top.io_keypad = 0x001;
+  tick(top);
+  write(top, 0x04000132, 0x00004001, 1, 0xc);
+  expectEq("keypad irq waits after keycnt enable write", top.io_irqFlags, 0);
+  tick(top);
+  expectEq("keypad irq on keycnt condition update", top.io_irqFlags, 0x1000);
+
   if (failures != 0) {
     std::cerr << failures << " keypad register checks failed\n";
     return 1;
