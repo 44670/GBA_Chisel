@@ -103,9 +103,13 @@ int main(int argc, char **argv) {
   expectEq("low half write updates backdrop", top.io_backdropColor, 0x7c1f);
 
   top.io_scanAddr = 0;
+  top.io_scanAddr2 = 1;
+  write(top, 0x05000004, 0x55667788, 2);
   tick(top);
   expectEq("scan read first word", top.io_scanReadData, 0xa55afc1f);
   expectEq("scan read valid", top.io_scanReadValid, 1);
+  expectEq("scan port 2 reads second word", top.io_scanReadData2, 0x55667788);
+  expectEq("scan port 2 read valid", top.io_scanReadValid2, 1);
 
   if (failures != 0) {
     std::cerr << failures << " palette RAM checks failed\n";
