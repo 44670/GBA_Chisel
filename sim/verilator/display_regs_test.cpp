@@ -208,6 +208,9 @@ int main(int argc, char **argv) {
   write(top, 0x0400001c, 0x01ff0101, 2, 0xf);
   expectEq("bg3hofs state", top.io_state_bg3hofs, 0x0101);
   expectEq("bg3vofs state", top.io_state_bg3vofs, 0x01ff);
+  write(top, 0x04000010, 0xffffeeee, 2, 0xf);
+  expectEq("bg0hofs state masks to 9 bits", top.io_state_bg0hofs, 0x00ee);
+  expectEq("bg0vofs state masks to 9 bits", top.io_state_bg0vofs, 0x01ff);
 
   write(top, 0x04000004, 0x00000238, 1, 0x3);
   expectEq("dispstat writable bits", read(top, 0x04000004, 1) & 0xfff8, 0x0238);
