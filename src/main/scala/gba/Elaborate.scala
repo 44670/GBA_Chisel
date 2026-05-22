@@ -43,6 +43,7 @@ import gba.gpu.ObjRendererCheck
 import gba.mem.BiosCheck
 import gba.reg.DisplayRegsCheck
 import gba.reg.KeypadRegsCheck
+import gba.reg.ProcRegCheck
 import gba.reg.SoundRegsCheck
 import gba.reg.SystemRegsCheck
 import gba.serial.SerialBlockCheck
@@ -63,6 +64,8 @@ object Elaborate extends App {
   val cacheVerilogPath = generatedDir.resolve("CacheCheck.v")
   val procBusHoldFirrtlPath = intermediateDir.resolve("ProcBusHoldCheck.fir")
   val procBusHoldVerilogPath = generatedDir.resolve("ProcBusHoldCheck.v")
+  val procRegFirrtlPath = intermediateDir.resolve("ProcRegCheck.fir")
+  val procRegVerilogPath = generatedDir.resolve("ProcRegCheck.v")
   val maskedRamFirrtlPath = intermediateDir.resolve("MaskedRamCheck.fir")
   val maskedRamVerilogPath = generatedDir.resolve("MaskedRamCheck.v")
   val workRamFirrtlPath = intermediateDir.resolve("WorkRamCheck.fir")
@@ -149,6 +152,7 @@ object Elaborate extends App {
   Files.writeString(memoryFirrtlPath, ChiselStage.emitCHIRRTL(new MemoryMux), StandardCharsets.UTF_8)
   Files.writeString(cacheFirrtlPath, ChiselStage.emitCHIRRTL(new CacheCheck), StandardCharsets.UTF_8)
   Files.writeString(procBusHoldFirrtlPath, ChiselStage.emitCHIRRTL(new ProcBusHoldCheck), StandardCharsets.UTF_8)
+  Files.writeString(procRegFirrtlPath, ChiselStage.emitCHIRRTL(new ProcRegCheck), StandardCharsets.UTF_8)
   Files.writeString(maskedRamFirrtlPath, ChiselStage.emitCHIRRTL(new MaskedRamCheck), StandardCharsets.UTF_8)
   Files.writeString(workRamFirrtlPath, ChiselStage.emitCHIRRTL(new WorkRamCheck), StandardCharsets.UTF_8)
   Files.writeString(paletteRamFirrtlPath, ChiselStage.emitCHIRRTL(new PaletteRamCheck), StandardCharsets.UTF_8)
@@ -237,6 +241,7 @@ object Elaborate extends App {
   runFirtool(memoryFirrtlPath, memoryVerilogPath)
   runFirtool(cacheFirrtlPath, cacheVerilogPath)
   runFirtool(procBusHoldFirrtlPath, procBusHoldVerilogPath)
+  runFirtool(procRegFirrtlPath, procRegVerilogPath)
   runFirtool(maskedRamFirrtlPath, maskedRamVerilogPath)
   runFirtool(workRamFirrtlPath, workRamVerilogPath)
   runFirtool(paletteRamFirrtlPath, paletteRamVerilogPath)
