@@ -55,6 +55,7 @@ final class SerialBlock extends Module {
   )
   val hit =
     io.req.enable && io.req.addr(27, 24) === "h4".U &&
+      io.req.addr(27, 0) < "h4000400".U(28.W) &&
       SerialBlock.isSerialOffset(offset)
   val write = hit && !io.req.readNotWrite
   val alignedWriteData = WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)

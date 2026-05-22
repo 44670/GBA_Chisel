@@ -37,7 +37,8 @@ final class ProcReg(
   val writeValueReg = RegInit(default.U(width.W))
   val alignedWriteData = WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
   val alignedAddress = Cat(io.req.addr(11, 2), 0.U(2.W))
-  val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && alignedAddress === address.U(12.W)
+  val inLowIo = io.req.addr(27, 0) < "h4000400".U(28.W)
+  val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && inLowIo && alignedAddress === address.U(12.W)
   val canWrite = access == ProcRegAccess.readwrite || access == ProcRegAccess.writeonly || access == ProcRegAccess.writeDone
   val canRead = access == ProcRegAccess.readwrite || access == ProcRegAccess.readonly
   val write = hit && !io.req.readNotWrite && canWrite.B

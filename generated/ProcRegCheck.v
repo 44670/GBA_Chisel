@@ -48,7 +48,8 @@ module ProcReg(
     endcase
   end // always_comb
   wire        hit =
-    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:2] == 10'h40;
+    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr < 28'h4000400
+    & io_req_addr[11:2] == 10'h40;
   wire        write = hit & ~io_req_readNotWrite;
   always @(posedge clock) begin
     if (reset)
@@ -126,7 +127,8 @@ module ProcReg_1(
     endcase
   end // always_comb
   wire        hit =
-    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:2] == 10'h41;
+    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr < 28'h4000400
+    & io_req_addr[11:2] == 10'h41;
   wire        write = hit & ~io_req_readNotWrite;
   always @(posedge clock) begin
     if (reset)
@@ -157,7 +159,9 @@ module ProcReg_2(
   output        io_resp_unread
 );
 
-  wire hit = io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:2] == 10'h42;
+  wire hit =
+    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr < 28'h4000400
+    & io_req_addr[11:2] == 10'h42;
   assign io_resp_readData = {24'h0, io_readValue};
   assign io_resp_done = hit;
   assign io_resp_unread = io_req_enable & ~hit;
@@ -210,7 +214,8 @@ module ProcReg_3(
     endcase
   end // always_comb
   wire        hit =
-    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:2] == 10'h43;
+    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr < 28'h4000400
+    & io_req_addr[11:2] == 10'h43;
   wire        write = hit & ~io_req_readNotWrite;
   always @(posedge clock) begin
     if (reset)

@@ -175,7 +175,8 @@ final class DisplayRegs extends Module {
     }
   }
 
-  val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && io.req.addr(11, 8) === 0.U &&
+  val inLowIo = io.req.addr(27, 0) < "h4000400".U(28.W)
+  val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && inLowIo && io.req.addr(11, 8) === 0.U &&
     DisplayRegs.isDisplayOffset(io.req.addr(7, 0))
   val write = hit && !io.req.readNotWrite
   val offset = io.req.addr(7, 0)

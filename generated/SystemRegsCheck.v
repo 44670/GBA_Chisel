@@ -34,7 +34,8 @@ module SystemRegs(
     io_req_enable & io_req_addr[27:24] == 4'h4
     & (io_req_addr[11:2] == 10'h80 | io_req_addr[11:2] == 10'h82
        | io_req_addr[11:2] == 10'h200 | io_req_addr[11:1] == 11'h102
-       | io_req_addr[11:1] == 11'h180);
+       | io_req_addr[11:1] == 11'h180)
+    & (io_req_addr < 28'h4000400 | io_req_addr[27:2] == 26'h1000200);
   reg  [31:0] casez_tmp;
   always_comb begin
     casez (io_req_addr[1:0])

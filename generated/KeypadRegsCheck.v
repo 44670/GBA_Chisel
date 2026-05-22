@@ -21,7 +21,8 @@ module KeypadRegs(
   reg  [15:0] keyCntPrevReg;
   reg         irqPulseReg;
   wire        hit =
-    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:2] == 10'h4C;
+    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr < 28'h4000400
+    & io_req_addr[11:2] == 10'h4C;
   reg  [31:0] casez_tmp;
   always_comb begin
     casez (io_req_addr[1:0])

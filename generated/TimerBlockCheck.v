@@ -51,7 +51,8 @@ module TimerBlock(
   reg         tickRegs_2;
   reg         tickRegs_3;
   wire        hit =
-    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:4] == 8'h10;
+    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr < 28'h4000400
+    & io_req_addr[11:4] == 8'h10;
   reg  [31:0] casez_tmp;
   always_comb begin
     casez (io_req_addr[1:0])

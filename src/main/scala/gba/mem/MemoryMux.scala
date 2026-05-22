@@ -110,12 +110,13 @@ final class MemoryMux extends Module {
   val isWorkRam = region === "h2".U || region === "h3".U
   val isBios = region === "h0".U && io.req.addr(27, 14) === 0.U
   val isIo = region === "h4".U
-  val isReservedIo = isIo && ReservedRegs.isReservedOffset(io.req.addr(11, 0))
-  val isDisplayIo = isIo && !isReservedIo && io.req.addr(11, 8) === 0.U && io.req.addr(7, 0) < "h60".U
-  val isSoundIo = isIo && !isReservedIo && io.req.addr(11, 0) >= "h060".U && io.req.addr(11, 0) < "h0a8".U
-  val isTimerIo = isIo && io.req.addr(11, 4) === "h10".U
-  val isKeypadIo = isIo && io.req.addr(11, 2) === "h04C".U
-  val isSerialIo = isIo && !isKeypadIo && io.req.addr(11, 0) >= "h120".U && io.req.addr(11, 0) < "h15c".U
+  val isLowIo = isIo && io.req.addr(27, 0) < "h4000400".U(28.W)
+  val isReservedIo = isLowIo && ReservedRegs.isReservedOffset(io.req.addr(11, 0))
+  val isDisplayIo = isLowIo && !isReservedIo && io.req.addr(11, 8) === 0.U && io.req.addr(7, 0) < "h60".U
+  val isSoundIo = isLowIo && !isReservedIo && io.req.addr(11, 0) >= "h060".U && io.req.addr(11, 0) < "h0a8".U
+  val isTimerIo = isLowIo && io.req.addr(11, 4) === "h10".U
+  val isKeypadIo = isLowIo && io.req.addr(11, 2) === "h04C".U
+  val isSerialIo = isLowIo && !isKeypadIo && io.req.addr(11, 0) >= "h120".U && io.req.addr(11, 0) < "h15c".U
   val isPalette = region === "h5".U
   val isVram = region === "h6".U
   val isOam = region === "h7".U

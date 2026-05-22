@@ -1387,7 +1387,8 @@ module DisplayRegs(
     endcase
   end // always_comb
   wire        hit =
-    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:8] == 4'h0
+    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr < 28'h4000400
+    & io_req_addr[11:8] == 4'h0
     & ({io_req_addr[7:2], 2'h0} < 8'h49 | io_req_addr[7:2] == 6'h14
        | io_req_addr[7:1] == 7'h26 | io_req_addr[7:1] == 7'h2A
        | io_req_addr[7:1] == 7'h2B);
@@ -2215,7 +2216,7 @@ module SoundRegs(
   reg  [31:0] regs_16;
   reg  [31:0] regs_17;
   wire        hit =
-    io_req_enable & io_req_addr[27:24] == 4'h4
+    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr < 28'h4000400
     & (io_req_addr[11:2] == 10'h18 | io_req_addr[11:2] == 10'h19
        | io_req_addr[11:2] == 10'h1A | io_req_addr[11:2] == 10'h1B
        | io_req_addr[11:2] == 10'h1C | io_req_addr[11:2] == 10'h1D
@@ -2686,7 +2687,8 @@ module TimerBlock(
   reg         tickRegs_2;
   reg         tickRegs_3;
   wire        hit =
-    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:4] == 8'h10;
+    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr < 28'h4000400
+    & io_req_addr[11:4] == 8'h10;
   reg  [31:0] casez_tmp;
   always_comb begin
     casez (io_req_addr[1:0])
@@ -4388,7 +4390,8 @@ module KeypadRegs(
   reg  [15:0] keyCntPrevReg;
   reg         irqPulseReg;
   wire        hit =
-    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr[11:2] == 10'h4C;
+    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr < 28'h4000400
+    & io_req_addr[11:2] == 10'h4C;
   reg  [31:0] casez_tmp;
   always_comb begin
     casez (io_req_addr[1:0])
@@ -4544,7 +4547,7 @@ module SerialBlock(
                               ? 3'h1
                               : io_req_addr[11:2] == 10'h48 ? 3'h0 : 3'h7;
   wire        hit =
-    io_req_enable & io_req_addr[27:24] == 4'h4
+    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr < 28'h4000400
     & (io_req_addr[11:2] == 10'h48 | io_req_addr[11:2] == 10'h49
        | io_req_addr[11:2] == 10'h54 | io_req_addr[11:2] == 10'h55
        | io_req_addr[11:1] == 11'h94 | io_req_addr[11:1] == 11'h95
@@ -4783,7 +4786,8 @@ module SystemRegs(
     io_req_enable & io_req_addr[27:24] == 4'h4
     & (io_req_addr[11:2] == 10'h80 | io_req_addr[11:2] == 10'h82
        | io_req_addr[11:2] == 10'h200 | io_req_addr[11:1] == 11'h102
-       | io_req_addr[11:1] == 11'h180);
+       | io_req_addr[11:1] == 11'h180)
+    & (io_req_addr < 28'h4000400 | io_req_addr[27:2] == 26'h1000200);
   reg  [31:0] casez_tmp;
   always_comb begin
     casez (io_req_addr[1:0])
@@ -5226,21 +5230,22 @@ module MemoryMux(
   wire        isWorkRam = io_req_addr[27:24] == 4'h2 | io_req_addr[27:24] == 4'h3;
   wire        isBios = io_req_addr[27:24] == 4'h0 & io_req_addr[27:14] == 14'h0;
   wire        isIo = io_req_addr[27:24] == 4'h4;
+  wire        isLowIo = isIo & io_req_addr < 28'h4000400;
   wire [11:0] isReservedIo_wordOffset = {io_req_addr[11:2], 2'h0};
   wire        isReservedIo =
-    isIo
+    isLowIo
     & (io_req_addr[11:2] == 10'h16 | io_req_addr[11:2] == 10'h17
        | io_req_addr[11:2] == 10'h23 | io_req_addr[11:2] == 10'h2A
        | io_req_addr[11:2] == 10'h2B | isReservedIo_wordOffset > 12'hDF
        & isReservedIo_wordOffset < 12'hFD);
   wire        isDisplayIo =
-    isIo & ~isReservedIo & io_req_addr[11:8] == 4'h0 & io_req_addr[7:0] < 8'h60;
+    isLowIo & ~isReservedIo & io_req_addr[11:8] == 4'h0 & io_req_addr[7:0] < 8'h60;
   wire        isSoundIo =
-    isIo & ~isReservedIo & io_req_addr[11:0] > 12'h5F & io_req_addr[11:0] < 12'hA8;
-  wire        isTimerIo = isIo & io_req_addr[11:4] == 8'h10;
-  wire        isKeypadIo = isIo & io_req_addr[11:2] == 10'h4C;
+    isLowIo & ~isReservedIo & io_req_addr[11:0] > 12'h5F & io_req_addr[11:0] < 12'hA8;
+  wire        isTimerIo = isLowIo & io_req_addr[11:4] == 8'h10;
+  wire        isKeypadIo = isLowIo & io_req_addr[11:2] == 10'h4C;
   wire        isSerialIo =
-    isIo & ~isKeypadIo & io_req_addr[11:0] > 12'h11F & io_req_addr[11:0] < 12'h15C;
+    isLowIo & ~isKeypadIo & io_req_addr[11:0] > 12'h11F & io_req_addr[11:0] < 12'h15C;
   wire        isPalette = io_req_addr[27:24] == 4'h5;
   wire        isVram = io_req_addr[27:24] == 4'h6;
   wire        isOam = io_req_addr[27:24] == 4'h7;

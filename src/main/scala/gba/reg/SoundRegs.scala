@@ -155,7 +155,8 @@ final class SoundRegs extends Module {
     )
   )
 
-  val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && SoundRegs.isSoundOffset(io.req.addr(11, 0))
+  val inLowIo = io.req.addr(27, 0) < "h4000400".U(28.W)
+  val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && inLowIo && SoundRegs.isSoundOffset(io.req.addr(11, 0))
   val write = hit && !io.req.readNotWrite
   val slot = ((Cat(0.U(1.W), io.req.addr(7, 2)) - "h18".U)(4, 0))
   val alignedWriteData = WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)

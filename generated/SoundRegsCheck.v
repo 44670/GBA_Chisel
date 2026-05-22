@@ -132,7 +132,7 @@ module SoundRegs(
   reg  [31:0] regs_16;
   reg  [31:0] regs_17;
   wire        hit =
-    io_req_enable & io_req_addr[27:24] == 4'h4
+    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr < 28'h4000400
     & (io_req_addr[11:2] == 10'h18 | io_req_addr[11:2] == 10'h19
        | io_req_addr[11:2] == 10'h1A | io_req_addr[11:2] == 10'h1B
        | io_req_addr[11:2] == 10'h1C | io_req_addr[11:2] == 10'h1D

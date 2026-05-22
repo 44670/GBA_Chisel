@@ -33,7 +33,8 @@ final class TimerBlock extends Module {
   val tickRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
   tickRegs.foreach(_ := false.B)
 
-  val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && io.req.addr(11, 4) === "h10".U
+  val inLowIo = io.req.addr(27, 0) < "h4000400".U(28.W)
+  val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && inLowIo && io.req.addr(11, 4) === "h10".U
   val write = hit && !io.req.readNotWrite
   val timerIndex = io.req.addr(3, 2)
   val alignedWriteData = WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)

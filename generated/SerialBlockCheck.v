@@ -46,7 +46,7 @@ module SerialBlock(
                               ? 3'h1
                               : io_req_addr[11:2] == 10'h48 ? 3'h0 : 3'h7;
   wire        hit =
-    io_req_enable & io_req_addr[27:24] == 4'h4
+    io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr < 28'h4000400
     & (io_req_addr[11:2] == 10'h48 | io_req_addr[11:2] == 10'h49
        | io_req_addr[11:2] == 10'h54 | io_req_addr[11:2] == 10'h55
        | io_req_addr[11:1] == 11'h94 | io_req_addr[11:1] == 11'h95
