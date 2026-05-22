@@ -208,6 +208,8 @@ int main(int argc, char **argv) {
   finishAdvance(top);
   tick(top);
   expectEq("timer0 advanced before stop", read(top, 0x04000100, 1), 0x0003);
+  write(top, 0x04000100, 0x0000ff00, 1, 0x3);
+  expectEq("timer0 running reload write leaves counter", read(top, 0x04000100, 1), 0x0003);
   write(top, 0x04000102, 0x00000000, 1, 0xc);
   advance(top, 8);
   finishAdvance(top);
