@@ -310,6 +310,14 @@ int main(int argc, char **argv) {
   expectEq("after pak read done", top.io_resp_done, 1);
   evalRead(top, 0x08000012, 1);
   expectEq("after pak halfword lane", top.io_resp_readData, 0x00000009);
+  evalRead(top, 0x08000010, 0);
+  expectEq("after pak byte lane 0", top.io_resp_readData, 0x00000008);
+  evalRead(top, 0x08000011, 0);
+  expectEq("after pak byte lane 1", top.io_resp_readData, 0x00000000);
+  evalRead(top, 0x08000012, 0);
+  expectEq("after pak byte lane 2", top.io_resp_readData, 0x00000009);
+  evalRead(top, 0x08000013, 0);
+  expectEq("after pak byte lane 3", top.io_resp_readData, 0x00000000);
   top.io_cartMaxAddr = 0;
 
   top.io_cartGpioEnable = 1;
