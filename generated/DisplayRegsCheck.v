@@ -119,47 +119,81 @@ module DisplayRegs(
   wire [7:0]  _nextLineCounter_T = lineCounter + 8'h1;
   wire        _GEN = cycleCounter > 12'h3EF;
   wire        _GEN_0 = cycleCounter > 12'hDF;
+  wire        nextVcounter = _nextLineCounter_T == halfRegs_2[15:8];
   wire        _GEN_1 = _nextLineCounter_T > 8'h9F;
-  wire        _GEN_2 = (&gpuState) & _GEN_0;
+  wire        _GEN_2 = gpuState == 2'h2;
+  wire        _GEN_3 = (&gpuState) & _GEN_0;
   reg  [11:0] casez_tmp;
+  wire [11:0] _GEN_4 = {4'h0, io_newCyclesValid ? io_newCycles : 8'h0};
+  wire [11:0] _cycleCounter_T = cycleCounter + _GEN_4;
   always_comb begin
     casez (gpuState)
       2'b00:
-        casez_tmp = _GEN ? cycleCounter - 12'h3F0 : cycleCounter;
+        casez_tmp = _GEN ? cycleCounter + _GEN_4 - 12'h3F0 : _cycleCounter_T;
       2'b01:
-        casez_tmp = _GEN_0 ? cycleCounter - 12'hE0 : cycleCounter;
+        casez_tmp = _GEN_0 ? cycleCounter + _GEN_4 - 12'hE0 : _cycleCounter_T;
       2'b10:
-        casez_tmp = _GEN ? cycleCounter - 12'h3F0 : cycleCounter;
+        casez_tmp = _GEN ? cycleCounter + _GEN_4 - 12'h3F0 : _cycleCounter_T;
       default:
-        casez_tmp = _GEN_2 ? cycleCounter - 12'hE0 : cycleCounter;
+        casez_tmp = _GEN_3 ? cycleCounter + _GEN_4 - 12'hE0 : _cycleCounter_T;
     endcase
   end // always_comb
   wire        _nextVcounter_T_1 = _nextLineCounter_T == 8'hE4;
+  wire        nextVcounter_1 =
+    _nextLineCounter_T == halfRegs_2[15:8] | _nextVcounter_T_1 & halfRegs_2[15:8] == 8'h0;
+  wire        _GEN_5 = _GEN_2 | ~_GEN_3;
   reg         casez_tmp_0;
-  wire        _GEN_3 = _GEN | hblankReg;
   always_comb begin
     casez (gpuState)
       2'b00:
-        casez_tmp_0 = _GEN_3;
+        casez_tmp_0 = vcounterReg;
       2'b01:
-        casez_tmp_0 = ~_GEN_0 & hblankReg;
+        casez_tmp_0 = _GEN_0 ? nextVcounter : vcounterReg;
       2'b10:
-        casez_tmp_0 = _GEN_3;
+        casez_tmp_0 = vcounterReg;
       default:
-        casez_tmp_0 = ~_GEN_2 & hblankReg;
+        casez_tmp_0 = _GEN_5 ? vcounterReg : nextVcounter_1;
     endcase
   end // always_comb
-  reg  [1:0]  casez_tmp_1;
+  reg         casez_tmp_1;
+  wire        _GEN_6 = _GEN | hblankReg;
   always_comb begin
     casez (gpuState)
       2'b00:
-        casez_tmp_1 = _GEN ? 2'h1 : gpuState;
+        casez_tmp_1 = _GEN_6;
       2'b01:
-        casez_tmp_1 = _GEN_0 ? {_GEN_1, 1'h0} : gpuState;
+        casez_tmp_1 = ~_GEN_0 & hblankReg;
       2'b10:
-        casez_tmp_1 = _GEN ? 2'h3 : gpuState;
+        casez_tmp_1 = _GEN_6;
       default:
-        casez_tmp_1 = _GEN_2 ? {~_nextVcounter_T_1, 1'h0} : gpuState;
+        casez_tmp_1 = ~_GEN_3 & hblankReg;
+    endcase
+  end // always_comb
+  reg  [7:0]  casez_tmp_2;
+  always_comb begin
+    casez (gpuState)
+      2'b00:
+        casez_tmp_2 = lineCounter;
+      2'b01:
+        casez_tmp_2 = _GEN_0 ? _nextLineCounter_T : lineCounter;
+      2'b10:
+        casez_tmp_2 = lineCounter;
+      default:
+        casez_tmp_2 =
+          _GEN_5 ? lineCounter : _nextVcounter_T_1 ? 8'h0 : _nextLineCounter_T;
+    endcase
+  end // always_comb
+  reg  [1:0]  casez_tmp_3;
+  always_comb begin
+    casez (gpuState)
+      2'b00:
+        casez_tmp_3 = _GEN ? 2'h1 : gpuState;
+      2'b01:
+        casez_tmp_3 = _GEN_0 ? {_GEN_1, 1'h0} : gpuState;
+      2'b10:
+        casez_tmp_3 = _GEN ? 2'h3 : gpuState;
+      default:
+        casez_tmp_3 = _GEN_3 ? {~_nextVcounter_T_1, 1'h0} : gpuState;
     endcase
   end // always_comb
   wire        hit =
@@ -168,300 +202,300 @@ module DisplayRegs(
     & ({io_req_addr[7:2], 2'h0} < 8'h49 | io_req_addr[7:2] == 6'h14
        | io_req_addr[7:1] == 7'h26 | io_req_addr[7:1] == 7'h2A
        | io_req_addr[7:1] == 7'h2B);
-  reg  [31:0] casez_tmp_2;
+  reg  [31:0] casez_tmp_4;
   always_comb begin
     casez (io_req_addr[1:0])
       2'b00:
-        casez_tmp_2 = {24'h0, io_req_writeData[7:0]};
+        casez_tmp_4 = {24'h0, io_req_writeData[7:0]};
       2'b01:
-        casez_tmp_2 = {16'h0, io_req_writeData[7:0], 8'h0};
+        casez_tmp_4 = {16'h0, io_req_writeData[7:0], 8'h0};
       2'b10:
-        casez_tmp_2 = {8'h0, io_req_writeData[7:0], 16'h0};
+        casez_tmp_4 = {8'h0, io_req_writeData[7:0], 16'h0};
       default:
-        casez_tmp_2 = {io_req_writeData[7:0], 24'h0};
+        casez_tmp_4 = {io_req_writeData[7:0], 24'h0};
     endcase
   end // always_comb
-  reg  [31:0] casez_tmp_3;
+  reg  [31:0] casez_tmp_5;
   always_comb begin
     casez (io_req_access)
       2'b00:
-        casez_tmp_3 = casez_tmp_2;
+        casez_tmp_5 = casez_tmp_4;
       2'b01:
-        casez_tmp_3 =
+        casez_tmp_5 =
           io_req_addr[1]
             ? {io_req_writeData[15:0], 16'h0}
             : {16'h0, io_req_writeData[15:0]};
       2'b10:
-        casez_tmp_3 = io_req_writeData;
+        casez_tmp_5 = io_req_writeData;
       default:
-        casez_tmp_3 = io_req_writeData;
+        casez_tmp_5 = io_req_writeData;
     endcase
   end // always_comb
   wire        _readWord_T = io_req_addr[7:2] == 6'h1;
-  reg  [15:0] casez_tmp_4;
+  reg  [15:0] casez_tmp_6;
   always_comb begin
     casez ({io_req_addr[6:2], 1'h0} + 6'h1)
       6'b000000:
-        casez_tmp_4 = halfRegs_0;
+        casez_tmp_6 = halfRegs_0;
       6'b000001:
-        casez_tmp_4 = halfRegs_1;
+        casez_tmp_6 = halfRegs_1;
       6'b000010:
-        casez_tmp_4 = halfRegs_2;
+        casez_tmp_6 = halfRegs_2;
       6'b000011:
-        casez_tmp_4 = 16'h0;
+        casez_tmp_6 = 16'h0;
       6'b000100:
-        casez_tmp_4 = halfRegs_4;
+        casez_tmp_6 = halfRegs_4;
       6'b000101:
-        casez_tmp_4 = halfRegs_5;
+        casez_tmp_6 = halfRegs_5;
       6'b000110:
-        casez_tmp_4 = halfRegs_6;
+        casez_tmp_6 = halfRegs_6;
       6'b000111:
-        casez_tmp_4 = halfRegs_7;
+        casez_tmp_6 = halfRegs_7;
       6'b001000:
-        casez_tmp_4 = halfRegs_8;
+        casez_tmp_6 = halfRegs_8;
       6'b001001:
-        casez_tmp_4 = halfRegs_9;
+        casez_tmp_6 = halfRegs_9;
       6'b001010:
-        casez_tmp_4 = halfRegs_10;
+        casez_tmp_6 = halfRegs_10;
       6'b001011:
-        casez_tmp_4 = halfRegs_11;
+        casez_tmp_6 = halfRegs_11;
       6'b001100:
-        casez_tmp_4 = halfRegs_12;
+        casez_tmp_6 = halfRegs_12;
       6'b001101:
-        casez_tmp_4 = halfRegs_13;
+        casez_tmp_6 = halfRegs_13;
       6'b001110:
-        casez_tmp_4 = halfRegs_14;
+        casez_tmp_6 = halfRegs_14;
       6'b001111:
-        casez_tmp_4 = halfRegs_15;
+        casez_tmp_6 = halfRegs_15;
       6'b010000:
-        casez_tmp_4 = halfRegs_16;
+        casez_tmp_6 = halfRegs_16;
       6'b010001:
-        casez_tmp_4 = halfRegs_17;
+        casez_tmp_6 = halfRegs_17;
       6'b010010:
-        casez_tmp_4 = halfRegs_18;
+        casez_tmp_6 = halfRegs_18;
       6'b010011:
-        casez_tmp_4 = halfRegs_19;
+        casez_tmp_6 = halfRegs_19;
       6'b010100:
-        casez_tmp_4 = halfRegs_20;
+        casez_tmp_6 = halfRegs_20;
       6'b010101:
-        casez_tmp_4 = halfRegs_21;
+        casez_tmp_6 = halfRegs_21;
       6'b010110:
-        casez_tmp_4 = halfRegs_22;
+        casez_tmp_6 = halfRegs_22;
       6'b010111:
-        casez_tmp_4 = halfRegs_23;
+        casez_tmp_6 = halfRegs_23;
       6'b011000:
-        casez_tmp_4 = halfRegs_24;
+        casez_tmp_6 = halfRegs_24;
       6'b011001:
-        casez_tmp_4 = halfRegs_25;
+        casez_tmp_6 = halfRegs_25;
       6'b011010:
-        casez_tmp_4 = halfRegs_26;
+        casez_tmp_6 = halfRegs_26;
       6'b011011:
-        casez_tmp_4 = halfRegs_27;
+        casez_tmp_6 = halfRegs_27;
       6'b011100:
-        casez_tmp_4 = halfRegs_28;
+        casez_tmp_6 = halfRegs_28;
       6'b011101:
-        casez_tmp_4 = halfRegs_29;
+        casez_tmp_6 = halfRegs_29;
       6'b011110:
-        casez_tmp_4 = halfRegs_30;
+        casez_tmp_6 = halfRegs_30;
       6'b011111:
-        casez_tmp_4 = halfRegs_31;
+        casez_tmp_6 = halfRegs_31;
       6'b100000:
-        casez_tmp_4 = halfRegs_32;
+        casez_tmp_6 = halfRegs_32;
       6'b100001:
-        casez_tmp_4 = halfRegs_33;
+        casez_tmp_6 = halfRegs_33;
       6'b100010:
-        casez_tmp_4 = halfRegs_34;
+        casez_tmp_6 = halfRegs_34;
       6'b100011:
-        casez_tmp_4 = halfRegs_35;
+        casez_tmp_6 = halfRegs_35;
       6'b100100:
-        casez_tmp_4 = halfRegs_36;
+        casez_tmp_6 = halfRegs_36;
       6'b100101:
-        casez_tmp_4 = halfRegs_37;
+        casez_tmp_6 = halfRegs_37;
       6'b100110:
-        casez_tmp_4 = halfRegs_38;
+        casez_tmp_6 = halfRegs_38;
       6'b100111:
-        casez_tmp_4 = halfRegs_39;
+        casez_tmp_6 = halfRegs_39;
       6'b101000:
-        casez_tmp_4 = halfRegs_40;
+        casez_tmp_6 = halfRegs_40;
       6'b101001:
-        casez_tmp_4 = halfRegs_41;
+        casez_tmp_6 = halfRegs_41;
       6'b101010:
-        casez_tmp_4 = halfRegs_42;
+        casez_tmp_6 = halfRegs_42;
       6'b101011:
-        casez_tmp_4 = 16'h0;
+        casez_tmp_6 = 16'h0;
       6'b101100:
-        casez_tmp_4 = halfRegs_44;
+        casez_tmp_6 = halfRegs_44;
       6'b101101:
-        casez_tmp_4 = halfRegs_45;
+        casez_tmp_6 = halfRegs_45;
       6'b101110:
-        casez_tmp_4 = halfRegs_46;
+        casez_tmp_6 = halfRegs_46;
       6'b101111:
-        casez_tmp_4 = halfRegs_47;
+        casez_tmp_6 = halfRegs_47;
       6'b110000:
-        casez_tmp_4 = halfRegs_0;
+        casez_tmp_6 = halfRegs_0;
       6'b110001:
-        casez_tmp_4 = halfRegs_0;
+        casez_tmp_6 = halfRegs_0;
       6'b110010:
-        casez_tmp_4 = halfRegs_0;
+        casez_tmp_6 = halfRegs_0;
       6'b110011:
-        casez_tmp_4 = halfRegs_0;
+        casez_tmp_6 = halfRegs_0;
       6'b110100:
-        casez_tmp_4 = halfRegs_0;
+        casez_tmp_6 = halfRegs_0;
       6'b110101:
-        casez_tmp_4 = halfRegs_0;
+        casez_tmp_6 = halfRegs_0;
       6'b110110:
-        casez_tmp_4 = halfRegs_0;
+        casez_tmp_6 = halfRegs_0;
       6'b110111:
-        casez_tmp_4 = halfRegs_0;
+        casez_tmp_6 = halfRegs_0;
       6'b111000:
-        casez_tmp_4 = halfRegs_0;
+        casez_tmp_6 = halfRegs_0;
       6'b111001:
-        casez_tmp_4 = halfRegs_0;
+        casez_tmp_6 = halfRegs_0;
       6'b111010:
-        casez_tmp_4 = halfRegs_0;
+        casez_tmp_6 = halfRegs_0;
       6'b111011:
-        casez_tmp_4 = halfRegs_0;
+        casez_tmp_6 = halfRegs_0;
       6'b111100:
-        casez_tmp_4 = halfRegs_0;
+        casez_tmp_6 = halfRegs_0;
       6'b111101:
-        casez_tmp_4 = halfRegs_0;
+        casez_tmp_6 = halfRegs_0;
       6'b111110:
-        casez_tmp_4 = halfRegs_0;
+        casez_tmp_6 = halfRegs_0;
       default:
-        casez_tmp_4 = halfRegs_0;
+        casez_tmp_6 = halfRegs_0;
     endcase
   end // always_comb
-  reg  [15:0] casez_tmp_5;
+  reg  [15:0] casez_tmp_7;
   always_comb begin
     casez ({io_req_addr[6:2], 1'h0})
       6'b000000:
-        casez_tmp_5 = halfRegs_0;
+        casez_tmp_7 = halfRegs_0;
       6'b000001:
-        casez_tmp_5 = halfRegs_1;
+        casez_tmp_7 = halfRegs_1;
       6'b000010:
-        casez_tmp_5 = halfRegs_2;
+        casez_tmp_7 = halfRegs_2;
       6'b000011:
-        casez_tmp_5 = 16'h0;
+        casez_tmp_7 = 16'h0;
       6'b000100:
-        casez_tmp_5 = halfRegs_4;
+        casez_tmp_7 = halfRegs_4;
       6'b000101:
-        casez_tmp_5 = halfRegs_5;
+        casez_tmp_7 = halfRegs_5;
       6'b000110:
-        casez_tmp_5 = halfRegs_6;
+        casez_tmp_7 = halfRegs_6;
       6'b000111:
-        casez_tmp_5 = halfRegs_7;
+        casez_tmp_7 = halfRegs_7;
       6'b001000:
-        casez_tmp_5 = halfRegs_8;
+        casez_tmp_7 = halfRegs_8;
       6'b001001:
-        casez_tmp_5 = halfRegs_9;
+        casez_tmp_7 = halfRegs_9;
       6'b001010:
-        casez_tmp_5 = halfRegs_10;
+        casez_tmp_7 = halfRegs_10;
       6'b001011:
-        casez_tmp_5 = halfRegs_11;
+        casez_tmp_7 = halfRegs_11;
       6'b001100:
-        casez_tmp_5 = halfRegs_12;
+        casez_tmp_7 = halfRegs_12;
       6'b001101:
-        casez_tmp_5 = halfRegs_13;
+        casez_tmp_7 = halfRegs_13;
       6'b001110:
-        casez_tmp_5 = halfRegs_14;
+        casez_tmp_7 = halfRegs_14;
       6'b001111:
-        casez_tmp_5 = halfRegs_15;
+        casez_tmp_7 = halfRegs_15;
       6'b010000:
-        casez_tmp_5 = halfRegs_16;
+        casez_tmp_7 = halfRegs_16;
       6'b010001:
-        casez_tmp_5 = halfRegs_17;
+        casez_tmp_7 = halfRegs_17;
       6'b010010:
-        casez_tmp_5 = halfRegs_18;
+        casez_tmp_7 = halfRegs_18;
       6'b010011:
-        casez_tmp_5 = halfRegs_19;
+        casez_tmp_7 = halfRegs_19;
       6'b010100:
-        casez_tmp_5 = halfRegs_20;
+        casez_tmp_7 = halfRegs_20;
       6'b010101:
-        casez_tmp_5 = halfRegs_21;
+        casez_tmp_7 = halfRegs_21;
       6'b010110:
-        casez_tmp_5 = halfRegs_22;
+        casez_tmp_7 = halfRegs_22;
       6'b010111:
-        casez_tmp_5 = halfRegs_23;
+        casez_tmp_7 = halfRegs_23;
       6'b011000:
-        casez_tmp_5 = halfRegs_24;
+        casez_tmp_7 = halfRegs_24;
       6'b011001:
-        casez_tmp_5 = halfRegs_25;
+        casez_tmp_7 = halfRegs_25;
       6'b011010:
-        casez_tmp_5 = halfRegs_26;
+        casez_tmp_7 = halfRegs_26;
       6'b011011:
-        casez_tmp_5 = halfRegs_27;
+        casez_tmp_7 = halfRegs_27;
       6'b011100:
-        casez_tmp_5 = halfRegs_28;
+        casez_tmp_7 = halfRegs_28;
       6'b011101:
-        casez_tmp_5 = halfRegs_29;
+        casez_tmp_7 = halfRegs_29;
       6'b011110:
-        casez_tmp_5 = halfRegs_30;
+        casez_tmp_7 = halfRegs_30;
       6'b011111:
-        casez_tmp_5 = halfRegs_31;
+        casez_tmp_7 = halfRegs_31;
       6'b100000:
-        casez_tmp_5 = halfRegs_32;
+        casez_tmp_7 = halfRegs_32;
       6'b100001:
-        casez_tmp_5 = halfRegs_33;
+        casez_tmp_7 = halfRegs_33;
       6'b100010:
-        casez_tmp_5 = halfRegs_34;
+        casez_tmp_7 = halfRegs_34;
       6'b100011:
-        casez_tmp_5 = halfRegs_35;
+        casez_tmp_7 = halfRegs_35;
       6'b100100:
-        casez_tmp_5 = halfRegs_36;
+        casez_tmp_7 = halfRegs_36;
       6'b100101:
-        casez_tmp_5 = halfRegs_37;
+        casez_tmp_7 = halfRegs_37;
       6'b100110:
-        casez_tmp_5 = halfRegs_38;
+        casez_tmp_7 = halfRegs_38;
       6'b100111:
-        casez_tmp_5 = halfRegs_39;
+        casez_tmp_7 = halfRegs_39;
       6'b101000:
-        casez_tmp_5 = halfRegs_40;
+        casez_tmp_7 = halfRegs_40;
       6'b101001:
-        casez_tmp_5 = halfRegs_41;
+        casez_tmp_7 = halfRegs_41;
       6'b101010:
-        casez_tmp_5 = halfRegs_42;
+        casez_tmp_7 = halfRegs_42;
       6'b101011:
-        casez_tmp_5 = 16'h0;
+        casez_tmp_7 = 16'h0;
       6'b101100:
-        casez_tmp_5 = halfRegs_44;
+        casez_tmp_7 = halfRegs_44;
       6'b101101:
-        casez_tmp_5 = halfRegs_45;
+        casez_tmp_7 = halfRegs_45;
       6'b101110:
-        casez_tmp_5 = halfRegs_46;
+        casez_tmp_7 = halfRegs_46;
       6'b101111:
-        casez_tmp_5 = halfRegs_47;
+        casez_tmp_7 = halfRegs_47;
       6'b110000:
-        casez_tmp_5 = halfRegs_0;
+        casez_tmp_7 = halfRegs_0;
       6'b110001:
-        casez_tmp_5 = halfRegs_0;
+        casez_tmp_7 = halfRegs_0;
       6'b110010:
-        casez_tmp_5 = halfRegs_0;
+        casez_tmp_7 = halfRegs_0;
       6'b110011:
-        casez_tmp_5 = halfRegs_0;
+        casez_tmp_7 = halfRegs_0;
       6'b110100:
-        casez_tmp_5 = halfRegs_0;
+        casez_tmp_7 = halfRegs_0;
       6'b110101:
-        casez_tmp_5 = halfRegs_0;
+        casez_tmp_7 = halfRegs_0;
       6'b110110:
-        casez_tmp_5 = halfRegs_0;
+        casez_tmp_7 = halfRegs_0;
       6'b110111:
-        casez_tmp_5 = halfRegs_0;
+        casez_tmp_7 = halfRegs_0;
       6'b111000:
-        casez_tmp_5 = halfRegs_0;
+        casez_tmp_7 = halfRegs_0;
       6'b111001:
-        casez_tmp_5 = halfRegs_0;
+        casez_tmp_7 = halfRegs_0;
       6'b111010:
-        casez_tmp_5 = halfRegs_0;
+        casez_tmp_7 = halfRegs_0;
       6'b111011:
-        casez_tmp_5 = halfRegs_0;
+        casez_tmp_7 = halfRegs_0;
       6'b111100:
-        casez_tmp_5 = halfRegs_0;
+        casez_tmp_7 = halfRegs_0;
       6'b111101:
-        casez_tmp_5 = halfRegs_0;
+        casez_tmp_7 = halfRegs_0;
       6'b111110:
-        casez_tmp_5 = halfRegs_0;
+        casez_tmp_7 = halfRegs_0;
       default:
-        casez_tmp_5 = halfRegs_0;
+        casez_tmp_7 = halfRegs_0;
     endcase
   end // always_comb
   wire [31:0] io_debug_0 =
@@ -473,67 +507,62 @@ module DisplayRegs(
      vcounterReg,
      hblankReg,
      vblankReg};
-  wire [31:0] readWord = _readWord_T ? io_debug_0 : {casez_tmp_4, casez_tmp_5};
-  reg  [7:0]  casez_tmp_6;
+  wire [31:0] readWord = _readWord_T ? io_debug_0 : {casez_tmp_6, casez_tmp_7};
+  reg  [7:0]  casez_tmp_8;
   always_comb begin
     casez (io_req_addr[1:0])
       2'b00:
-        casez_tmp_6 = readWord[7:0];
+        casez_tmp_8 = readWord[7:0];
       2'b01:
-        casez_tmp_6 = readWord[15:8];
+        casez_tmp_8 = readWord[15:8];
       2'b10:
-        casez_tmp_6 = readWord[23:16];
+        casez_tmp_8 = readWord[23:16];
       default:
-        casez_tmp_6 = readWord[31:24];
-    endcase
-  end // always_comb
-  reg  [31:0] casez_tmp_7;
-  always_comb begin
-    casez (io_req_addr[1:0])
-      2'b00:
-        casez_tmp_7 = {16'h0, readWord[15:0]};
-      2'b01:
-        casez_tmp_7 = {readWord[7:0], 16'h0, readWord[15:8]};
-      2'b10:
-        casez_tmp_7 = {16'h0, readWord[31:16]};
-      default:
-        casez_tmp_7 = {readWord[23:16], 16'h0, readWord[31:24]};
-    endcase
-  end // always_comb
-  reg  [31:0] casez_tmp_8;
-  always_comb begin
-    casez (io_req_addr[1:0])
-      2'b00:
-        casez_tmp_8 = readWord;
-      2'b01:
-        casez_tmp_8 = {readWord[7:0], readWord[31:8]};
-      2'b10:
-        casez_tmp_8 = {readWord[15:0], readWord[31:16]};
-      default:
-        casez_tmp_8 = {readWord[23:0], readWord[31:24]};
+        casez_tmp_8 = readWord[31:24];
     endcase
   end // always_comb
   reg  [31:0] casez_tmp_9;
   always_comb begin
-    casez (io_req_access)
+    casez (io_req_addr[1:0])
       2'b00:
-        casez_tmp_9 = {24'h0, casez_tmp_6};
+        casez_tmp_9 = {16'h0, readWord[15:0]};
       2'b01:
-        casez_tmp_9 = casez_tmp_7;
+        casez_tmp_9 = {readWord[7:0], 16'h0, readWord[15:8]};
       2'b10:
-        casez_tmp_9 = casez_tmp_8;
+        casez_tmp_9 = {16'h0, readWord[31:16]};
       default:
-        casez_tmp_9 = casez_tmp_8;
+        casez_tmp_9 = {readWord[23:16], 16'h0, readWord[31:24]};
     endcase
   end // always_comb
-  wire        _GEN_4 = gpuState == 2'h0;
-  wire        _GEN_5 = gpuState == 2'h1;
-  wire        nextVcounter = _nextLineCounter_T == halfRegs_2[15:8];
-  wire        _GEN_6 = io_newCyclesValid | _GEN_4;
-  wire        _GEN_7 = gpuState == 2'h2;
-  wire        _GEN_8 = _GEN_7 & _GEN;
-  wire        nextVcounter_1 =
-    _nextLineCounter_T == halfRegs_2[15:8] | _nextVcounter_T_1 & halfRegs_2[15:8] == 8'h0;
+  reg  [31:0] casez_tmp_10;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_10 = readWord;
+      2'b01:
+        casez_tmp_10 = {readWord[7:0], readWord[31:8]};
+      2'b10:
+        casez_tmp_10 = {readWord[15:0], readWord[31:16]};
+      default:
+        casez_tmp_10 = {readWord[23:0], readWord[31:24]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_11;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_11 = {24'h0, casez_tmp_8};
+      2'b01:
+        casez_tmp_11 = casez_tmp_9;
+      2'b10:
+        casez_tmp_11 = casez_tmp_10;
+      default:
+        casez_tmp_11 = casez_tmp_10;
+    endcase
+  end // always_comb
+  wire        _GEN_7 = gpuState == 2'h0;
+  wire        _GEN_8 = gpuState == 2'h1;
+  wire        _GEN_9 = _GEN_2 & _GEN;
   wire        write = hit & ~io_req_readNotWrite;
   always @(posedge clock) begin
     if (reset) begin
@@ -598,239 +627,220 @@ module DisplayRegs(
     else begin
       if (write & io_req_addr[7:2] == 6'h0) begin
         halfRegs_0 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_0[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_0[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_0[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_0[7:0]};
         halfRegs_1 <=
-          {io_req_byteEnable[3] ? casez_tmp_3[31:24] : halfRegs_1[15:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_1[7:0]};
+          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_1[15:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_1[7:0]};
       end
       if (write & _readWord_T)
         halfRegs_2 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_2[15:8],
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_2[15:8],
            2'h0,
-           io_req_byteEnable[0] ? casez_tmp_3[5:3] : halfRegs_2[5:3],
+           io_req_byteEnable[0] ? casez_tmp_5[5:3] : halfRegs_2[5:3],
            vcounterReg,
            hblankReg,
            vblankReg};
       if (write & io_req_addr[7:2] == 6'h2) begin
         halfRegs_4 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_4[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_4[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_4[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_4[7:0]};
         halfRegs_5 <=
-          {io_req_byteEnable[3] ? casez_tmp_3[31:24] : halfRegs_5[15:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_5[7:0]};
+          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_5[15:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_5[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'h3) begin
         halfRegs_6 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_6[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_6[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_6[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_6[7:0]};
         halfRegs_7 <=
-          {io_req_byteEnable[3] ? casez_tmp_3[31:24] : halfRegs_7[15:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_7[7:0]};
+          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_7[15:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_7[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'h4) begin
         halfRegs_8 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_8[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_8[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_8[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_8[7:0]};
         halfRegs_9 <=
-          {io_req_byteEnable[3] ? casez_tmp_3[31:24] : halfRegs_9[15:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_9[7:0]};
+          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_9[15:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_9[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'h5) begin
         halfRegs_10 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_10[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_10[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_10[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_10[7:0]};
         halfRegs_11 <=
-          {io_req_byteEnable[3] ? casez_tmp_3[31:24] : halfRegs_11[15:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_11[7:0]};
+          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_11[15:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_11[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'h6) begin
         halfRegs_12 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_12[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_12[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_12[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_12[7:0]};
         halfRegs_13 <=
-          {io_req_byteEnable[3] ? casez_tmp_3[31:24] : halfRegs_13[15:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_13[7:0]};
+          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_13[15:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_13[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'h7) begin
         halfRegs_14 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_14[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_14[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_14[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_14[7:0]};
         halfRegs_15 <=
-          {io_req_byteEnable[3] ? casez_tmp_3[31:24] : halfRegs_15[15:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_15[7:0]};
+          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_15[15:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_15[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'h8) begin
         halfRegs_16 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_16[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_16[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_16[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_16[7:0]};
         halfRegs_17 <=
-          {io_req_byteEnable[3] ? casez_tmp_3[31:24] : halfRegs_17[15:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_17[7:0]};
+          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_17[15:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_17[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'h9) begin
         halfRegs_18 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_18[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_18[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_18[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_18[7:0]};
         halfRegs_19 <=
-          {io_req_byteEnable[3] ? casez_tmp_3[31:24] : halfRegs_19[15:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_19[7:0]};
+          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_19[15:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_19[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'hA) begin
         halfRegs_20 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_20[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_20[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_20[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_20[7:0]};
         halfRegs_21 <=
           {4'h0,
-           io_req_byteEnable[3] ? casez_tmp_3[27:24] : halfRegs_21[11:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_21[7:0]};
+           io_req_byteEnable[3] ? casez_tmp_5[27:24] : halfRegs_21[11:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_21[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'hB) begin
         halfRegs_22 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_22[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_22[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_22[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_22[7:0]};
         halfRegs_23 <=
           {4'h0,
-           io_req_byteEnable[3] ? casez_tmp_3[27:24] : halfRegs_23[11:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_23[7:0]};
+           io_req_byteEnable[3] ? casez_tmp_5[27:24] : halfRegs_23[11:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_23[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'hC) begin
         halfRegs_24 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_24[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_24[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_24[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_24[7:0]};
         halfRegs_25 <=
-          {io_req_byteEnable[3] ? casez_tmp_3[31:24] : halfRegs_25[15:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_25[7:0]};
+          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_25[15:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_25[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'hD) begin
         halfRegs_26 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_26[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_26[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_26[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_26[7:0]};
         halfRegs_27 <=
-          {io_req_byteEnable[3] ? casez_tmp_3[31:24] : halfRegs_27[15:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_27[7:0]};
+          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_27[15:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_27[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'hE) begin
         halfRegs_28 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_28[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_28[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_28[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_28[7:0]};
         halfRegs_29 <=
           {4'h0,
-           io_req_byteEnable[3] ? casez_tmp_3[27:24] : halfRegs_29[11:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_29[7:0]};
+           io_req_byteEnable[3] ? casez_tmp_5[27:24] : halfRegs_29[11:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_29[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'hF) begin
         halfRegs_30 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_30[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_30[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_30[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_30[7:0]};
         halfRegs_31 <=
           {4'h0,
-           io_req_byteEnable[3] ? casez_tmp_3[27:24] : halfRegs_31[11:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_31[7:0]};
+           io_req_byteEnable[3] ? casez_tmp_5[27:24] : halfRegs_31[11:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_31[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'h10) begin
         halfRegs_32 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_32[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_32[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_32[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_32[7:0]};
         halfRegs_33 <=
-          {io_req_byteEnable[3] ? casez_tmp_3[31:24] : halfRegs_33[15:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_33[7:0]};
+          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_33[15:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_33[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'h11) begin
         halfRegs_34 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_34[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_34[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_34[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_34[7:0]};
         halfRegs_35 <=
-          {io_req_byteEnable[3] ? casez_tmp_3[31:24] : halfRegs_35[15:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_35[7:0]};
+          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_35[15:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_35[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'h12) begin
         halfRegs_36 <=
           {2'h0,
-           {io_req_byteEnable[1] ? casez_tmp_3[13:8] : halfRegs_36[13:8],
-            io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_36[7:0]} & 14'h3F3F};
+           {io_req_byteEnable[1] ? casez_tmp_5[13:8] : halfRegs_36[13:8],
+            io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_36[7:0]} & 14'h3F3F};
         halfRegs_37 <=
           {2'h0,
-           {io_req_byteEnable[3] ? casez_tmp_3[29:24] : halfRegs_37[13:8],
-            io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_37[7:0]} & 14'h3F3F};
+           {io_req_byteEnable[3] ? casez_tmp_5[29:24] : halfRegs_37[13:8],
+            io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_37[7:0]} & 14'h3F3F};
       end
       if (write & io_req_addr[7:2] == 6'h13) begin
         halfRegs_38 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_38[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_38[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_38[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_38[7:0]};
         halfRegs_39 <=
-          {io_req_byteEnable[3] ? casez_tmp_3[31:24] : halfRegs_39[15:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_39[7:0]};
+          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_39[15:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_39[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'h14) begin
         halfRegs_40 <=
           {2'h0,
-           io_req_byteEnable[1] ? casez_tmp_3[13:8] : halfRegs_40[13:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_40[7:0]};
+           io_req_byteEnable[1] ? casez_tmp_5[13:8] : halfRegs_40[13:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_40[7:0]};
         halfRegs_41 <=
           {3'h0,
-           {io_req_byteEnable[3] ? casez_tmp_3[28:24] : halfRegs_41[12:8],
-            io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_41[7:0]} & 13'h1F1F};
+           {io_req_byteEnable[3] ? casez_tmp_5[28:24] : halfRegs_41[12:8],
+            io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_41[7:0]} & 13'h1F1F};
       end
       if (write & io_req_addr[7:2] == 6'h15)
         halfRegs_42 <=
-          {11'h0, io_req_byteEnable[0] ? casez_tmp_3[4:0] : halfRegs_42[4:0]};
+          {11'h0, io_req_byteEnable[0] ? casez_tmp_5[4:0] : halfRegs_42[4:0]};
       if (write & io_req_addr[7:2] == 6'h16) begin
         halfRegs_44 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_44[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_44[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_44[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_44[7:0]};
         halfRegs_45 <=
-          {io_req_byteEnable[3] ? casez_tmp_3[31:24] : halfRegs_45[15:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_45[7:0]};
+          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_45[15:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_45[7:0]};
       end
       if (write & io_req_addr[7:2] == 6'h17) begin
         halfRegs_46 <=
-          {io_req_byteEnable[1] ? casez_tmp_3[15:8] : halfRegs_46[15:8],
-           io_req_byteEnable[0] ? casez_tmp_3[7:0] : halfRegs_46[7:0]};
+          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_46[15:8],
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_46[7:0]};
         halfRegs_47 <=
-          {io_req_byteEnable[3] ? casez_tmp_3[31:24] : halfRegs_47[15:8],
-           io_req_byteEnable[2] ? casez_tmp_3[23:16] : halfRegs_47[7:0]};
+          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_47[15:8],
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_47[7:0]};
       end
-      if (~_GEN_6) begin
-        if (_GEN_5) begin
-          if (_GEN_0) begin
-            lineCounter <= _nextLineCounter_T;
-            vcounterReg <= nextVcounter;
-          end
-        end
-        else if (_GEN_7 | ~_GEN_2) begin
-        end
-        else begin
-          lineCounter <= _nextVcounter_T_1 ? 8'h0 : _nextLineCounter_T;
-          vcounterReg <= nextVcounter_1;
-        end
+      lineCounter <= casez_tmp_2;
+      cycleCounter <= casez_tmp;
+      if (~_GEN_7)
         vblankReg <=
-          _GEN_5
+          _GEN_8
             ? _GEN_0 & _GEN_1 | vblankReg
-            : (_GEN_7 | ~_GEN_2 | _nextVcounter_T_1 | _nextLineCounter_T != 8'hE3)
+            : (_GEN_2 | ~_GEN_3 | _nextVcounter_T_1 | _nextLineCounter_T != 8'hE3)
               & vblankReg;
-      end
-      if (io_newCyclesValid)
-        cycleCounter <= cycleCounter + {4'h0, io_newCycles};
-      else begin
-        cycleCounter <= casez_tmp;
-        hblankReg <= casez_tmp_0;
-        gpuState <= casez_tmp_1;
-      end
-      hblankEnterReg <= ~io_newCyclesValid & (_GEN_4 | ~_GEN_5 & _GEN_7) & _GEN;
-      vblankEnterReg <= ~_GEN_6 & _GEN_5 & _GEN_0 & _GEN_1;
+      hblankReg <= casez_tmp_1;
+      vcounterReg <= casez_tmp_0;
+      gpuState <= casez_tmp_3;
+      hblankEnterReg <= (_GEN_7 | ~_GEN_8 & _GEN_2) & _GEN;
+      vblankEnterReg <= ~_GEN_7 & _GEN_8 & _GEN_0 & _GEN_1;
       vcounterEnterReg <=
-        ~_GEN_6 & (_GEN_5 ? _GEN_0 & nextVcounter : ~_GEN_7 & _GEN_2 & nextVcounter_1);
+        ~_GEN_7 & (_GEN_8 ? _GEN_0 & nextVcounter : ~_GEN_2 & _GEN_3 & nextVcounter_1);
       videoDmaStartReg <=
-        ~io_newCyclesValid
-        & (_GEN_4
-             ? _GEN & (|(lineCounter[7:1]))
-             : ~_GEN_5 & _GEN_8 & lineCounter < 8'hA2);
-      videoDmaStopReg <=
-        ~(io_newCyclesValid | _GEN_4 | _GEN_5) & _GEN_8 & lineCounter == 8'hA2;
+        _GEN_7 ? _GEN & (|(lineCounter[7:1])) : ~_GEN_8 & _GEN_9 & lineCounter < 8'hA2;
+      videoDmaStopReg <= ~(_GEN_7 | _GEN_8) & _GEN_9 & lineCounter == 8'hA2;
     end
   end // always @(posedge)
-  assign io_resp_readData = casez_tmp_9;
+  assign io_resp_readData = casez_tmp_11;
   assign io_resp_done = hit;
   assign io_resp_unread = io_req_enable & ~hit;
   assign io_irqFlags =
@@ -1006,4 +1016,3 @@ module DisplayRegsCheck(
     .io_state_bldy          (io_state_bldy)
   );
 endmodule
-
