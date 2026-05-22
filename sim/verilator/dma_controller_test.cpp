@@ -612,6 +612,21 @@ int main(int argc, char **argv) {
   expectEq("simultaneous sound pending dma2 read address", top.io_busReq_addr, 0x02002000);
   serviceFourWordDma(top, 0x02002000, 0x040000a4, 0xc2000000);
 
+  initialize(top);
+  writeReg(top, 0x040000bc, 0x02003000);
+  writeReg(top, 0x040000c0, 0x0c0000a0);
+  writeReg(top, 0x040000c4, 0xb6000000);
+  top.io_cpuBusBusy = 1;
+  triggerSoundDma(top, 1);
+  expectEq("sound dma request waits while cpu busy", top.io_active, 0);
+  expectEq("sound dma request held while cpu busy", top.io_busReq_enable, 0);
+  top.io_cpuBusBusy = 0;
+  tick(top);
+  top.eval();
+  expectEq("sound dma starts after cpu bus releases", top.io_active, 1);
+  expectEq("sound dma pending after busy read address", top.io_busReq_addr, 0x02003000);
+  serviceFourWordDma(top, 0x02003000, 0x040000a0, 0xc3000000);
+
   writeReg(top, 0x040000d4, 0x08000000);
   writeReg(top, 0x040000d8, 0x03000020);
   writeReg(top, 0x040000dc, 0x85000002);
