@@ -117,6 +117,33 @@ int main(int argc, char **argv) {
   expectEq("sound1 envelope increase output", top.io_ch1EnvelopeIncrease, 1);
   expectEq("sound1 initial volume output", top.io_ch1InitialVolume, 12);
 
+  top.io_req_addr = 0x04000062;
+  top.io_req_writeData = 0x000000a5;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x4;
+  top.eval();
+  expectEq("sound1 length byte write pulse", top.io_ch1SoundLengthWritten, 1);
+  expectEq("sound1 duty byte write pulse", top.io_ch1WaveDutyWritten, 1);
+  expectEq("sound1 length byte does not pulse initial volume", top.io_ch1InitialVolumeWritten, 0);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
+  top.io_req_addr = 0x04000063;
+  top.io_req_writeData = 0x000000f0;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x8;
+  top.eval();
+  expectEq("sound1 initial volume byte write pulse", top.io_ch1InitialVolumeWritten, 1);
+  expectEq("sound1 initial volume byte does not pulse length", top.io_ch1SoundLengthWritten, 0);
+  tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+
   write(top, 0x04000064, 0x0000ffff, 1, 0x3);
   expectEq("sound1 frequency read mask", read(top, 0x04000064, 1), 0x4000);
 
