@@ -31,6 +31,7 @@ void initialize(VMemoryMux &top) {
   top.io_req_access = 2;
   top.io_req_byteEnable = 0;
   top.io_req_reset = 0;
+  top.io_coreReset = 0;
   top.io_pcInBios = 1;
   top.io_rom_data = kRomData;
   top.io_rom_secondDword = 0x88776655;
@@ -940,6 +941,15 @@ int main(int argc, char **argv) {
   advancePsgSourceCycles(top, 88);
   tick(top);
   expectEq("square channel high after divided PSG steps", top.io_audioLeft, 0x0540);
+  top.io_coreReset = 1;
+  top.eval();
+  expectEq("core reset mutes left mixer", top.io_audioLeft, 0);
+  expectEq("core reset mutes right mixer", top.io_audioRight, 0);
+  tick(top);
+  expectEq("core reset clears routed channel status", readRam(top, 0x04000084, 1), 0x0080);
+  top.io_coreReset = 0;
+  tick(top);
+  expectEq("core reset leaves channel off after release", readRam(top, 0x04000084, 1), 0x0080);
   writeRam(top, 0x04000084, 0x00000000, 1);
   expectEq("master disable mutes left mixer", top.io_audioLeft, 0);
   expectEq("master disable mutes right mixer", top.io_audioRight, 0);

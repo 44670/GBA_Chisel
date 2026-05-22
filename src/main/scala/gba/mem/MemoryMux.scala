@@ -41,6 +41,7 @@ final class SaveMemoryBus extends Bundle {
 
 final class MemoryMuxIo extends Bundle {
   val req = Input(new ProcBusRequest)
+  val coreReset = Input(Bool())
   val pcInBios = Input(Bool())
   val resp = Output(new ProcBusResponse)
   val rom = new RomReadBus
@@ -280,8 +281,9 @@ final class MemoryMux extends Module {
     psgCycleSum := (psgCycleSum - 4.U +& psgIncomingCycles)(9, 0)
     psgNewCyclesValid := true.B
   }
-  soundCh1.io.gbOn := soundRegs.io.masterEnable
-  soundCh1.io.coreReset := false.B
+  val soundGbOn = soundRegs.io.masterEnable && !io.coreReset
+  soundCh1.io.gbOn := soundGbOn
+  soundCh1.io.coreReset := io.coreReset
   soundCh1.io.newCyclesValid := psgNewCyclesValid
   soundCh1.io.sweepShift := soundRegs.io.ch1SweepShift
   soundCh1.io.sweepDecrease := soundRegs.io.ch1SweepDecrease
@@ -300,8 +302,8 @@ final class MemoryMux extends Module {
   soundCh1.io.frequencyLowWritten := soundRegs.io.ch1FrequencyLowWritten
   soundCh1.io.frequencyHighWritten := soundRegs.io.ch1FrequencyHighWritten
   soundCh1.io.initialWritten := soundRegs.io.ch1InitialWritten
-  soundCh2.io.gbOn := soundRegs.io.masterEnable
-  soundCh2.io.coreReset := false.B
+  soundCh2.io.gbOn := soundGbOn
+  soundCh2.io.coreReset := io.coreReset
   soundCh2.io.newCyclesValid := psgNewCyclesValid
   soundCh2.io.sweepShift := 0.U
   soundCh2.io.sweepDecrease := false.B
@@ -320,8 +322,8 @@ final class MemoryMux extends Module {
   soundCh2.io.frequencyLowWritten := soundRegs.io.ch2FrequencyLowWritten
   soundCh2.io.frequencyHighWritten := soundRegs.io.ch2FrequencyHighWritten
   soundCh2.io.initialWritten := soundRegs.io.ch2InitialWritten
-  soundCh3.io.gbOn := soundRegs.io.masterEnable
-  soundCh3.io.coreReset := false.B
+  soundCh3.io.gbOn := soundGbOn
+  soundCh3.io.coreReset := io.coreReset
   soundCh3.io.newCyclesValid := psgNewCyclesValid
   soundCh3.io.waveRamDimension := soundRegs.io.ch3WaveRamDimension
   soundCh3.io.waveRamBank := soundRegs.io.ch3WaveRamBank
@@ -345,8 +347,8 @@ final class MemoryMux extends Module {
   soundCh3.io.waveRam1Written := soundRegs.io.waveRam1Written
   soundCh3.io.waveRam2Written := soundRegs.io.waveRam2Written
   soundCh3.io.waveRam3Written := soundRegs.io.waveRam3Written
-  soundCh4.io.gbOn := soundRegs.io.masterEnable
-  soundCh4.io.coreReset := false.B
+  soundCh4.io.gbOn := soundGbOn
+  soundCh4.io.coreReset := io.coreReset
   soundCh4.io.newCyclesValid := psgNewCyclesValid
   soundCh4.io.soundLength := soundRegs.io.ch4SoundLength
   soundCh4.io.envelopeStepTime := soundRegs.io.ch4EnvelopeStepTime
@@ -798,8 +800,8 @@ final class MemoryMux extends Module {
   val psgRightOut = psgRightMixed << 4
   val audioLeftMixed = (psgLeftOut -& soundDmaA.io.soundOutLeft.asSInt) -& soundDmaB.io.soundOutLeft.asSInt
   val audioRightMixed = (psgRightOut -& soundDmaA.io.soundOutRight.asSInt) -& soundDmaB.io.soundOutRight.asSInt
-  io.audioLeft := Mux(soundRegs.io.masterEnable, audioLeftMixed.asUInt(15, 0), 0.U)
-  io.audioRight := Mux(soundRegs.io.masterEnable, audioRightMixed.asUInt(15, 0), 0.U)
+  io.audioLeft := Mux(soundGbOn, audioLeftMixed.asUInt(15, 0), 0.U)
+  io.audioRight := Mux(soundGbOn, audioRightMixed.asUInt(15, 0), 0.U)
   io.displayState := displayRegs.io.state
   io.vramScanReadData := vram.io.scanReadData
   io.vramScanReadValid := vram.io.scanReadValid
