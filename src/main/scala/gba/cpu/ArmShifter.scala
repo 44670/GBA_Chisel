@@ -54,7 +54,8 @@ object ArmShifter {
     val asrResultValue = Mux(amountAtLeast32, signFill, Mux(amountIsZero, value, asrValue))
     val asrCarry = Mux(amountAtLeast32, value(31), Mux(amountIsZero, carryIn, rightCarry))
     val rorResultValue = Mux(amountBelow32 && !amountIsZero, rorValue, value)
-    val rorCarry = Mux(amountAtLeast32, value(31), Mux(amountIsZero, carryIn, rightCarry))
+    val rorRegisterZeroModulo = registerShift && rawAmount8 =/= 0.U && rawAmount8(4, 0) === 0.U
+    val rorCarry = Mux(amountAtLeast32 || rorRegisterZeroModulo, value(31), Mux(amountIsZero, carryIn, rightCarry))
     val rrxValue = Cat(carryIn, value(31, 1))
 
     result.value := Mux(

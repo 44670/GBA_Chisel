@@ -118,6 +118,8 @@ module ArmDataProcessingExecuteCheck(
   wire         io_result_shifter_amountIs32 = io_result_shifter_amount == 8'h20;
   wire [31:0]  _io_result_shifter_rightCarry_T =
     io_rmValue >> io_result_shifter_amount - 8'h1;
+  wire         _io_result_shifter_rorCarry_T_2 =
+    (|io_result_shifter_amount) ? _io_result_shifter_rightCarry_T[0] : io_carryIn;
   always_comb begin
     casez (io_instruction[6:5])
       2'b00:
@@ -131,23 +133,18 @@ module ArmDataProcessingExecuteCheck(
         casez_tmp_1 =
           (|(io_result_shifter_amount[7:5]))
             ? io_result_shifter_amountIs32 & io_rmValue[31]
-            : (|io_result_shifter_amount)
-                ? _io_result_shifter_rightCarry_T[0]
-                : io_carryIn;
+            : _io_result_shifter_rorCarry_T_2;
       2'b10:
         casez_tmp_1 =
           (|(io_result_shifter_amount[7:5]))
             ? io_rmValue[31]
-            : (|io_result_shifter_amount)
-                ? _io_result_shifter_rightCarry_T[0]
-                : io_carryIn;
+            : _io_result_shifter_rorCarry_T_2;
       default:
         casez_tmp_1 =
-          (|(io_result_shifter_amount[7:5]))
+          (|(io_result_shifter_amount[7:5])) | io_instruction[4]
+          & (|io_result_shifter_rawAmount8) & io_result_shifter_rawAmount8[4:0] == 5'h0
             ? io_rmValue[31]
-            : (|io_result_shifter_amount)
-                ? _io_result_shifter_rightCarry_T[0]
-                : io_carryIn;
+            : _io_result_shifter_rorCarry_T_2;
     endcase
   end // always_comb
   wire [31:0]  io_result_operand2 =

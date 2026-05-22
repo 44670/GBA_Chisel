@@ -55,6 +55,8 @@ module ArmShifterCheck(
   wire [31:0]  _io_result_leftCarry_T_2 = io_value >> 8'h20 - io_result_amount;
   wire         io_result_amountIs32 = io_result_amount == 8'h20;
   wire [31:0]  _io_result_rightCarry_T = io_value >> io_result_amount - 8'h1;
+  wire         _io_result_rorCarry_T_2 =
+    (|io_result_amount) ? _io_result_rightCarry_T[0] : io_carryIn;
   always_comb begin
     casez (io_shiftType)
       2'b00:
@@ -66,17 +68,15 @@ module ArmShifterCheck(
         casez_tmp_0 =
           (|(io_result_amount[7:5]))
             ? io_result_amountIs32 & io_value[31]
-            : (|io_result_amount) ? _io_result_rightCarry_T[0] : io_carryIn;
+            : _io_result_rorCarry_T_2;
       2'b10:
-        casez_tmp_0 =
-          (|(io_result_amount[7:5]))
-            ? io_value[31]
-            : (|io_result_amount) ? _io_result_rightCarry_T[0] : io_carryIn;
+        casez_tmp_0 = (|(io_result_amount[7:5])) ? io_value[31] : _io_result_rorCarry_T_2;
       default:
         casez_tmp_0 =
-          (|(io_result_amount[7:5]))
+          (|(io_result_amount[7:5])) | io_registerShift & (|io_rawAmount)
+          & io_rawAmount[4:0] == 5'h0
             ? io_value[31]
-            : (|io_result_amount) ? _io_result_rightCarry_T[0] : io_carryIn;
+            : _io_result_rorCarry_T_2;
     endcase
   end // always_comb
   assign io_result_value = io_result_rrx ? {io_carryIn, io_value[31:1]} : casez_tmp[31:0];

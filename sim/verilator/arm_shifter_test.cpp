@@ -63,6 +63,9 @@ Expected model(uint32_t value, uint8_t shiftType, uint8_t rawAmount, bool regist
       }
       return Expected{value, carryIn};
     case kRor:
+      if (registerShift && rawAmount != 0 && (rawAmount & 0x1f) == 0) {
+        return Expected{value, ((value >> 31) & 1) != 0};
+      }
       if (amount >= 32) {
         return Expected{value, ((value >> 31) & 1) != 0};
       }
@@ -114,7 +117,7 @@ int main(int argc, char **argv) {
   check(top, "ror normal", 0x80000001, kRor, 4, false, false);
   check(top, "ror thirty two", 0x80000001, kRor, 32, true, false);
   check(top, "ror register wraps over thirty two", 0x80000001, kRor, 33, true, false);
-  check(top, "ror register wrap zero", 0x80000001, kRor, 64, true, true);
+  check(top, "ror register wrap zero", 0x80000001, kRor, 64, true, false);
 
   if (failures != 0) {
     std::cerr << failures << " ARM shifter checks failed\n";

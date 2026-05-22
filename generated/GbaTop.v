@@ -1184,6 +1184,10 @@ module GbaCpu(
     dataProcessingResult_shifter_amount[5:0] == 6'h20;
   wire [31:0]  _dataProcessingResult_shifter_rightCarry_T =
     rmValue >> dataProcessingResult_shifter_amount - 8'h1;
+  wire         _dataProcessingResult_shifter_rorCarry_T_2 =
+    (|(dataProcessingResult_shifter_amount[5:0]))
+      ? _dataProcessingResult_shifter_rightCarry_T[0]
+      : carryReg;
   always_comb begin
     casez (executeInstruction[6:5])
       2'b00:
@@ -1197,23 +1201,19 @@ module GbaCpu(
         casez_tmp_4 =
           (|(dataProcessingResult_shifter_amount[7:5]))
             ? dataProcessingResult_shifter_amountIs32 & rmValue[31]
-            : (|(dataProcessingResult_shifter_amount[5:0]))
-                ? _dataProcessingResult_shifter_rightCarry_T[0]
-                : carryReg;
+            : _dataProcessingResult_shifter_rorCarry_T_2;
       2'b10:
         casez_tmp_4 =
           (|(dataProcessingResult_shifter_amount[7:5]))
             ? rmValue[31]
-            : (|(dataProcessingResult_shifter_amount[5:0]))
-                ? _dataProcessingResult_shifter_rightCarry_T[0]
-                : carryReg;
+            : _dataProcessingResult_shifter_rorCarry_T_2;
       default:
         casez_tmp_4 =
-          (|(dataProcessingResult_shifter_amount[7:5]))
+          (|(dataProcessingResult_shifter_amount[7:5])) | executeInstruction[4]
+          & (|(dataProcessingResult_shifter_rawAmount8[4:0]))
+          & dataProcessingResult_shifter_rawAmount8[4:0] == 5'h0
             ? rmValue[31]
-            : (|(dataProcessingResult_shifter_amount[5:0]))
-                ? _dataProcessingResult_shifter_rightCarry_T[0]
-                : carryReg;
+            : _dataProcessingResult_shifter_rorCarry_T_2;
     endcase
   end // always_comb
   wire [31:0]  dataProcessingResult_operand2 =
