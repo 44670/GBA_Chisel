@@ -158,6 +158,16 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("serial 32-bit irq pulse clears", top.io_irqFlags, 0);
 
+  write(top, 0x04000128, 0x00000082, 1, 0x3);
+  tick(top);
+  expectEq("siocnt irq-disabled start readback", read(top, 0x04000128, 1), 0x0082);
+  for (int i = 0; i < 8; ++i) {
+    advance(top, 8);
+    tick(top);
+  }
+  expectEq("serial irq disabled no pulse", top.io_irqFlags, 0);
+  expectEq("siocnt irq-disabled start clears", read(top, 0x04000128, 1), 0x0002);
+
   write(top, 0x04000150, 0xaabbccdd, 2, 0xf);
   write(top, 0x04000154, 0x55667788, 2, 0xf);
   write(top, 0x04000158, 0x00000009, 1, 0x3);
