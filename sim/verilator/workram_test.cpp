@@ -94,7 +94,11 @@ int main(int argc, char **argv) {
   expectEq("ewram byte lane 2", read(top, 0x02000002, 0), 0x00000022);
   expectEq("ewram half lane 0", read(top, 0x02000000, 1), 0x00003344);
   expectEq("ewram word rotate lane 1", read(top, 0x02000001, 2), 0x44112233);
+  expectEq("ewram word rotate lane 2", read(top, 0x02000002, 2), 0x33441122);
+  expectEq("ewram word rotate lane 3", read(top, 0x02000003, 2), 0x22334411);
   expectEq("ewram half odd lane 1", read(top, 0x02000001, 1), 0x44000033);
+  expectEq("ewram half lane 2", read(top, 0x02000002, 1), 0x00001122);
+  expectEq("ewram half odd lane 3", read(top, 0x02000003, 1), 0x22000011);
 
   write(top, 0x02000000, 0x00000099, 0);
   expectEq("ewram byte write lane 0", read(top, 0x02000000, 2), 0x11223399);
@@ -113,7 +117,16 @@ int main(int argc, char **argv) {
   write(top, 0x03000000, 0x55667788, 2);
   expectEq("iwram word read", read(top, 0x03000000, 2), 0x55667788);
   expectEq("iwram byte lane 0", read(top, 0x03000000, 0), 0x00000088);
+  expectEq("iwram byte lane 1", read(top, 0x03000001, 0), 0x00000077);
+  expectEq("iwram byte lane 2", read(top, 0x03000002, 0), 0x00000066);
   expectEq("iwram byte lane 3", read(top, 0x03000003, 0), 0x00000055);
+  expectEq("iwram half lane 0", read(top, 0x03000000, 1), 0x00007788);
+  expectEq("iwram half odd lane 1", read(top, 0x03000001, 1), 0x88000077);
+  expectEq("iwram half lane 2", read(top, 0x03000002, 1), 0x00005566);
+  expectEq("iwram half odd lane 3", read(top, 0x03000003, 1), 0x66000055);
+  expectEq("iwram word rotate lane 1", read(top, 0x03000001, 2), 0x88556677);
+  expectEq("iwram word rotate lane 2", read(top, 0x03000002, 2), 0x77885566);
+  expectEq("iwram word rotate lane 3", read(top, 0x03000003, 2), 0x66778855);
   write(top, 0x03000000, 0x00000099, 0);
   expectEq("iwram byte write lane 0", read(top, 0x03000000, 2), 0x55667799);
   write(top, 0x03000001, 0x000000aa, 0);
