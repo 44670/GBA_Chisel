@@ -55,9 +55,11 @@ int main(int argc, char **argv) {
   VThumbBranchDecodeCheck top{&context};
 
   check(top, "conditional forward", conditional(0x1, 0x04), branchArm(0x000004), 0x1, false, false);
+  check(top, "conditional max positive", conditional(0x2, 0x7f), branchArm(0x00007f), 0x2, false, false);
   check(top, "conditional negative", conditional(0x0, 0xfc), branchArm(0xfffffc), 0x0, false, false);
   check(top, "software interrupt", conditional(0xf, 0x22), branchArm(0x000022), 0xf, true, false);
   check(top, "unconditional forward", unconditional(0x004), branchArm(0x000004), 0xe, false, false);
+  check(top, "unconditional max positive", unconditional(0x3ff), branchArm(0x0003ff), 0xe, false, false);
   check(top, "unconditional negative", unconditional(0x7fc), branchArm(0xfffffc), 0xe, false, false);
   check(top, "long branch low", longBranch(0x123, false), branchArm(0x000123), 0xe, false, true);
   check(top, "long branch high", longBranch(0x123, true), branchArm(0x000123), 0xe, false, true);
