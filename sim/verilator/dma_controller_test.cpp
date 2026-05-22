@@ -393,6 +393,10 @@ int main(int argc, char **argv) {
     top.eval();
     expectEq("halfword dma read aligns address", top.io_busReq_addr, 0x02005000 + i * 2);
     expectEq("halfword dma read access", top.io_busReq_access, 1);
+    expectEq("halfword dma read cycle pulse", top.io_dmaNewCycles, 1);
+    expectEq("halfword dma read first-cycle flag", top.io_dmaFirstCycles, i == 0 ? 1 : 0);
+    expectEq("halfword dma read not dword", top.io_dmaDwordCycles, 0);
+    expectEq("halfword dma read source region", top.io_dmaCyclesAddrUp, 2);
     tick(top);
     top.io_busResp_readData = 0;
     top.eval();
@@ -402,6 +406,10 @@ int main(int argc, char **argv) {
     expectEq("halfword dma write byte enable", top.io_busReq_byteEnable,
              (halfwordDst & 2) ? 0xc : 0x3);
     expectEq("halfword dma write data", top.io_busReq_writeData, 0x0000e000 | i);
+    expectEq("halfword dma write cycle pulse", top.io_dmaNewCycles, 1);
+    expectEq("halfword dma write not first", top.io_dmaFirstCycles, 0);
+    expectEq("halfword dma write not dword", top.io_dmaDwordCycles, 0);
+    expectEq("halfword dma write target region", top.io_dmaCyclesAddrUp, 3);
     tick(top);
   }
   top.io_busResp_done = 0;
