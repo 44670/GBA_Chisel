@@ -176,6 +176,19 @@ void advancePsgSourceCycles(VMemoryMux &top, int cycles) {
   }
 }
 
+void advanceContinuousTimerCycle(VMemoryMux &top, uint8_t cycles) {
+  top.io_req_enable = 0;
+  top.io_timerNewCycles = cycles;
+  top.io_timerNewCyclesValid = 1;
+  tick(top);
+}
+
+void clearContinuousTimer(VMemoryMux &top) {
+  top.io_timerNewCyclesValid = 0;
+  top.io_timerNewCycles = 0;
+  top.eval();
+}
+
 void expectFlashErase(VMemoryMux &top, uint32_t firstExpected, uint32_t countExpected) {
   uint32_t firstAddr = 0;
   uint32_t lastAddr = 0;
@@ -955,6 +968,20 @@ int main(int argc, char **argv) {
   expectEq("soundcnt_x wave routed status through memory mux", readRam(top, 0x04000084, 1), 0x0084);
   expectEq("wave channel left audio through mixer", top.io_audioLeft, 0x0620);
   expectEq("wave channel right audio through mixer", top.io_audioRight, 0x0620);
+
+  initialize(top);
+  writeRam(top, 0x04000084, 0x00000080, 1);
+  writeRam(top, 0x04000080, 0x00021177, 2);
+  writeRam(top, 0x04000060, 0xc0000000, 2);
+  writeRam(top, 0x04000064, 0x0000c7ff, 1);
+  tick(top);
+  expectEq("continuous psg square starts low", top.io_audioLeft, 0xfac0);
+  for (int i = 0; i < 120; ++i) {
+    advanceContinuousTimerCycle(top, 1);
+  }
+  clearContinuousTimer(top);
+  tick(top);
+  expectEq("continuous psg cycles advance square", top.io_audioLeft, 0x0540);
 
   initialize(top);
   writeRam(top, 0x04000084, 0x00000080, 1);

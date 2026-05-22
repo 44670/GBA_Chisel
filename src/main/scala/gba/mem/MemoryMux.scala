@@ -274,10 +274,10 @@ final class MemoryMux extends Module {
   soundDmaB.io.timer1Tick := timerBlock.io.timer1Tick
   val psgCycleSum = RegInit(0.U(10.W))
   val psgNewCyclesValid = WireDefault(false.B)
-  when(io.timerNewCyclesValid) {
-    psgCycleSum := psgCycleSum + io.timerNewCycles
-  }.elsewhen(psgCycleSum >= 4.U) {
-    psgCycleSum := psgCycleSum - 4.U
+  val psgIncomingCycles = Mux(io.timerNewCyclesValid, io.timerNewCycles, 0.U(8.W))
+  psgCycleSum := (psgCycleSum +& psgIncomingCycles)(9, 0)
+  when(psgCycleSum >= 4.U) {
+    psgCycleSum := (psgCycleSum - 4.U +& psgIncomingCycles)(9, 0)
     psgNewCyclesValid := true.B
   }
   soundCh1.io.gbOn := soundRegs.io.masterEnable
