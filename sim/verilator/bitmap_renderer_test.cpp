@@ -198,6 +198,20 @@ int main(int argc, char **argv) {
   expectEq("mode4 second-frame pixel x", top.io_pixel_x, 2);
   expectEq("mode4 second-frame pixel data", top.io_pixel_data, expandRgb15(0x7c00));
 
+  initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 5u;
+  top.io_display_vcount = 0;
+  top.io_display_dot = 1;
+  top.io_vramScanReadData = 0x7c00001f;
+  top.io_vramScanReadValid = 1;
+  top.eval();
+  expectEq("mode5 high-half vram address", top.io_vramScanAddr, 0);
+  tick(top);
+  tick(top);
+  expectEq("mode5 high-half pixel we", top.io_pixel_we, 1);
+  expectEq("mode5 high-half pixel x", top.io_pixel_x, 1);
+  expectEq("mode5 high-half pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
   top.io_display_dispcnt = (1u << 10) | (1u << 4) | 5u;
   top.io_display_vcount = 10;
   top.io_display_dot = 4;
