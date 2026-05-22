@@ -52,6 +52,7 @@ int main(int argc, char **argv) {
   check(top, "lsl immediate", moveShifted(0, 3, 2, 1), armDataProc(0xd, false, 0, 1, shiftedOp2(0, 3, 2)));
   check(top, "lsr immediate", moveShifted(1, 4, 3, 2), armDataProc(0xd, false, 0, 2, shiftedOp2(1, 4, 3)));
   check(top, "asr immediate", moveShifted(2, 5, 4, 3), armDataProc(0xd, false, 0, 3, shiftedOp2(2, 5, 4)));
+  check(top, "asr immediate max low register", moveShifted(2, 31, 7, 7), armDataProc(0xd, false, 0, 7, shiftedOp2(2, 31, 7)));
   check(top, "add register", addSub(false, false, 6, 5, 4), armDataProc(0x4, false, 5, 4, 6));
   check(top, "sub register", addSub(false, true, 6, 5, 4), armDataProc(0x2, false, 5, 4, 6));
   check(top, "add immediate3", addSub(true, false, 6, 5, 4), armDataProc(0x4, true, 5, 4, 6));
