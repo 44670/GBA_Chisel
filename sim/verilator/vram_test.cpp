@@ -98,9 +98,13 @@ int main(int argc, char **argv) {
   expectEq("mirror high block", read(top, 0x06018000, 2), 0xaabbccdd);
 
   top.io_scanAddr = 0;
+  top.io_scanAddr2 = 1;
+  write(top, 0x06000004, 0x66778899, 2);
   tick(top);
   expectEq("scan read first word", top.io_scanReadData, 0x5555aaaa);
   expectEq("scan read valid", top.io_scanReadValid, 1);
+  expectEq("scan port 2 reads second word", top.io_scanReadData2, 0x66778899);
+  expectEq("scan port 2 read valid", top.io_scanReadValid2, 1);
 
   if (failures != 0) {
     std::cerr << failures << " VRAM checks failed\n";
