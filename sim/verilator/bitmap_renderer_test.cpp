@@ -383,6 +383,39 @@ int main(int argc, char **argv) {
   top.io_vramScanReadValid = 1;
   top.io_paletteScanReadValid = 1;
   top.eval();
+  bool firstCachedPixelSeen = false;
+  auto driveMode0CachedColor = [&] {
+    if (top.io_pixel_we && top.io_pixel_x == 0) {
+      firstCachedPixelSeen = true;
+    }
+    if (top.io_vramScanAddr == 0x400) {
+      top.io_vramScanReadData = 0x00000001; // tile 1, palette bank 0.
+      top.io_vramScanReadValid = 1;
+    } else if (top.io_vramScanAddr == 8) {
+      top.io_vramScanReadData = 0x00000043; // x0 index 3, x1 index 4 from the same color word.
+      top.io_vramScanReadValid = firstCachedPixelSeen ? 0 : 1;
+    } else {
+      top.io_vramScanReadData = 0;
+      top.io_vramScanReadValid = 1;
+    }
+    top.io_paletteScanReadData = top.io_paletteScanAddr == 2 ? 0x00007c00 : 0x03e0001f;
+    top.io_paletteScanReadValid = 1;
+  };
+  waitUntilDriven(top, "mode0 cached color first pixel", driveMode0CachedColor, [&] {
+    return top.io_pixel_we == 1 && top.io_pixel_x == 0;
+  });
+  expectEq("mode0 cached color first pixel data", top.io_pixel_data, expandRgb15(0x03e0));
+  waitUntilDriven(top, "mode0 cached color second pixel without vram valid", driveMode0CachedColor, [&] {
+    return top.io_pixel_we == 1 && top.io_pixel_x == 1;
+  });
+  expectEq("mode0 cached color second pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 8);
+  top.io_display_bg0cnt = (2u << 8); // screen block 2, char block 0, 4bpp, 256x256.
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
   waitUntil(top, "mode0 hflip map address", [&] { return top.io_vramScanAddr == 0x400; });
   top.io_vramScanReadData = 0x00000401; // tile 1, horizontal flip.
   waitUntil(top, "mode0 hflip tile address", [&] { return top.io_vramScanAddr == 8; });

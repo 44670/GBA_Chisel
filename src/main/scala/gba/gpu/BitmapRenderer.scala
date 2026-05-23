@@ -137,6 +137,10 @@ final class BitmapRenderer extends Module {
   val tilePaletteHalf = RegInit(false.B)
   val tileByteLane = RegInit(0.U(2.W))
   val tileNibbleHigh = RegInit(false.B)
+  val tileUseCachedColor = RegInit(false.B)
+  val tileLastColorAddr = RegInit(0.U(15.W))
+  val tileLastColorData = RegInit(0.U(32.W))
+  val tileLastColorValid = RegInit(false.B)
   val tilePixelValid = RegInit(false.B)
   val tilePixelColor = RegInit(0.U(15.W))
   val tilePixelPriority = RegInit(0.U(2.W))
@@ -258,12 +262,13 @@ final class BitmapRenderer extends Module {
     Cat(tileNumber, 0.U(6.W)) + Cat(0.U(1.W), tileLocalY, 0.U(3.W)) + Cat(0.U(4.W), tileLocalX)
   val tileByteOffset = Mux(selectedBgFourBpp, tileByteOffset4bpp, tileByteOffset8bpp)
   val tileWordAddr = charBlockWordBase + tileByteOffset(14, 2)
-  val tileByte = MuxLookup(tileByteLane, io.vramScanReadData(7, 0))(
+  val tileColorWord = Mux(tileUseCachedColor, tileLastColorData, io.vramScanReadData)
+  val tileByte = MuxLookup(tileByteLane, tileColorWord(7, 0))(
     Seq(
-      0.U -> io.vramScanReadData(7, 0),
-      1.U -> io.vramScanReadData(15, 8),
-      2.U -> io.vramScanReadData(23, 16),
-      3.U -> io.vramScanReadData(31, 24)
+      0.U -> tileColorWord(7, 0),
+      1.U -> tileColorWord(15, 8),
+      2.U -> tileColorWord(23, 16),
+      3.U -> tileColorWord(31, 24)
     )
   )
   val tileNibble = Mux(tileNibbleHigh, tileByte(7, 4), tileByte(3, 0))
@@ -311,6 +316,7 @@ final class BitmapRenderer extends Module {
     tileState := tileIdle
     tileX := 0.U
     tileY := 0.U
+    tileLastColorValid := false.B
   }.otherwise {
     switch(tileState) {
       is(tileIdle) {
@@ -328,6 +334,7 @@ final class BitmapRenderer extends Module {
           }
         }.otherwise {
           tileVramAddr := mapWordAddr
+          tileUseCachedColor := false.B
           tileState := tileMapReq
         }
       }
@@ -342,6 +349,7 @@ final class BitmapRenderer extends Module {
           }
         }.otherwise {
           tileVramAddr := mapWordAddr
+          tileUseCachedColor := false.B
           tileState := tileMapReq
         }
       }
@@ -357,7 +365,8 @@ final class BitmapRenderer extends Module {
           tileByteLane := tileByteOffset(1, 0)
           tileNibbleHigh := tileLocalX(0)
           tileVramAddr := tileWordAddr
-          tileState := tileTileReq
+          tileUseCachedColor := tileLastColorValid && tileLastColorAddr === tileWordAddr
+          tileState := Mux(tileLastColorValid && tileLastColorAddr === tileWordAddr, tileTileWait1, tileTileReq)
         }
       }
       is(tileTileReq) {
@@ -367,7 +376,13 @@ final class BitmapRenderer extends Module {
         tileState := tileTileWait1
       }
       is(tileTileWait1) {
-        when(io.vramScanReadValid) {
+        when(tileUseCachedColor || io.vramScanReadValid) {
+          when(!tileUseCachedColor) {
+            tileLastColorAddr := tileVramAddr
+            tileLastColorData := io.vramScanReadData
+            tileLastColorValid := true.B
+          }
+          tileUseCachedColor := false.B
           val nextColorIndex = Mux(selectedBgFourBpp, Cat(0.U(4.W), tileNibble), tileByte)
           val nextPaletteIndex =
             Mux(nextColorIndex === 0.U, 0.U(8.W), Mux(selectedBgFourBpp, Cat(tilePaletteBank, tileNibble), nextColorIndex))
