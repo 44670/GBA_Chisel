@@ -306,11 +306,13 @@ final class GbaTop extends Module {
     )
   }
 
-  drawerMerge.io.bg.valid := bitmapPixelReg.we
-  drawerMerge.io.bg.color := bitmapPixelReg.color15
-  drawerMerge.io.bg.layer := bitmapPixelReg.layer
-  drawerMerge.io.bg.priority := bitmapPixelReg.priority
-  drawerMerge.io.bg.semiTransparent := false.B
+  for (i <- 0 until 4) {
+    drawerMerge.io.bg(i).valid := bitmapPixelReg.we && bitmapPixelReg.layer === i.U
+    drawerMerge.io.bg(i).color := bitmapPixelReg.color15
+    drawerMerge.io.bg(i).layer := i.U
+    drawerMerge.io.bg(i).priority := bitmapPixelReg.priority
+    drawerMerge.io.bg(i).semiTransparent := false.B
+  }
   drawerMerge.io.obj.valid := overlayReadData(18)
   drawerMerge.io.obj.color := overlayReadData(14, 0)
   drawerMerge.io.obj.layer := 4.U

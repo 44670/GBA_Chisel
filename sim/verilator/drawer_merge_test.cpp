@@ -97,6 +97,15 @@ void setDefaults(VDrawerMergeCheck &top) {
   top.io_bgLayer = 0;
   top.io_bgPriority = 0;
   top.io_bgSemiTransparent = 0;
+  top.io_bg1Valid = 0;
+  top.io_bg1Color = 0;
+  top.io_bg1Priority = 0;
+  top.io_bg2Valid = 0;
+  top.io_bg2Color = 0;
+  top.io_bg2Priority = 0;
+  top.io_bg3Valid = 0;
+  top.io_bg3Color = 0;
+  top.io_bg3Priority = 0;
   top.io_objValid = 0;
   top.io_objColor = 0;
   top.io_objPriority = 0;
@@ -170,6 +179,49 @@ int main(int argc, char **argv) {
   evalLatched(top);
   expectEq("obj wins equal priority", top.io_outLayer, 1);
   expectEq("obj wins equal priority color", top.io_outColor, 0x7c00);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x001f;
+  top.io_bgLayer = 0;
+  top.io_bgPriority = 2;
+  top.io_bg1Valid = 1;
+  top.io_bg1Color = 0x03e0;
+  top.io_bg1Priority = 1;
+  top.io_bg2Valid = 1;
+  top.io_bg2Color = 0x7c00;
+  top.io_bg2Priority = 3;
+  evalLatched(top);
+  expectEq("multi-bg lower priority number wins layer", top.io_outLayer, 0);
+  expectEq("multi-bg lower priority number wins color", top.io_outColor, 0x03e0);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x001f;
+  top.io_bgLayer = 0;
+  top.io_bgPriority = 1;
+  top.io_bg1Valid = 1;
+  top.io_bg1Color = 0x03e0;
+  top.io_bg1Priority = 1;
+  top.io_bg2Valid = 1;
+  top.io_bg2Color = 0x7c00;
+  top.io_bg2Priority = 1;
+  evalLatched(top);
+  expectEq("multi-bg equal priority lower bg index wins color", top.io_outColor, 0x001f);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x001f;
+  top.io_bgLayer = 0;
+  top.io_bgPriority = 0;
+  top.io_bg1Valid = 1;
+  top.io_bg1Color = 0x03e0;
+  top.io_bg1Priority = 1;
+  top.io_objValid = 1;
+  top.io_objColor = 0x7c00;
+  top.io_objPriority = 1;
+  evalLatched(top);
+  expectEq("multi-bg higher-priority bg masks obj despite obj-bg tie", top.io_outColor, 0x001f);
 
   setDefaults(top);
   evalLatched(top);
@@ -284,6 +336,38 @@ int main(int argc, char **argv) {
 
   setDefaults(top);
   top.io_bgValid = 1;
+  top.io_bgColor = 0x001f;
+  top.io_bgLayer = 0;
+  top.io_bgPriority = 0;
+  top.io_bg1Valid = 1;
+  top.io_bg1Color = 0x03e0;
+  top.io_bg1Priority = 1;
+  top.io_bg2Valid = 1;
+  top.io_bg2Color = 0x7c00;
+  top.io_bg2Priority = 2;
+  top.io_bldcnt = bldModeAlpha | bldBgFirst(0) | bldBgSecond(1) | bldBgSecond(2);
+  top.io_bldalpha = 0x0808;
+  evalLatched(top);
+  expectEq("multi-bg alpha uses next priority bg second target", top.io_outColor, blendRef(0x001f, 0x03e0, 0x0808));
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x001f;
+  top.io_bgLayer = 0;
+  top.io_bgPriority = 0;
+  top.io_bg1Valid = 1;
+  top.io_bg1Color = 0x03e0;
+  top.io_bg1Priority = 1;
+  top.io_bg2Valid = 1;
+  top.io_bg2Color = 0x7c00;
+  top.io_bg2Priority = 2;
+  top.io_bldcnt = bldModeAlpha | bldBgFirst(0) | bldBgSecond(2);
+  top.io_bldalpha = 0x0808;
+  evalLatched(top);
+  expectEq("multi-bg alpha stops when next priority bg is not second target", top.io_outColor, 0x001f);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
   top.io_bgColor = 0x4210;
   top.io_bgPriority = 0;
   top.io_bldcnt = bldModeBright | bldBgFirst(0);
@@ -364,6 +448,24 @@ int main(int argc, char **argv) {
   evalLatched(top);
   expectEq("win0 masked bg reveals obj layer", top.io_outLayer, 1);
   expectEq("win0 masked bg reveals obj color", top.io_outColor, 0x7c00);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x001f;
+  top.io_bgLayer = 0;
+  top.io_bgPriority = 0;
+  top.io_bg1Valid = 1;
+  top.io_bg1Color = 0x03e0;
+  top.io_bg1Priority = 1;
+  top.io_dispcnt = 1u << 13;
+  top.io_win0h = 0x000a;
+  top.io_win0v = 0x000a;
+  top.io_winin = 0x003e;
+  top.io_x = 4;
+  top.io_y = 4;
+  evalLatched(top);
+  expectEq("win0 masked top bg reveals lower bg layer", top.io_outLayer, 0);
+  expectEq("win0 masked top bg reveals lower bg color", top.io_outColor, 0x03e0);
 
   setDefaults(top);
   top.io_bgValid = 1;

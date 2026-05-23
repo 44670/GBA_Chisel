@@ -13073,10 +13073,18 @@ endmodule
 module DrawerMerge(
   input         clock,
   input         reset,
-  input         io_bg_valid,
-  input  [14:0] io_bg_color,
-  input  [2:0]  io_bg_layer,
-  input  [1:0]  io_bg_priority,
+  input         io_bg_0_valid,
+  input  [14:0] io_bg_0_color,
+  input  [1:0]  io_bg_0_priority,
+  input         io_bg_1_valid,
+  input  [14:0] io_bg_1_color,
+  input  [1:0]  io_bg_1_priority,
+  input         io_bg_2_valid,
+  input  [14:0] io_bg_2_color,
+  input  [1:0]  io_bg_2_priority,
+  input         io_bg_3_valid,
+  input  [14:0] io_bg_3_color,
+  input  [1:0]  io_bg_3_priority,
   input         io_obj_valid,
   input  [14:0] io_obj_color,
   input  [1:0]  io_obj_priority,
@@ -13137,25 +13145,103 @@ module DrawerMerge(
                ? wininReg[13:8]
                : io_objWindow ? winoutReg[13:8] : winoutReg[5:0])
       : 6'h3F;
-  wire        _bgSecondTarget_T_6 = io_bg_layer == 3'h0;
-  wire        bgVisible =
-    io_bg_valid
-    & (io_bg_layer == 3'h3
-         ? windowEnables[3]
-         : io_bg_layer == 3'h2
-             ? windowEnables[2]
-             : io_bg_layer == 3'h1
-                 ? windowEnables[1]
-                 : _bgSecondTarget_T_6 & windowEnables[0]);
-  wire        objVisible = io_obj_valid & windowEnables[4];
-  wire        objWins = objVisible & (~bgVisible | io_obj_priority <= io_bg_priority);
-  wire        bgWins = bgVisible & ~objWins;
+  wire        bgCandidates_0_valid = io_bg_0_valid & windowEnables[0];
+  wire        bgCandidates_1_valid = io_bg_1_valid & windowEnables[1];
+  wire        bgCandidates_2_valid = io_bg_2_valid & windowEnables[2];
+  wire        bgCandidates_3_valid = io_bg_3_valid & windowEnables[3];
+  wire        objCandidate_valid = io_obj_valid & windowEnables[4];
+  wire        topLayer_take =
+    bgCandidates_1_valid & (~bgCandidates_0_valid | io_bg_1_priority < io_bg_0_priority);
+  wire        topLayer_next_valid =
+    topLayer_take ? bgCandidates_1_valid : bgCandidates_0_valid;
+  wire [1:0]  topLayer_next_priority =
+    topLayer_take ? io_bg_1_priority : io_bg_0_priority;
+  wire        topLayer_take_1 =
+    bgCandidates_2_valid
+    & (~topLayer_next_valid | io_bg_2_priority < topLayer_next_priority);
+  wire        topLayer_next_1_valid =
+    topLayer_take_1 ? bgCandidates_2_valid : topLayer_next_valid;
+  wire [1:0]  topLayer_next_1_priority =
+    topLayer_take_1 ? io_bg_2_priority : topLayer_next_priority;
+  wire        topLayer_take_2 =
+    bgCandidates_3_valid
+    & (~topLayer_next_1_valid | io_bg_3_priority < topLayer_next_1_priority);
+  wire        topLayer_next_2_valid =
+    topLayer_take_2 ? bgCandidates_3_valid : topLayer_next_1_valid;
+  wire        _topLayer_T_3 =
+    objCandidate_valid
+    & (~topLayer_next_2_valid
+       | io_obj_priority <= (topLayer_take_2
+                               ? io_bg_3_priority
+                               : topLayer_next_1_priority));
+  wire        topLayer_valid = ~_topLayer_T_3 | objCandidate_valid;
+  wire [2:0]  topLayer_layer =
+    _topLayer_T_3
+      ? 3'h4
+      : topLayer_next_2_valid
+          ? (topLayer_take_2 ? 3'h3 : topLayer_take_1 ? 3'h2 : {2'h0, topLayer_take})
+          : 3'h5;
+  wire        _topFirstTarget_T_6 = topLayer_layer == 3'h0;
+  wire        secondCandidates_0_valid =
+    ~(topLayer_valid & _topFirstTarget_T_6) & bgCandidates_0_valid;
+  wire        secondCandidates_1_valid =
+    ~(topLayer_valid & topLayer_layer == 3'h1) & bgCandidates_1_valid;
+  wire        secondCandidates_2_valid =
+    ~(topLayer_valid & topLayer_layer == 3'h2) & bgCandidates_2_valid;
+  wire        secondCandidates_3_valid =
+    ~(topLayer_valid & topLayer_layer == 3'h3) & bgCandidates_3_valid;
+  wire        _io_outLayer_T = topLayer_layer == 3'h4;
+  wire        secondLayer_take =
+    secondCandidates_1_valid
+    & (~secondCandidates_0_valid | io_bg_1_priority < io_bg_0_priority);
+  wire        secondLayer_next_valid =
+    secondLayer_take ? secondCandidates_1_valid : secondCandidates_0_valid;
+  wire [1:0]  secondLayer_next_priority =
+    secondLayer_take ? io_bg_1_priority : io_bg_0_priority;
+  wire        secondLayer_take_1 =
+    secondCandidates_2_valid
+    & (~secondLayer_next_valid | io_bg_2_priority < secondLayer_next_priority);
+  wire        secondLayer_next_1_valid =
+    secondLayer_take_1 ? secondCandidates_2_valid : secondLayer_next_valid;
+  wire [1:0]  secondLayer_next_1_priority =
+    secondLayer_take_1 ? io_bg_2_priority : secondLayer_next_priority;
+  wire        secondLayer_take_2 =
+    secondCandidates_3_valid
+    & (~secondLayer_next_1_valid | io_bg_3_priority < secondLayer_next_1_priority);
+  wire        secondLayer_next_2_valid =
+    secondLayer_take_2 ? secondCandidates_3_valid : secondLayer_next_1_valid;
+  wire        _secondLayer_T_3 =
+    ~(topLayer_valid & _io_outLayer_T) & objCandidate_valid
+    & (~secondLayer_next_2_valid
+       | io_obj_priority <= (secondLayer_take_2
+                               ? io_bg_3_priority
+                               : secondLayer_next_1_priority));
+  wire [2:0]  secondLayer_layer =
+    _secondLayer_T_3
+      ? 3'h4
+      : secondLayer_next_2_valid
+          ? (secondLayer_take_2
+               ? 3'h3
+               : secondLayer_take_1 ? 3'h2 : {2'h0, secondLayer_take})
+          : 3'h5;
+  wire [14:0] topColor =
+    topLayer_layer == 3'h5
+      ? io_backdrop
+      : _topLayer_T_3
+          ? io_obj_color
+          : topLayer_next_2_valid
+              ? (topLayer_take_2
+                   ? io_bg_3_color
+                   : topLayer_take_1
+                       ? io_bg_2_color
+                       : topLayer_take ? io_bg_1_color : io_bg_0_color)
+              : 15'h0;
   reg         casez_tmp;
-  wire        _bgFirstTarget_T_7 = _bgSecondTarget_T_6 & bldcntReg[0];
+  wire        _topFirstTarget_T_7 = _topFirstTarget_T_6 & bldcntReg[0];
   always_comb begin
-    casez (io_bg_layer)
+    casez (topLayer_layer)
       3'b000:
-        casez_tmp = _bgFirstTarget_T_7;
+        casez_tmp = _topFirstTarget_T_7;
       3'b001:
         casez_tmp = bldcntReg[1];
       3'b010:
@@ -13167,17 +13253,30 @@ module DrawerMerge(
       3'b101:
         casez_tmp = bldcntReg[5];
       3'b110:
-        casez_tmp = _bgFirstTarget_T_7;
+        casez_tmp = _topFirstTarget_T_7;
       default:
-        casez_tmp = _bgFirstTarget_T_7;
+        casez_tmp = _topFirstTarget_T_7;
     endcase
   end // always_comb
+  wire        topFirstTarget = windowEnables[5] & casez_tmp;
+  wire [14:0] secondColor =
+    secondLayer_layer == 3'h5
+      ? io_backdrop
+      : _secondLayer_T_3
+          ? io_obj_color
+          : secondLayer_next_2_valid
+              ? (secondLayer_take_2
+                   ? io_bg_3_color
+                   : secondLayer_take_1
+                       ? io_bg_2_color
+                       : secondLayer_take ? io_bg_1_color : io_bg_0_color)
+              : 15'h0;
   reg         casez_tmp_0;
-  wire        _bgSecondTarget_T_7 = _bgSecondTarget_T_6 & bldcntReg[8];
+  wire        _secondTarget_T_7 = secondLayer_layer == 3'h0 & bldcntReg[8];
   always_comb begin
-    casez (io_bg_layer)
+    casez (secondLayer_layer)
       3'b000:
-        casez_tmp_0 = _bgSecondTarget_T_7;
+        casez_tmp_0 = _secondTarget_T_7;
       3'b001:
         casez_tmp_0 = bldcntReg[9];
       3'b010:
@@ -13189,22 +13288,11 @@ module DrawerMerge(
       3'b101:
         casez_tmp_0 = bldcntReg[13];
       3'b110:
-        casez_tmp_0 = _bgSecondTarget_T_7;
+        casez_tmp_0 = _secondTarget_T_7;
       default:
-        casez_tmp_0 = _bgSecondTarget_T_7;
+        casez_tmp_0 = _secondTarget_T_7;
     endcase
   end // always_comb
-  wire [14:0] topColor = objWins ? io_obj_color : bgWins ? io_bg_color : io_backdrop;
-  wire        topFirstTarget =
-    windowEnables[5] & (objWins ? bldcntReg[4] : bgWins ? casez_tmp : bldcntReg[5]);
-  wire [14:0] secondColor =
-    objWins
-      ? (bgVisible ? io_bg_color : io_backdrop)
-      : bgWins & objVisible ? io_obj_color : io_backdrop;
-  wire        secondTarget =
-    objWins
-      ? (bgVisible ? casez_tmp_0 : bldcntReg[13])
-      : bgWins & (objVisible ? bldcntReg[12] : bldcntReg[13]);
   wire [9:0]  _GEN = {5'h0, bldalphaReg[4:0] > 5'h10 ? 5'h10 : bldalphaReg[4:0]};
   wire [9:0]  _GEN_0 = {5'h0, bldalphaReg[12:8] > 5'h10 ? 5'h10 : bldalphaReg[12:8]};
   wire [10:0] _alphaColor_mixed_T_2 =
@@ -13230,8 +13318,8 @@ module DrawerMerge(
   wire [8:0]  _brightnessColor_darker_delta_T_2 = {4'h0, topColor[9:5]} * _GEN_1;
   wire [8:0]  _brightnessColor_darker_delta_T_4 = {4'h0, topColor[4:0]} * _GEN_1;
   wire [14:0] finalColor =
-    objWins & io_obj_semiTransparent & secondTarget | topFirstTarget & secondTarget
-    & bldcntReg[7:6] == 2'h1
+    _io_outLayer_T & _topLayer_T_3 & io_obj_semiTransparent & casez_tmp_0 | topFirstTarget
+    & casez_tmp_0 & bldcntReg[7:6] == 2'h1
       ? {(|(_alphaColor_mixed_T_2[10:9])) ? 5'h1F : _alphaColor_mixed_T_2[8:4],
          (|(_alphaColor_mixed_T_5[10:9])) ? 5'h1F : _alphaColor_mixed_T_5[8:4],
          (|(_alphaColor_mixed_T_8[10:9])) ? 5'h1F : _alphaColor_mixed_T_8[8:4]}
@@ -14586,10 +14674,18 @@ module GbaTop(
   DrawerMerge drawerMerge (
     .clock                  (clock),
     .reset                  (reset),
-    .io_bg_valid            (bitmapPixelReg_we),
-    .io_bg_color            (bitmapPixelReg_color15),
-    .io_bg_layer            (bitmapPixelReg_layer),
-    .io_bg_priority         (bitmapPixelReg_priority),
+    .io_bg_0_valid          (bitmapPixelReg_we & bitmapPixelReg_layer == 3'h0),
+    .io_bg_0_color          (bitmapPixelReg_color15),
+    .io_bg_0_priority       (bitmapPixelReg_priority),
+    .io_bg_1_valid          (bitmapPixelReg_we & bitmapPixelReg_layer == 3'h1),
+    .io_bg_1_color          (bitmapPixelReg_color15),
+    .io_bg_1_priority       (bitmapPixelReg_priority),
+    .io_bg_2_valid          (bitmapPixelReg_we & bitmapPixelReg_layer == 3'h2),
+    .io_bg_2_color          (bitmapPixelReg_color15),
+    .io_bg_2_priority       (bitmapPixelReg_priority),
+    .io_bg_3_valid          (bitmapPixelReg_we & bitmapPixelReg_layer == 3'h3),
+    .io_bg_3_color          (bitmapPixelReg_color15),
+    .io_bg_3_priority       (bitmapPixelReg_priority),
     .io_obj_valid           (_objOverlay_ext_R0_data[18]),
     .io_obj_color           (_objOverlay_ext_R0_data[14:0]),
     .io_obj_priority        (_objOverlay_ext_R0_data[16:15]),

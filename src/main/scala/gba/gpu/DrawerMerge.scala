@@ -13,7 +13,7 @@ final class MergeLayerPixel extends Bundle {
 }
 
 final class DrawerMergeIo extends Bundle {
-  val bg = Input(new MergeLayerPixel)
+  val bg = Input(Vec(4, new MergeLayerPixel))
   val obj = Input(new MergeLayerPixel)
   val backdrop = Input(UInt(15.W))
   val bldcnt = Input(UInt(16.W))
@@ -52,6 +52,37 @@ final class DrawerMerge extends Module {
     MuxLookup(layer, false.B)(
       Seq(0.U -> bldcnt(8), 1.U -> bldcnt(9), 2.U -> bldcnt(10), 3.U -> bldcnt(11), 4.U -> bldcnt(12), 5.U -> bldcnt(13))
     )
+
+  private def emptyLayer(layer: Int): MergeLayerPixel = {
+    val wire = Wire(new MergeLayerPixel)
+    wire.valid := false.B
+    wire.color := 0.U
+    wire.layer := layer.U
+    wire.priority := 0.U
+    wire.semiTransparent := false.B
+    wire
+  }
+
+  private def chooseTop(candidates: Vec[MergeLayerPixel], obj: MergeLayerPixel): MergeLayerPixel = {
+    var bestBg = candidates(0)
+    for (i <- 1 until 4) {
+      val take = candidates(i).valid && (!bestBg.valid || candidates(i).priority < bestBg.priority)
+      val next = Wire(new MergeLayerPixel)
+      next := Mux(take, candidates(i), bestBg)
+      bestBg = next
+    }
+
+    val backdrop = Wire(new MergeLayerPixel)
+    backdrop := emptyLayer(5)
+    backdrop.valid := true.B
+    val bestWithBackdrop = Mux(bestBg.valid, bestBg, backdrop)
+    val top = Wire(new MergeLayerPixel)
+    top := bestWithBackdrop
+    when(obj.valid && (!bestBg.valid || obj.priority <= bestBg.priority)) {
+      top := obj
+    }
+    top
+  }
 
   val dispcntReg = RegInit(0.U(16.W))
   val win0hReg = RegInit(0.U(16.W))
@@ -94,44 +125,46 @@ final class DrawerMerge extends Module {
     "h3f".U
   )
   val specialEffectsEnabled = windowEnables(5)
-  val bgVisible = io.bg.valid && bgWindowEnable(windowEnables, io.bg.layer)
-  val objVisible = io.obj.valid && windowEnables(4)
-
-  val objWins = objVisible && (!bgVisible || io.obj.priority <= io.bg.priority)
-  val bgWins = bgVisible && !objWins
   val backdropLayer = 5.U(3.W)
-  val bgFirstTarget = firstTargetFor(io.bg.layer, bldcntReg)
-  val bgSecondTarget = secondTargetFor(io.bg.layer, bldcntReg)
-  val objFirstTarget = firstTargetFor(4.U, bldcntReg)
-  val objSecondTarget = secondTargetFor(4.U, bldcntReg)
-  val backdropFirstTarget = firstTargetFor(backdropLayer, bldcntReg)
-  val backdropSecondTarget = secondTargetFor(backdropLayer, bldcntReg)
+  val bgCandidates = Wire(Vec(4, new MergeLayerPixel))
+  for (i <- 0 until 4) {
+    bgCandidates(i) := io.bg(i)
+    bgCandidates(i).valid := io.bg(i).valid && bgWindowEnable(windowEnables, i.U)
+    bgCandidates(i).layer := i.U
+  }
+  val objCandidate = Wire(new MergeLayerPixel)
+  objCandidate := io.obj
+  objCandidate.valid := io.obj.valid && windowEnables(4)
+  objCandidate.layer := 4.U
+  val topLayer = chooseTop(bgCandidates, objCandidate)
+  val secondCandidates = Wire(Vec(4, new MergeLayerPixel))
+  for (i <- 0 until 4) {
+    secondCandidates(i) := bgCandidates(i)
+    when(topLayer.valid && topLayer.layer === i.U) {
+      secondCandidates(i).valid := false.B
+    }
+  }
+  val secondObjCandidate = Wire(new MergeLayerPixel)
+  secondObjCandidate := objCandidate
+  when(topLayer.valid && topLayer.layer === 4.U) {
+    secondObjCandidate.valid := false.B
+  }
+  val secondLayer = chooseTop(secondCandidates, secondObjCandidate)
 
-  val topColor = Mux(objWins, io.obj.color, Mux(bgWins, io.bg.color, io.backdrop))
-  val topFirstTarget = specialEffectsEnabled && Mux(objWins, objFirstTarget, Mux(bgWins, bgFirstTarget, backdropFirstTarget))
-
-  val bgSecondCandidate = bgVisible
-  val objSecondCandidate = objVisible
-  val secondColor = Mux(
-    objWins,
-    Mux(bgSecondCandidate, io.bg.color, io.backdrop),
-    Mux(bgWins, Mux(objSecondCandidate, io.obj.color, io.backdrop), io.backdrop)
-  )
-  val secondTarget = Mux(
-    objWins,
-    Mux(bgSecondCandidate, bgSecondTarget, backdropSecondTarget),
-    Mux(bgWins, Mux(objSecondCandidate, objSecondTarget, backdropSecondTarget), false.B)
-  )
+  val topColor = Mux(topLayer.layer === backdropLayer, io.backdrop, topLayer.color)
+  val topFirstTarget = specialEffectsEnabled && firstTargetFor(topLayer.layer, bldcntReg)
+  val secondColor = Mux(secondLayer.layer === backdropLayer, io.backdrop, secondLayer.color)
+  val secondTarget = secondTargetFor(secondLayer.layer, bldcntReg)
 
   val mode = bldcntReg(7, 6)
   val alphaColor = ColorEffects.alphaBlend(topColor, secondColor, bldalphaReg)
   val brightnessColor = ColorEffects.applyBrightness(topColor, bldcntReg, bldyReg, topFirstTarget)
-  val semiTransparentObjAlpha = objWins && io.obj.semiTransparent && secondTarget
+  val semiTransparentObjAlpha = topLayer.layer === 4.U && topLayer.semiTransparent && secondTarget
   val finalColor = Mux(semiTransparentObjAlpha || (topFirstTarget && secondTarget && mode === 1.U), alphaColor, brightnessColor)
 
   io.outColor := finalColor
   io.outRgb18 := rgb15ToRgb18(finalColor)
-  io.outLayer := Mux(objWins, 1.U, Mux(bgWins, 0.U, 2.U))
+  io.outLayer := Mux(topLayer.layer === 4.U, 1.U, Mux(topLayer.layer === backdropLayer, 2.U, 0.U))
 }
 
 final class DrawerMergeCheck extends Module {
@@ -141,6 +174,15 @@ final class DrawerMergeCheck extends Module {
     val bgLayer = Input(UInt(3.W))
     val bgPriority = Input(UInt(2.W))
     val bgSemiTransparent = Input(Bool())
+    val bg1Valid = Input(Bool())
+    val bg1Color = Input(UInt(15.W))
+    val bg1Priority = Input(UInt(2.W))
+    val bg2Valid = Input(Bool())
+    val bg2Color = Input(UInt(15.W))
+    val bg2Priority = Input(UInt(2.W))
+    val bg3Valid = Input(Bool())
+    val bg3Color = Input(UInt(15.W))
+    val bg3Priority = Input(UInt(2.W))
     val objValid = Input(Bool())
     val objColor = Input(UInt(15.W))
     val objPriority = Input(UInt(2.W))
@@ -166,11 +208,28 @@ final class DrawerMergeCheck extends Module {
   })
 
   val merge = Module(new DrawerMerge)
-  merge.io.bg.valid := io.bgValid
-  merge.io.bg.color := io.bgColor
-  merge.io.bg.layer := io.bgLayer
-  merge.io.bg.priority := io.bgPriority
-  merge.io.bg.semiTransparent := io.bgSemiTransparent
+  for (i <- 0 until 4) {
+    merge.io.bg(i).valid := io.bgValid && io.bgLayer === i.U
+    merge.io.bg(i).color := io.bgColor
+    merge.io.bg(i).layer := i.U
+    merge.io.bg(i).priority := io.bgPriority
+    merge.io.bg(i).semiTransparent := io.bgSemiTransparent
+  }
+  when(io.bg1Valid) {
+    merge.io.bg(1).valid := true.B
+    merge.io.bg(1).color := io.bg1Color
+    merge.io.bg(1).priority := io.bg1Priority
+  }
+  when(io.bg2Valid) {
+    merge.io.bg(2).valid := true.B
+    merge.io.bg(2).color := io.bg2Color
+    merge.io.bg(2).priority := io.bg2Priority
+  }
+  when(io.bg3Valid) {
+    merge.io.bg(3).valid := true.B
+    merge.io.bg(3).color := io.bg3Color
+    merge.io.bg(3).priority := io.bg3Priority
+  }
   merge.io.obj.valid := io.objValid
   merge.io.obj.color := io.objColor
   merge.io.obj.layer := 4.U
