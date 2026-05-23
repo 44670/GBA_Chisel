@@ -246,6 +246,9 @@ int main(int argc, char **argv) {
   expectEq("waitcnt low byte write pulse", top.io_waitCntWritten, 1);
   tick(top);
   expectEq("waitcnt low byte write pulse clears", top.io_waitCntWritten, 0);
+  write(top, 0x04000204, 0x56780000, 2, 0xc);
+  expectEq("waitcnt upper half masked write readback", read(top, 0x04000204, 2), 0x00001234);
+  expectEq("waitcnt upper half masked write no pulse", top.io_waitCntWritten, 0);
 
   write(top, 0x04000300, 0x000000a5, 2, 0xf);
   expectEq("postflg full byte read", read(top, 0x04000300, 0), 0xa5);
