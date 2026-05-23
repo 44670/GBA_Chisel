@@ -223,10 +223,13 @@ final class DisplayRegs extends Module {
   val highIndex = lowIndex + 1.U
   val storedWord = Cat(halfRegs(highIndex), halfRegs(lowIndex))
   val readWord = Mux(wordOffset === "h004".U, Cat(0.U(8.W), lineCounter, dispstat), storedWord)
+  val addressedHalfIndex = Cat(offset(7, 1))
+  val wordHighHalf = io.req.access === AccessSize.word && isWriteOnlyDisplayHalf(highIndex)
+  val writeOnlyAccess = hit && (isWriteOnlyDisplayHalf(addressedHalfIndex) || wordHighHalf)
 
   io.resp.readData := WorkRamReadData.rotate(readWord, io.req.addr(1, 0), io.req.access)
-  io.resp.done := hit
-  io.resp.unread := io.req.enable && !hit
+  io.resp.done := hit && !writeOnlyAccess
+  io.resp.unread := io.req.enable && (!hit || writeOnlyAccess)
   io.irqFlags := Cat(
     0.U(13.W),
     vcounterEnterReg && halfRegs(2)(5),
@@ -277,6 +280,10 @@ final class DisplayRegs extends Module {
   io.state.bldcnt := halfRegs(40)
   io.state.bldalpha := halfRegs(41)
   io.state.bldy := halfRegs(42)(4, 0)
+
+  private def isWriteOnlyDisplayHalf(index: UInt): Bool = {
+    (index >= 8.U && index <= 35.U) || index === 38.U || index === 42.U
+  }
 }
 
 final class DisplayRegsCheck extends Module {

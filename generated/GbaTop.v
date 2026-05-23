@@ -6206,9 +6206,10 @@ module DisplayRegs(
     endcase
   end // always_comb
   wire        _readWord_T = io_req_addr[7:2] == 6'h1;
+  wire [5:0]  _highIndex_T = {io_req_addr[6:2], 1'h0} + 6'h1;
   reg  [15:0] casez_tmp_6;
   always_comb begin
-    casez ({io_req_addr[6:2], 1'h0} + 6'h1)
+    casez (_highIndex_T)
       6'b000000:
         casez_tmp_6 = halfRegs_0;
       6'b000001:
@@ -6482,6 +6483,12 @@ module DisplayRegs(
      hblankReg,
      vblankReg};
   wire [31:0] readWord = _readWord_T ? io_debug_0 : {casez_tmp_6, casez_tmp_7};
+  wire        writeOnlyAccess =
+    hit
+    & ((|(io_req_addr[7:4])) & io_req_addr[7:1] < 7'h24 | io_req_addr[7:1] == 7'h26
+       | io_req_addr[7:1] == 7'h2A | io_req_access == 2'h2
+       & ((|(_highIndex_T[5:3])) & _highIndex_T < 6'h24 | _highIndex_T == 6'h26
+          | _highIndex_T == 6'h2A));
   reg  [7:0]  casez_tmp_8;
   always_comb begin
     casez (io_req_addr[1:0])
@@ -6815,8 +6822,8 @@ module DisplayRegs(
     end
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_11;
-  assign io_resp_done = hit;
-  assign io_resp_unread = io_req_enable & ~hit;
+  assign io_resp_done = hit & ~writeOnlyAccess;
+  assign io_resp_unread = io_req_enable & (~hit | writeOnlyAccess);
   assign io_irqFlags =
     {13'h0,
      vcounterEnterReg & halfRegs_2[5],

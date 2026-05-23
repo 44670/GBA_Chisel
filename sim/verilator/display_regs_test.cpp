@@ -26,6 +26,19 @@ void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
   }
 }
 
+bool isWriteOnlyDisplayHalf(uint32_t index) {
+  return (index >= 8 && index <= 35) || index == 38 || index == 42;
+}
+
+bool isWriteOnlyDisplayAccess(uint32_t addr, uint8_t access) {
+  const uint32_t offset = addr & 0x7f;
+  const uint32_t wordOffset = offset & ~3u;
+  const uint32_t lowIndex = (wordOffset >> 1) & 0x3f;
+  const uint32_t addressedIndex = (offset >> 1) & 0x3f;
+  return isWriteOnlyDisplayHalf(addressedIndex) ||
+         (access == 2 && isWriteOnlyDisplayHalf(lowIndex + 1));
+}
+
 void initialize(VDisplayRegsCheck &top) {
   top.clock = 0;
   top.reset = 1;
@@ -65,8 +78,24 @@ void write(VDisplayRegsCheck &top, uint32_t addr, uint32_t data, uint8_t access,
   top.io_req_access = access;
   top.io_req_byteEnable = byteEnable;
   top.eval();
-  expectEq("write done", top.io_resp_done, 1);
+  const bool writeOnlyAccess = isWriteOnlyDisplayAccess(addr, access);
+  expectEq("write done", top.io_resp_done, writeOnlyAccess ? 0 : 1);
+  expectEq("write unread", top.io_resp_unread, writeOnlyAccess ? 1 : 0);
   tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+}
+
+void expectWriteOnlyRead(VDisplayRegsCheck &top, const std::string &name,
+                         uint32_t addr, uint8_t access) {
+  top.io_req_addr = addr;
+  top.io_req_readNotWrite = 1;
+  top.io_req_enable = 1;
+  top.io_req_access = access;
+  top.io_req_byteEnable = 0xf;
+  top.eval();
+  expectEq(name + " not done", top.io_resp_done, 0);
+  expectEq(name + " unread", top.io_resp_unread, 1);
   top.io_req_enable = 0;
   top.eval();
 }
@@ -325,28 +354,28 @@ int main(int argc, char **argv) {
   expectEq("bg2pc state", top.io_state_bg2pc, 0x5566);
   expectEq("bg2pd state", top.io_state_bg2pd, 0x7788);
   write(top, 0x04000028, 0xffffffff, 2, 0xf);
-  expectEq("bg2x read mask", read(top, 0x04000028, 2), 0x0fffffff);
+  expectWriteOnlyRead(top, "bg2x write-only read", 0x04000028, 2);
   expectEq("bg2x state", top.io_state_bg2x, 0x0fffffff);
   write(top, 0x0400002b, 0x000000ab, 0, 0x8);
-  expectEq("bg2x high byte write mask", read(top, 0x04000028, 2), 0x0bffffff);
+  expectWriteOnlyRead(top, "bg2x high byte write-only read", 0x04000028, 2);
   expectEq("bg2x high byte state mask", top.io_state_bg2x, 0x0bffffff);
   write(top, 0x0400002c, 0xfedcba98, 2, 0xf);
-  expectEq("bg2y read mask", read(top, 0x0400002c, 2), 0x0edcba98);
+  expectWriteOnlyRead(top, "bg2y write-only read", 0x0400002c, 2);
   expectEq("bg2y state", top.io_state_bg2y, 0x0edcba98);
   write(top, 0x0400002f, 0x000000cd, 0, 0x8);
-  expectEq("bg2y high byte write mask", read(top, 0x0400002c, 2), 0x0ddcba98);
+  expectWriteOnlyRead(top, "bg2y high byte write-only read", 0x0400002c, 2);
   expectEq("bg2y high byte state mask", top.io_state_bg2y, 0x0ddcba98);
   write(top, 0x04000038, 0x89abcdef, 2, 0xf);
-  expectEq("bg3x read mask", read(top, 0x04000038, 2), 0x09abcdef);
+  expectWriteOnlyRead(top, "bg3x write-only read", 0x04000038, 2);
   expectEq("bg3x state", top.io_state_bg3x, 0x09abcdef);
   write(top, 0x0400003b, 0x000000ef, 0, 0x8);
-  expectEq("bg3x high byte write mask", read(top, 0x04000038, 2), 0x0fabcdef);
+  expectWriteOnlyRead(top, "bg3x high byte write-only read", 0x04000038, 2);
   expectEq("bg3x high byte state mask", top.io_state_bg3x, 0x0fabcdef);
   write(top, 0x0400003c, 0xf7654321, 2, 0xf);
-  expectEq("bg3y read mask", read(top, 0x0400003c, 2), 0x07654321);
+  expectWriteOnlyRead(top, "bg3y write-only read", 0x0400003c, 2);
   expectEq("bg3y state", top.io_state_bg3y, 0x07654321);
   write(top, 0x0400003f, 0x00000089, 0, 0x8);
-  expectEq("bg3y high byte write mask", read(top, 0x0400003c, 2), 0x09654321);
+  expectWriteOnlyRead(top, "bg3y high byte write-only read", 0x0400003c, 2);
   expectEq("bg3y high byte state mask", top.io_state_bg3y, 0x09654321);
 
   write(top, 0x04000040, 0x44332211, 2, 0xf);
@@ -394,14 +423,14 @@ int main(int argc, char **argv) {
   write(top, 0x04000053, 0x000000e0, 0, 0x8);
   expectEq("bldalpha high byte write mask", read(top, 0x04000052, 1), 0x000a);
   write(top, 0x04000054, 0x0000ffff, 1, 0x3);
-  expectEq("bldy read mask", read(top, 0x04000054, 1), 0x001f);
+  expectWriteOnlyRead(top, "bldy write-only read", 0x04000054, 1);
   expectEq("bldy state", top.io_state_bldy, 0x001f);
   write(top, 0x04000056, 0x0000ffff, 1, 0xc);
   expectEq("bldy high half gap reads zero", read(top, 0x04000056, 1), 0x0000);
-  expectEq("bldy high half gap write leaves bldy", read(top, 0x04000054, 1), 0x001f);
+  expectWriteOnlyRead(top, "bldy high half gap leaves write-only read", 0x04000054, 1);
   expectEq("bldy state unchanged by high half gap write", top.io_state_bldy, 0x001f);
   write(top, 0x04000054, 0x000000aa, 0, 0x1);
-  expectEq("bldy low byte write mask", read(top, 0x04000054, 1), 0x000a);
+  expectWriteOnlyRead(top, "bldy low byte write-only read", 0x04000054, 1);
   expectEq("bldy low byte state mask", top.io_state_bldy, 0x000a);
   expectInvalidRead(top, 0x0400004e);
   expectInvalidWrite(top, 0x0400004e);
