@@ -113,7 +113,7 @@ final class SoundSquareChannel(hasSweep: Boolean) extends Module {
       envelopeCount := 0.U
       envelopeAdd := 0.U
       channelOn := true.B
-      freqCount := Mux(frequencyWritten, nextFreqDivider, freqDivider)
+      freqCount := freqDivider
       wavetablePtr := 0.U
     }
 

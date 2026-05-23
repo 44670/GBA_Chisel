@@ -210,7 +210,14 @@ int main(int argc, char **argv) {
   top.io_initial = 0;
   tick(top);
   expectEq("same-cycle frequency trigger starts", top.io_soundOn, 1);
-  expectEq("same-cycle frequency trigger loads divider", debugFreqCount(top), 2047);
+  expectEq("same-cycle frequency trigger uses old divider", debugFreqCount(top), 0);
+  top.io_initial = 1;
+  top.io_initialWritten = 1;
+  tick(top);
+  top.io_initialWritten = 0;
+  top.io_initial = 0;
+  tick(top);
+  expectEq("later trigger uses written divider", debugFreqCount(top), 2047);
 
   initialize(top);
   top.io_gbOn = 1;
