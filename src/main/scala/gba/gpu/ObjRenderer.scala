@@ -277,6 +277,7 @@ final class ObjRenderer extends Module {
       }
       is(affinePaWait1) {
         when(io.oamScanReadValid) {
+          attr2 := io.oamScanReadData(15, 0)
           affinePa := io.oamScanReadData(31, 16)
           objOamAddr := affineMatrixBase + 3.U
           state := affinePbReq

@@ -369,6 +369,44 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  tick(top);
+  auto driveAffineMatrixAttr2Obj = [&] {
+    switch (top.io_oamScanAddr) {
+      case 0:
+        top.io_oamScanReadData = ((0x0200u | 0x0007u) << 16) | 0x0105u; // Matrix index 1, x=7, y=5.
+        break;
+      case 1:
+        top.io_oamScanReadData = 0x2003u; // Current OBJ attr2 is not used by the VHDL affine fetch path.
+        break;
+      case 9:
+        top.io_oamScanReadData = (0x0100u << 16) | 0x2004u; // Matrix-group attr2 plus PA=1.0.
+        break;
+      case 11:
+      case 13:
+        top.io_oamScanReadData = 0;
+        break;
+      case 15:
+        top.io_oamScanReadData = 0x0100u << 16;
+        break;
+      default:
+        top.io_oamScanReadData = 0;
+        break;
+    }
+    top.io_vramScanReadData = top.io_vramScanAddr == 0x4020 ? 0x00000005u : 0u;
+    top.io_paletteScanReadData = 0x7c00001fu;
+  };
+  waitUntilDriven(top, "affine matrix attr2 tile address", driveAffineMatrixAttr2Obj, [&] {
+    return top.io_vramScanAddr == 0x4020;
+  });
+  expectEq("affine matrix attr2 tile address", top.io_vramScanAddr, 0x4020);
+  waitUntilDriven(top, "affine matrix attr2 pixel we", driveAffineMatrixAttr2Obj, [&] { return top.io_pixel_we == 1; });
+  expectEq("affine matrix attr2 pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6);
   top.io_display_mosaic = 1u << 8;
   top.io_oamScanReadValid = 1;
   top.io_vramScanReadValid = 1;

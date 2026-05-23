@@ -13772,50 +13772,51 @@ module ObjRenderer(
   wire        _GEN_23 = state == 5'h6;
   wire        _GEN_24 = _GEN_21 | _GEN_22;
   wire        _GEN_25 = _GEN_16 | _GEN_17 | _GEN_18 | _GEN_19 | _GEN_24;
-  wire        _GEN_26 = _GEN_15 | _GEN_25 | ~(_GEN_23 & io_oamScanReadValid);
+  wire        _GEN_26 = _GEN_15 | _GEN_25;
   wire        _GEN_27 = state == 5'h7;
   wire        _GEN_28 = state == 5'h8;
   wire        _GEN_29 = state == 5'h9;
-  wire        _GEN_30 = _GEN_27 | _GEN_28;
-  wire        _GEN_31 = state == 5'hA;
-  wire        _GEN_32 = state == 5'hB;
-  wire        _GEN_33 = state == 5'hC;
-  wire        _GEN_34 = _GEN_31 | _GEN_32;
-  wire        _GEN_35 = state == 5'hD;
-  wire        _GEN_36 = state == 5'hE;
-  wire        _GEN_37 = state == 5'hF;
-  wire        _GEN_38 = _GEN_37 & io_oamScanReadValid;
-  wire        _GEN_39 = _GEN_35 | _GEN_36;
-  wire        _GEN_40 = state == 5'h10;
-  wire        _GEN_41 = state == 5'h11;
-  wire        _GEN_42 = state == 5'h12;
-  wire        _GEN_43 = state == 5'h13;
-  wire        _GEN_44 = _GEN_43 & _GEN_5;
-  wire        _GEN_45 =
-    _GEN_27 | _GEN_28 | _GEN_29 | _GEN_31 | _GEN_32 | _GEN_33 | _GEN_35 | _GEN_36
-    | _GEN_37 | _GEN_40 | _GEN_41 | _GEN_42;
+  wire        _GEN_30 = _GEN_29 & io_oamScanReadValid;
+  wire        _GEN_31 = _GEN_27 | _GEN_28;
+  wire        _GEN_32 = state == 5'hA;
+  wire        _GEN_33 = state == 5'hB;
+  wire        _GEN_34 = state == 5'hC;
+  wire        _GEN_35 = _GEN_32 | _GEN_33;
+  wire        _GEN_36 = state == 5'hD;
+  wire        _GEN_37 = state == 5'hE;
+  wire        _GEN_38 = state == 5'hF;
+  wire        _GEN_39 = _GEN_38 & io_oamScanReadValid;
+  wire        _GEN_40 = _GEN_36 | _GEN_37;
+  wire        _GEN_41 = state == 5'h10;
+  wire        _GEN_42 = state == 5'h11;
+  wire        _GEN_43 = state == 5'h12;
+  wire        _GEN_44 = state == 5'h13;
+  wire        _GEN_45 = _GEN_44 & _GEN_5;
   wire        _GEN_46 =
-    _GEN_16 | _GEN_17 | _GEN_18 | _GEN_19 | _GEN_21 | _GEN_22 | _GEN_23 | _GEN_45;
-  wire        _GEN_47 = _GEN_15 | _GEN_46;
-  wire        _GEN_48 = _GEN_5 & _GEN_6;
-  wire        _GEN_49 = state == 5'h14;
-  wire        _GEN_50 = state == 5'h15;
-  wire        _GEN_51 = state == 5'h16;
-  wire        _GEN_52 = _GEN_51 & io_vramScanReadValid;
-  wire        _GEN_53 = _GEN_49 | _GEN_50;
-  wire        _GEN_54 =
+    _GEN_27 | _GEN_28 | _GEN_29 | _GEN_32 | _GEN_33 | _GEN_34 | _GEN_36 | _GEN_37
+    | _GEN_38 | _GEN_41 | _GEN_42 | _GEN_43;
+  wire        _GEN_47 =
+    _GEN_16 | _GEN_17 | _GEN_18 | _GEN_19 | _GEN_21 | _GEN_22 | _GEN_23 | _GEN_46;
+  wire        _GEN_48 = _GEN_15 | _GEN_47;
+  wire        _GEN_49 = _GEN_5 & _GEN_6;
+  wire        _GEN_50 = state == 5'h14;
+  wire        _GEN_51 = state == 5'h15;
+  wire        _GEN_52 = state == 5'h16;
+  wire        _GEN_53 = _GEN_52 & io_vramScanReadValid;
+  wire        _GEN_54 = _GEN_50 | _GEN_51;
+  wire        _GEN_55 =
     _GEN_16 | _GEN_17 | _GEN_18 | _GEN_19 | _GEN_21 | _GEN_22 | _GEN_23 | _GEN_27
-    | _GEN_28 | _GEN_29 | _GEN_31 | _GEN_32 | _GEN_33 | _GEN_35 | _GEN_36 | _GEN_37
-    | _GEN_40 | _GEN_41 | _GEN_42 | _GEN_43 | _GEN_53;
-  wire        _GEN_55 = _GEN_15 | _GEN_54;
-  wire        _GEN_56 = ~_GEN_10 & _GEN_11;
-  wire        _GEN_57 = state == 5'h17;
-  wire        _GEN_58 = state == 5'h18;
-  wire        _GEN_59 = state == 5'h19;
-  wire        _GEN_60 = _GEN_59 & io_paletteScanReadValid;
-  wire        _GEN_61 = _GEN_57 | _GEN_58;
-  wire        _GEN_62 = _GEN_61 | ~_GEN_60;
-  wire        _GEN_63 = _GEN_49 | _GEN_50 | _GEN_51 | _GEN_57 | _GEN_58 | _GEN_59;
+    | _GEN_28 | _GEN_29 | _GEN_32 | _GEN_33 | _GEN_34 | _GEN_36 | _GEN_37 | _GEN_38
+    | _GEN_41 | _GEN_42 | _GEN_43 | _GEN_44 | _GEN_54;
+  wire        _GEN_56 = _GEN_15 | _GEN_55;
+  wire        _GEN_57 = ~_GEN_10 & _GEN_11;
+  wire        _GEN_58 = state == 5'h17;
+  wire        _GEN_59 = state == 5'h18;
+  wire        _GEN_60 = state == 5'h19;
+  wire        _GEN_61 = _GEN_60 & io_paletteScanReadValid;
+  wire        _GEN_62 = _GEN_58 | _GEN_59;
+  wire        _GEN_63 = _GEN_62 | ~_GEN_61;
+  wire        _GEN_64 = _GEN_50 | _GEN_51 | _GEN_52 | _GEN_58 | _GEN_59 | _GEN_60;
   always @(posedge clock) begin
     if (reset) begin
       state <= 5'h0;
@@ -13867,8 +13868,8 @@ module ObjRenderer(
               pixelY <= 7'h0;
             end
           end
-          else if (~_GEN_45) begin
-            if (_GEN_43) begin
+          else if (~_GEN_46) begin
+            if (_GEN_44) begin
               if (_GEN_5) begin
                 if (_GEN_6 & _GEN_9)
                   objIndex <= objIndex + 7'h1;
@@ -13886,27 +13887,27 @@ module ObjRenderer(
               end
             end
             else begin
-              if (_GEN_63 | ~(_GEN_13 & _GEN_9)) begin
+              if (_GEN_64 | ~(_GEN_13 & _GEN_9)) begin
               end
               else
                 objIndex <= objIndex + 7'h1;
-              if (_GEN_63 | ~_GEN_13) begin
+              if (_GEN_64 | ~_GEN_13) begin
               end
               else
                 pixelX <= _GEN_7 ? 7'h0 : pixelX + 7'h1;
-              if (_GEN_63 | ~(_GEN_13 & _GEN_7)) begin
+              if (_GEN_64 | ~(_GEN_13 & _GEN_7)) begin
               end
               else
                 pixelY <= _GEN_8 ? 7'h0 : pixelY + 7'h1;
             end
           end
         end
-        if (_GEN_46 | ~_GEN_44) begin
+        if (_GEN_47 | ~_GEN_45) begin
         end
         else
           mosaicHCount <= _GEN_6 ? mosaicHCount + 4'h1 : {4{~(attr0[12])}};
-        if (~_GEN_54) begin
-          if (_GEN_51) begin
+        if (~_GEN_55) begin
+          if (_GEN_52) begin
             if (io_vramScanReadValid) begin
               if (_GEN_10)
                 mosaicCachedColor <= 15'h0;
@@ -13914,7 +13915,7 @@ module ObjRenderer(
                 mosaicCachedColor <= objPixelColor;
             end
           end
-          else if (_GEN_62) begin
+          else if (_GEN_63) begin
           end
           else
             mosaicCachedColor <= paletteColor;
@@ -13931,17 +13932,17 @@ module ObjRenderer(
               if (io_oamScanReadValid & _GEN_4)
                 objOamAddr <= _GEN_14 + 8'h1;
             end
-            else if (~_GEN_30) begin
+            else if (~_GEN_31) begin
               if (_GEN_29) begin
                 if (io_oamScanReadValid)
                   objOamAddr <= _GEN_14 + 8'h3;
               end
-              else if (~_GEN_34) begin
-                if (_GEN_33) begin
+              else if (~_GEN_35) begin
+                if (_GEN_34) begin
                   if (io_oamScanReadValid)
                     objOamAddr <= _GEN_14 + 8'h5;
                 end
-                else if (_GEN_39 | ~_GEN_38) begin
+                else if (_GEN_40 | ~_GEN_39) begin
                 end
                 else
                   objOamAddr <= _GEN_14 + 8'h7;
@@ -13956,73 +13957,79 @@ module ObjRenderer(
         attr0 <= io_oamScanReadData[15:0];
         attr1 <= io_oamScanReadData[31:16];
       end
-      if (_GEN_26) begin
+      if (~_GEN_26) begin
+        if (_GEN_23) begin
+          if (io_oamScanReadValid)
+            attr2 <= io_oamScanReadData[15:0];
+        end
+        else if (_GEN_31 | ~_GEN_30) begin
+        end
+        else
+          attr2 <= io_oamScanReadData[15:0];
       end
-      else
-        attr2 <= io_oamScanReadData[15:0];
       if (_GEN_15 | _GEN_16 | _GEN_17 | _GEN_18 | _GEN_19 | _GEN_21 | _GEN_22 | _GEN_23
-          | _GEN_30 | ~(_GEN_29 & io_oamScanReadValid)) begin
+          | _GEN_31 | ~_GEN_30) begin
       end
       else
         affinePa <= io_oamScanReadData[31:16];
       if (_GEN_15 | _GEN_16 | _GEN_17 | _GEN_18 | _GEN_19 | _GEN_21 | _GEN_22 | _GEN_23
-          | _GEN_27 | _GEN_28 | _GEN_29 | _GEN_34
-          | ~(_GEN_33 & io_oamScanReadValid)) begin
+          | _GEN_27 | _GEN_28 | _GEN_29 | _GEN_35
+          | ~(_GEN_34 & io_oamScanReadValid)) begin
       end
       else
         affinePb <= io_oamScanReadData[31:16];
       if (_GEN_15 | _GEN_16 | _GEN_17 | _GEN_18 | _GEN_19 | _GEN_21 | _GEN_22 | _GEN_23
-          | _GEN_27 | _GEN_28 | _GEN_29 | _GEN_31 | _GEN_32 | _GEN_33 | _GEN_39
-          | ~_GEN_38) begin
+          | _GEN_27 | _GEN_28 | _GEN_29 | _GEN_32 | _GEN_33 | _GEN_34 | _GEN_40
+          | ~_GEN_39) begin
       end
       else
         affinePc <= io_oamScanReadData[31:16];
       if (_GEN_15 | _GEN_16 | _GEN_17 | _GEN_18 | _GEN_19 | _GEN_21 | _GEN_22 | _GEN_23
-          | _GEN_27 | _GEN_28 | _GEN_29 | _GEN_31 | _GEN_32 | _GEN_33 | _GEN_35 | _GEN_36
-          | _GEN_37 | _GEN_40 | _GEN_41 | ~(_GEN_42 & io_oamScanReadValid)) begin
+          | _GEN_27 | _GEN_28 | _GEN_29 | _GEN_32 | _GEN_33 | _GEN_34 | _GEN_36 | _GEN_37
+          | _GEN_38 | _GEN_41 | _GEN_42 | ~(_GEN_43 & io_oamScanReadValid)) begin
       end
       else
         affinePd <= io_oamScanReadData[31:16];
-      if (_GEN_26) begin
+      if (_GEN_26 | ~(_GEN_23 & io_oamScanReadValid)) begin
       end
       else begin
         objWidth <= casez_tmp_0;
         objHeight <= casez_tmp_1;
       end
-      if (_GEN_55 | ~_GEN_52) begin
+      if (_GEN_56 | ~_GEN_53) begin
       end
       else begin
         objPaletteHalf <= nextPaletteIndex[0];
         objPaletteAddr <= {1'h0, nextPaletteIndex[7:1]} - 8'h80;
       end
       objPixelValid <=
-        ~_GEN_47
-        & (_GEN_43
-             ? _GEN_48 & mosaicCachedValid
-             : ~_GEN_53
-               & (_GEN_51
-                    ? io_vramScanReadValid & _GEN_56
-                    : ~_GEN_61 & _GEN_59 & io_paletteScanReadValid));
-      if (~_GEN_47) begin
-        if (_GEN_43) begin
-          if (_GEN_48)
+        ~_GEN_48
+        & (_GEN_44
+             ? _GEN_49 & mosaicCachedValid
+             : ~_GEN_54
+               & (_GEN_52
+                    ? io_vramScanReadValid & _GEN_57
+                    : ~_GEN_62 & _GEN_60 & io_paletteScanReadValid));
+      if (~_GEN_48) begin
+        if (_GEN_44) begin
+          if (_GEN_49)
             objPixelColor <= mosaicCachedColor;
           if (_GEN_5 & _GEN_6 & mosaicCachedValid)
             pixelOutCount <= pixelOutCount + 8'h1;
         end
         else begin
-          if (_GEN_49 | _GEN_50 | _GEN_51 | _GEN_61 | ~_GEN_60) begin
+          if (_GEN_50 | _GEN_51 | _GEN_52 | _GEN_62 | ~_GEN_61) begin
           end
           else
             objPixelColor <= paletteColor;
-          if (~_GEN_53) begin
-            if (_GEN_51) begin
+          if (~_GEN_54) begin
+            if (_GEN_52) begin
               if (~io_vramScanReadValid | _GEN_10 | ~_GEN_11) begin
               end
               else
                 pixelOutCount <= pixelOutCount + 8'h1;
             end
-            else if (_GEN_62) begin
+            else if (_GEN_63) begin
             end
             else
               pixelOutCount <= pixelOutCount + 8'h1;
@@ -14030,38 +14037,38 @@ module ObjRenderer(
         end
       end
       objPixelWindow <=
-        ~_GEN_47
-        & (_GEN_43 ? _GEN_48 & mosaicCachedWindow : ~_GEN_53 & _GEN_52 & _GEN_56);
+        ~_GEN_48
+        & (_GEN_44 ? _GEN_49 & mosaicCachedWindow : ~_GEN_54 & _GEN_53 & _GEN_57);
       mosaicCachedValid <=
         ~_GEN_15
-        & (_GEN_54
+        & (_GEN_55
              ? mosaicCachedValid
-             : _GEN_51
+             : _GEN_52
                  ? (io_vramScanReadValid
                       ? ~_GEN_10 & (_GEN_11 | mosaicCachedValid)
                       : mosaicCachedValid)
-                 : ~_GEN_61 & _GEN_60 | mosaicCachedValid);
+                 : ~_GEN_62 & _GEN_61 | mosaicCachedValid);
       mosaicCachedWindow <=
         ~_GEN_15
-        & (_GEN_54
+        & (_GEN_55
              ? mosaicCachedWindow
-             : _GEN_51
+             : _GEN_52
                  ? (io_vramScanReadValid
                       ? ~_GEN_10 & (_GEN_11 | mosaicCachedWindow)
                       : mosaicCachedWindow)
-                 : _GEN_62 & mosaicCachedWindow);
-      if (_GEN_47 | ~_GEN_44) begin
+                 : _GEN_63 & mosaicCachedWindow);
+      if (_GEN_48 | ~_GEN_45) begin
       end
       else begin
         objPixelX <= _screenXFull_T[7:0];
         objPixelY <= _screenYFull_T;
       end
-      if (_GEN_47 | ~_GEN_44 | _GEN_6) begin
+      if (_GEN_48 | ~_GEN_45 | _GEN_6) begin
       end
       else
         objVramAddr <= {2'h0, tileByteOffset[14:2]} - 15'h4000;
-      if (_GEN_55
-          | ~(_GEN_51 & io_vramScanReadValid & ~bitmapModeObjGap
+      if (_GEN_56
+          | ~(_GEN_52 & io_vramScanReadValid & ~bitmapModeObjGap
               & (|nextColorIndex))) begin
       end
       else
