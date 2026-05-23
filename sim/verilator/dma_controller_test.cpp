@@ -256,20 +256,20 @@ int main(int argc, char **argv) {
   expectEq("dma0 count low halfword read done", top.io_cpuResp_done, 1);
   expectEq("dma0 count low halfword read is mapped", top.io_cpuResp_unread, 0);
 
-  expectEq("dma3 zero count expands for eeprom", top.io_eepromCount, 0x10000);
+  expectEq("dma3 eeprom count is idle before dma start", top.io_eepromCount, 0);
   writeReg(top, 0x040000dc, 0x00000040);
-  expectEq("dma3 eeprom count tracks nonzero count", top.io_eepromCount, 0x40);
+  expectEq("dma3 eeprom count ignores count write before start", top.io_eepromCount, 0);
   expectEq("dma3 count low halfword reads zero", readReg(top, 0x040000dc, 1), 0x0000);
   expectEq("dma3 count low halfword read done", top.io_cpuResp_done, 1);
   expectEq("dma3 count low halfword read is mapped", top.io_cpuResp_unread, 0);
   writeReg(top, 0x040000dc, 0x00000000);
-  expectEq("dma3 eeprom count restores zero expansion", top.io_eepromCount, 0x10000);
+  expectEq("dma3 eeprom count stays idle after zero count write", top.io_eepromCount, 0);
   writeReg(top, 0x040000dc, 0x00000034, 0x1);
-  expectEq("dma3 count low byte write", top.io_eepromCount, 0x34);
+  expectEq("dma3 eeprom count ignores low byte write before start", top.io_eepromCount, 0);
   writeReg(top, 0x040000dc, 0x00001200, 0x2);
-  expectEq("dma3 count high byte write", top.io_eepromCount, 0x1234);
+  expectEq("dma3 eeprom count ignores high byte write before start", top.io_eepromCount, 0);
   writeReg(top, 0x040000dc, 0x000000ab, 0x1);
-  expectEq("dma3 count low byte merge", top.io_eepromCount, 0x12ab);
+  expectEq("dma3 eeprom count ignores merged count before start", top.io_eepromCount, 0);
   writeReg(top, 0x040000de, 0x00e00000, 0x4);
   expectEq("dma3 control low byte write", readReg(top, 0x040000de, 1), 0x00e0);
   writeReg(top, 0x040000de, 0x40000000, 0x8);
@@ -282,6 +282,12 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000de, 0x08000000, 0x8);
   expectEq("dma3 game pak drq bit is register visible", readReg(top, 0x040000de, 1), 0x08e0);
   expectEq("dma3 game pak drq bit alone does not start", top.io_active, 0);
+  writeReg(top, 0x040000d4, 0x02000000);
+  writeReg(top, 0x040000d8, 0x03000000);
+  writeReg(top, 0x040000dc, 0x80000011);
+  expectEq("dma3 eeprom count latches full count on start", top.io_eepromCount, 0x11);
+  writeReg(top, 0x040000de, 0x00000000);
+  expectEq("dma3 eeprom count holds last started count after disable", top.io_eepromCount, 0x11);
 
   writeReg(top, 0x040000b0, 0x02002000);
   writeReg(top, 0x040000b4, 0x03002000);

@@ -63,6 +63,7 @@ final class DmaController extends Module {
   val pendingBlankRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
   val pendingSoundReg = RegInit(0.U(2.W))
   val pendingVideoReg = RegInit(false.B)
+  val eepromCountReg = RegInit(0.U(17.W))
   val waitArmedRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
   val waitTicksRegs = RegInit(VecInit(Seq.fill(4)(0.U(2.W))))
   val startReadyRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
@@ -156,6 +157,9 @@ final class DmaController extends Module {
     dstStepReg := Mux(videoSpecialDestReload, 0.S, stepFor(control(6, 5), isWord))
     firstCycleReg := true.B
     dmaInitPulse := initPulse
+    when(channel === 3.U) {
+      eepromCountReg := fullCountFor(channel, rawCount)
+    }
   }
 
   def startDma(channel: UInt, control: UInt, rawCount: UInt, initPulse: Bool = true.B): Unit = {
@@ -432,7 +436,7 @@ final class DmaController extends Module {
   io.active := activeReg
   io.soon := waitArmedRegs.asUInt.orR
   io.irqFlags := irqPulse
-  io.eepromCount := fullCountFor(3.U, countRegs(3))
+  io.eepromCount := eepromCountReg
   io.debug := Cat(channelReg, activeReg, readPhaseReg, remainingReg(11, 0), controlRegs(channelReg)(15, 0))
 }
 
