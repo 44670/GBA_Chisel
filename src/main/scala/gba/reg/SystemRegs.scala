@@ -83,7 +83,7 @@ final class SystemRegs extends Module {
         ifClearMask := merged16(0.U(16.W), writeBytes(2), writeBytes(3), io.req.byteEnable(2), io.req.byteEnable(3))
       }
       is("h204".U) {
-        waitCntReg := merged16(waitCntReg, writeBytes(0), writeBytes(1), io.req.byteEnable(0), io.req.byteEnable(1))
+        waitCntReg := Cat(0.U(1.W), merged16(waitCntReg, writeBytes(0), writeBytes(1), io.req.byteEnable(0), io.req.byteEnable(1))(14, 0))
         waitCntWrittenReg := io.req.byteEnable(0) || io.req.byteEnable(1)
       }
       is("h208".U) {
@@ -107,7 +107,7 @@ final class SystemRegs extends Module {
   val readWord = MuxLookup(wordOffset, 0.U(32.W))(
     Seq(
       "h200".U -> Cat(ifReg, ieReg),
-      "h204".U -> Cat(0.U(16.W), waitCntReg),
+      "h204".U -> Cat(0.U(17.W), waitCntReg(14, 0)),
       "h208".U -> imeReg,
       "h300".U -> Cat(0.U(16.W), 0.U(8.W), postFlagReg),
       "h800".U -> memCtrlReg

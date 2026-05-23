@@ -10142,7 +10142,7 @@ module SystemRegs(
           : io_req_addr[11:2] == 10'h82
               ? imeReg
               : io_req_addr[11:2] == 10'h81
-                  ? {16'h0, waitCntReg}
+                  ? {17'h0, waitCntReg[14:0]}
                   : io_req_addr[11:2] == 10'h80 ? {ifReg, ieReg} : 32'h0;
   wire        haltCntByteAccess =
     hit & io_req_access == 2'h0 & io_req_addr[11:0] == 12'h301;
@@ -10232,7 +10232,8 @@ module SystemRegs(
       end
       else
         waitCntReg <=
-          {io_req_byteEnable[1] ? casez_tmp_0[15:8] : waitCntReg[15:8],
+          {1'h0,
+           io_req_byteEnable[1] ? casez_tmp_0[14:8] : waitCntReg[14:8],
            io_req_byteEnable[0] ? casez_tmp_0[7:0] : waitCntReg[7:0]};
       if (~write | _GEN | _GEN_1 | ~_GEN_2) begin
       end
