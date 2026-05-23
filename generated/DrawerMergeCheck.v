@@ -39,7 +39,7 @@ module DrawerMerge(
   input         io_objWindow,
   output [14:0] io_outColor,
   output [17:0] io_outRgb18,
-  output [1:0]  io_outLayer
+  output [2:0]  io_outLayer
 );
 
   reg  [15:0] dispcntReg;
@@ -114,22 +114,22 @@ module DrawerMerge(
                                ? bgPriorityRegs_3
                                : topLayer_next_1_priority));
   wire        topLayer_valid = ~_topLayer_T_3 | objCandidate_valid;
-  wire [2:0]  topLayer_layer =
+  wire [2:0]  io_outLayer_0 =
     _topLayer_T_3
       ? 3'h4
       : topLayer_next_2_valid
           ? (topLayer_take_2 ? 3'h3 : topLayer_take_1 ? 3'h2 : {2'h0, topLayer_take})
           : 3'h5;
-  wire        _topFirstTarget_T_6 = topLayer_layer == 3'h0;
+  wire        _topFirstTarget_T_6 = io_outLayer_0 == 3'h0;
   wire        secondCandidates_0_valid =
     ~(topLayer_valid & _topFirstTarget_T_6) & bgCandidates_0_valid;
   wire        secondCandidates_1_valid =
-    ~(topLayer_valid & topLayer_layer == 3'h1) & bgCandidates_1_valid;
+    ~(topLayer_valid & io_outLayer_0 == 3'h1) & bgCandidates_1_valid;
   wire        secondCandidates_2_valid =
-    ~(topLayer_valid & topLayer_layer == 3'h2) & bgCandidates_2_valid;
+    ~(topLayer_valid & io_outLayer_0 == 3'h2) & bgCandidates_2_valid;
   wire        secondCandidates_3_valid =
-    ~(topLayer_valid & topLayer_layer == 3'h3) & bgCandidates_3_valid;
-  wire        _io_outLayer_T = topLayer_layer == 3'h4;
+    ~(topLayer_valid & io_outLayer_0 == 3'h3) & bgCandidates_3_valid;
+  wire        _semiTransparentObjAlpha_T = io_outLayer_0 == 3'h4;
   wire        secondLayer_take =
     secondCandidates_1_valid
     & (~secondCandidates_0_valid | bgPriorityRegs_1 < bgPriorityRegs_0);
@@ -150,7 +150,7 @@ module DrawerMerge(
   wire        secondLayer_next_2_valid =
     secondLayer_take_2 ? secondCandidates_3_valid : secondLayer_next_1_valid;
   wire        _secondLayer_T_3 =
-    ~(topLayer_valid & _io_outLayer_T) & objCandidate_valid
+    ~(topLayer_valid & _semiTransparentObjAlpha_T) & objCandidate_valid
     & (~secondLayer_next_2_valid
        | io_obj_priority <= (secondLayer_take_2
                                ? bgPriorityRegs_3
@@ -163,9 +163,9 @@ module DrawerMerge(
                ? 3'h3
                : secondLayer_take_1 ? 3'h2 : {2'h0, secondLayer_take})
           : 3'h5;
-  wire        _io_outLayer_T_1 = topLayer_layer == 3'h5;
+  wire        _secondLayerAvailable_T = io_outLayer_0 == 3'h5;
   wire [14:0] topColor =
-    _io_outLayer_T_1
+    _secondLayerAvailable_T
       ? io_backdrop
       : _topLayer_T_3
           ? io_obj_color
@@ -179,7 +179,7 @@ module DrawerMerge(
   reg         casez_tmp;
   wire        _topFirstTarget_T_7 = _topFirstTarget_T_6 & bldcntReg[0];
   always_comb begin
-    casez (topLayer_layer)
+    casez (io_outLayer_0)
       3'b000:
         casez_tmp = _topFirstTarget_T_7;
       3'b001:
@@ -234,7 +234,8 @@ module DrawerMerge(
         casez_tmp_0 = _secondTarget_T_7;
     endcase
   end // always_comb
-  wire        secondTarget = ~(_io_outLayer_T_1 & _secondTarget_T_16) & casez_tmp_0;
+  wire        secondTarget =
+    ~(_secondLayerAvailable_T & _secondTarget_T_16) & casez_tmp_0;
   wire [9:0]  _GEN = {5'h0, bldalphaReg[4:0] > 5'h10 ? 5'h10 : bldalphaReg[4:0]};
   wire [9:0]  _GEN_0 = {5'h0, bldalphaReg[12:8] > 5'h10 ? 5'h10 : bldalphaReg[12:8]};
   wire [10:0] _alphaColor_mixed_T_2 =
@@ -260,7 +261,7 @@ module DrawerMerge(
   wire [8:0]  _brightnessColor_darker_delta_T_2 = {4'h0, topColor[9:5]} * _GEN_1;
   wire [8:0]  _brightnessColor_darker_delta_T_4 = {4'h0, topColor[4:0]} * _GEN_1;
   wire [14:0] finalColor =
-    _io_outLayer_T
+    _semiTransparentObjAlpha_T
     & (_topLayer_T_3
          ? io_obj_semiTransparent
          : topLayer_next_2_valid
@@ -338,7 +339,7 @@ module DrawerMerge(
      finalColor[9],
      finalColor[4:0],
      finalColor[4]};
-  assign io_outLayer = _io_outLayer_T ? 2'h1 : {_io_outLayer_T_1, 1'h0};
+  assign io_outLayer = io_outLayer_0;
 endmodule
 
 module DrawerMergeCheck(
@@ -384,7 +385,7 @@ module DrawerMergeCheck(
   input         io_objWindow,
   output [14:0] io_outColor,
   output [17:0] io_outRgb18,
-  output [1:0]  io_outLayer
+  output [2:0]  io_outLayer
 );
 
   DrawerMerge merge (

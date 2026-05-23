@@ -33,7 +33,7 @@ final class DrawerMergeIo extends Bundle {
   val objWindow = Input(Bool())
   val outColor = Output(UInt(15.W))
   val outRgb18 = Output(UInt(18.W))
-  val outLayer = Output(UInt(2.W))
+  val outLayer = Output(UInt(3.W))
 }
 
 final class DrawerMerge extends Module {
@@ -171,7 +171,7 @@ final class DrawerMerge extends Module {
 
   io.outColor := finalColor
   io.outRgb18 := rgb15ToRgb18(finalColor)
-  io.outLayer := Mux(topLayer.layer === 4.U, 1.U, Mux(topLayer.layer === backdropLayer, 2.U, 0.U))
+  io.outLayer := topLayer.layer
 }
 
 final class DrawerMergeCheck extends Module {
@@ -213,7 +213,7 @@ final class DrawerMergeCheck extends Module {
     val objWindow = Input(Bool())
     val outColor = Output(UInt(15.W))
     val outRgb18 = Output(UInt(18.W))
-    val outLayer = Output(UInt(2.W))
+    val outLayer = Output(UInt(3.W))
   })
 
   val merge = Module(new DrawerMerge)

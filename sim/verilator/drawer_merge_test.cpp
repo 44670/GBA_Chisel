@@ -161,7 +161,7 @@ int main(int argc, char **argv) {
   top.io_objColor = 0x7c00;
   top.io_objPriority = 1;
   evalLatched(top);
-  expectEq("obj lower priority number wins layer", top.io_outLayer, 1);
+  expectEq("obj lower priority number wins layer", top.io_outLayer, 4);
   expectEq("obj lower priority number wins color", top.io_outColor, 0x7c00);
 
   setDefaults(top);
@@ -183,7 +183,7 @@ int main(int argc, char **argv) {
   top.io_objColor = 0x7c00;
   top.io_objPriority = 1;
   evalLatched(top);
-  expectEq("obj wins equal priority", top.io_outLayer, 1);
+  expectEq("obj wins equal priority", top.io_outLayer, 4);
   expectEq("obj wins equal priority color", top.io_outColor, 0x7c00);
 
   setDefaults(top);
@@ -198,7 +198,7 @@ int main(int argc, char **argv) {
   top.io_bg2Color = 0x7c00;
   top.io_bg2Priority = 3;
   evalLatched(top);
-  expectEq("multi-bg lower priority number wins layer", top.io_outLayer, 0);
+  expectEq("multi-bg lower priority number wins layer", top.io_outLayer, 1);
   expectEq("multi-bg lower priority number wins color", top.io_outColor, 0x03e0);
 
   setDefaults(top);
@@ -310,7 +310,7 @@ int main(int argc, char **argv) {
 
   setDefaults(top);
   evalLatched(top);
-  expectEq("backdrop fallback layer", top.io_outLayer, 2);
+  expectEq("backdrop fallback layer", top.io_outLayer, 5);
   expectEq("backdrop fallback color", top.io_outColor, 0x001f);
 
   setDefaults(top);
@@ -488,7 +488,7 @@ int main(int argc, char **argv) {
   top.io_x = 4;
   top.io_y = 4;
   evalLatched(top);
-  expectEq("win0 disables selected bg layer", top.io_outLayer, 2);
+  expectEq("win0 disables selected bg layer", top.io_outLayer, 5);
   expectEq("win0 disabled bg falls to backdrop", top.io_outColor, 0x001f);
 
   setDefaults(top);
@@ -502,7 +502,7 @@ int main(int argc, char **argv) {
   top.io_x = 4;
   top.io_y = 4;
   evalLatched(top);
-  expectEq("win0 disables obj layer", top.io_outLayer, 2);
+  expectEq("win0 disables obj layer", top.io_outLayer, 5);
   expectEq("win0 disabled obj falls to backdrop", top.io_outColor, 0x001f);
 
   setDefaults(top);
@@ -538,7 +538,7 @@ int main(int argc, char **argv) {
   top.io_x = 4;
   top.io_y = 4;
   evalLatched(top);
-  expectEq("win0 masked bg reveals obj layer", top.io_outLayer, 1);
+  expectEq("win0 masked bg reveals obj layer", top.io_outLayer, 4);
   expectEq("win0 masked bg reveals obj color", top.io_outColor, 0x7c00);
 
   setDefaults(top);
@@ -556,7 +556,7 @@ int main(int argc, char **argv) {
   top.io_x = 4;
   top.io_y = 4;
   evalLatched(top);
-  expectEq("win0 masked top bg reveals lower bg layer", top.io_outLayer, 0);
+  expectEq("win0 masked top bg reveals lower bg layer", top.io_outLayer, 1);
   expectEq("win0 masked top bg reveals lower bg color", top.io_outColor, 0x03e0);
 
   setDefaults(top);
@@ -571,7 +571,7 @@ int main(int argc, char **argv) {
   top.io_x = 252;
   top.io_y = 4;
   evalLatched(top);
-  expectEq("win1 wrapped window disables selected bg layer", top.io_outLayer, 2);
+  expectEq("win1 wrapped window disables selected bg layer", top.io_outLayer, 5);
   expectEq("win1 wrapped disabled bg falls to backdrop", top.io_outColor, 0x001f);
 
   setDefaults(top);
@@ -587,7 +587,7 @@ int main(int argc, char **argv) {
   top.io_x = 20;
   top.io_y = 4;
   evalLatched(top);
-  expectEq("obj window mask selected when another window is enabled", top.io_outLayer, 2);
+  expectEq("obj window mask selected when another window is enabled", top.io_outLayer, 5);
   expectEq("obj window mask selected without obj-window display bit", top.io_outColor, 0x001f);
 
   setDefaults(top);
@@ -666,7 +666,7 @@ int main(int argc, char **argv) {
   top.io_winout = 0x3000;
   top.io_objWindow = 1;
   evalLatched(top);
-  expectEq("obj window uses obj-window enables", top.io_outLayer, 2);
+  expectEq("obj window uses obj-window enables", top.io_outLayer, 5);
   expectEq("obj window disables bg layer", top.io_outColor, 0x001f);
 
   setDefaults(top);
@@ -677,7 +677,7 @@ int main(int argc, char **argv) {
   top.io_winout = 0x1000;
   top.io_objWindow = 1;
   evalLatched(top);
-  expectEq("obj window enables obj layer", top.io_outLayer, 1);
+  expectEq("obj window enables obj layer", top.io_outLayer, 4);
   expectEq("obj window obj color", top.io_outColor, 0x7c00);
 
   setDefaults(top);
@@ -693,7 +693,7 @@ int main(int argc, char **argv) {
   top.io_x = 235;
   top.io_y = 4;
   evalLatched(top);
-  expectEq("wrapped win0 disables bg at high x", top.io_outLayer, 2);
+  expectEq("wrapped win0 disables bg at high x", top.io_outLayer, 5);
   expectEq("wrapped win0 high x backdrop", top.io_outColor, 0x001f);
 
   top.io_x = 20;
@@ -715,7 +715,7 @@ int main(int argc, char **argv) {
   top.io_x = 4;
   top.io_y = 4;
   evalLatched(top);
-  expectEq("win0 has priority over overlapping win1 layer", top.io_outLayer, 2);
+  expectEq("win0 has priority over overlapping win1 layer", top.io_outLayer, 5);
   expectEq("win0 has priority over overlapping win1 color", top.io_outColor, 0x001f);
 
   top.io_x = 12;
