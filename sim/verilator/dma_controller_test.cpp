@@ -32,6 +32,8 @@ void initialize(VDmaControllerCheck &top) {
   top.io_cpuReq_addr = 0;
   top.io_cpuReq_writeData = 0;
   top.io_cpuBusBusy = 0;
+  top.io_cpuNewCycles = 0;
+  top.io_cpuNewCyclesValid = 0;
   top.io_cpuReq_readNotWrite = 1;
   top.io_cpuReq_enable = 0;
   top.io_cpuReq_access = 2;
@@ -48,6 +50,25 @@ void initialize(VDmaControllerCheck &top) {
   tick(top);
   top.reset = 0;
   tick(top);
+}
+
+void advanceDmaWaitToInit(VDmaControllerCheck &top) {
+  top.io_cpuReq_enable = 0;
+  top.io_cpuNewCycles = 0;
+  top.io_cpuNewCyclesValid = 0;
+  tick(top);
+  top.io_cpuNewCycles = 3;
+  top.io_cpuNewCyclesValid = 1;
+  tick(top);
+  top.io_cpuNewCycles = 0;
+  top.io_cpuNewCyclesValid = 0;
+  top.eval();
+}
+
+void advanceDmaWaitToActive(VDmaControllerCheck &top) {
+  advanceDmaWaitToInit(top);
+  tick(top);
+  top.eval();
 }
 
 void writeReg(VDmaControllerCheck &top, uint32_t addr, uint32_t data,
@@ -101,6 +122,7 @@ void triggerSoundDma(VDmaControllerCheck &top, uint8_t requestMask) {
   top.io_soundDmaReq = requestMask;
   tick(top);
   top.io_soundDmaReq = 0;
+  advanceDmaWaitToActive(top);
 }
 
 void triggerVblank(VDmaControllerCheck &top) {
@@ -109,6 +131,7 @@ void triggerVblank(VDmaControllerCheck &top) {
   top.io_displayVblank = 1;
   tick(top);
   top.io_displayVblank = 0;
+  advanceDmaWaitToActive(top);
 }
 
 void triggerHblank(VDmaControllerCheck &top) {
@@ -117,6 +140,7 @@ void triggerHblank(VDmaControllerCheck &top) {
   top.io_displayHblank = 1;
   tick(top);
   top.io_displayHblank = 0;
+  advanceDmaWaitToActive(top);
 }
 
 void triggerVideoDmaStart(VDmaControllerCheck &top) {
@@ -125,6 +149,7 @@ void triggerVideoDmaStart(VDmaControllerCheck &top) {
   top.io_videoDmaStart = 1;
   tick(top);
   top.io_videoDmaStart = 0;
+  advanceDmaWaitToActive(top);
 }
 
 void triggerVideoDmaStop(VDmaControllerCheck &top) {
@@ -587,7 +612,7 @@ int main(int argc, char **argv) {
   expectEq("pending priority writes dma1", top.io_busReq_addr, 0x03006000);
   tick(top);
   top.io_busResp_done = 0;
-  tick(top);
+  advanceDmaWaitToActive(top);
   top.eval();
   expectEq("pending priority then starts dma0", top.io_active, 1);
   expectEq("pending priority dma0 read address", top.io_busReq_addr, 0x02007000);
@@ -670,6 +695,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000b8, 0x96000001);
   top.io_displayVblank = 1;
   tick(top);
+  advanceDmaWaitToActive(top);
   top.io_busResp_done = 1;
   top.io_busResp_readData = 0xe0000000;
   top.eval();
@@ -750,10 +776,11 @@ int main(int argc, char **argv) {
   top.io_cpuReq_enable = 0;
   top.io_busResp_done = 0;
   top.io_soundDmaReq = 1;
-  top.eval();
-  expectEq("sound dma init cycle pulse", top.io_dmaInitCycles, 1);
   tick(top);
   top.io_soundDmaReq = 0;
+  advanceDmaWaitToInit(top);
+  expectEq("sound dma init cycle pulse", top.io_dmaInitCycles, 1);
+  tick(top);
   top.io_busResp_done = 1;
   top.io_busResp_readData = 0xa0000000;
   top.eval();
@@ -769,10 +796,11 @@ int main(int argc, char **argv) {
   top.io_cpuReq_enable = 0;
   top.io_busResp_done = 0;
   top.io_soundDmaReq = 2;
-  top.eval();
-  expectEq("sound dma2 init cycle pulse", top.io_dmaInitCycles, 1);
   tick(top);
   top.io_soundDmaReq = 0;
+  advanceDmaWaitToInit(top);
+  expectEq("sound dma2 init cycle pulse", top.io_dmaInitCycles, 1);
+  tick(top);
   top.io_busResp_done = 1;
   top.io_busResp_readData = 0xb0000000;
   top.eval();
@@ -794,10 +822,11 @@ int main(int argc, char **argv) {
   top.io_cpuReq_enable = 0;
   top.io_busResp_done = 0;
   top.io_soundDmaReq = 3;
-  top.eval();
-  expectEq("simultaneous sound lower pending suppresses dma1 init", top.io_dmaInitCycles, 0);
   tick(top);
   top.io_soundDmaReq = 0;
+  advanceDmaWaitToInit(top);
+  expectEq("simultaneous sound lower pending suppresses dma1 init", top.io_dmaInitCycles, 0);
+  tick(top);
   serviceFourWordDma(top, 0x02001000, 0x040000a0, 0xc1000000);
   top.eval();
   expectEq("simultaneous sound pending dma2 init", top.io_dmaInitCycles, 1);
