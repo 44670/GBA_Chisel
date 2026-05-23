@@ -55,7 +55,7 @@ final class BitmapRenderer extends Module {
   val mode4 = mode === 4.U
   val mode5 = mode === 5.U
   val bitmapMode = mode3 || mode4 || mode5
-  val bitmapMosaicRef = bg2Mosaic && io.display.mosaic(7, 0) =/= 0.U
+  val bitmapMosaicRef = bg2Mosaic
   val bitmapBaseX = Mux(bitmapMosaicRef, io.display.bg2MosaicX, io.display.bg2x)
   val bitmapBaseY = Mux(bitmapMosaicRef, io.display.bg2MosaicY, io.display.bg2y)
   val affineX = bitmapBaseX.asSInt + (io.display.bg2pa.asSInt * bitmapSourceDot.zext)

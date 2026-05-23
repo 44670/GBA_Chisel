@@ -12565,7 +12565,6 @@ module BitmapRenderer(
   wire        mode3 = io_display_dispcnt[2:0] == 3'h3;
   wire        mode4 = io_display_dispcnt[2:0] == 3'h4;
   wire        mode5 = io_display_dispcnt[2:0] == 3'h5;
-  wire        bitmapMosaicRef = io_display_bg2cnt[6] & (|(io_display_mosaic[7:0]));
   wire [24:0] _GEN =
     {17'h0,
      io_display_bg2cnt[6] & (|(io_display_mosaic[3:0]))
@@ -12573,11 +12572,11 @@ module BitmapRenderer(
        : io_display_dot[7:0]};
   wire [24:0] _affineX_T_3 = {{9{io_display_bg2pa[15]}}, io_display_bg2pa} * _GEN;
   wire [27:0] _affineX_T_4 =
-    (bitmapMosaicRef ? io_display_bg2MosaicX : io_display_bg2x)
+    (io_display_bg2cnt[6] ? io_display_bg2MosaicX : io_display_bg2x)
     + {{3{_affineX_T_3[24]}}, _affineX_T_3};
   wire [24:0] _affineY_T_3 = {{9{io_display_bg2pc[15]}}, io_display_bg2pc} * _GEN;
   wire [27:0] _affineY_T_4 =
-    (bitmapMosaicRef ? io_display_bg2MosaicY : io_display_bg2y)
+    (io_display_bg2cnt[6] ? io_display_bg2MosaicY : io_display_bg2y)
     + {{3{_affineY_T_3[24]}}, _affineY_T_3};
   wire [16:0] _GEN_0 = {_affineX_T_4[23:8], 1'h0};
   wire [16:0] _mode3ByteAddr_T_2 = _affineY_T_4[24:8] * 17'h1E0 + _GEN_0;

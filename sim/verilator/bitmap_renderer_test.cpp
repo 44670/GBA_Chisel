@@ -322,6 +322,21 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_display_dispcnt = (1u << 10) | 3u;
+  top.io_display_bg2cnt = (1u << 6);
+  top.io_display_mosaic = 0;
+  top.io_display_dot = 0;
+  top.io_display_bg2x = 2u << 8;
+  top.io_display_bg2MosaicX = 0;
+  top.io_vramScanReadData = 0x7c00001f;
+  top.io_vramScanReadValid = 1;
+  top.eval();
+  expectEq("mode3 zero-size mosaic ref vram address", top.io_vramScanAddr, 0);
+  tick(top);
+  tick(top);
+  expectEq("mode3 zero-size mosaic ref pixel data", top.io_pixel_data, expandRgb15(0x001f));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 3u;
   top.io_display_vcount = 0;
   top.io_display_dot = 0;
   top.io_display_bldcnt = (2u << 6) | (1u << 2);
