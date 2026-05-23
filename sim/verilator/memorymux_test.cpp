@@ -1131,6 +1131,9 @@ int main(int argc, char **argv) {
   evalRead(top, 0x0400012c, 1);
   expectEq("serial unused siodata gap completes", top.io_resp_done, 1);
   expectEq("serial unused siodata gap unread", top.io_resp_unread, 1);
+  evalRead(top, 0x04000138, 1);
+  expectEq("serial unused rcnt gap completes", top.io_resp_done, 1);
+  expectEq("serial unused rcnt gap unread", top.io_resp_unread, 1);
   top.io_req_enable = 0;
   tick(top);
 

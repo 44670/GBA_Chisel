@@ -284,6 +284,7 @@ int main(int argc, char **argv) {
   expectInvalidRead(top, 0x04000142);
   expectInvalidWrite(top, 0x0400015a);
   expectInvalidRead(top, 0x0400012c);
+  expectInvalidRead(top, 0x04000138);
   expectEq("joycnt unchanged by invalid upper half", read(top, 0x04000140, 1), 0x40a5);
   expectEq("joystat unchanged by invalid upper half", read(top, 0x04000158, 1), 0xabef);
 
