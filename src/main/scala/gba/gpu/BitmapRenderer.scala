@@ -141,6 +141,11 @@ final class BitmapRenderer extends Module {
   val tileLastColorAddr = RegInit(0.U(15.W))
   val tileLastColorData = RegInit(0.U(32.W))
   val tileLastColorValid = RegInit(false.B)
+  val tileMosaicCount = RegInit(15.U(4.W))
+  val tileMosaicRepeatVisible = RegInit(false.B)
+  val tileMosaicRepeatColor = RegInit(0.U(15.W))
+  val tileMosaicRepeatPriority = RegInit(0.U(2.W))
+  val tileMosaicRepeatLayer = RegInit(0.U(3.W))
   val tilePixelValid = RegInit(false.B)
   val tilePixelColor = RegInit(0.U(15.W))
   val tilePixelPriority = RegInit(0.U(2.W))
@@ -200,6 +205,9 @@ final class BitmapRenderer extends Module {
   val selectedBgFourBpp = !selectedBgCnt(7) && !tileAffineActive
   val selectedBgSize = selectedBgCnt(15, 14)
   val tileCanRun = tileMode0Active || tileAffineActive
+  val regularMosaicRepeat =
+    tileState === tileIdle && !topBgAffine && tileMosaic && io.display.mosaic(3, 0) =/= 0.U &&
+      tileMosaicCount < io.display.mosaic(3, 0)
   val regularSourceX = Mux(!tileAffineActive && tileMosaic && io.display.mosaic(3, 0) =/= 0.U, tileX - (tileX % mosaicHPeriod), tileX)
   val regularSourceY = Mux(!tileAffineActive && tileMosaic && io.display.mosaic(7, 4) =/= 0.U, tileY - (tileY % mosaicVPeriod), tileY)
   val screenX = regularSourceX + selectedBgHofs
@@ -317,6 +325,8 @@ final class BitmapRenderer extends Module {
     tileX := 0.U
     tileY := 0.U
     tileLastColorValid := false.B
+    tileMosaicCount := 15.U
+    tileMosaicRepeatVisible := false.B
   }.otherwise {
     switch(tileState) {
       is(tileIdle) {
@@ -324,7 +334,14 @@ final class BitmapRenderer extends Module {
         tileBgAffine := topBgAffine
         tilePixelX := tileX
         tilePixelY := tileY
-        when(tileAffineActive && !affineInBounds) {
+        when(regularMosaicRepeat) {
+          tilePixelColor := tileMosaicRepeatColor
+          tilePixelPriority := tileMosaicRepeatPriority
+          tilePixelLayer := tileMosaicRepeatLayer
+          tilePixelValid := tileMosaicRepeatVisible
+          tileMosaicCount := tileMosaicCount + 1.U
+          advanceTilePixel()
+        }.elsewhen(tileAffineActive && !affineInBounds) {
           when(fallbackRegularBgValid) {
             tileBg := fallbackRegularBg
             tileBgAffine := fallbackBgAffine
@@ -395,6 +412,8 @@ final class BitmapRenderer extends Module {
               tileBgAffine := fallbackBgAffine
               tileState := tileRetry
             }.otherwise {
+              tileMosaicCount := 0.U
+              tileMosaicRepeatVisible := false.B
               advanceTilePixel()
               tileState := tileIdle
             }
@@ -415,6 +434,11 @@ final class BitmapRenderer extends Module {
           tilePixelPriority := selectedBgCnt(1, 0)
           tilePixelLayer := tileBg
           tilePixelValid := true.B
+          tileMosaicCount := 0.U
+          tileMosaicRepeatVisible := true.B
+          tileMosaicRepeatColor := tilePaletteColor
+          tileMosaicRepeatPriority := selectedBgCnt(1, 0)
+          tileMosaicRepeatLayer := tileBg
           advanceTilePixel()
           tileState := tileIdle
         }
