@@ -376,6 +376,13 @@ int main(int argc, char **argv) {
   expectEq("backdrop first target has no second layer", top.io_outColor, 0x001f);
 
   setDefaults(top);
+  top.io_backdrop = 0x001f;
+  top.io_bldcnt = bldModeAlpha | bldBackdropFirst | bldBackdropSecond;
+  top.io_bldalpha = 0x0404;
+  evalLatched(top);
+  expectEq("backdrop first target does not alpha blend with itself", top.io_outColor, 0x001f);
+
+  setDefaults(top);
   top.io_bgValid = 1;
   top.io_bgColor = 0x03e0;
   top.io_bgPriority = 0;
