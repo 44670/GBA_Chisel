@@ -32,6 +32,7 @@ void initialize(VSoundDmaCheck &top) {
   top.io_fifoWriteData = 0;
   top.io_fifoWriteEnable = 0;
   top.io_fifoByteEnable = 0xf;
+  top.io_coreReset = 0;
   top.io_settingsNew = 0;
   top.io_masterEnable = 0;
   top.io_enableRight = 0;
@@ -162,6 +163,20 @@ int main(int argc, char **argv) {
   serviceSample(top);
   expectEq("pending sample survives side disable", top.io_newSample, 0);
   expectEq("pending sample after side disable requests dma", top.io_dmaReq, 1);
+
+  initialize(top);
+  top.io_enableLeft = 1;
+  writeFifo(top, 0x01020304);
+  requestSample(top);
+  expectEq("core reset test sample pending", top.io_newSample, 1);
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  top.eval();
+  expectEq("core reset clears sound dma sample request", top.io_newSample, 0);
+  expectEq("core reset clears sound dma fifo count", top.io_fifoCount, 0);
+  expectEq("core reset clears sound dma output", top.io_soundOutLeft, 0);
+  expectEq("core reset clears sound dma request pulse", top.io_dmaReq, 0);
 
   top.io_enableLeft = 1;
   top.io_enableRight = 1;

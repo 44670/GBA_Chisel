@@ -8,6 +8,7 @@ final class SoundDmaIo extends Bundle {
   val fifoWriteData = Input(UInt(32.W))
   val fifoWriteEnable = Input(Bool())
   val fifoByteEnable = Input(UInt(4.W))
+  val coreReset = Input(Bool())
   val settingsNew = Input(Bool())
   val masterEnable = Input(Bool())
   val enableRight = Input(Bool())
@@ -66,48 +67,64 @@ final class SoundDma extends Module {
     (signedSample << 1).asSInt
   )
 
-  dmaReqReg := false.B
-  fifoReadReg := false.B
-  fifoValidReg := fifoReadReg
-  when(!fifoReadReg && !fifoValidReg) {
-    soundRawReg := currentByte
-  }
-  soundOutReg := scaledSample
-  when(fifoValidReg) {
-    afterFifoDataReg := fifoDoutReg
-  }
-
-  when(io.settingsNew && io.resetFifo) {
+  when(io.coreReset) {
     writePtrReg := 0.U
     readPtrReg := 0.U
     fifoCountReg := 0.U
+    fifoDinReg := 0.U
+    fifoDoutReg := 0.U
+    fifoReadReg := false.B
+    fifoValidReg := false.B
     afterFifoCountReg := 0.U
-  }
-
-  when(anyOn && selectedTimerTick) {
-    sampleRequestReg := true.B
-  }
-
-  when(io.fifoWriteEnable) {
-    fifoDinReg := nextFifoDin
-    when(fifoCountReg < 7.U) {
-      fifo(writePtrReg) := nextFifoDin
-      writePtrReg := writePtrReg + 1.U
-      fifoCountReg := fifoCountReg + 1.U
-    }
-  }.elsewhen(sampleRequestReg) {
+    afterFifoDataReg := 0.U
+    soundRawReg := 0.U
+    soundOutReg := 0.S
     sampleRequestReg := false.B
-    when(fifoCountReg <= 3.U) {
-      dmaReqReg := true.B
+    dmaReqReg := false.B
+  }.otherwise {
+    dmaReqReg := false.B
+    fifoReadReg := false.B
+    fifoValidReg := fifoReadReg
+    when(!fifoReadReg && !fifoValidReg) {
+      soundRawReg := currentByte
     }
-    when(afterFifoCountReg < 3.U) {
-      afterFifoCountReg := afterFifoCountReg + 1.U
-    }.elsewhen(fifoCountReg =/= 0.U) {
+    soundOutReg := scaledSample
+    when(fifoValidReg) {
+      afterFifoDataReg := fifoDoutReg
+    }
+
+    when(io.settingsNew && io.resetFifo) {
+      writePtrReg := 0.U
+      readPtrReg := 0.U
+      fifoCountReg := 0.U
       afterFifoCountReg := 0.U
-      fifoDoutReg := fifo(readPtrReg)
-      fifoReadReg := true.B
-      readPtrReg := readPtrReg + 1.U
-      fifoCountReg := fifoCountReg - 1.U
+    }
+
+    when(anyOn && selectedTimerTick) {
+      sampleRequestReg := true.B
+    }
+
+    when(io.fifoWriteEnable) {
+      fifoDinReg := nextFifoDin
+      when(fifoCountReg < 7.U) {
+        fifo(writePtrReg) := nextFifoDin
+        writePtrReg := writePtrReg + 1.U
+        fifoCountReg := fifoCountReg + 1.U
+      }
+    }.elsewhen(sampleRequestReg) {
+      sampleRequestReg := false.B
+      when(fifoCountReg <= 3.U) {
+        dmaReqReg := true.B
+      }
+      when(afterFifoCountReg < 3.U) {
+        afterFifoCountReg := afterFifoCountReg + 1.U
+      }.elsewhen(fifoCountReg =/= 0.U) {
+        afterFifoCountReg := 0.U
+        fifoDoutReg := fifo(readPtrReg)
+        fifoReadReg := true.B
+        readPtrReg := readPtrReg + 1.U
+        fifoCountReg := fifoCountReg - 1.U
+      }
     }
   }
 

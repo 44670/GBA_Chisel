@@ -1106,6 +1106,14 @@ int main(int argc, char **argv) {
   expectEq("fifo a count through sound dma", top.io_soundFifoCount & 0xf, 1);
   writeRam(top, 0x040000a4, 0x05060708, 2);
   expectEq("fifo b count through sound dma", (top.io_soundFifoCount >> 4) & 0xf, 1);
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  top.eval();
+  expectEq("core reset clears direct sound fifo a count", top.io_soundFifoCount & 0xf, 0);
+  expectEq("core reset clears direct sound fifo b count", (top.io_soundFifoCount >> 4) & 0xf, 0);
+  writeRam(top, 0x040000a0, 0x01020304, 2);
+  expectEq("fifo a count after core reset refill", top.io_soundFifoCount & 0xf, 1);
   writeRam(top, 0x04000080, 0x08000000, 2);
   expectEq("fifo a reset through sound control", top.io_soundFifoCount & 0xf, 0);
   writeRam(top, 0x04000084, 0x00000080, 1);
