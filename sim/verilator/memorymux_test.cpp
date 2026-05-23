@@ -72,6 +72,8 @@ void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
   }
 }
 
+uint8_t byteEnable(uint32_t addr, uint8_t access);
+
 void evalRead(VMemoryMux &top, uint32_t addr, uint32_t access) {
   top.io_req_addr = addr;
   top.io_req_writeData = 0;
@@ -82,6 +84,19 @@ void evalRead(VMemoryMux &top, uint32_t addr, uint32_t access) {
   top.io_req_reset = 0;
   top.io_rom_data = kRomData;
   top.io_rom_secondDword = 0x88776655;
+  top.io_rom_done = 1;
+  top.io_saveMemory_done = 1;
+  top.eval();
+}
+
+void evalWrite(VMemoryMux &top, uint32_t addr, uint32_t data, uint32_t access) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = data;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = access;
+  top.io_req_byteEnable = byteEnable(addr, access);
+  top.io_req_reset = 0;
   top.io_rom_done = 1;
   top.io_saveMemory_done = 1;
   top.eval();
@@ -110,8 +125,6 @@ void loadBiosWord(VMemoryMux &top, uint16_t addr, uint32_t data) {
   top.io_biosLoad_write = 0;
   tick(top);
 }
-
-uint8_t byteEnable(uint32_t addr, uint8_t access);
 
 void writeRam(VMemoryMux &top, uint32_t addr, uint32_t data, uint8_t access) {
   waitIdle(top);
@@ -520,9 +533,21 @@ int main(int argc, char **argv) {
   expectEq("display mosaic upper gap unread", top.io_resp_unread, 1);
   expectEq("display gap open bus first", readImmediate(top, 0x0400004e, 1), 0x00000258);
   expectEq("display gap open bus remains latched", readImmediate(top, 0x0400004e, 1), 0x00000258);
+  waitIdle(top);
+  evalWrite(top, 0x04000010, 0x00000123, 1);
+  expectEq("display write-only scroll completes as unread", top.io_resp_done, 1);
+  expectEq("display write-only scroll unread", top.io_resp_unread, 1);
+  top.io_req_enable = 0;
+  tick(top);
   evalRead(top, 0x0400008c, 2);
   expectEq("reserved sound gap completes as unread", top.io_resp_done, 1);
   expectEq("reserved sound gap unread", top.io_resp_unread, 1);
+  waitIdle(top);
+  evalWrite(top, 0x040000a0, 0x11223344, 2);
+  expectEq("sound fifo write completes as unread", top.io_resp_done, 1);
+  expectEq("sound fifo write unread", top.io_resp_unread, 1);
+  top.io_req_enable = 0;
+  tick(top);
   evalRead(top, 0x040000e0, 2);
   expectEq("reserved dma gap completes as unread", top.io_resp_done, 1);
   expectEq("reserved dma gap unread", top.io_resp_unread, 1);
@@ -1069,6 +1094,15 @@ int main(int argc, char **argv) {
   evalRead(top, 0x04000302, 1);
   expectEq("system unused halt gap completes", top.io_resp_done, 1);
   expectEq("system unused halt gap unread", top.io_resp_unread, 1);
+  waitIdle(top);
+  evalWrite(top, 0x04000301, 0x00000000, 0);
+  expectEq("haltcnt byte write completes as unread", top.io_resp_done, 1);
+  expectEq("haltcnt byte write unread", top.io_resp_unread, 1);
+  tick(top);
+  expectEq("haltcnt byte write still pulses halt", top.io_halt, 1);
+  top.io_req_enable = 0;
+  tick(top);
+  expectEq("haltcnt byte write halt pulse clears", top.io_halt, 0);
   evalRead(top, 0x04000410, 1);
   expectEq("system unused 410 completes", top.io_resp_done, 1);
   expectEq("system unused 410 unread", top.io_resp_unread, 1);
