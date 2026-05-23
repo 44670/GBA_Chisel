@@ -235,6 +235,9 @@ final class DmaController extends Module {
   when(io.videoDmaStart) {
     pendingVideoReg := true.B
   }
+  when(!controlRegs(3)(15)) {
+    pendingVideoReg := false.B
+  }
   val startVideo = pendingVideoReg || io.videoDmaStart
   val channelStartRequest = Wire(Vec(4, Bool()))
   channelStartRequest(0) := controlRegs(0)(15) && (startControlRegs(0)(13, 12) === 0.U || startBlank(0))

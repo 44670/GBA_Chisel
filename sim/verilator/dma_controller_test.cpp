@@ -913,6 +913,22 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 0;
   top.eval();
 
+  writeReg(top, 0x040000d4, 0x02008c00);
+  writeReg(top, 0x040000d8, 0x03008c00);
+  writeReg(top, 0x040000dc, 0xb4000001);
+  top.io_cpuBusBusy = 1;
+  top.io_videoDmaStart = 1;
+  tick(top);
+  top.io_videoDmaStart = 0;
+  advanceDmaWaitToInit(top);
+  expectEq("video dma3 pending start waits while cpu busy", top.io_active, 0);
+  writeReg(top, 0x040000de, 0x00000000);
+  top.io_cpuBusBusy = 0;
+  writeReg(top, 0x040000dc, 0xb4000001);
+  advanceDmaWaitToActive(top);
+  expectEq("video dma3 disable clears pending video start", top.io_active, 0);
+  expectEq("video dma3 disable clears pending bus request", top.io_busReq_enable, 0);
+
   writeReg(top, 0x040000d4, 0x02009000);
   writeReg(top, 0x040000d8, 0x03009000);
   writeReg(top, 0x040000dc, 0xb6000001);
