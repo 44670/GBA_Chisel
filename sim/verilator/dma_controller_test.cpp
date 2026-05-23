@@ -65,6 +65,25 @@ void writeReg(VDmaControllerCheck &top, uint32_t addr, uint32_t data,
   top.eval();
 }
 
+void expectWriteResponse(VDmaControllerCheck &top, const std::string &name,
+                         uint32_t addr, uint32_t data, uint8_t byteEnable,
+                         uint32_t expectedDone, uint32_t expectedUnread) {
+  top.io_cpuReq_addr = addr;
+  top.io_cpuReq_writeData = data;
+  top.io_cpuReq_readNotWrite = 0;
+  top.io_cpuReq_enable = 1;
+  top.io_cpuReq_access = 2;
+  top.io_cpuReq_byteEnable = byteEnable;
+  top.eval();
+  expectEq(name + " done", top.io_cpuResp_done, expectedDone);
+  expectEq(name + " unread", top.io_cpuResp_unread, expectedUnread);
+  tick(top);
+  top.io_cpuReq_enable = 0;
+  top.io_cpuReq_readNotWrite = 1;
+  top.io_cpuReq_writeData = 0;
+  top.eval();
+}
+
 uint32_t readReg(VDmaControllerCheck &top, uint32_t addr, uint8_t access) {
   top.io_cpuReq_addr = addr;
   top.io_cpuReq_writeData = 0;
@@ -866,6 +885,12 @@ int main(int argc, char **argv) {
   expectEq("video dma3 stop clears waiting enable", readReg(top, 0x040000de, 1), 0x3600);
   triggerVideoDmaStart(top);
   expectEq("video dma3 does not restart after stop", top.io_active, 0);
+
+  initialize(top);
+  expectWriteResponse(top, "source register write-only write", 0x040000b0, 0x02000000, 0xf, 0, 0);
+  expectWriteResponse(top, "destination register write-only write", 0x040000b4, 0x03000000, 0xf, 0, 0);
+  expectWriteResponse(top, "count/control write completes through count register", 0x040000b8, 0x00000001, 0x3, 1, 0);
+  expectWriteResponse(top, "control write completes through count register", 0x040000ba, 0x00008000, 0xc, 1, 0);
 
   if (failures != 0) {
     std::cerr << failures << " DMA controller checks failed\n";
