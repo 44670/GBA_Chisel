@@ -288,6 +288,16 @@ int main(int argc, char **argv) {
   expectEq("dma3 eeprom count latches full count on start", top.io_eepromCount, 0x11);
   writeReg(top, 0x040000de, 0x00000000);
   expectEq("dma3 eeprom count holds last started count after disable", top.io_eepromCount, 0x11);
+  writeReg(top, 0x040000dc, 0x90000022);
+  top.io_displayVblank = 1;
+  tick(top);
+  top.io_displayVblank = 0;
+  top.eval();
+  expectEq("dma3 eeprom count latches when delayed trigger arms soon", top.io_eepromCount, 0x22);
+  expectEq("dma3 delayed trigger is waiting before active start", top.io_soon, 1);
+  expectEq("dma3 delayed trigger has not started bus activity", top.io_active, 0);
+  writeReg(top, 0x040000de, 0x00000000);
+  expectEq("dma3 eeprom count holds delayed trigger count after disable", top.io_eepromCount, 0x22);
 
   writeReg(top, 0x040000b0, 0x02002000);
   writeReg(top, 0x040000b4, 0x03002000);

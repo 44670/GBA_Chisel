@@ -630,21 +630,22 @@ module DmaController(
   wire        _GEN_61 = controlRegs_2[15] & _GEN_60;
   wire        startTrigger_3 =
     channelStartRequest_3 & ~waitArmedRegs_3 & ~startReadyRegs_3;
-  wire        _GEN_62 = waitArmedRegs_3 & io_cpuNewCyclesValid;
-  wire        _GEN_63 = io_cpuNewCycles >= {6'h0, waitTicksRegs_3};
-  wire        _GEN_64 = _GEN_62 & _GEN_63;
-  wire        _GEN_65 = _GEN_64 | startReadyRegs_3;
-  wire        _GEN_66 = io_videoDmaStop & controlRegs_3[15] & (&(controlRegs_3[13:12]));
-  wire        _GEN_67 = _GEN_66 | ~(controlRegs_3[15]);
-  wire        _GEN_68 = ~_GEN_67 & _GEN_65;
-  wire        _GEN_69 = _GEN_66 & activeReg & (&channelReg);
-  wire [16:0] _GEN_70 = {1'h0, startCountRegs_3};
+  wire [16:0] _GEN_62 = {1'h0, startCountRegs_3};
+  wire [16:0] _eepromCountReg_T_11 = (|startCountRegs_3) ? _GEN_62 : 17'h10000;
+  wire        _GEN_63 = waitArmedRegs_3 & io_cpuNewCyclesValid;
+  wire        _GEN_64 = io_cpuNewCycles >= {6'h0, waitTicksRegs_3};
+  wire        _GEN_65 = _GEN_63 & _GEN_64;
+  wire        _GEN_66 = _GEN_65 | startReadyRegs_3;
+  wire        _GEN_67 = io_videoDmaStop & controlRegs_3[15] & (&(controlRegs_3[13:12]));
+  wire        _GEN_68 = _GEN_67 | ~(controlRegs_3[15]);
+  wire        _GEN_69 = ~_GEN_68 & _GEN_66;
+  wire        _GEN_70 = _GEN_67 & activeReg & (&channelReg);
   wire        _GEN_71 = _GEN_18 | ~(controlRegs_0[15]);
   wire        _GEN_72 = _GEN_13 | _GEN_15 | _GEN_17;
   wire        _GEN_73 = _GEN_15 | _GEN_17 | _GEN_18;
   wire        _GEN_74 = _GEN_17 | _GEN_18 | _GEN_22;
   wire        _GEN_75 = _GEN_18 | _GEN_19 | _GEN_20 | _GEN_25;
-  wire        _GEN_76 = _GEN_26 | _GEN_67;
+  wire        _GEN_76 = _GEN_26 | _GEN_68;
   wire        _GEN_77 = ~_GEN_9 | _GEN_11 | _GEN_13 | _GEN_15;
   wire        _GEN_78 =
     _GEN_9
@@ -652,7 +653,7 @@ module DmaController(
        | _GEN_23 | _GEN_27);
   wire        _GEN_79 =
     _GEN_11 | _GEN_13 | _GEN_15 | _GEN_17 | _GEN_18 | _GEN_19 | _GEN_20 | _GEN_21
-    | _GEN_23 | _GEN_24 | _GEN_26 | _GEN_69;
+    | _GEN_23 | _GEN_24 | _GEN_26 | _GEN_70;
   wire        _GEN_80 = activeReg & ~requestIssuedReg;
   wire        validDmaRead = (|(srcAddrReg[27:25])) & ~io_busResp_unread;
   wire [27:0] _nextSrcAddr_T_1 = srcAddrReg + {{24{srcStepReg[3]}}, srcStepReg};
@@ -848,7 +849,7 @@ module DmaController(
       else
         controlRegs_2 <= _GEN_90;
       if (~_GEN_28 | readPhaseReg | ~_GEN_29 | repeatActive | ~(&channelReg)) begin
-        if (_GEN_66)
+        if (_GEN_67)
           controlRegs_3 <= {1'h0, controlRegs_3[14:0]};
         else if (~dmaWrite | _GEN_3 | ~(_GEN_2 & _GEN_4 & (&dmaChannel))) begin
         end
@@ -987,12 +988,12 @@ module DmaController(
         startControlRegs_3 <= casez_tmp_17;
       activeReg <=
         (~_GEN_28 | readPhaseReg | ~_GEN_29)
-        & (_GEN_78 | ~_GEN_69
+        & (_GEN_78 | ~_GEN_70
            & (~dmaWrite | _GEN_3 | ~_GEN_7 ? activeReg : ~_GEN_5 & (_GEN_6 | activeReg)));
       readPhaseReg <=
-        _GEN_28 ? ~readPhaseReg : _GEN_9 ? _GEN_79 | _GEN_37 : _GEN_69 | _GEN_37;
+        _GEN_28 ? ~readPhaseReg : _GEN_9 ? _GEN_79 | _GEN_37 : _GEN_70 | _GEN_37;
       requestIssuedReg <=
-        ~_GEN_28 & (_GEN_80 | (_GEN_9 ? ~_GEN_79 & _GEN_38 : ~_GEN_69 & _GEN_38));
+        ~_GEN_28 & (_GEN_80 | (_GEN_9 ? ~_GEN_79 & _GEN_38 : ~_GEN_70 & _GEN_38));
       if (_GEN_9) begin
         if (_GEN_11) begin
           channelReg <= 2'h0;
@@ -1182,7 +1183,7 @@ module DmaController(
           else if (_GEN_17) begin
             srcAddrReg <= startSrcRegs_3;
             dstAddrReg <= startDstRegs_3;
-            remainingReg <= (|startCountRegs_3) ? _GEN_70 : 17'h10000;
+            remainingReg <= (|startCountRegs_3) ? _GEN_62 : 17'h10000;
           end
           else if (_GEN_18) begin
             srcAddrReg <= {1'h0, startSrcRegs_0[26:0]};
@@ -1231,9 +1232,9 @@ module DmaController(
               else
                 dstAddrReg <= _dstAddrReg_T_3;
               if (_GEN_24)
-                remainingReg <= (|startCountRegs_3) ? _GEN_70 : 17'h10000;
+                remainingReg <= (|startCountRegs_3) ? _GEN_62 : 17'h10000;
               else if (_GEN_26)
-                remainingReg <= (|startCountRegs_3) ? _GEN_70 : 17'h10000;
+                remainingReg <= (|startCountRegs_3) ? _GEN_62 : 17'h10000;
               else if (_GEN_39) begin
               end
               else
@@ -1285,26 +1286,32 @@ module DmaController(
       pendingVideoReg <=
         ~_GEN_9 | _GEN_11 | _GEN_13 | _GEN_15 | _GEN_17 | _GEN_18 | _GEN_19 | _GEN_20
         | _GEN_21 | _GEN_23 | _GEN_24
-          ? ~_GEN_67 & _GEN_46
+          ? ~_GEN_68 & _GEN_46
           : ~_GEN_76 & _GEN_46;
       if (_GEN_77) begin
-        if (_GEN_41) begin
+        if (startTrigger_3)
+          eepromCountReg <= _eepromCountReg_T_11;
+        else if (_GEN_41) begin
         end
         else
           eepromCountReg <= _eepromCountReg_T_2;
       end
       else if (_GEN_17)
-        eepromCountReg <= (|startCountRegs_3) ? _GEN_70 : 17'h10000;
+        eepromCountReg <= (|startCountRegs_3) ? _GEN_62 : 17'h10000;
       else if (_GEN_75) begin
-        if (_GEN_41) begin
+        if (startTrigger_3)
+          eepromCountReg <= _eepromCountReg_T_11;
+        else if (_GEN_41) begin
         end
         else
           eepromCountReg <= _eepromCountReg_T_2;
       end
       else if (_GEN_24)
-        eepromCountReg <= (|startCountRegs_3) ? _GEN_70 : 17'h10000;
+        eepromCountReg <= (|startCountRegs_3) ? _GEN_62 : 17'h10000;
       else if (_GEN_26)
-        eepromCountReg <= (|startCountRegs_3) ? _GEN_70 : 17'h10000;
+        eepromCountReg <= (|startCountRegs_3) ? _GEN_62 : 17'h10000;
+      else if (startTrigger_3)
+        eepromCountReg <= _eepromCountReg_T_11;
       else if (_GEN_41) begin
       end
       else
@@ -1316,7 +1323,7 @@ module DmaController(
       waitArmedRegs_2 <=
         ~(~(controlRegs_2[15]) | _GEN_59) & (startTrigger_2 | waitArmedRegs_2);
       waitArmedRegs_3 <=
-        ~(_GEN_66 | ~(controlRegs_3[15]) | _GEN_64) & (startTrigger_3 | waitArmedRegs_3);
+        ~(_GEN_67 | ~(controlRegs_3[15]) | _GEN_65) & (startTrigger_3 | waitArmedRegs_3);
       if (controlRegs_0[15]) begin
         if (_GEN_47)
           waitTicksRegs_0 <= _GEN_48 ? 2'h0 : waitTicksRegs_0 - io_cpuNewCycles[1:0];
@@ -1341,10 +1348,10 @@ module DmaController(
       end
       else
         waitTicksRegs_2 <= 2'h0;
-      if (_GEN_67)
+      if (_GEN_68)
         waitTicksRegs_3 <= 2'h0;
-      else if (_GEN_62)
-        waitTicksRegs_3 <= _GEN_63 ? 2'h0 : waitTicksRegs_3 - io_cpuNewCycles[1:0];
+      else if (_GEN_63)
+        waitTicksRegs_3 <= _GEN_64 ? 2'h0 : waitTicksRegs_3 - io_cpuNewCycles[1:0];
       else if (startTrigger_3)
         waitTicksRegs_3 <= 2'h3;
       startReadyRegs_0 <=
@@ -1361,8 +1368,8 @@ module DmaController(
             & (_GEN_74 ? _GEN_61 : ~(_GEN_21 | _GEN_23 | ~(controlRegs_2[15])) & _GEN_60);
       startReadyRegs_3 <=
         _GEN_77
-          ? _GEN_68
-          : ~_GEN_17 & (_GEN_75 ? _GEN_68 : ~(_GEN_24 | _GEN_76) & _GEN_65);
+          ? _GEN_69
+          : ~_GEN_17 & (_GEN_75 ? _GEN_69 : ~(_GEN_24 | _GEN_76) & _GEN_66);
       hblankPrev <= io_displayHblank;
       vblankPrev <= io_displayVblank;
     end

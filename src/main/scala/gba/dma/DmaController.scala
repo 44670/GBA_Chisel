@@ -260,6 +260,9 @@ final class DmaController extends Module {
     when(startTrigger) {
       waitArmedRegs(i) := true.B
       waitTicksRegs(i) := 3.U
+      if (i == 3) {
+        eepromCountReg := fullCountFor(3.U, startCountRegs(3))
+      }
     }
     when(waitArmedRegs(i) && io.cpuNewCyclesValid) {
       when(io.cpuNewCycles >= waitTicksRegs(i)) {
