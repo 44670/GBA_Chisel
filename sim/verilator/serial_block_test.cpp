@@ -140,6 +140,22 @@ int main(int argc, char **argv) {
   expectEq("ir half read", read(top, 0x04000136, 1), 0x1234);
   write(top, 0x04000137, 0x000000ab, 0, 0x8);
   expectEq("ir high byte write", read(top, 0x04000136, 1), 0xab34);
+  top.io_req_addr = 0x04000128;
+  top.io_req_writeData = 0xffffffff;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 2;
+  top.io_req_byteEnable = 0xf;
+  top.io_req_reset = 1;
+  top.eval();
+  tick(top);
+  top.io_req_reset = 0;
+  top.io_req_enable = 0;
+  top.eval();
+  expectEq("bus reset clears siodata32", read(top, 0x04000120, 2), 0x00000000);
+  expectEq("bus reset clears siocnt and siomlt send", read(top, 0x04000128, 2), 0x00000000);
+  expectEq("bus reset clears rcnt and ir", read(top, 0x04000134, 2), 0x00000000);
+  expectEq("bus reset suppresses same-cycle siocnt write", read(top, 0x04000128, 1), 0x0000);
 
   initialize(top);
   write(top, 0x04000129, 0x00000080, 0, 0x2);

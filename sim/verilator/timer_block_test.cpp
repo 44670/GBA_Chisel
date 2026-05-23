@@ -300,6 +300,24 @@ int main(int argc, char **argv) {
   expectEq("timer3 control masks unused bits", read(top, 0x0400010e, 1), 0x00c7);
 
   initialize(top);
+  write(top, 0x04000102, 0x00000047, 1, 0xc);
+  expectEq("timer0 control before bus reset", read(top, 0x04000102, 1), 0x0047);
+  top.io_req_addr = 0x04000102;
+  top.io_req_writeData = 0x000000c7;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 1;
+  top.io_req_byteEnable = 0xc;
+  top.io_req_reset = 1;
+  top.eval();
+  tick(top);
+  top.io_req_reset = 0;
+  top.io_req_enable = 0;
+  top.eval();
+  expectEq("bus reset clears timer0 control", read(top, 0x04000102, 1), 0x0000);
+  expectEq("bus reset suppresses same-cycle timer0 control write", read(top, 0x04000102, 1), 0x0000);
+
+  initialize(top);
   write(top, 0x04000104, 0x00801111, 2, 0xf);
   write(top, 0x04000108, 0x00802222, 2, 0xf);
   write(top, 0x0400010c, 0x00803333, 2, 0xf);

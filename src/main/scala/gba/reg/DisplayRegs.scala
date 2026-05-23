@@ -11,6 +11,12 @@ import gba.mem.WorkRamReadData
 import gba.mem.WorkRamWriteData
 
 object DisplayRegs {
+  def resetValues: Seq[UInt] = Seq.tabulate(48) {
+    case 0 => "h0080".U(16.W)
+    case 16 | 19 | 24 | 27 => "h0100".U(16.W)
+    case _ => 0.U(16.W)
+  }
+
   def isDisplayOffset(offset: UInt): Bool = {
     val wordBase = Cat(offset(7, 2), 0.U(2.W))
     val halfBase = Cat(offset(7, 1), 0.U(1.W))
@@ -82,12 +88,7 @@ final class DisplayRegsIo extends Bundle {
 final class DisplayRegs extends Module {
   val io = IO(new DisplayRegsIo)
 
-  val halfRegInit = Seq.tabulate(48) {
-    case 0 => "h0080".U(16.W)
-    case 16 | 19 | 24 | 27 => "h0100".U(16.W)
-    case _ => 0.U(16.W)
-  }
-  val halfRegs = RegInit(VecInit(halfRegInit))
+  val halfRegs = RegInit(VecInit(DisplayRegs.resetValues))
   val lineCounter = RegInit(0.U(8.W))
   val cycleCounter = RegInit(0.U(12.W))
   val vblankReg = RegInit(false.B)
@@ -195,6 +196,7 @@ final class DisplayRegs extends Module {
   val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && inLowIo && io.req.addr(11, 8) === 0.U &&
     DisplayRegs.isDisplayOffset(io.req.addr(7, 0))
   val write = hit && !io.req.readNotWrite
+  val regWrite = write && !io.req.reset
   val offset = io.req.addr(7, 0)
   val wordOffset = Cat(offset(7, 2), 0.U(2.W))
   val alignedWriteData = WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
@@ -209,7 +211,9 @@ final class DisplayRegs extends Module {
     val wordBase = halfBase & ~3
     val lane = halfBase & 3
     val canWrite = i != 3 && i != 43
-    when(write && wordOffset === wordBase.U && canWrite.B) {
+    when(io.req.reset) {
+      halfRegs(i) := DisplayRegs.resetValues(i)
+    }.elsewhen(regWrite && wordOffset === wordBase.U && canWrite.B) {
       val oldValue = halfRegs(i)
       val lowByte = Mux(io.req.byteEnable(lane), writeBytes(lane), oldValue(7, 0))
       val highByte = Mux(io.req.byteEnable(lane + 1), writeBytes(lane + 1), oldValue(15, 8))
@@ -256,7 +260,7 @@ final class DisplayRegs extends Module {
     val halfBase = index * 2
     val wordBaseConst = halfBase & ~3
     val lane = halfBase & 3
-    write && wordOffset === wordBaseConst.U && (io.req.byteEnable(lane) || io.req.byteEnable(lane + 1))
+    regWrite && wordOffset === wordBaseConst.U && (io.req.byteEnable(lane) || io.req.byteEnable(lane + 1))
   }
 
   def addAffineRef(ref: UInt, delta: UInt): UInt =

@@ -38,6 +38,7 @@ final class TimerBlock extends Module {
   val inLowIo = io.req.addr(27, 0) < "h4000400".U(28.W)
   val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && inLowIo && io.req.addr(11, 4) === "h10".U
   val write = hit && !io.req.readNotWrite
+  val regWrite = write && !io.req.reset
   val timerIndex = io.req.addr(3, 2)
   val alignedWriteData = WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
   val writeBytes = Wire(Vec(4, UInt(8.W)))
@@ -50,8 +51,8 @@ final class TimerBlock extends Module {
     Cat(Mux(highEnable, highByte, oldValue(15, 8)), Mux(lowEnable, lowByte, oldValue(7, 0)))
   }
 
-  val writeReload = write && (io.req.byteEnable(0) || io.req.byteEnable(1))
-  val writeControl = write && (io.req.byteEnable(2) || io.req.byteEnable(3))
+  val writeReload = regWrite && (io.req.byteEnable(0) || io.req.byteEnable(1))
+  val writeControl = regWrite && (io.req.byteEnable(2) || io.req.byteEnable(3))
   val nextReload = merged16(
     reloadRegs(timerIndex),
     writeBytes(0),
@@ -68,7 +69,10 @@ final class TimerBlock extends Module {
   )
   val nextControl = nextControlRaw & "h00c7".U
 
-  when(writeReload) {
+  when(io.req.reset) {
+    reloadRegs.foreach(_ := 0.U)
+    controlRegs.foreach(_ := 0.U)
+  }.elsewhen(writeReload) {
     reloadRegs(timerIndex) := nextReload
   }
   when(writeControl) {

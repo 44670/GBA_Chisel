@@ -54,6 +54,7 @@ final class SystemRegs extends Module {
   val hit = io.req.enable && io.req.addr(27, 24) === "h4".U &&
     SystemRegs.isSystemOffset(io.req.addr(11, 0)) && (inLowIo || isMemCtrl)
   val write = hit && !io.req.readNotWrite
+  val regWrite = write && !io.req.reset
   val offset = io.req.addr(11, 0)
   val wordOffset = Cat(offset(11, 2), 0.U(2.W))
   val alignedWriteData = WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
@@ -76,7 +77,13 @@ final class SystemRegs extends Module {
     )
   }
 
-  when(write) {
+  when(io.req.reset) {
+    ieReg := 0.U
+    waitCntReg := 0.U
+    imeReg := 0.U
+    memCtrlReg := 0.U
+    postFlagReg := 0.U
+  }.elsewhen(regWrite) {
     switch(wordOffset) {
       is("h200".U) {
         ieReg := merged16(ieReg, writeBytes(0), writeBytes(1), io.req.byteEnable(0), io.req.byteEnable(1))

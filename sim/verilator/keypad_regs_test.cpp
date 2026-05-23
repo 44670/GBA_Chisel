@@ -120,6 +120,20 @@ int main(int argc, char **argv) {
   write(top, 0x04000130, 0x800a1234, 2, 0xf);
   expectEq("keyinput word write still leaves input read-only", read(top, 0x04000130, 1), 0xfffc);
   expectEq("keyinput word write updates keycnt high half", read(top, 0x04000132, 1), 0x800a);
+  top.io_req_addr = 0x04000132;
+  top.io_req_writeData = 0xffffffff;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 1;
+  top.io_req_byteEnable = 0xc;
+  top.io_req_reset = 1;
+  top.eval();
+  tick(top);
+  top.io_req_reset = 0;
+  top.io_req_enable = 0;
+  top.eval();
+  expectEq("bus reset clears keycnt", read(top, 0x04000132, 1), 0x0000);
+  expectEq("bus reset suppresses same-cycle keycnt write", read(top, 0x04000130, 2), 0x0000fffc);
   expectInvalidRead(top, 0x04000134);
   expectInvalidWrite(top, 0x04000134);
 

@@ -8,6 +8,7 @@ module KeypadRegs(
   input         io_req_enable,
   input  [1:0]  io_req_access,
   input  [3:0]  io_req_byteEnable,
+  input         io_req_reset,
   output [31:0] io_resp_readData,
   output        io_resp_done,
   output        io_resp_unread,
@@ -114,7 +115,9 @@ module KeypadRegs(
       irqPulseReg <= 1'h0;
     end
     else begin
-      if (hit & ~io_req_readNotWrite)
+      if (io_req_reset)
+        keyCntReg <= 16'h0;
+      else if (hit & ~io_req_readNotWrite & ~io_req_reset)
         keyCntReg <=
           {io_req_byteEnable[3] ? casez_tmp_0[31:24] : keyCntReg[15:8],
            io_req_byteEnable[2] ? casez_tmp_0[23:16] : keyCntReg[7:0]};
@@ -158,6 +161,7 @@ module KeypadRegsCheck(
     .io_req_enable       (io_req_enable),
     .io_req_access       (io_req_access),
     .io_req_byteEnable   (io_req_byteEnable),
+    .io_req_reset        (io_req_reset),
     .io_resp_readData    (io_resp_readData),
     .io_resp_done        (io_resp_done),
     .io_resp_unread      (io_resp_unread),

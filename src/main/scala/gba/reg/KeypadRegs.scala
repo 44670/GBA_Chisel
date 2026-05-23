@@ -26,6 +26,7 @@ final class KeypadRegs extends Module {
   val inLowIo = io.req.addr(27, 0) < "h4000400".U(28.W)
   val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && inLowIo && io.req.addr(11, 2) === "h04C".U
   val write = hit && !io.req.readNotWrite
+  val regWrite = write && !io.req.reset
   val alignedWriteData = WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
   val writeBytes = Wire(Vec(4, UInt(8.W)))
   writeBytes(0) := alignedWriteData(7, 0)
@@ -33,7 +34,9 @@ final class KeypadRegs extends Module {
   writeBytes(2) := alignedWriteData(23, 16)
   writeBytes(3) := alignedWriteData(31, 24)
 
-  when(write) {
+  when(io.req.reset) {
+    keyCntReg := 0.U
+  }.elsewhen(regWrite) {
     val low = Mux(io.req.byteEnable(2), writeBytes(2), keyCntReg(7, 0))
     val high = Mux(io.req.byteEnable(3), writeBytes(3), keyCntReg(15, 8))
     keyCntReg := Cat(high, low)

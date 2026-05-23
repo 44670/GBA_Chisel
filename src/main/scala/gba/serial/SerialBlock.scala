@@ -8,6 +8,8 @@ import gba.mem.WorkRamReadData
 import gba.mem.WorkRamWriteData
 
 object SerialBlock {
+  def resetValues: Seq[UInt] = Seq.fill(8)(0.U(32.W))
+
   def isSerialOffset(offset: UInt): Bool = {
     val wordBase = Cat(offset(11, 2), 0.U(2.W))
     val halfBase = Cat(offset(11, 1), 0.U(1.W))
@@ -30,7 +32,7 @@ final class SerialBlockIo extends Bundle {
 final class SerialBlock extends Module {
   val io = IO(new SerialBlockIo)
 
-  val regs = RegInit(VecInit(Seq.fill(8)(0.U(32.W))))
+  val regs = RegInit(VecInit(SerialBlock.resetValues))
   val startReg = RegInit(false.B)
   val startPendingReg = RegInit(false.B)
   val cyclesReg = RegInit(0.U(12.W))
@@ -58,6 +60,7 @@ final class SerialBlock extends Module {
       io.req.addr(27, 0) < "h4000400".U(28.W) &&
       SerialBlock.isSerialOffset(offset)
   val write = hit && !io.req.readNotWrite
+  val regWrite = write && !io.req.reset
   val alignedWriteData = WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
   val writeBytes = Wire(Vec(4, UInt(8.W)))
   writeBytes(0) := alignedWriteData(7, 0)
@@ -97,7 +100,10 @@ final class SerialBlock extends Module {
     startPendingReg := false.B
   }
 
-  when(write) {
+  when(io.req.reset) {
+    regs := VecInit(SerialBlock.resetValues)
+    startPendingReg := false.B
+  }.elsewhen(regWrite) {
     regs(slot) := mergedWrite
     when(slot === 2.U && (io.req.byteEnable(0) || io.req.byteEnable(1)) && mergedWrite(7)) {
       startPendingReg := true.B

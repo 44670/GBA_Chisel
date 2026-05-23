@@ -6269,6 +6269,7 @@ module DisplayRegs(
   input         io_req_enable,
   input  [1:0]  io_req_access,
   input  [3:0]  io_req_byteEnable,
+  input         io_req_reset,
   output [31:0] io_resp_readData,
   output        io_resp_done,
   output        io_resp_unread,
@@ -6494,7 +6495,6 @@ module DisplayRegs(
         casez_tmp_5 = io_req_writeData;
     endcase
   end // always_comb
-  wire        _readWord_T = io_req_addr[7:2] == 6'h1;
   reg  [27:0] bg2ActiveX;
   reg  [27:0] bg2ActiveY;
   reg  [27:0] bg3ActiveX;
@@ -6784,7 +6784,8 @@ module DisplayRegs(
      vcounterReg,
      hblankReg,
      vblankReg};
-  wire [31:0] readWord = _readWord_T ? io_debug_0 : {casez_tmp_6, casez_tmp_7};
+  wire [31:0] readWord =
+    io_req_addr[7:2] == 6'h1 ? io_debug_0 : {casez_tmp_6, casez_tmp_7};
   wire        writeOnlyAccess =
     hit
     & ((|(io_req_addr[7:4])) & io_req_addr[7:1] < 7'h24 | io_req_addr[7:1] == 7'h26
@@ -6847,15 +6848,15 @@ module DisplayRegs(
   wire        _GEN_8 = gpuState == 2'h1;
   wire        _GEN_9 = ~_GEN_7 & _GEN_8 & _GEN_0 & _nextLineCounter_T > 8'h9F;
   wire        _GEN_10 = _GEN_2 & _GEN;
-  wire        write = hit & ~io_req_readNotWrite;
-  wire        _wroteBg2RefX_T_6 = io_req_addr[7:2] == 6'hA;
-  wire        _wroteBg2RefY_T_6 = io_req_addr[7:2] == 6'hB;
-  wire        _wroteBg3RefX_T_6 = io_req_addr[7:2] == 6'hE;
-  wire        _wroteBg3RefY_T_6 = io_req_addr[7:2] == 6'hF;
+  wire        regWrite = hit & ~io_req_readNotWrite & ~io_req_reset;
   wire [27:0] bg2RefXReg = {halfRegs_21[11:0], halfRegs_20};
   wire [27:0] bg2RefYReg = {halfRegs_23[11:0], halfRegs_22};
   wire [27:0] bg3RefXReg = {halfRegs_29[11:0], halfRegs_28};
   wire [27:0] bg3RefYReg = {halfRegs_31[11:0], halfRegs_30};
+  wire        _wroteBg2RefX_T_6 = io_req_addr[7:2] == 6'hA;
+  wire        _wroteBg2RefY_T_6 = io_req_addr[7:2] == 6'hB;
+  wire        _wroteBg3RefX_T_6 = io_req_addr[7:2] == 6'hE;
+  wire        _wroteBg3RefY_T_6 = io_req_addr[7:2] == 6'hF;
   wire        bg2Advances = (|(halfRegs_0[2:0])) & halfRegs_0[10];
   wire        bg3Advances = halfRegs_0[2:0] == 3'h2 & halfRegs_0[11];
   wire [27:0] _bg2NextX_T_2 = bg2ActiveX + {{12{halfRegs_17[15]}}, halfRegs_17};
@@ -6946,200 +6947,250 @@ module DisplayRegs(
       bg3YReload <= 1'h0;
     end
     else begin
-      if (write & io_req_addr[7:2] == 6'h0) begin
-        halfRegs_0 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_0[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_0[7:0]};
-        halfRegs_1 <=
-          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_1[15:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_1[7:0]};
+      if (io_req_reset) begin
+        halfRegs_0 <= 16'h80;
+        halfRegs_1 <= 16'h0;
+        halfRegs_2 <= 16'h0;
+        halfRegs_4 <= 16'h0;
+        halfRegs_5 <= 16'h0;
+        halfRegs_6 <= 16'h0;
+        halfRegs_7 <= 16'h0;
+        halfRegs_8 <= 16'h0;
+        halfRegs_9 <= 16'h0;
+        halfRegs_10 <= 16'h0;
+        halfRegs_11 <= 16'h0;
+        halfRegs_12 <= 16'h0;
+        halfRegs_13 <= 16'h0;
+        halfRegs_14 <= 16'h0;
+        halfRegs_15 <= 16'h0;
+        halfRegs_16 <= 16'h100;
+        halfRegs_17 <= 16'h0;
+        halfRegs_18 <= 16'h0;
+        halfRegs_19 <= 16'h100;
+        halfRegs_20 <= 16'h0;
+        halfRegs_21 <= 16'h0;
+        halfRegs_22 <= 16'h0;
+        halfRegs_23 <= 16'h0;
+        halfRegs_24 <= 16'h100;
+        halfRegs_25 <= 16'h0;
+        halfRegs_26 <= 16'h0;
+        halfRegs_27 <= 16'h100;
+        halfRegs_28 <= 16'h0;
+        halfRegs_29 <= 16'h0;
+        halfRegs_30 <= 16'h0;
+        halfRegs_31 <= 16'h0;
+        halfRegs_32 <= 16'h0;
+        halfRegs_33 <= 16'h0;
+        halfRegs_34 <= 16'h0;
+        halfRegs_35 <= 16'h0;
+        halfRegs_36 <= 16'h0;
+        halfRegs_37 <= 16'h0;
+        halfRegs_38 <= 16'h0;
+        halfRegs_39 <= 16'h0;
+        halfRegs_40 <= 16'h0;
+        halfRegs_41 <= 16'h0;
+        halfRegs_42 <= 16'h0;
+        halfRegs_44 <= 16'h0;
+        halfRegs_45 <= 16'h0;
+        halfRegs_46 <= 16'h0;
+        halfRegs_47 <= 16'h0;
       end
-      if (write & _readWord_T)
-        halfRegs_2 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_2[15:8],
-           2'h0,
-           io_req_byteEnable[0] ? casez_tmp_5[5:3] : halfRegs_2[5:3],
-           vcounterReg,
-           hblankReg,
-           vblankReg};
-      if (write & io_req_addr[7:2] == 6'h2) begin
-        halfRegs_4 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_4[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_4[7:0]} & 16'hDFFF;
-        halfRegs_5 <=
-          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_5[15:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_5[7:0]} & 16'hDFFF;
-      end
-      if (write & io_req_addr[7:2] == 6'h3) begin
-        halfRegs_6 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_6[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_6[7:0]};
-        halfRegs_7 <=
-          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_7[15:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_7[7:0]};
-      end
-      if (write & io_req_addr[7:2] == 6'h4) begin
-        halfRegs_8 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_8[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_8[7:0]};
-        halfRegs_9 <=
-          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_9[15:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_9[7:0]};
-      end
-      if (write & io_req_addr[7:2] == 6'h5) begin
-        halfRegs_10 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_10[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_10[7:0]};
-        halfRegs_11 <=
-          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_11[15:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_11[7:0]};
-      end
-      if (write & io_req_addr[7:2] == 6'h6) begin
-        halfRegs_12 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_12[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_12[7:0]};
-        halfRegs_13 <=
-          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_13[15:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_13[7:0]};
-      end
-      if (write & io_req_addr[7:2] == 6'h7) begin
-        halfRegs_14 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_14[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_14[7:0]};
-        halfRegs_15 <=
-          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_15[15:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_15[7:0]};
-      end
-      if (write & io_req_addr[7:2] == 6'h8) begin
-        halfRegs_16 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_16[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_16[7:0]};
-        halfRegs_17 <=
-          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_17[15:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_17[7:0]};
-      end
-      if (write & io_req_addr[7:2] == 6'h9) begin
-        halfRegs_18 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_18[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_18[7:0]};
-        halfRegs_19 <=
-          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_19[15:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_19[7:0]};
-      end
-      if (write & _wroteBg2RefX_T_6) begin
-        halfRegs_20 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_20[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_20[7:0]};
-        halfRegs_21 <=
-          {4'h0,
-           io_req_byteEnable[3] ? casez_tmp_5[27:24] : halfRegs_21[11:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_21[7:0]};
-      end
-      if (write & _wroteBg2RefY_T_6) begin
-        halfRegs_22 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_22[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_22[7:0]};
-        halfRegs_23 <=
-          {4'h0,
-           io_req_byteEnable[3] ? casez_tmp_5[27:24] : halfRegs_23[11:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_23[7:0]};
-      end
-      if (write & io_req_addr[7:2] == 6'hC) begin
-        halfRegs_24 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_24[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_24[7:0]};
-        halfRegs_25 <=
-          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_25[15:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_25[7:0]};
-      end
-      if (write & io_req_addr[7:2] == 6'hD) begin
-        halfRegs_26 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_26[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_26[7:0]};
-        halfRegs_27 <=
-          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_27[15:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_27[7:0]};
-      end
-      if (write & _wroteBg3RefX_T_6) begin
-        halfRegs_28 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_28[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_28[7:0]};
-        halfRegs_29 <=
-          {4'h0,
-           io_req_byteEnable[3] ? casez_tmp_5[27:24] : halfRegs_29[11:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_29[7:0]};
-      end
-      if (write & _wroteBg3RefY_T_6) begin
-        halfRegs_30 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_30[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_30[7:0]};
-        halfRegs_31 <=
-          {4'h0,
-           io_req_byteEnable[3] ? casez_tmp_5[27:24] : halfRegs_31[11:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_31[7:0]};
-      end
-      if (write & io_req_addr[7:2] == 6'h10) begin
-        halfRegs_32 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_32[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_32[7:0]};
-        halfRegs_33 <=
-          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_33[15:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_33[7:0]};
-      end
-      if (write & io_req_addr[7:2] == 6'h11) begin
-        halfRegs_34 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_34[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_34[7:0]};
-        halfRegs_35 <=
-          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_35[15:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_35[7:0]};
-      end
-      if (write & io_req_addr[7:2] == 6'h12) begin
-        halfRegs_36 <=
-          {2'h0,
-           {io_req_byteEnable[1] ? casez_tmp_5[13:8] : halfRegs_36[13:8],
-            io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_36[7:0]} & 14'h3F3F};
-        halfRegs_37 <=
-          {2'h0,
-           {io_req_byteEnable[3] ? casez_tmp_5[29:24] : halfRegs_37[13:8],
-            io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_37[7:0]} & 14'h3F3F};
-      end
-      if (write & io_req_addr[7:2] == 6'h13) begin
-        halfRegs_38 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_38[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_38[7:0]};
-        halfRegs_39 <=
-          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_39[15:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_39[7:0]};
-      end
-      if (write & io_req_addr[7:2] == 6'h14) begin
-        halfRegs_40 <=
-          {2'h0,
-           io_req_byteEnable[1] ? casez_tmp_5[13:8] : halfRegs_40[13:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_40[7:0]};
-        halfRegs_41 <=
-          {3'h0,
-           {io_req_byteEnable[3] ? casez_tmp_5[28:24] : halfRegs_41[12:8],
-            io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_41[7:0]} & 13'h1F1F};
-      end
-      if (write & io_req_addr[7:2] == 6'h15)
-        halfRegs_42 <=
-          {11'h0, io_req_byteEnable[0] ? casez_tmp_5[4:0] : halfRegs_42[4:0]};
-      if (write & io_req_addr[7:2] == 6'h16) begin
-        halfRegs_44 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_44[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_44[7:0]};
-        halfRegs_45 <=
-          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_45[15:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_45[7:0]};
-      end
-      if (write & io_req_addr[7:2] == 6'h17) begin
-        halfRegs_46 <=
-          {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_46[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_46[7:0]};
-        halfRegs_47 <=
-          {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_47[15:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_47[7:0]};
+      else begin
+        if (regWrite & io_req_addr[7:2] == 6'h0) begin
+          halfRegs_0 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_0[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_0[7:0]};
+          halfRegs_1 <=
+            {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_1[15:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_1[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'h1)
+          halfRegs_2 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_2[15:8],
+             2'h0,
+             io_req_byteEnable[0] ? casez_tmp_5[5:3] : halfRegs_2[5:3],
+             vcounterReg,
+             hblankReg,
+             vblankReg};
+        if (regWrite & io_req_addr[7:2] == 6'h2) begin
+          halfRegs_4 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_4[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_4[7:0]} & 16'hDFFF;
+          halfRegs_5 <=
+            {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_5[15:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_5[7:0]} & 16'hDFFF;
+        end
+        if (regWrite & io_req_addr[7:2] == 6'h3) begin
+          halfRegs_6 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_6[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_6[7:0]};
+          halfRegs_7 <=
+            {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_7[15:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_7[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'h4) begin
+          halfRegs_8 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_8[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_8[7:0]};
+          halfRegs_9 <=
+            {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_9[15:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_9[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'h5) begin
+          halfRegs_10 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_10[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_10[7:0]};
+          halfRegs_11 <=
+            {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_11[15:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_11[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'h6) begin
+          halfRegs_12 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_12[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_12[7:0]};
+          halfRegs_13 <=
+            {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_13[15:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_13[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'h7) begin
+          halfRegs_14 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_14[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_14[7:0]};
+          halfRegs_15 <=
+            {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_15[15:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_15[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'h8) begin
+          halfRegs_16 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_16[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_16[7:0]};
+          halfRegs_17 <=
+            {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_17[15:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_17[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'h9) begin
+          halfRegs_18 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_18[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_18[7:0]};
+          halfRegs_19 <=
+            {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_19[15:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_19[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'hA) begin
+          halfRegs_20 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_20[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_20[7:0]};
+          halfRegs_21 <=
+            {4'h0,
+             io_req_byteEnable[3] ? casez_tmp_5[27:24] : halfRegs_21[11:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_21[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'hB) begin
+          halfRegs_22 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_22[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_22[7:0]};
+          halfRegs_23 <=
+            {4'h0,
+             io_req_byteEnable[3] ? casez_tmp_5[27:24] : halfRegs_23[11:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_23[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'hC) begin
+          halfRegs_24 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_24[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_24[7:0]};
+          halfRegs_25 <=
+            {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_25[15:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_25[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'hD) begin
+          halfRegs_26 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_26[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_26[7:0]};
+          halfRegs_27 <=
+            {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_27[15:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_27[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'hE) begin
+          halfRegs_28 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_28[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_28[7:0]};
+          halfRegs_29 <=
+            {4'h0,
+             io_req_byteEnable[3] ? casez_tmp_5[27:24] : halfRegs_29[11:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_29[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'hF) begin
+          halfRegs_30 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_30[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_30[7:0]};
+          halfRegs_31 <=
+            {4'h0,
+             io_req_byteEnable[3] ? casez_tmp_5[27:24] : halfRegs_31[11:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_31[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'h10) begin
+          halfRegs_32 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_32[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_32[7:0]};
+          halfRegs_33 <=
+            {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_33[15:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_33[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'h11) begin
+          halfRegs_34 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_34[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_34[7:0]};
+          halfRegs_35 <=
+            {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_35[15:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_35[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'h12) begin
+          halfRegs_36 <=
+            {2'h0,
+             {io_req_byteEnable[1] ? casez_tmp_5[13:8] : halfRegs_36[13:8],
+              io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_36[7:0]} & 14'h3F3F};
+          halfRegs_37 <=
+            {2'h0,
+             {io_req_byteEnable[3] ? casez_tmp_5[29:24] : halfRegs_37[13:8],
+              io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_37[7:0]} & 14'h3F3F};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'h13) begin
+          halfRegs_38 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_38[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_38[7:0]};
+          halfRegs_39 <=
+            {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_39[15:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_39[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'h14) begin
+          halfRegs_40 <=
+            {2'h0,
+             io_req_byteEnable[1] ? casez_tmp_5[13:8] : halfRegs_40[13:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_40[7:0]};
+          halfRegs_41 <=
+            {3'h0,
+             {io_req_byteEnable[3] ? casez_tmp_5[28:24] : halfRegs_41[12:8],
+              io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_41[7:0]} & 13'h1F1F};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'h15)
+          halfRegs_42 <=
+            {11'h0, io_req_byteEnable[0] ? casez_tmp_5[4:0] : halfRegs_42[4:0]};
+        if (regWrite & io_req_addr[7:2] == 6'h16) begin
+          halfRegs_44 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_44[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_44[7:0]};
+          halfRegs_45 <=
+            {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_45[15:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_45[7:0]};
+        end
+        if (regWrite & io_req_addr[7:2] == 6'h17) begin
+          halfRegs_46 <=
+            {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_46[15:8],
+             io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_46[7:0]};
+          halfRegs_47 <=
+            {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_47[15:8],
+             io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_47[7:0]};
+        end
       end
       lineCounter <= casez_tmp_2;
       cycleCounter <= casez_tmp;
@@ -7201,23 +7252,23 @@ module DisplayRegs(
         bgMosaicVCount <= _GEN_17 ? 4'h0 : bgMosaicVCount + 4'h1;
       bg2XReload <=
         ~_GEN_11
-        & (write & _wroteBg2RefX_T_6 & (io_req_byteEnable[0] | io_req_byteEnable[1])
-           | write & _wroteBg2RefX_T_6 & (io_req_byteEnable[2] | io_req_byteEnable[3])
+        & (regWrite & _wroteBg2RefX_T_6 & (io_req_byteEnable[0] | io_req_byteEnable[1])
+           | regWrite & _wroteBg2RefX_T_6 & (io_req_byteEnable[2] | io_req_byteEnable[3])
            | bg2XReload);
       bg2YReload <=
         ~_GEN_13
-        & (write & _wroteBg2RefY_T_6 & (io_req_byteEnable[0] | io_req_byteEnable[1])
-           | write & _wroteBg2RefY_T_6 & (io_req_byteEnable[2] | io_req_byteEnable[3])
+        & (regWrite & _wroteBg2RefY_T_6 & (io_req_byteEnable[0] | io_req_byteEnable[1])
+           | regWrite & _wroteBg2RefY_T_6 & (io_req_byteEnable[2] | io_req_byteEnable[3])
            | bg2YReload);
       bg3XReload <=
         ~_GEN_14
-        & (write & _wroteBg3RefX_T_6 & (io_req_byteEnable[0] | io_req_byteEnable[1])
-           | write & _wroteBg3RefX_T_6 & (io_req_byteEnable[2] | io_req_byteEnable[3])
+        & (regWrite & _wroteBg3RefX_T_6 & (io_req_byteEnable[0] | io_req_byteEnable[1])
+           | regWrite & _wroteBg3RefX_T_6 & (io_req_byteEnable[2] | io_req_byteEnable[3])
            | bg3XReload);
       bg3YReload <=
         ~_GEN_16
-        & (write & _wroteBg3RefY_T_6 & (io_req_byteEnable[0] | io_req_byteEnable[1])
-           | write & _wroteBg3RefY_T_6 & (io_req_byteEnable[2] | io_req_byteEnable[3])
+        & (regWrite & _wroteBg3RefY_T_6 & (io_req_byteEnable[0] | io_req_byteEnable[1])
+           | regWrite & _wroteBg3RefY_T_6 & (io_req_byteEnable[2] | io_req_byteEnable[3])
            | bg3YReload);
     end
   end // always @(posedge)
@@ -7861,6 +7912,7 @@ module TimerBlock(
   input         io_req_enable,
   input  [1:0]  io_req_access,
   input  [3:0]  io_req_byteEnable,
+  input         io_req_reset,
   output [31:0] io_resp_readData,
   output        io_resp_done,
   input  [7:0]  io_newCycles,
@@ -8098,9 +8150,9 @@ module TimerBlock(
   wire        _GEN_1 = controlRegs_2[1:0] == 2'h0;
   wire [16:0] reloadAfterOverflow_3 = counterRegs_3 + {1'h0, reloadRegs_3} - 17'h10000;
   wire        _GEN_2 = controlRegs_3[1:0] == 2'h0;
-  wire        write = hit & ~io_req_readNotWrite;
-  wire        writeReload = write & (io_req_byteEnable[0] | io_req_byteEnable[1]);
-  wire        writeControl = write & (io_req_byteEnable[2] | io_req_byteEnable[3]);
+  wire        regWrite = hit & ~io_req_readNotWrite & ~io_req_reset;
+  wire        writeReload = regWrite & (io_req_byteEnable[0] | io_req_byteEnable[1]);
+  wire        writeControl = regWrite & (io_req_byteEnable[2] | io_req_byteEnable[3]);
   wire [15:0] nextReload =
     {io_req_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_1[15:8],
      io_req_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0]};
@@ -8191,22 +8243,38 @@ module TimerBlock(
       tickRegs_3 <= 1'h0;
     end
     else begin
-      if (writeReload & _GEN_4)
-        reloadRegs_0 <= nextReload;
-      if (writeReload & _GEN_5)
-        reloadRegs_1 <= nextReload;
-      if (writeReload & _GEN_6)
-        reloadRegs_2 <= nextReload;
-      if (writeReload & (&(io_req_addr[3:2])))
-        reloadRegs_3 <= nextReload;
+      if (io_req_reset) begin
+        reloadRegs_0 <= 16'h0;
+        reloadRegs_1 <= 16'h0;
+        reloadRegs_2 <= 16'h0;
+        reloadRegs_3 <= 16'h0;
+      end
+      else begin
+        if (writeReload & _GEN_4)
+          reloadRegs_0 <= nextReload;
+        if (writeReload & _GEN_5)
+          reloadRegs_1 <= nextReload;
+        if (writeReload & _GEN_6)
+          reloadRegs_2 <= nextReload;
+        if (writeReload & (&(io_req_addr[3:2])))
+          reloadRegs_3 <= nextReload;
+      end
       if (writeControl & _GEN_4)
         controlRegs_0 <= _GEN_3;
+      else if (io_req_reset)
+        controlRegs_0 <= 16'h0;
       if (writeControl & _GEN_5)
         controlRegs_1 <= _GEN_3;
+      else if (io_req_reset)
+        controlRegs_1 <= 16'h0;
       if (writeControl & _GEN_6)
         controlRegs_2 <= _GEN_3;
+      else if (io_req_reset)
+        controlRegs_2 <= 16'h0;
       if (writeControl & (&(io_req_addr[3:2])))
         controlRegs_3 <= _GEN_3;
+      else if (io_req_reset)
+        controlRegs_3 <= 16'h0;
       if (io_gbOn & io_newCyclesValid) begin
         timerOnRegs_0 <= timerOnNextRegs_0;
         timerOnRegs_1 <= timerOnNextRegs_1;
@@ -9719,6 +9787,7 @@ module KeypadRegs(
   input         io_req_enable,
   input  [1:0]  io_req_access,
   input  [3:0]  io_req_byteEnable,
+  input         io_req_reset,
   output [31:0] io_resp_readData,
   output        io_resp_done,
   input  [9:0]  io_keypad,
@@ -9824,7 +9893,9 @@ module KeypadRegs(
       irqPulseReg <= 1'h0;
     end
     else begin
-      if (hit & ~io_req_readNotWrite)
+      if (io_req_reset)
+        keyCntReg <= 16'h0;
+      else if (hit & ~io_req_readNotWrite & ~io_req_reset)
         keyCntReg <=
           {io_req_byteEnable[3] ? casez_tmp_0[31:24] : keyCntReg[15:8],
            io_req_byteEnable[2] ? casez_tmp_0[23:16] : keyCntReg[7:0]};
@@ -9850,6 +9921,7 @@ module SerialBlock(
   input         io_req_enable,
   input  [1:0]  io_req_access,
   input  [3:0]  io_req_byteEnable,
+  input         io_req_reset,
   output [31:0] io_resp_readData,
   output        io_resp_done,
   output        io_resp_unread,
@@ -10017,19 +10089,19 @@ module SerialBlock(
         casez_tmp_6 = casez_tmp_5;
     endcase
   end // always_comb
-  wire        write = hit & ~io_req_readNotWrite;
+  wire        regWrite = hit & ~io_req_readNotWrite & ~io_req_reset;
   wire [7:0]  _mergedWrite_T_11 =
     io_req_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0];
-  wire [31:0] mergedWrite =
-    {io_req_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_1[31:24],
-     io_req_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_1[23:16],
-     io_req_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_1[15:8],
-     _mergedWrite_T_11};
   wire [12:0] bitCycles = regs_2[1] ? 13'h8 : 13'h40;
   wire        _GEN = {1'h0, cyclesReg} >= bitCycles;
   wire        lastBit = regs_2[12] ? (&bitCountReg) : bitCountReg == 5'h7;
   wire        _GEN_0 = _GEN & lastBit;
   wire        _GEN_1 = slot == 3'h2;
+  wire [31:0] mergedWrite =
+    {io_req_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_1[31:24],
+     io_req_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_1[23:16],
+     io_req_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_1[15:8],
+     _mergedWrite_T_11};
   always @(posedge clock) begin
     if (reset) begin
       regs_0 <= 32'h0;
@@ -10047,25 +10119,37 @@ module SerialBlock(
       irqPulseReg <= 1'h0;
     end
     else begin
-      if (write & slot == 3'h0)
-        regs_0 <= mergedWrite;
-      if (write & slot == 3'h1)
-        regs_1 <= mergedWrite;
-      if (write & _GEN_1)
-        regs_2 <= mergedWrite;
-      if (write & slot == 3'h3)
-        regs_3 <= mergedWrite;
-      if (write & slot == 3'h4)
-        regs_4 <= mergedWrite;
-      if (write & slot == 3'h5)
-        regs_5 <= mergedWrite;
-      if (write & slot == 3'h6)
-        regs_6 <= mergedWrite;
-      if (write & (&slot))
-        regs_7 <= mergedWrite;
+      if (io_req_reset) begin
+        regs_0 <= 32'h0;
+        regs_1 <= 32'h0;
+        regs_2 <= 32'h0;
+        regs_3 <= 32'h0;
+        regs_4 <= 32'h0;
+        regs_5 <= 32'h0;
+        regs_6 <= 32'h0;
+        regs_7 <= 32'h0;
+      end
+      else begin
+        if (regWrite & slot == 3'h0)
+          regs_0 <= mergedWrite;
+        if (regWrite & slot == 3'h1)
+          regs_1 <= mergedWrite;
+        if (regWrite & _GEN_1)
+          regs_2 <= mergedWrite;
+        if (regWrite & slot == 3'h3)
+          regs_3 <= mergedWrite;
+        if (regWrite & slot == 3'h4)
+          regs_4 <= mergedWrite;
+        if (regWrite & slot == 3'h5)
+          regs_5 <= mergedWrite;
+        if (regWrite & slot == 3'h6)
+          regs_6 <= mergedWrite;
+        if (regWrite & (&slot))
+          regs_7 <= mergedWrite;
+      end
       startReg <= startPendingReg | (~startReg | io_newCyclesValid | ~_GEN_0) & startReg;
       startPendingReg <=
-        write & _GEN_1 & (io_req_byteEnable[0] | io_req_byteEnable[1])
+        ~io_req_reset & regWrite & _GEN_1 & (io_req_byteEnable[0] | io_req_byteEnable[1])
         & _mergedWrite_T_11[7];
       if (startPendingReg) begin
         cyclesReg <= 12'h0;
@@ -10101,6 +10185,7 @@ module SystemRegs(
   input         io_req_enable,
   input  [1:0]  io_req_access,
   input  [3:0]  io_req_byteEnable,
+  input         io_req_reset,
   output [31:0] io_resp_readData,
   output        io_resp_done,
   output        io_resp_unread,
@@ -10223,9 +10308,9 @@ module SystemRegs(
     endcase
   end // always_comb
   wire [15:0] _io_irqWake_T = ieReg & ifReg;
-  wire        write = hit & ~io_req_readNotWrite;
+  wire        regWrite = hit & ~io_req_readNotWrite & ~io_req_reset;
   wire        _GEN = io_req_addr[11:2] == 10'h80;
-  wire        _GEN_0 = write & _GEN;
+  wire        _GEN_0 = regWrite & _GEN;
   wire        _GEN_1 = io_req_addr[11:2] == 10'h81;
   wire        _GEN_2 = io_req_addr[11:2] == 10'h82;
   wire        _GEN_3 = io_req_addr[11:2] == 10'hC0;
@@ -10242,47 +10327,59 @@ module SystemRegs(
       waitCntWrittenReg <= 1'h0;
     end
     else begin
-      if (_GEN_0)
-        ieReg <=
-          {io_req_byteEnable[1] ? casez_tmp_0[15:8] : ieReg[15:8],
-           io_req_byteEnable[0] ? casez_tmp_0[7:0] : ieReg[7:0]};
+      if (io_req_reset) begin
+        ieReg <= 16'h0;
+        waitCntReg <= 16'h0;
+        imeReg <= 32'h0;
+        memCtrlReg <= 32'h0;
+        postFlagReg <= 8'h0;
+      end
+      else begin
+        if (_GEN_0)
+          ieReg <=
+            {io_req_byteEnable[1] ? casez_tmp_0[15:8] : ieReg[15:8],
+             io_req_byteEnable[0] ? casez_tmp_0[7:0] : ieReg[7:0]};
+        if (~regWrite | _GEN | ~_GEN_1) begin
+        end
+        else
+          waitCntReg <=
+            {1'h0,
+             io_req_byteEnable[1] ? casez_tmp_0[14:8] : waitCntReg[14:8],
+             io_req_byteEnable[0] ? casez_tmp_0[7:0] : waitCntReg[7:0]};
+        if (~regWrite | _GEN | _GEN_1 | ~_GEN_2) begin
+        end
+        else
+          imeReg <=
+            {io_req_byteEnable[3] ? casez_tmp_0[31:24] : imeReg[31:24],
+             io_req_byteEnable[2] ? casez_tmp_0[23:16] : imeReg[23:16],
+             io_req_byteEnable[1] ? casez_tmp_0[15:8] : imeReg[15:8],
+             io_req_byteEnable[0] ? casez_tmp_0[7:0] : imeReg[7:0]};
+        if (~regWrite | _GEN | _GEN_1 | _GEN_2 | _GEN_3
+            | io_req_addr[11:2] != 10'h200) begin
+        end
+        else
+          memCtrlReg <=
+            {io_req_byteEnable[3] ? casez_tmp_0[31:24] : memCtrlReg[31:24],
+             io_req_byteEnable[2] ? casez_tmp_0[23:16] : memCtrlReg[23:16],
+             io_req_byteEnable[1] ? casez_tmp_0[15:8] : memCtrlReg[15:8],
+             io_req_byteEnable[0] ? casez_tmp_0[7:0] : memCtrlReg[7:0]};
+        if (~regWrite | _GEN_4 | ~(_GEN_3 & io_req_byteEnable[0])) begin
+        end
+        else
+          postFlagReg <= casez_tmp_0[7:0];
+      end
       ifReg <=
         ifReg
-        & ~(_GEN_0
-              ? {io_req_byteEnable[3] ? casez_tmp_0[31:24] : 8'h0,
-                 io_req_byteEnable[2] ? casez_tmp_0[23:16] : 8'h0}
-              : 16'h0) | io_irqLineFlags;
-      if (~write | _GEN | ~_GEN_1) begin
-      end
-      else
-        waitCntReg <=
-          {1'h0,
-           io_req_byteEnable[1] ? casez_tmp_0[14:8] : waitCntReg[14:8],
-           io_req_byteEnable[0] ? casez_tmp_0[7:0] : waitCntReg[7:0]};
-      if (~write | _GEN | _GEN_1 | ~_GEN_2) begin
-      end
-      else
-        imeReg <=
-          {io_req_byteEnable[3] ? casez_tmp_0[31:24] : imeReg[31:24],
-           io_req_byteEnable[2] ? casez_tmp_0[23:16] : imeReg[23:16],
-           io_req_byteEnable[1] ? casez_tmp_0[15:8] : imeReg[15:8],
-           io_req_byteEnable[0] ? casez_tmp_0[7:0] : imeReg[7:0]};
-      if (~write | _GEN | _GEN_1 | _GEN_2 | _GEN_3 | io_req_addr[11:2] != 10'h200) begin
-      end
-      else
-        memCtrlReg <=
-          {io_req_byteEnable[3] ? casez_tmp_0[31:24] : memCtrlReg[31:24],
-           io_req_byteEnable[2] ? casez_tmp_0[23:16] : memCtrlReg[23:16],
-           io_req_byteEnable[1] ? casez_tmp_0[15:8] : memCtrlReg[15:8],
-           io_req_byteEnable[0] ? casez_tmp_0[7:0] : memCtrlReg[7:0]};
-      if (~write | _GEN_4 | ~(_GEN_3 & io_req_byteEnable[0])) begin
-      end
-      else
-        postFlagReg <= casez_tmp_0[7:0];
+        & ~(io_req_reset | ~_GEN_0
+              ? 16'h0
+              : {io_req_byteEnable[3] ? casez_tmp_0[31:24] : 8'h0,
+                 io_req_byteEnable[2] ? casez_tmp_0[23:16] : 8'h0}) | io_irqLineFlags;
       haltPulseReg <=
-        write & ~_GEN_4 & _GEN_3 & io_req_byteEnable[1] & ~(casez_tmp_0[15]);
+        ~io_req_reset & regWrite & ~_GEN_4 & _GEN_3 & io_req_byteEnable[1]
+        & ~(casez_tmp_0[15]);
       waitCntWrittenReg <=
-        write & ~_GEN & _GEN_1 & (io_req_byteEnable[0] | io_req_byteEnable[1]);
+        ~io_req_reset & regWrite & ~_GEN & _GEN_1
+        & (io_req_byteEnable[0] | io_req_byteEnable[1]);
     end
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_4;
@@ -11378,6 +11475,7 @@ module MemoryMux(
     .io_req_enable          (io_req_enable),
     .io_req_access          (io_req_access),
     .io_req_byteEnable      (io_req_byteEnable),
+    .io_req_reset           (io_req_reset),
     .io_resp_readData       (_displayRegs_io_resp_readData),
     .io_resp_done           (_displayRegs_io_resp_done),
     .io_resp_unread         (_displayRegs_io_resp_unread),
@@ -11550,6 +11648,7 @@ module MemoryMux(
     .io_req_enable       (io_req_enable),
     .io_req_access       (io_req_access),
     .io_req_byteEnable   (io_req_byteEnable),
+    .io_req_reset        (io_req_reset),
     .io_resp_readData    (_timerBlock_io_resp_readData),
     .io_resp_done        (_timerBlock_io_resp_done),
     .io_newCycles        (io_timerNewCycles),
@@ -11715,6 +11814,7 @@ module MemoryMux(
     .io_req_enable       (io_req_enable),
     .io_req_access       (io_req_access),
     .io_req_byteEnable   (io_req_byteEnable),
+    .io_req_reset        (io_req_reset),
     .io_resp_readData    (_keypadRegs_io_resp_readData),
     .io_resp_done        (_keypadRegs_io_resp_done),
     .io_keypad           (io_keypad),
@@ -11729,6 +11829,7 @@ module MemoryMux(
     .io_req_enable       (io_req_enable),
     .io_req_access       (io_req_access),
     .io_req_byteEnable   (io_req_byteEnable),
+    .io_req_reset        (io_req_reset),
     .io_resp_readData    (_serialBlock_io_resp_readData),
     .io_resp_done        (_serialBlock_io_resp_done),
     .io_resp_unread      (_serialBlock_io_resp_unread),
@@ -11745,6 +11846,7 @@ module MemoryMux(
     .io_req_enable       (io_req_enable),
     .io_req_access       (io_req_access),
     .io_req_byteEnable   (io_req_byteEnable),
+    .io_req_reset        (io_req_reset),
     .io_resp_readData    (_systemRegs_io_resp_readData),
     .io_resp_done        (_systemRegs_io_resp_done),
     .io_resp_unread      (_systemRegs_io_resp_unread),

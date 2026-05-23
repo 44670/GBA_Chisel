@@ -8,6 +8,7 @@ module SerialBlock(
   input         io_req_enable,
   input  [1:0]  io_req_access,
   input  [3:0]  io_req_byteEnable,
+  input         io_req_reset,
   output [31:0] io_resp_readData,
   output        io_resp_done,
   output        io_resp_unread,
@@ -175,19 +176,19 @@ module SerialBlock(
         casez_tmp_6 = casez_tmp_5;
     endcase
   end // always_comb
-  wire        write = hit & ~io_req_readNotWrite;
+  wire        regWrite = hit & ~io_req_readNotWrite & ~io_req_reset;
   wire [7:0]  _mergedWrite_T_11 =
     io_req_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0];
-  wire [31:0] mergedWrite =
-    {io_req_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_1[31:24],
-     io_req_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_1[23:16],
-     io_req_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_1[15:8],
-     _mergedWrite_T_11};
   wire [12:0] bitCycles = regs_2[1] ? 13'h8 : 13'h40;
   wire        _GEN = {1'h0, cyclesReg} >= bitCycles;
   wire        lastBit = regs_2[12] ? (&bitCountReg) : bitCountReg == 5'h7;
   wire        _GEN_0 = _GEN & lastBit;
   wire        _GEN_1 = slot == 3'h2;
+  wire [31:0] mergedWrite =
+    {io_req_byteEnable[3] ? casez_tmp_0[31:24] : casez_tmp_1[31:24],
+     io_req_byteEnable[2] ? casez_tmp_0[23:16] : casez_tmp_1[23:16],
+     io_req_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_1[15:8],
+     _mergedWrite_T_11};
   always @(posedge clock) begin
     if (reset) begin
       regs_0 <= 32'h0;
@@ -205,25 +206,37 @@ module SerialBlock(
       irqPulseReg <= 1'h0;
     end
     else begin
-      if (write & slot == 3'h0)
-        regs_0 <= mergedWrite;
-      if (write & slot == 3'h1)
-        regs_1 <= mergedWrite;
-      if (write & _GEN_1)
-        regs_2 <= mergedWrite;
-      if (write & slot == 3'h3)
-        regs_3 <= mergedWrite;
-      if (write & slot == 3'h4)
-        regs_4 <= mergedWrite;
-      if (write & slot == 3'h5)
-        regs_5 <= mergedWrite;
-      if (write & slot == 3'h6)
-        regs_6 <= mergedWrite;
-      if (write & (&slot))
-        regs_7 <= mergedWrite;
+      if (io_req_reset) begin
+        regs_0 <= 32'h0;
+        regs_1 <= 32'h0;
+        regs_2 <= 32'h0;
+        regs_3 <= 32'h0;
+        regs_4 <= 32'h0;
+        regs_5 <= 32'h0;
+        regs_6 <= 32'h0;
+        regs_7 <= 32'h0;
+      end
+      else begin
+        if (regWrite & slot == 3'h0)
+          regs_0 <= mergedWrite;
+        if (regWrite & slot == 3'h1)
+          regs_1 <= mergedWrite;
+        if (regWrite & _GEN_1)
+          regs_2 <= mergedWrite;
+        if (regWrite & slot == 3'h3)
+          regs_3 <= mergedWrite;
+        if (regWrite & slot == 3'h4)
+          regs_4 <= mergedWrite;
+        if (regWrite & slot == 3'h5)
+          regs_5 <= mergedWrite;
+        if (regWrite & slot == 3'h6)
+          regs_6 <= mergedWrite;
+        if (regWrite & (&slot))
+          regs_7 <= mergedWrite;
+      end
       startReg <= startPendingReg | (~startReg | io_newCyclesValid | ~_GEN_0) & startReg;
       startPendingReg <=
-        write & _GEN_1 & (io_req_byteEnable[0] | io_req_byteEnable[1])
+        ~io_req_reset & regWrite & _GEN_1 & (io_req_byteEnable[0] | io_req_byteEnable[1])
         & _mergedWrite_T_11[7];
       if (startPendingReg) begin
         cyclesReg <= 12'h0;
@@ -277,6 +290,7 @@ module SerialBlockCheck(
     .io_req_enable       (io_req_enable),
     .io_req_access       (io_req_access),
     .io_req_byteEnable   (io_req_byteEnable),
+    .io_req_reset        (io_req_reset),
     .io_resp_readData    (io_resp_readData),
     .io_resp_done        (io_resp_done),
     .io_resp_unread      (io_resp_unread),

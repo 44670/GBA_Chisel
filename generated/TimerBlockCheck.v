@@ -9,6 +9,7 @@ module TimerBlock(
   input         io_req_enable,
   input  [1:0]  io_req_access,
   input  [3:0]  io_req_byteEnable,
+  input         io_req_reset,
   output [31:0] io_resp_readData,
   output        io_resp_done,
   output        io_resp_unread,
@@ -251,9 +252,9 @@ module TimerBlock(
   wire        _GEN_1 = controlRegs_2[1:0] == 2'h0;
   wire [16:0] reloadAfterOverflow_3 = counterRegs_3 + {1'h0, reloadRegs_3} - 17'h10000;
   wire        _GEN_2 = controlRegs_3[1:0] == 2'h0;
-  wire        write = hit & ~io_req_readNotWrite;
-  wire        writeReload = write & (io_req_byteEnable[0] | io_req_byteEnable[1]);
-  wire        writeControl = write & (io_req_byteEnable[2] | io_req_byteEnable[3]);
+  wire        regWrite = hit & ~io_req_readNotWrite & ~io_req_reset;
+  wire        writeReload = regWrite & (io_req_byteEnable[0] | io_req_byteEnable[1]);
+  wire        writeControl = regWrite & (io_req_byteEnable[2] | io_req_byteEnable[3]);
   wire [15:0] nextReload =
     {io_req_byteEnable[1] ? casez_tmp_0[15:8] : casez_tmp_1[15:8],
      io_req_byteEnable[0] ? casez_tmp_0[7:0] : casez_tmp_1[7:0]};
@@ -344,22 +345,38 @@ module TimerBlock(
       tickRegs_3 <= 1'h0;
     end
     else begin
-      if (writeReload & _GEN_4)
-        reloadRegs_0 <= nextReload;
-      if (writeReload & _GEN_5)
-        reloadRegs_1 <= nextReload;
-      if (writeReload & _GEN_6)
-        reloadRegs_2 <= nextReload;
-      if (writeReload & (&(io_req_addr[3:2])))
-        reloadRegs_3 <= nextReload;
+      if (io_req_reset) begin
+        reloadRegs_0 <= 16'h0;
+        reloadRegs_1 <= 16'h0;
+        reloadRegs_2 <= 16'h0;
+        reloadRegs_3 <= 16'h0;
+      end
+      else begin
+        if (writeReload & _GEN_4)
+          reloadRegs_0 <= nextReload;
+        if (writeReload & _GEN_5)
+          reloadRegs_1 <= nextReload;
+        if (writeReload & _GEN_6)
+          reloadRegs_2 <= nextReload;
+        if (writeReload & (&(io_req_addr[3:2])))
+          reloadRegs_3 <= nextReload;
+      end
       if (writeControl & _GEN_4)
         controlRegs_0 <= _GEN_3;
+      else if (io_req_reset)
+        controlRegs_0 <= 16'h0;
       if (writeControl & _GEN_5)
         controlRegs_1 <= _GEN_3;
+      else if (io_req_reset)
+        controlRegs_1 <= 16'h0;
       if (writeControl & _GEN_6)
         controlRegs_2 <= _GEN_3;
+      else if (io_req_reset)
+        controlRegs_2 <= 16'h0;
       if (writeControl & (&(io_req_addr[3:2])))
         controlRegs_3 <= _GEN_3;
+      else if (io_req_reset)
+        controlRegs_3 <= 16'h0;
       if (io_gbOn & io_newCyclesValid) begin
         timerOnRegs_0 <= timerOnNextRegs_0;
         timerOnRegs_1 <= timerOnNextRegs_1;
@@ -605,6 +622,7 @@ module TimerBlockCheck(
     .io_req_enable       (io_req_enable),
     .io_req_access       (io_req_access),
     .io_req_byteEnable   (io_req_byteEnable),
+    .io_req_reset        (io_req_reset),
     .io_resp_readData    (io_resp_readData),
     .io_resp_done        (io_resp_done),
     .io_resp_unread      (io_resp_unread),

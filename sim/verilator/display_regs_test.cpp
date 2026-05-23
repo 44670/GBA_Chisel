@@ -186,6 +186,23 @@ int main(int argc, char **argv) {
   expectEq("dispcnt and greenswap word read", read(top, 0x04000000, 2), 0xa55a1203);
   write(top, 0x04000003, 0x0000003c, 0, 0x8);
   expectEq("greenswap high byte write", read(top, 0x04000002, 1), 0x3c5a);
+  write(top, 0x04000020, 0x55661234, 2, 0xf);
+  top.io_req_addr = 0x04000000;
+  top.io_req_writeData = 0xffffffff;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 2;
+  top.io_req_byteEnable = 0xf;
+  top.io_req_reset = 1;
+  top.eval();
+  tick(top);
+  top.io_req_reset = 0;
+  top.io_req_enable = 0;
+  top.eval();
+  expectEq("bus reset restores dispcnt default", read(top, 0x04000000, 1), 0x0080);
+  expectEq("bus reset clears greenswap", read(top, 0x04000002, 1), 0x0000);
+  expectEq("bus reset restores bg2pa default", top.io_state_bg2pa, 0x0100);
+  expectEq("bus reset suppresses same-cycle dispcnt write", top.io_state_dispcnt, 0x0080);
   for (int i = 0; i < 64; ++i) {
     tick(top);
   }
