@@ -251,6 +251,13 @@ int main(int argc, char **argv) {
   tick(top);
   completeStore(top, "empty ldm writeback", 0x00000090, 0xc0);
 
+  top.io_busResp_readData = 0xe8c08002;  // STMIA r0,{r1,pc}^ uses VHDL user-bank store mux.
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, "user-bank stm low register zero", 0x000000c0, 0x0);
+  completeStore(top, "user-bank stm pc zero", 0x000000c4, 0x0);
+  expectEq("post user-bank low/pc stm fetch", top.io_busReq_addr, 0x208);
+
   fetch(top, 0xe12fff1e, 0x44);  // BX lr
 
   if (failures != 0) {

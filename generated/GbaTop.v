@@ -3433,11 +3433,15 @@ module GbaCpu(
     _io_busLowBits_T ? blockAddrReg : memoryState ? memAddrReg : pc[27:0];
   assign io_busReq_writeData =
     _io_busLowBits_T
-      ? ((&blockRegIndexReg)
-           ? pc + _GEN
-           : ~blockLoadReg & ~blockFirstAccessReg & blockRegIndexReg == blockBaseIndexReg
-               ? blockEndAddrReg
-               : _regs_io_readDataB)
+      ? (~blockLoadReg & blockUserBankReg & (|modeReg) & modeReg != 4'hF
+         & (~(blockRegIndexReg[3]) | (&blockRegIndexReg))
+           ? 32'h0
+           : (&blockRegIndexReg)
+               ? pc + _GEN
+               : ~blockLoadReg & ~blockFirstAccessReg
+                 & blockRegIndexReg == blockBaseIndexReg
+                   ? blockEndAddrReg
+                   : _regs_io_readDataB)
       : memoryState ? memWriteDataReg : 32'h0;
   assign io_busReq_readNotWrite =
     _io_busLowBits_T ? blockLoadReg : ~memoryState | ~memWriteReg;

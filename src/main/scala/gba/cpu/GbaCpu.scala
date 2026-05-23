@@ -1110,10 +1110,16 @@ final class GbaCpu extends Module {
 
   val blockBaseStoreValue =
     !blockLoadReg && !blockFirstAccessReg && blockRegIndexReg === blockBaseIndexReg
+  val blockPrivilegedUserStore =
+    !blockLoadReg && blockUserBankReg && modeReg =/= CpuMode.user && modeReg =/= CpuMode.system
   val blockWriteData = Mux(
-    blockRegIndexReg === 15.U,
-    pc + Mux(thumbReg, 4.U, 8.U),
-    Mux(blockBaseStoreValue, blockEndAddrReg, regs.io.readDataB)
+    blockPrivilegedUserStore && (blockRegIndexReg < 8.U || blockRegIndexReg === 15.U),
+    0.U,
+    Mux(
+      blockRegIndexReg === 15.U,
+      pc + Mux(thumbReg, 4.U, 8.U),
+      Mux(blockBaseStoreValue, blockEndAddrReg, regs.io.readDataB)
+    )
   )
   val memoryState = state === sMem || state === sSwapStore
   io.busReq.addr := Mux(state === sBlock, blockAddrReg, Mux(memoryState, memAddrReg, pc(27, 0)))
