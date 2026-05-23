@@ -377,6 +377,23 @@ int main(int argc, char **argv) {
 
   setDefaults(top);
   top.io_bgValid = 1;
+  top.io_bgColor = 0x03e0;
+  top.io_bgLayer = 0;
+  top.io_bgPriority = 0;
+  top.io_dispcnt = 1u << 13;
+  top.io_win0h = 0x000a;
+  top.io_win0v = 0x000a;
+  top.io_winin = 0x003f;
+  top.io_winout = 0x3000;
+  top.io_objWindow = 1;
+  top.io_x = 4;
+  top.io_y = 4;
+  top.eval();
+  expectEq("win0 takes priority over obj window layer", top.io_outLayer, 0);
+  expectEq("win0 takes priority over obj window color", top.io_outColor, 0x03e0);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
   top.io_bgColor = 0x4210;
   top.io_bgPriority = 0;
   top.io_bgFirstTarget = 1;
