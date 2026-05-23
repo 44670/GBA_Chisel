@@ -426,7 +426,7 @@ int main(int argc, char **argv) {
   top.io_bldcnt = bldModeAlpha | bldBackdropFirst | bldBackdropSecond;
   top.io_bldalpha = 0x0404;
   evalLatched(top);
-  expectEq("backdrop first target does not alpha blend with itself", top.io_outColor, 0x001f);
+  expectEq("backdrop first target can alpha blend with backdrop fallback", top.io_outColor, blendRef(0x001f, 0x001f, 0x0404));
 
   setDefaults(top);
   top.io_bgValid = 1;

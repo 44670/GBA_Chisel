@@ -170,8 +170,7 @@ final class DrawerMerge extends Module {
   val topColor = Mux(topLayer.layer === backdropLayer, io.backdrop, topLayer.color)
   val topFirstTarget = specialEffectsEnabled && firstTargetFor(topLayer.layer, bldcntReg)
   val secondColor = Mux(secondLayer.layer === backdropLayer, io.backdrop, secondLayer.color)
-  val secondLayerAvailable = !(topLayer.layer === backdropLayer && secondLayer.layer === backdropLayer)
-  val secondTarget = secondLayerAvailable && secondTargetFor(secondLayer.layer, bldcntReg)
+  val secondTarget = secondTargetFor(secondLayer.layer, bldcntReg)
 
   val mode = bldcntReg(7, 6)
   val alphaColor = ColorEffects.alphaBlend(topColor, secondColor, bldalphaReg)

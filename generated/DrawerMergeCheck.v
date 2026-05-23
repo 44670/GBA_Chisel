@@ -173,9 +173,8 @@ module DrawerMerge(
                ? 3'h3
                : secondLayer_take_1 ? 3'h2 : {2'h0, secondLayer_take})
           : 3'h5;
-  wire        _secondLayerAvailable_T = io_outLayer_0 == 3'h5;
   wire [14:0] topColor =
-    _secondLayerAvailable_T
+    io_outLayer_0 == 3'h5
       ? io_backdrop
       : _topLayer_T_3
           ? io_obj_color
@@ -209,9 +208,8 @@ module DrawerMerge(
     endcase
   end // always_comb
   wire        topFirstTarget = windowEnables[5] & casez_tmp;
-  wire        _secondTarget_T_16 = secondLayer_layer == 3'h5;
   wire [14:0] secondColor =
-    _secondTarget_T_16
+    secondLayer_layer == 3'h5
       ? io_backdrop
       : _secondLayer_T_3
           ? io_obj_color
@@ -244,8 +242,6 @@ module DrawerMerge(
         casez_tmp_0 = _secondTarget_T_7;
     endcase
   end // always_comb
-  wire        secondTarget =
-    ~(_secondLayerAvailable_T & _secondTarget_T_16) & casez_tmp_0;
   wire [9:0]  _GEN = {5'h0, bldalphaReg[4:0] > 5'h10 ? 5'h10 : bldalphaReg[4:0]};
   wire [9:0]  _GEN_0 = {5'h0, bldalphaReg[12:8] > 5'h10 ? 5'h10 : bldalphaReg[12:8]};
   wire [10:0] _alphaColor_mixed_T_2 =
@@ -280,7 +276,7 @@ module DrawerMerge(
                 : topLayer_take_1
                     ? io_bg_2_semiTransparent
                     : topLayer_take ? io_bg_1_semiTransparent : io_bg_0_semiTransparent))
-    & secondTarget | topFirstTarget & secondTarget & bldcntReg[7:6] == 2'h1
+    & casez_tmp_0 | topFirstTarget & casez_tmp_0 & bldcntReg[7:6] == 2'h1
       ? {(|(_alphaColor_mixed_T_2[10:9])) ? 5'h1F : _alphaColor_mixed_T_2[8:4],
          (|(_alphaColor_mixed_T_5[10:9])) ? 5'h1F : _alphaColor_mixed_T_5[8:4],
          (|(_alphaColor_mixed_T_8[10:9])) ? 5'h1F : _alphaColor_mixed_T_8[8:4]}
