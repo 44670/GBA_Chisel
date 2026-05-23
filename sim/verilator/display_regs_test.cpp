@@ -163,6 +163,11 @@ void advanceCycles(VDisplayRegsCheck &top, int cycles) {
   }
 }
 
+void advanceOneLine(VDisplayRegsCheck &top) {
+  advanceCycles(top, 1008 + 224);
+  idleTick(top);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -355,28 +360,73 @@ int main(int argc, char **argv) {
   expectEq("bg2pd state", top.io_state_bg2pd, 0x7788);
   write(top, 0x04000028, 0xffffffff, 2, 0xf);
   expectWriteOnlyRead(top, "bg2x write-only read", 0x04000028, 2);
-  expectEq("bg2x state", top.io_state_bg2x, 0x0fffffff);
+  expectEq("bg2x write waits for line-trigger reload", top.io_state_bg2x, 0x00000000);
+  advanceOneLine(top);
+  expectEq("bg2x reloads on line trigger", top.io_state_bg2x, 0x0fffffff);
   write(top, 0x0400002b, 0x000000ab, 0, 0x8);
   expectWriteOnlyRead(top, "bg2x high byte write-only read", 0x04000028, 2);
-  expectEq("bg2x high byte state mask", top.io_state_bg2x, 0x0bffffff);
+  expectEq("bg2x high byte write waits for reload", top.io_state_bg2x, 0x0fffffff);
+  advanceOneLine(top);
+  expectEq("bg2x high byte reload mask", top.io_state_bg2x, 0x0bffffff);
   write(top, 0x0400002c, 0xfedcba98, 2, 0xf);
   expectWriteOnlyRead(top, "bg2y write-only read", 0x0400002c, 2);
-  expectEq("bg2y state", top.io_state_bg2y, 0x0edcba98);
+  expectEq("bg2y write waits for line-trigger reload", top.io_state_bg2y, 0x00000000);
+  advanceOneLine(top);
+  expectEq("bg2y reloads on line trigger", top.io_state_bg2y, 0x0edcba98);
   write(top, 0x0400002f, 0x000000cd, 0, 0x8);
   expectWriteOnlyRead(top, "bg2y high byte write-only read", 0x0400002c, 2);
-  expectEq("bg2y high byte state mask", top.io_state_bg2y, 0x0ddcba98);
+  expectEq("bg2y high byte write waits for reload", top.io_state_bg2y, 0x0edcba98);
+  advanceOneLine(top);
+  expectEq("bg2y high byte reload mask", top.io_state_bg2y, 0x0ddcba98);
   write(top, 0x04000038, 0x89abcdef, 2, 0xf);
   expectWriteOnlyRead(top, "bg3x write-only read", 0x04000038, 2);
-  expectEq("bg3x state", top.io_state_bg3x, 0x09abcdef);
+  expectEq("bg3x write waits for line-trigger reload", top.io_state_bg3x, 0x00000000);
+  advanceOneLine(top);
+  expectEq("bg3x reloads on line trigger", top.io_state_bg3x, 0x09abcdef);
   write(top, 0x0400003b, 0x000000ef, 0, 0x8);
   expectWriteOnlyRead(top, "bg3x high byte write-only read", 0x04000038, 2);
-  expectEq("bg3x high byte state mask", top.io_state_bg3x, 0x0fabcdef);
+  expectEq("bg3x high byte write waits for reload", top.io_state_bg3x, 0x09abcdef);
+  advanceOneLine(top);
+  expectEq("bg3x high byte reload mask", top.io_state_bg3x, 0x0fabcdef);
   write(top, 0x0400003c, 0xf7654321, 2, 0xf);
   expectWriteOnlyRead(top, "bg3y write-only read", 0x0400003c, 2);
-  expectEq("bg3y state", top.io_state_bg3y, 0x07654321);
+  expectEq("bg3y write waits for line-trigger reload", top.io_state_bg3y, 0x00000000);
+  advanceOneLine(top);
+  expectEq("bg3y reloads on line trigger", top.io_state_bg3y, 0x07654321);
   write(top, 0x0400003f, 0x00000089, 0, 0x8);
   expectWriteOnlyRead(top, "bg3y high byte write-only read", 0x0400003c, 2);
-  expectEq("bg3y high byte state mask", top.io_state_bg3y, 0x09654321);
+  expectEq("bg3y high byte write waits for reload", top.io_state_bg3y, 0x07654321);
+  advanceOneLine(top);
+  expectEq("bg3y high byte reload mask", top.io_state_bg3y, 0x09654321);
+
+  initialize(top);
+  write(top, 0x04000000, 0x00000c02, 1, 0x3);
+  write(top, 0x04000020, 0x00020000, 2, 0xf);
+  write(top, 0x04000024, 0x00030000, 2, 0xf);
+  write(top, 0x04000030, 0xfffe0000, 2, 0xf);
+  write(top, 0x04000034, 0xfffd0000, 2, 0xf);
+  write(top, 0x04000028, 0x00001000, 2, 0xf);
+  write(top, 0x0400002c, 0x00002000, 2, 0xf);
+  write(top, 0x04000038, 0x00003000, 2, 0xf);
+  write(top, 0x0400003c, 0x00004000, 2, 0xf);
+  advanceOneLine(top);
+  expectEq("bg2x affine reload before hblank advance", top.io_state_bg2x, 0x00001000);
+  expectEq("bg2y affine reload before hblank advance", top.io_state_bg2y, 0x00002000);
+  expectEq("bg3x affine reload before hblank advance", top.io_state_bg3x, 0x00003000);
+  expectEq("bg3y affine reload before hblank advance", top.io_state_bg3y, 0x00004000);
+  advanceCycles(top, 1008);
+  idleTick(top);
+  expectEq("bg2x advances by PB on visible hblank", top.io_state_bg2x, 0x00001002);
+  expectEq("bg2y advances by PD on visible hblank", top.io_state_bg2y, 0x00002003);
+  expectEq("bg3x advances by PB on visible hblank", top.io_state_bg3x, 0x00002ffe);
+  expectEq("bg3y advances by PD on visible hblank", top.io_state_bg3y, 0x00003ffd);
+  write(top, 0x04000028, 0x00005000, 2, 0xf);
+  expectEq("bg2x rewrite does not change active ref mid-line", top.io_state_bg2x, 0x00001002);
+  advanceCycles(top, 224);
+  idleTick(top);
+  expectEq("bg2x rewrite reloads at next line trigger", top.io_state_bg2x, 0x00005000);
+
+  write(top, 0x04000004, 0x00000538, 1, 0x3);
 
   write(top, 0x04000040, 0x44332211, 2, 0xf);
   expectEq("win0h state", top.io_state_win0h, 0x2211);

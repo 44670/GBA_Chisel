@@ -98,6 +98,9 @@ final class DisplayRegs extends Module {
   val vcounterEnterReg = RegInit(false.B)
   val videoDmaStartReg = RegInit(false.B)
   val videoDmaStopReg = RegInit(false.B)
+  val lineTriggerReg = RegInit(false.B)
+  val visibleHblankEnterReg = RegInit(false.B)
+  val refpointUpdateReg = RegInit(false.B)
   val nextLineCounter = lineCounter + 1.U
 
   hblankEnterReg := false.B
@@ -105,6 +108,9 @@ final class DisplayRegs extends Module {
   vcounterEnterReg := false.B
   videoDmaStartReg := false.B
   videoDmaStopReg := false.B
+  lineTriggerReg := false.B
+  visibleHblankEnterReg := false.B
+  refpointUpdateReg := false.B
 
   val incomingCycles = Mux(io.newCyclesValid, io.newCycles, 0.U(8.W))
   cycleCounter := (cycleCounter +& incomingCycles)(11, 0)
@@ -116,6 +122,7 @@ final class DisplayRegs extends Module {
         gpuState := hblank
         hblankReg := true.B
         hblankEnterReg := true.B
+        visibleHblankEnterReg := true.B
         when(lineCounter >= 2.U) {
           videoDmaStartReg := true.B
         }
@@ -132,10 +139,12 @@ final class DisplayRegs extends Module {
         hblankReg := false.B
         when(nextLineCounter < 160.U) {
           gpuState := visible
+          lineTriggerReg := true.B
         }.otherwise {
           gpuState := vblank
           vblankReg := true.B
           vblankEnterReg := true.B
+          refpointUpdateReg := true.B
         }
       }
     }
@@ -166,8 +175,10 @@ final class DisplayRegs extends Module {
         when(nextLineCounter === 228.U) {
           lineCounter := 0.U
           gpuState := visible
+          lineTriggerReg := true.B
         }.otherwise {
           gpuState := vblank
+          lineTriggerReg := true.B
           when(nextLineCounter === 227.U) {
             vblankReg := false.B
           }
@@ -217,6 +228,65 @@ final class DisplayRegs extends Module {
     }
   }
 
+  val bg2RefXReg = Cat(halfRegs(21)(11, 0), halfRegs(20))
+  val bg2RefYReg = Cat(halfRegs(23)(11, 0), halfRegs(22))
+  val bg3RefXReg = Cat(halfRegs(29)(11, 0), halfRegs(28))
+  val bg3RefYReg = Cat(halfRegs(31)(11, 0), halfRegs(30))
+  val bg2ActiveX = RegInit(0.U(28.W))
+  val bg2ActiveY = RegInit(0.U(28.W))
+  val bg3ActiveX = RegInit(0.U(28.W))
+  val bg3ActiveY = RegInit(0.U(28.W))
+  val bg2XReload = RegInit(false.B)
+  val bg2YReload = RegInit(false.B)
+  val bg3XReload = RegInit(false.B)
+  val bg3YReload = RegInit(false.B)
+
+  def wroteHalf(index: Int): Bool = {
+    val halfBase = index * 2
+    val wordBaseConst = halfBase & ~3
+    val lane = halfBase & 3
+    write && wordOffset === wordBaseConst.U && (io.req.byteEnable(lane) || io.req.byteEnable(lane + 1))
+  }
+
+  def addAffineRef(ref: UInt, delta: UInt): UInt =
+    ((ref.asSInt + delta.asSInt).asUInt)(27, 0)
+
+  val wroteBg2RefX = wroteHalf(20) || wroteHalf(21)
+  val wroteBg2RefY = wroteHalf(22) || wroteHalf(23)
+  val wroteBg3RefX = wroteHalf(28) || wroteHalf(29)
+  val wroteBg3RefY = wroteHalf(30) || wroteHalf(31)
+  val bgMode = halfRegs(0)(2, 0)
+
+  when(wroteBg2RefX) { bg2XReload := true.B }
+  when(wroteBg2RefY) { bg2YReload := true.B }
+  when(wroteBg3RefX) { bg3XReload := true.B }
+  when(wroteBg3RefY) { bg3YReload := true.B }
+
+  when(refpointUpdateReg || (lineTriggerReg && bg2XReload)) {
+    bg2ActiveX := bg2RefXReg
+    bg2XReload := false.B
+  }.elsewhen(visibleHblankEnterReg && bgMode =/= 0.U && halfRegs(0)(10)) {
+    bg2ActiveX := addAffineRef(bg2ActiveX, halfRegs(17))
+  }
+  when(refpointUpdateReg || (lineTriggerReg && bg2YReload)) {
+    bg2ActiveY := bg2RefYReg
+    bg2YReload := false.B
+  }.elsewhen(visibleHblankEnterReg && bgMode =/= 0.U && halfRegs(0)(10)) {
+    bg2ActiveY := addAffineRef(bg2ActiveY, halfRegs(19))
+  }
+  when(refpointUpdateReg || (lineTriggerReg && bg3XReload)) {
+    bg3ActiveX := bg3RefXReg
+    bg3XReload := false.B
+  }.elsewhen(visibleHblankEnterReg && bgMode === 2.U && halfRegs(0)(11)) {
+    bg3ActiveX := addAffineRef(bg3ActiveX, halfRegs(25))
+  }
+  when(refpointUpdateReg || (lineTriggerReg && bg3YReload)) {
+    bg3ActiveY := bg3RefYReg
+    bg3YReload := false.B
+  }.elsewhen(visibleHblankEnterReg && bgMode === 2.U && halfRegs(0)(11)) {
+    bg3ActiveY := addAffineRef(bg3ActiveY, halfRegs(27))
+  }
+
   val dispstat = Cat(vcountSetting, 0.U(2.W), halfRegs(2)(5, 3), vcounterReg, hblankReg, vblankReg)
   val lowIndex = wordOffset(6, 1)
   val highIndex = lowIndex + 1.U
@@ -258,8 +328,8 @@ final class DisplayRegs extends Module {
   io.state.bg2pb := halfRegs(17)
   io.state.bg2pc := halfRegs(18)
   io.state.bg2pd := halfRegs(19)
-  io.state.bg2x := Cat(halfRegs(21)(11, 0), halfRegs(20))
-  io.state.bg2y := Cat(halfRegs(23)(11, 0), halfRegs(22))
+  io.state.bg2x := bg2ActiveX
+  io.state.bg2y := bg2ActiveY
   io.state.bg3cnt := halfRegs(7)
   io.state.bg3hofs := halfRegs(14)(8, 0)
   io.state.bg3vofs := halfRegs(15)(8, 0)
@@ -267,8 +337,8 @@ final class DisplayRegs extends Module {
   io.state.bg3pb := halfRegs(25)
   io.state.bg3pc := halfRegs(26)
   io.state.bg3pd := halfRegs(27)
-  io.state.bg3x := Cat(halfRegs(29)(11, 0), halfRegs(28))
-  io.state.bg3y := Cat(halfRegs(31)(11, 0), halfRegs(30))
+  io.state.bg3x := bg3ActiveX
+  io.state.bg3y := bg3ActiveY
   io.state.win0h := halfRegs(32)
   io.state.win1h := halfRegs(33)
   io.state.win0v := halfRegs(34)

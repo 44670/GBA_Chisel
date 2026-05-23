@@ -6213,11 +6213,14 @@ module DisplayRegs(
   reg         vcounterEnterReg;
   reg         videoDmaStartReg;
   reg         videoDmaStopReg;
+  reg         lineTriggerReg;
+  reg         visibleHblankEnterReg;
+  reg         refpointUpdateReg;
   wire [7:0]  _nextLineCounter_T = lineCounter + 8'h1;
   wire        _GEN = cycleCounter > 12'h3EF;
   wire        _GEN_0 = cycleCounter > 12'hDF;
   wire        nextVcounter = _nextLineCounter_T == halfRegs_2[15:8];
-  wire        _GEN_1 = _nextLineCounter_T > 8'h9F;
+  wire        _GEN_1 = _nextLineCounter_T < 8'hA0;
   wire        _GEN_2 = gpuState == 2'h2;
   wire        _GEN_3 = (&gpuState) & _GEN_0;
   reg  [11:0] casez_tmp;
@@ -6286,7 +6289,7 @@ module DisplayRegs(
       2'b00:
         casez_tmp_3 = _GEN ? 2'h1 : gpuState;
       2'b01:
-        casez_tmp_3 = _GEN_0 ? {_GEN_1, 1'h0} : gpuState;
+        casez_tmp_3 = _GEN_0 ? {~_GEN_1, 1'h0} : gpuState;
       2'b10:
         casez_tmp_3 = _GEN ? 2'h3 : gpuState;
       default:
@@ -6328,6 +6331,14 @@ module DisplayRegs(
     endcase
   end // always_comb
   wire        _readWord_T = io_req_addr[7:2] == 6'h1;
+  reg  [27:0] bg2ActiveX;
+  reg  [27:0] bg2ActiveY;
+  reg  [27:0] bg3ActiveX;
+  reg  [27:0] bg3ActiveY;
+  reg         bg2XReload;
+  reg         bg2YReload;
+  reg         bg3XReload;
+  reg         bg3YReload;
   wire [5:0]  _highIndex_T = {io_req_addr[6:2], 1'h0} + 6'h1;
   reg  [15:0] casez_tmp_6;
   always_comb begin
@@ -6665,8 +6676,19 @@ module DisplayRegs(
   end // always_comb
   wire        _GEN_7 = gpuState == 2'h0;
   wire        _GEN_8 = gpuState == 2'h1;
-  wire        _GEN_9 = _GEN_2 & _GEN;
+  wire        _GEN_9 = ~_GEN_7 & _GEN_8 & _GEN_0 & _nextLineCounter_T > 8'h9F;
+  wire        _GEN_10 = _GEN_2 & _GEN;
   wire        write = hit & ~io_req_readNotWrite;
+  wire        _wroteBg2RefX_T_6 = io_req_addr[7:2] == 6'hA;
+  wire        _wroteBg2RefY_T_6 = io_req_addr[7:2] == 6'hB;
+  wire        _wroteBg3RefX_T_6 = io_req_addr[7:2] == 6'hE;
+  wire        _wroteBg3RefY_T_6 = io_req_addr[7:2] == 6'hF;
+  wire        _GEN_11 = refpointUpdateReg | lineTriggerReg & bg2XReload;
+  wire        _GEN_12 = visibleHblankEnterReg & (|(halfRegs_0[2:0])) & halfRegs_0[10];
+  wire        _GEN_13 = refpointUpdateReg | lineTriggerReg & bg2YReload;
+  wire        _GEN_14 = refpointUpdateReg | lineTriggerReg & bg3XReload;
+  wire        _GEN_15 = visibleHblankEnterReg & halfRegs_0[2:0] == 3'h2 & halfRegs_0[11];
+  wire        _GEN_16 = refpointUpdateReg | lineTriggerReg & bg3YReload;
   always @(posedge clock) begin
     if (reset) begin
       halfRegs_0 <= 16'h80;
@@ -6726,6 +6748,17 @@ module DisplayRegs(
       vcounterEnterReg <= 1'h0;
       videoDmaStartReg <= 1'h0;
       videoDmaStopReg <= 1'h0;
+      lineTriggerReg <= 1'h0;
+      visibleHblankEnterReg <= 1'h0;
+      refpointUpdateReg <= 1'h0;
+      bg2ActiveX <= 28'h0;
+      bg2ActiveY <= 28'h0;
+      bg3ActiveX <= 28'h0;
+      bg3ActiveY <= 28'h0;
+      bg2XReload <= 1'h0;
+      bg2YReload <= 1'h0;
+      bg3XReload <= 1'h0;
+      bg3YReload <= 1'h0;
     end
     else begin
       if (write & io_req_addr[7:2] == 6'h0) begin
@@ -6808,7 +6841,7 @@ module DisplayRegs(
           {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_19[15:8],
            io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_19[7:0]};
       end
-      if (write & io_req_addr[7:2] == 6'hA) begin
+      if (write & _wroteBg2RefX_T_6) begin
         halfRegs_20 <=
           {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_20[15:8],
            io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_20[7:0]};
@@ -6817,7 +6850,7 @@ module DisplayRegs(
            io_req_byteEnable[3] ? casez_tmp_5[27:24] : halfRegs_21[11:8],
            io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_21[7:0]};
       end
-      if (write & io_req_addr[7:2] == 6'hB) begin
+      if (write & _wroteBg2RefY_T_6) begin
         halfRegs_22 <=
           {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_22[15:8],
            io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_22[7:0]};
@@ -6842,7 +6875,7 @@ module DisplayRegs(
           {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_27[15:8],
            io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_27[7:0]};
       end
-      if (write & io_req_addr[7:2] == 6'hE) begin
+      if (write & _wroteBg3RefX_T_6) begin
         halfRegs_28 <=
           {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_28[15:8],
            io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_28[7:0]};
@@ -6851,7 +6884,7 @@ module DisplayRegs(
            io_req_byteEnable[3] ? casez_tmp_5[27:24] : halfRegs_29[11:8],
            io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_29[7:0]};
       end
-      if (write & io_req_addr[7:2] == 6'hF) begin
+      if (write & _wroteBg3RefY_T_6) begin
         halfRegs_30 <=
           {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_30[15:8],
            io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_30[7:0]};
@@ -6928,19 +6961,59 @@ module DisplayRegs(
       if (~_GEN_7)
         vblankReg <=
           _GEN_8
-            ? _GEN_0 & _GEN_1 | vblankReg
+            ? _GEN_0 & ~_GEN_1 | vblankReg
             : (_GEN_2 | ~_GEN_3 | _nextVcounter_T_1 | _nextLineCounter_T != 8'hE3)
               & vblankReg;
       hblankReg <= casez_tmp_1;
       vcounterReg <= casez_tmp_0;
       gpuState <= casez_tmp_3;
       hblankEnterReg <= (_GEN_7 | ~_GEN_8 & _GEN_2) & _GEN;
-      vblankEnterReg <= ~_GEN_7 & _GEN_8 & _GEN_0 & _GEN_1;
+      vblankEnterReg <= _GEN_9;
       vcounterEnterReg <=
         ~_GEN_7 & (_GEN_8 ? _GEN_0 & nextVcounter : ~_GEN_2 & _GEN_3 & nextVcounter_1);
       videoDmaStartReg <=
-        _GEN_7 ? _GEN & (|(lineCounter[7:1])) : ~_GEN_8 & _GEN_9 & lineCounter < 8'hA2;
-      videoDmaStopReg <= ~(_GEN_7 | _GEN_8) & _GEN_9 & lineCounter == 8'hA2;
+        _GEN_7 ? _GEN & (|(lineCounter[7:1])) : ~_GEN_8 & _GEN_10 & lineCounter < 8'hA2;
+      videoDmaStopReg <= ~(_GEN_7 | _GEN_8) & _GEN_10 & lineCounter == 8'hA2;
+      lineTriggerReg <=
+        ~_GEN_7 & (_GEN_8 ? _GEN_0 & _GEN_1 : ~_GEN_2 & (&gpuState) & _GEN_0);
+      visibleHblankEnterReg <= _GEN_7 & _GEN;
+      refpointUpdateReg <= _GEN_9;
+      if (_GEN_11)
+        bg2ActiveX <= {halfRegs_21[11:0], halfRegs_20};
+      else if (_GEN_12)
+        bg2ActiveX <= bg2ActiveX + {{12{halfRegs_17[15]}}, halfRegs_17};
+      if (_GEN_13)
+        bg2ActiveY <= {halfRegs_23[11:0], halfRegs_22};
+      else if (_GEN_12)
+        bg2ActiveY <= bg2ActiveY + {{12{halfRegs_19[15]}}, halfRegs_19};
+      if (_GEN_14)
+        bg3ActiveX <= {halfRegs_29[11:0], halfRegs_28};
+      else if (_GEN_15)
+        bg3ActiveX <= bg3ActiveX + {{12{halfRegs_25[15]}}, halfRegs_25};
+      if (_GEN_16)
+        bg3ActiveY <= {halfRegs_31[11:0], halfRegs_30};
+      else if (_GEN_15)
+        bg3ActiveY <= bg3ActiveY + {{12{halfRegs_27[15]}}, halfRegs_27};
+      bg2XReload <=
+        ~_GEN_11
+        & (write & _wroteBg2RefX_T_6 & (io_req_byteEnable[0] | io_req_byteEnable[1])
+           | write & _wroteBg2RefX_T_6 & (io_req_byteEnable[2] | io_req_byteEnable[3])
+           | bg2XReload);
+      bg2YReload <=
+        ~_GEN_13
+        & (write & _wroteBg2RefY_T_6 & (io_req_byteEnable[0] | io_req_byteEnable[1])
+           | write & _wroteBg2RefY_T_6 & (io_req_byteEnable[2] | io_req_byteEnable[3])
+           | bg2YReload);
+      bg3XReload <=
+        ~_GEN_14
+        & (write & _wroteBg3RefX_T_6 & (io_req_byteEnable[0] | io_req_byteEnable[1])
+           | write & _wroteBg3RefX_T_6 & (io_req_byteEnable[2] | io_req_byteEnable[3])
+           | bg3XReload);
+      bg3YReload <=
+        ~_GEN_16
+        & (write & _wroteBg3RefY_T_6 & (io_req_byteEnable[0] | io_req_byteEnable[1])
+           | write & _wroteBg3RefY_T_6 & (io_req_byteEnable[2] | io_req_byteEnable[3])
+           | bg3YReload);
     end
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_11;
@@ -6974,8 +7047,8 @@ module DisplayRegs(
   assign io_state_bg2pb = halfRegs_17;
   assign io_state_bg2pc = halfRegs_18;
   assign io_state_bg2pd = halfRegs_19;
-  assign io_state_bg2x = {halfRegs_21[11:0], halfRegs_20};
-  assign io_state_bg2y = {halfRegs_23[11:0], halfRegs_22};
+  assign io_state_bg2x = bg2ActiveX;
+  assign io_state_bg2y = bg2ActiveY;
   assign io_state_bg3cnt = halfRegs_7;
   assign io_state_bg3hofs = halfRegs_14[8:0];
   assign io_state_bg3vofs = halfRegs_15[8:0];
@@ -6983,8 +7056,8 @@ module DisplayRegs(
   assign io_state_bg3pb = halfRegs_25;
   assign io_state_bg3pc = halfRegs_26;
   assign io_state_bg3pd = halfRegs_27;
-  assign io_state_bg3x = {halfRegs_29[11:0], halfRegs_28};
-  assign io_state_bg3y = {halfRegs_31[11:0], halfRegs_30};
+  assign io_state_bg3x = bg3ActiveX;
+  assign io_state_bg3y = bg3ActiveY;
   assign io_state_win0h = halfRegs_32;
   assign io_state_win1h = halfRegs_33;
   assign io_state_win0v = halfRegs_34;
@@ -14566,4 +14639,3 @@ module GbaTop(
   assign io_debug_bus_access = memoryMux_io_req_access;
   assign io_debug_bus_byteEnable = memoryMux_io_req_byteEnable;
 endmodule
-
