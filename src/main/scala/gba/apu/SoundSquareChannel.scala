@@ -47,6 +47,8 @@ final class SoundSquareChannel(hasSweep: Boolean) extends Module {
   val soundCyclesSweep = RegInit(0.U(17.W))
   val soundCyclesEnvelope = RegInit(0.U(18.W))
   val soundCyclesLength = RegInit(0.U(17.W))
+  val wavetable = RegInit(0.U(8.W))
+  val waveOnReg = RegInit(false.B)
   val soundOutReg = RegInit(0.S(16.W))
   val soundOnReg = RegInit(false.B)
 
@@ -58,7 +60,6 @@ final class SoundSquareChannel(hasSweep: Boolean) extends Module {
       3.U -> "b01111110".U(8.W)
     )
   )
-  val waveOn = dutyPattern(7.U - wavetablePtr)
   val sweepDelta = freqDivider >> io.sweepShift
   val sweepNext = Mux(io.sweepDecrease, freqDivider - sweepDelta, freqDivider + sweepDelta)
   val sweepOverflow = Mux(io.sweepDecrease, sweepDelta > freqDivider, freqDivider + sweepDelta >= 2048.U)
@@ -82,6 +83,8 @@ final class SoundSquareChannel(hasSweep: Boolean) extends Module {
     soundCyclesSweep := 0.U
     soundCyclesEnvelope := 0.U
     soundCyclesLength := 0.U
+    wavetable := 0.U
+    waveOnReg := false.B
     soundOutReg := 0.S
     soundOnReg := false.B
   }.elsewhen(io.coreReset) {
@@ -179,8 +182,10 @@ final class SoundSquareChannel(hasSweep: Boolean) extends Module {
         }
       }
 
+      wavetable := dutyPattern
+      waveOnReg := wavetable(7.U - wavetablePtr)
       val magnitude = volume.zext
-      soundOutReg := Mux(waveOn, magnitude, -magnitude)
+      soundOutReg := Mux(waveOnReg, magnitude, -magnitude)
     }.otherwise {
       soundOutReg := 0.S
     }

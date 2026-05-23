@@ -144,25 +144,29 @@ int main(int argc, char **argv) {
     pulseCpuCycle(top);
   }
   tick(top);
-  expectEq("duty0 high phase after seven steps", soundOut(top), 3);
+  expectEq("duty0 registered wave phase delays high", soundOut(top), -3);
+  tick(top);
+  expectEq("duty0 high phase after registered delay", soundOut(top), 3);
 
   configureTriggeredTone(top, 1, 3);
-  expectEq("duty1 initial high phase", soundOut(top), 3);
+  expectEq("duty1 initial phase uses previous registered wave", soundOut(top), -3);
   pulseCpuCycles(top, 4);
   tick(top);
-  expectEq("duty1 low phase after one step", soundOut(top), -3);
+  expectEq("duty1 high phase after one registered step", soundOut(top), 3);
 
   configureTriggeredTone(top, 2, 3);
-  expectEq("duty2 initial high phase", soundOut(top), 3);
+  expectEq("duty2 initial phase uses previous registered wave", soundOut(top), -3);
   pulseCpuCycles(top, 4);
   tick(top);
-  expectEq("duty2 low phase after one step", soundOut(top), -3);
+  expectEq("duty2 high phase after one registered step", soundOut(top), 3);
 
   configureTriggeredTone(top, 3, 3);
   expectEq("duty3 initial low phase", soundOut(top), -3);
   pulseCpuCycles(top, 4);
   tick(top);
-  expectEq("duty3 high phase after one step", soundOut(top), 3);
+  expectEq("duty3 registered wave phase delays high", soundOut(top), -3);
+  tick(top);
+  expectEq("duty3 high phase after registered delay", soundOut(top), 3);
 
   top.io_gbOn = 0;
   tick(top);
