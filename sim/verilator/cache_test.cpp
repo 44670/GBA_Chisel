@@ -49,6 +49,8 @@ void request(VCacheCheck &top, uint32_t addr) {
 }
 
 void fillMiss(VCacheCheck &top, uint32_t first, uint32_t second) {
+  expectEq("miss waits before memory read pulse", top.io_memReadEna, 0);
+  tick(top);
   expectEq("miss asserts memory read", top.io_memReadEna, 1);
   top.io_memReadDone = 1;
   top.io_memReadData = first;
@@ -65,6 +67,8 @@ void fillMiss(VCacheCheck &top, uint32_t first, uint32_t second) {
 }
 
 void fillDelayedMiss(VCacheCheck &top, uint32_t first, uint32_t second, uint32_t selected) {
+  expectEq("delayed miss waits before memory read pulse", top.io_memReadEna, 0);
+  tick(top);
   expectEq("delayed miss asserts memory read", top.io_memReadEna, 1);
   tick(top);
   expectEq("delayed miss waits without done", top.io_readDone, 0);
@@ -117,7 +121,7 @@ int main(int argc, char **argv) {
   tick(top);
 
   request(top, 0x00000031);
-  expectEq("alias miss asserts memory read", top.io_memReadEna, 1);
+  expectEq("alias miss waits before memory read pulse", top.io_memReadEna, 0);
   expectEq("alias miss memory address", top.io_memReadAddr, 0x00000030);
   fillMiss(top, 0xaabbccdd, 0xeeff0011);
 
@@ -140,7 +144,7 @@ int main(int argc, char **argv) {
   expectEq("cache clear request not done", top.io_readDone, 0);
   drainClear(top);
   request(top, 0x00000031);
-  expectEq("gb off invalidates cache", top.io_memReadEna, 1);
+  expectEq("gb off invalidates cache after request lookup", top.io_memReadEna, 0);
   fillDelayedMiss(top, 0x13572468, 0x24681357, 0x24681357);
   request(top, 0x00000031);
   expectEq("delayed-filled upper hit done", top.io_readDone, 1);

@@ -40,6 +40,7 @@ final class Cache(entries: Int = 16, softmapBase: Int = 0) extends Module {
   val readAddrReg = RegInit(0.U(25.W))
   val firstWordReg = RegInit(0.U(32.W))
   val secondWordReg = RegInit(0.U(32.W))
+  val memReadEnaReg = RegInit(false.B)
 
   val requestIndex = io.readAddr(indexBits, 1)
   val requestTag = io.readAddr(24, indexBits + 1)
@@ -50,7 +51,9 @@ final class Cache(entries: Int = 16, softmapBase: Int = 0) extends Module {
   when(!io.gbOn) {
     clearIndexReg := 0.U
     state := clearCache
+    memReadEnaReg := false.B
   }.otherwise {
+    memReadEnaReg := false.B
     switch(state) {
       is(clearCache) {
         validMem(clearIndexReg) := false.B
@@ -72,11 +75,8 @@ final class Cache(entries: Int = 16, softmapBase: Int = 0) extends Module {
       is(readOut) {
         when(hit) {
           state := idle
-        }.elsewhen(io.memReadDone) {
-          firstWordReg := io.memReadData
-          secondWordReg := io.memReadData2
-          state := fillLine
         }.otherwise {
+          memReadEnaReg := true.B
           state := waitDone
         }
       }
@@ -100,7 +100,7 @@ final class Cache(entries: Int = 16, softmapBase: Int = 0) extends Module {
   io.readFull := readLine
   io.readData := Mux(selectUpperReg, readLine(63, 32), readLine(31, 0))
   io.readDone := state === readOut && hit
-  io.memReadEna := state === readOut && !hit
+  io.memReadEna := memReadEnaReg
   io.memReadAddr := softmapBase.U(25.W) + Cat(readAddrReg(24, 1), 0.U(1.W))
 }
 

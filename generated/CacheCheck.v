@@ -71,6 +71,7 @@ module Cache(
   reg  [24:0] readAddrReg;
   reg  [31:0] firstWordReg;
   reg  [31:0] secondWordReg;
+  reg         memReadEnaReg;
   wire [63:0] fillLineData = {secondWordReg, firstWordReg};
   reg  [19:0] casez_tmp;
   always_comb begin
@@ -155,7 +156,7 @@ module Cache(
       3'b001:
         casez_tmp_1 = (&clearIndexReg) ? 3'h0 : state;
       3'b010:
-        casez_tmp_1 = hit ? 3'h0 : io_memReadDone ? 3'h4 : 3'h3;
+        casez_tmp_1 = hit ? 3'h0 : 3'h3;
       3'b011:
         casez_tmp_1 = io_memReadDone ? 3'h4 : state;
       3'b100:
@@ -206,7 +207,6 @@ module Cache(
     endcase
   end // always_comb
   wire [63:0] readLine = state == 3'h4 ? fillLineData : casez_tmp_2;
-  wire        _io_memReadEna_T = state == 3'h2;
   wire        _GEN = state == 3'h1;
   wire        _GEN_0 = state == 3'h0;
   wire        _GEN_1 = state == 3'h2;
@@ -304,6 +304,7 @@ module Cache(
       readAddrReg <= 25'h0;
       firstWordReg <= 32'h0;
       secondWordReg <= 32'h0;
+      memReadEnaReg <= 1'h0;
     end
     else begin
       if (io_gbOn) begin
@@ -485,26 +486,19 @@ module Cache(
         selectUpperReg <= io_readAddr[0];
         readAddrReg <= io_readAddr;
       end
-      if (~(~io_gbOn | _GEN | _GEN_0)) begin
-        if (_GEN_1) begin
-          if (hit | ~io_memReadDone) begin
-          end
-          else begin
-            firstWordReg <= io_memReadData;
-            secondWordReg <= io_memReadData2;
-          end
-        end
-        else if (_GEN_2 & io_memReadDone) begin
-          firstWordReg <= io_memReadData;
-          secondWordReg <= io_memReadData2;
-        end
+      if (~io_gbOn | _GEN | _GEN_0 | _GEN_1 | ~(_GEN_2 & io_memReadDone)) begin
       end
+      else begin
+        firstWordReg <= io_memReadData;
+        secondWordReg <= io_memReadData2;
+      end
+      memReadEnaReg <= ~(~io_gbOn | _GEN | _GEN_0) & _GEN_1 & ~hit;
     end
   end // always @(posedge)
   assign io_readData = selectUpperReg ? readLine[63:32] : readLine[31:0];
-  assign io_readDone = _io_memReadEna_T & hit;
+  assign io_readDone = state == 3'h2 & hit;
   assign io_readFull = readLine;
-  assign io_memReadEna = _io_memReadEna_T & ~hit;
+  assign io_memReadEna = memReadEnaReg;
   assign io_memReadAddr = {readAddrReg[24:1], 1'h0};
 endmodule
 

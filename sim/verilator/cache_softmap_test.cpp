@@ -66,6 +66,8 @@ int main(int argc, char **argv) {
   drainClear(top);
 
   request(top, 0x00000123);
+  expectEq("softmap miss waits before memory read pulse", top.io_memReadEna, 0);
+  tick(top);
   expectEq("softmap miss asserts memory read", top.io_memReadEna, 1);
   expectEq("softmap miss aligns containing line", top.io_memReadAddr, 0x00100122);
 
