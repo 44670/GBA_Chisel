@@ -219,6 +219,32 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_gbOn = 1;
+  top.io_initialVolume = 2;
+  top.io_initialVolumeWritten = 1;
+  tick(top);
+  top.io_initialVolumeWritten = 0;
+  top.io_soundLength = 63;
+  top.io_soundLengthWritten = 1;
+  tick(top);
+  top.io_soundLengthWritten = 0;
+  top.io_lengthEnable = 0;
+  top.io_initial = 1;
+  top.io_initialWritten = 1;
+  tick(top);
+  top.io_initialWritten = 0;
+  top.io_initial = 0;
+  expectEq("noise length latch test starts", top.io_soundOn, 1);
+  top.io_lengthEnable = 1;
+  pulseCpuCycles(top, 16384);
+  expectEq("noise length flag write alone is not latched", top.io_soundOn, 1);
+  top.io_initialWritten = 1;
+  tick(top);
+  top.io_initialWritten = 0;
+  pulseCpuCycles(top, 16384);
+  expectEq("noise initial write without trigger latches length flag", top.io_soundOn, 0);
+
+  initialize(top);
+  top.io_gbOn = 1;
   top.io_counterStepWidth = 1;
   top.io_dividingRatioWritten = 1;
   tick(top);
