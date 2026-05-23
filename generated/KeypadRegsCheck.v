@@ -165,4 +165,3 @@ module KeypadRegsCheck(
     .io_irqFlags         (io_irqFlags)
   );
 endmodule
-

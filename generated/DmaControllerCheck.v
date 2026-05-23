@@ -38,6 +38,7 @@ module DmaController(
   output        io_dmaToRom,
   output        io_dmaInitCycles,
   output [3:0]  io_dmaCyclesAddrUp,
+  output [31:0] io_lastRead,
   output [31:0] io_debug
 );
 
@@ -1408,6 +1409,7 @@ module DmaController(
                               : _GEN_25 ? ~channelStartRequest_3 : _GEN_27 | _GEN_8))
       : _GEN_8;
   assign io_dmaCyclesAddrUp = dmaWriteCyclePulse ? dstAddrReg[27:24] : srcAddrReg[27:24];
+  assign io_lastRead = lastDmaValueReg;
   assign io_debug =
     {channelReg, activeReg, readPhaseReg, remainingReg[11:0], casez_tmp_17};
 endmodule
@@ -1453,6 +1455,7 @@ module DmaControllerCheck(
   output        io_dmaToRom,
   output        io_dmaInitCycles,
   output [3:0]  io_dmaCyclesAddrUp,
+  output [31:0] io_lastRead,
   output [31:0] io_debug
 );
 
@@ -1495,6 +1498,7 @@ module DmaControllerCheck(
     .io_dmaToRom            (io_dmaToRom),
     .io_dmaInitCycles       (io_dmaInitCycles),
     .io_dmaCyclesAddrUp     (io_dmaCyclesAddrUp),
+    .io_lastRead            (io_lastRead),
     .io_debug               (io_debug)
   );
   assign io_busReq_reset = 1'h0;

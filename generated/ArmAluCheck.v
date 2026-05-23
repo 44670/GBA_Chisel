@@ -55,4 +55,3 @@ module ArmAluCheck(
       : io_result_isSub & io_op1[31] != io_op2[31]
         & io_op1[31] != _io_result_subValue_T_1[31];
 endmodule
-

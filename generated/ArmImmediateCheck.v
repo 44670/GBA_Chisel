@@ -20,4 +20,3 @@ module ArmImmediateCheck(
   assign io_result_carry = ~io_result_useOldCarry_0 & _io_result_result_carry_T_2[0];
   assign io_result_useOldCarry = io_result_useOldCarry_0;
 endmodule
-

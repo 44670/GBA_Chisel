@@ -200,4 +200,3 @@ module SyncRamDualNotPow2Check(
     .io_b_re      (io_b_re)
   );
 endmodule
-

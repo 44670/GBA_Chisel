@@ -788,4 +788,3 @@ module SyncRamDualByteEnableCheck(
     .io_b_be       (io_b_be)
   );
 endmodule
-

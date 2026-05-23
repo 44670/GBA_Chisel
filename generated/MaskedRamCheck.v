@@ -100,4 +100,3 @@ module MaskedRamCheck(
     .io_done       (io_done)
   );
 endmodule
-

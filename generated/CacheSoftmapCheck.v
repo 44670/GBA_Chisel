@@ -508,6 +508,7 @@ module Cache(
   assign io_memReadEna = _io_memReadEna_T & ~hit;
   assign io_memReadAddr = {readAddrReg[24:1], 1'h0} + 25'h100000;
 endmodule
+
 module CacheSoftmapCheck(
   input         clock,
   input         reset,

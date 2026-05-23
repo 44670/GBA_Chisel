@@ -45,6 +45,9 @@ final class MemoryMuxIo extends Bundle {
   val coreReset = Input(Bool())
   val pcInBios = Input(Bool())
   val busLowBits = Input(UInt(2.W))
+  val lastRead = Input(UInt(32.W))
+  val lastReadDma = Input(UInt(32.W))
+  val lastAccessDma = Input(Bool())
   val resp = Output(new ProcBusResponse)
   val rom = new RomReadBus
   val saveMemory = new SaveMemoryBus
@@ -213,8 +216,6 @@ final class MemoryMux extends Module {
   val flashImmediateWrite = saveWrite && flashMode && !flashProgramWrite && !flashEraseStart && !flashEraseActive
   val saveMemAccess = flashEraseActive || (io.req.enable && isSram && !saveReadDisabled && !isTiltRegionRead &&
     !flashAutoselectRead && !flashEraseCompleteRead && !flashImmediateWrite && !flashEraseStart)
-  val openBusReg = RegInit(0.U(32.W))
-  val pendingOpenBusUpdateReg = RegInit(false.B)
   val bios = Module(new Bios)
   bios.io.req := io.req
   bios.io.pcInBios := io.pcInBios
@@ -499,7 +500,9 @@ final class MemoryMux extends Module {
   val soundOpenBus = isSoundIo && soundRegs.io.resp.unread
   val systemOpenBus = isIo && !isDisplayIo && !isSoundIo && !isTimerIo && !isKeypadIo && !isSerialIo && systemRegs.io.resp.unread
   val openBusResponse = isUnmapped || saveReadDisabled || isReservedIo || displayOpenBus || soundOpenBus || (isSerialIo && serialBlock.io.resp.unread) || systemOpenBus
-  io.resp.readData := Mux(openBusResponse, openBusReg, mappedReadData)
+  val openBusSource = Mux(io.lastAccessDma, io.lastReadDma, io.lastRead)
+  val openBusReadData = WorkRamReadData.rotate(openBusSource, io.req.addr(1, 0), io.req.access)
+  io.resp.readData := Mux(openBusResponse, openBusReadData, mappedReadData)
   io.resp.done := Mux(
     isBios,
     bios.io.resp.done,
@@ -755,12 +758,6 @@ final class MemoryMux extends Module {
     flashState := flashReadArray
     flashReadState := flashReadArray
   }
-  val mappedReadDone = io.req.enable && io.req.readNotWrite && io.resp.done && !openBusResponse
-  when((mappedReadDone || (pendingOpenBusUpdateReg && io.resp.done)) && !openBusResponse) {
-    openBusReg := mappedReadData
-  }
-  pendingOpenBusUpdateReg := (io.req.enable && io.req.readNotWrite && !io.resp.done && !openBusResponse) ||
-    (pendingOpenBusUpdateReg && !io.resp.done)
   io.irqFlags := systemRegs.io.irqFlags
   io.irqWake := systemRegs.io.irqWake
   io.irqPending := systemRegs.io.irqPending

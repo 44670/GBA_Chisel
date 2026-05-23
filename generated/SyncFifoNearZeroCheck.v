@@ -90,6 +90,7 @@ module SyncFifo(
   assign io_dout = doutReg;
   assign io_empty = ~(|countReg);
 endmodule
+
 module SyncFifoNearZeroCheck(
   input         clock,
   input         reset,

@@ -34,6 +34,9 @@ void initialize(VMemoryMux &top) {
   top.io_coreReset = 0;
   top.io_pcInBios = 1;
   top.io_busLowBits = 0;
+  top.io_lastRead = 0;
+  top.io_lastReadDma = 0;
+  top.io_lastAccessDma = 0;
   top.io_rom_data = kRomData;
   top.io_rom_secondDword = 0x88776655;
   top.io_rom_done = 1;
@@ -414,12 +417,24 @@ int main(int argc, char **argv) {
   expectEq("unaligned word rom rotate 2", top.io_resp_readData, 0x22114433);
   evalRead(top, 0x08000003, 2);
   expectEq("unaligned word rom rotate 3", top.io_resp_readData, 0x33221144);
+  top.io_lastRead = top.io_resp_readData;
   tick(top);
   top.io_req_enable = 0;
   tick(top);
   evalRead(top, 0x01000000, 2);
-  expectEq("unread after unaligned rom latches rotated data", top.io_resp_readData, 0x33221144);
+  expectEq("unread after cpu last-read input", top.io_resp_readData, 0x33221144);
   expectEq("unread after unaligned rom flag", top.io_resp_unread, 1);
+
+  top.io_lastRead = 0x88776655;
+  evalRead(top, 0x01000001, 0);
+  expectEq("unread byte rotates cpu last-read input", top.io_resp_readData, 0x66);
+  evalRead(top, 0x01000001, 1);
+  expectEq("unread halfword rotates cpu last-read input", top.io_resp_readData, 0x55000066);
+  top.io_lastReadDma = 0xaabbccdd;
+  top.io_lastAccessDma = 1;
+  evalRead(top, 0x01000002, 2);
+  expectEq("unread word prefers dma last-read input", top.io_resp_readData, 0xccddaabb);
+  top.io_lastAccessDma = 0;
 
   evalRead(top, 0x0C000004, 2);
   expectEq("waitstate 2 rom enable", top.io_rom_enable, 1);
@@ -523,6 +538,7 @@ int main(int argc, char **argv) {
   expectEq("iwram word read", readRam(top, 0x03000000, 2), 0x55667788);
   expectEq("iwram mirror read", readRam(top, 0x03008000, 2), 0x55667788);
   writeRam(top, 0x03007ef4, 0x00000258, 2);
+  top.io_lastRead = 0x00000258;
   writeRam(top, 0x03007eec, 0, 2);
   expectEq("iwram reset source word", readRam(top, 0x03007eec, 2), 0);
   for (uint32_t addr = 0x03000000; addr < 0x03007e00; addr += 4) {
@@ -577,8 +593,9 @@ int main(int argc, char **argv) {
   evalRead(top, 0x0400004e, 1);
   expectEq("display mosaic upper gap completes as unread", top.io_resp_done, 1);
   expectEq("display mosaic upper gap unread", top.io_resp_unread, 1);
-  expectEq("display gap open bus first", readImmediate(top, 0x0400004e, 1), 0x00000258);
-  expectEq("display gap open bus remains latched", readImmediate(top, 0x0400004e, 1), 0x00000258);
+  top.io_lastRead = 0x00000258;
+  expectEq("display gap open bus halfword rotates cpu last-read", readImmediate(top, 0x0400004e, 1), 0x00000000);
+  expectEq("display gap open bus remains input-driven", readImmediate(top, 0x0400004e, 1), 0x00000000);
   evalRead(top, 0x04000056, 1);
   expectEq("display bldy upper gap completes as unread", top.io_resp_done, 1);
   expectEq("display bldy upper gap unread", top.io_resp_unread, 1);

@@ -855,4 +855,3 @@ module CpuRegisterFileCheck(
     .io_spsrWriteData   (io_spsrWriteData)
   );
 endmodule
-

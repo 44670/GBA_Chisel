@@ -57,4 +57,3 @@ module ArmDataProcessingDecodeCheck(
   assign io_control_useImmediate = io_instruction[25];
   assign io_control_useShift = ~(io_instruction[25]);
 endmodule
-

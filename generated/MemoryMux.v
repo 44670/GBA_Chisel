@@ -5179,6 +5179,9 @@ module MemoryMux(
   input         io_coreReset,
   input         io_pcInBios,
   input  [1:0]  io_busLowBits,
+  input  [31:0] io_lastRead,
+  input  [31:0] io_lastReadDma,
+  input         io_lastAccessDma,
   output [31:0] io_resp_readData,
   output        io_resp_done,
   output        io_resp_unread,
@@ -5554,8 +5557,6 @@ module MemoryMux(
     flashEraseActive | _saveMemAccess_T & ~saveReadDisabled & ~isTiltRegionRead
     & ~flashAutoselectRead & ~flashEraseCompleteRead & ~flashImmediateWrite
     & ~flashEraseStart;
-  reg  [31:0] openBusReg;
-  reg         pendingOpenBusUpdateReg;
   reg  [2:0]  bg2EnableDelayReg;
   reg  [2:0]  bg3EnableDelayReg;
   wire        soundGbOn = _soundRegs_io_masterEnable & ~io_coreReset;
@@ -5637,50 +5638,6 @@ module MemoryMux(
   end // always_comb
   wire [11:0] _tiltX_T_1 = {{4{io_analogTiltX[7]}}, io_analogTiltX} + 12'h3A0;
   wire [11:0] _tiltY_T_1 = {{4{io_analogTiltY[7]}}, io_analogTiltY} + 12'h3A0;
-  wire [31:0] mappedReadData =
-    isBios
-      ? _bios_io_resp_readData
-      : isGpio
-          ? {28'h0, io_gpio_din}
-          : isGamePakRom
-              ? casez_tmp_2
-              : isEeprom
-                  ? (_eepromReadResponse_T_2
-                       ? (io_req_addr[1]
-                            ? {15'h0, _eepromReadBit_T_3[0], 16'h0}
-                            : {31'h0, _eepromReadBit_T_3[0]})
-                       : {31'h0, ~_eepromReadResponse_T})
-                  : isSram
-                      ? (isTiltRegionRead
-                           ? (saveAddr == 28'hE008500
-                                ? {28'h0, _tiltY_T_1[11:8]}
-                                : saveAddr == 28'hE008400
-                                    ? {24'h0, _tiltY_T_1[7:0]}
-                                    : saveAddr == 28'hE008300
-                                        ? {28'h8, _tiltX_T_1[11:8]}
-                                        : saveAddr == 28'hE008200
-                                            ? {24'h0, _tiltX_T_1[7:0]}
-                                            : 32'h0)
-                           : casez_tmp_3)
-                      : isIo
-                          ? (isDisplayIo
-                               ? _displayRegs_io_resp_readData
-                               : isSoundIo
-                                   ? _soundRegs_io_resp_readData
-                                   : isTimerIo
-                                       ? _timerBlock_io_resp_readData
-                                       : isKeypadIo
-                                           ? _keypadRegs_io_resp_readData
-                                           : isSerialIo
-                                               ? _serialBlock_io_resp_readData
-                                               : _systemRegs_io_resp_readData)
-                          : isPalette
-                              ? _paletteRam_io_resp_readData
-                              : isVram
-                                  ? _vram_io_resp_readData
-                                  : isOam
-                                      ? _oam_io_resp_readData
-                                      : _workRam_io_resp_readData;
   wire        openBusResponse =
     io_req_enable & ~isBios & ~isGamePakRom & io_req_addr[27:24] != 4'h4
     & io_req_addr[27:24] != 4'h5 & io_req_addr[27:24] != 4'h6 & io_req_addr[27:24] != 4'h7
@@ -5688,60 +5645,59 @@ module MemoryMux(
     | isDisplayIo & _displayRegs_io_resp_unread | isSoundIo & _soundRegs_io_resp_unread
     | isSerialIo & _serialBlock_io_resp_unread | isIo & ~isDisplayIo & ~isSoundIo
     & ~isTimerIo & ~isKeypadIo & ~isSerialIo & _systemRegs_io_resp_unread;
-  wire        io_resp_done_0 =
-    isBios
-      ? _bios_io_resp_done
-      : isGpio
-          ? (isRead ? io_gpio_done : io_req_enable)
-          : isGamePakRom
-              ? (isRead ? romAfterPak | romRead & io_rom_done : io_req_enable)
-              : isEeprom
-                  ? eepromDone
-                  : isSram
-                      ? (saveReadDisabled
-                           ? io_req_enable
-                           : isTiltRegionRead | flashAutoselectRead
-                             | flashEraseCompleteRead | flashImmediateWrite
-                             | _flashEraseDone_T & _flashEraseDone_T_1 | saveMemAccess
-                             & io_saveMemory_done & ~flashEraseActive)
-                      : isReservedIo
-                          ? io_req_enable
-                          : isIo
-                              ? (isDisplayIo
-                                   ? (_displayRegs_io_resp_unread
-                                        ? io_req_enable
-                                        : _displayRegs_io_resp_done)
-                                   : isSoundIo
-                                       ? (_soundRegs_io_resp_unread
-                                            ? io_req_enable
-                                            : _soundRegs_io_resp_done)
-                                       : isTimerIo
-                                           ? _timerBlock_io_resp_done
-                                           : isKeypadIo
-                                               ? _keypadRegs_io_resp_done
-                                               : isSerialIo
-                                                   ? (_serialBlock_io_resp_unread
-                                                        ? io_req_enable
-                                                        : _serialBlock_io_resp_done)
-                                                   : _systemRegs_io_resp_unread
-                                                       ? io_req_enable
-                                                       : _systemRegs_io_resp_done)
-                              : isPalette
-                                  ? _paletteRam_io_resp_done
-                                  : isVram
-                                      ? _vram_io_resp_done
-                                        & ~(isVram & ~io_req_readNotWrite
-                                            & ~(io_req_addr[16])
-                                            & ~_displayRegs_io_state_hblank
-                                            & ~_displayRegs_io_state_vblank
-                                            & _displayRegs_io_state_dot < 11'h3D4
-                                            & _displayRegs_io_state_dispcnt[2:0] == 3'h2
-                                            & bg2EnableDelayReg[2] & bg3EnableDelayReg[2])
-                                      : isOam
-                                          ? _oam_io_resp_done
-                                          : isWorkRam
-                                              ? _workRam_io_resp_done
-                                              : io_req_enable;
+  wire [31:0] openBusSource = io_lastAccessDma ? io_lastReadDma : io_lastRead;
+  reg  [7:0]  casez_tmp_4;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_4 = openBusSource[7:0];
+      2'b01:
+        casez_tmp_4 = openBusSource[15:8];
+      2'b10:
+        casez_tmp_4 = openBusSource[23:16];
+      default:
+        casez_tmp_4 = openBusSource[31:24];
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_5;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_5 = {16'h0, openBusSource[15:0]};
+      2'b01:
+        casez_tmp_5 = {openBusSource[7:0], 16'h0, openBusSource[15:8]};
+      2'b10:
+        casez_tmp_5 = {16'h0, openBusSource[31:16]};
+      default:
+        casez_tmp_5 = {openBusSource[23:16], 16'h0, openBusSource[31:24]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_6;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_6 = openBusSource;
+      2'b01:
+        casez_tmp_6 = {openBusSource[7:0], openBusSource[31:8]};
+      2'b10:
+        casez_tmp_6 = {openBusSource[15:0], openBusSource[31:16]};
+      default:
+        casez_tmp_6 = {openBusSource[23:0], openBusSource[31:24]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_7;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_7 = {24'h0, casez_tmp_4};
+      2'b01:
+        casez_tmp_7 = casez_tmp_5;
+      2'b10:
+        casez_tmp_7 = casez_tmp_6;
+      default:
+        casez_tmp_7 = casez_tmp_6;
+    endcase
+  end // always_comb
   reg  [15:0] soundMix1Left;
   reg  [15:0] soundMix1Right;
   reg  [15:0] soundMix2Left;
@@ -5760,7 +5716,7 @@ module MemoryMux(
   reg  [15:0] soundMix7Right;
   reg  [15:0] soundMix8Left;
   reg  [15:0] soundMix8Right;
-  reg  [15:0] casez_tmp_4;
+  reg  [15:0] casez_tmp_8;
   wire [15:0] _soundMix5Left_adjusted_T_1 = soundMix14Left + 16'h3;
   wire [15:0] _soundMix5Left_adjusted_T_5 = soundMix14Left + 16'h1;
   wire        _soundMix5Left_adjusted_T_4 = $signed(soundMix14Left) < 16'sh0;
@@ -5775,16 +5731,16 @@ module MemoryMux(
   always_comb begin
     casez (_soundRegs_io_psgMixVolume)
       2'b00:
-        casez_tmp_4 = {{2{soundMix5Left_adjusted[13]}}, soundMix5Left_adjusted};
+        casez_tmp_8 = {{2{soundMix5Left_adjusted[13]}}, soundMix5Left_adjusted};
       2'b01:
-        casez_tmp_4 = {soundMix5Left_adjusted_1[14], soundMix5Left_adjusted_1};
+        casez_tmp_8 = {soundMix5Left_adjusted_1[14], soundMix5Left_adjusted_1};
       2'b10:
-        casez_tmp_4 = soundMix14Left;
+        casez_tmp_8 = soundMix14Left;
       default:
-        casez_tmp_4 = 16'h0;
+        casez_tmp_8 = 16'h0;
     endcase
   end // always_comb
-  reg  [15:0] casez_tmp_5;
+  reg  [15:0] casez_tmp_9;
   wire [15:0] _soundMix5Right_adjusted_T_1 = soundMix14Right + 16'h3;
   wire [15:0] _soundMix5Right_adjusted_T_5 = soundMix14Right + 16'h1;
   wire        _soundMix5Right_adjusted_T_4 = $signed(soundMix14Right) < 16'sh0;
@@ -5799,13 +5755,13 @@ module MemoryMux(
   always_comb begin
     casez (_soundRegs_io_psgMixVolume)
       2'b00:
-        casez_tmp_5 = {{2{soundMix5Right_adjusted[13]}}, soundMix5Right_adjusted};
+        casez_tmp_9 = {{2{soundMix5Right_adjusted[13]}}, soundMix5Right_adjusted};
       2'b01:
-        casez_tmp_5 = {soundMix5Right_adjusted_1[14], soundMix5Right_adjusted_1};
+        casez_tmp_9 = {soundMix5Right_adjusted_1[14], soundMix5Right_adjusted_1};
       2'b10:
-        casez_tmp_5 = soundMix14Right;
+        casez_tmp_9 = soundMix14Right;
       default:
-        casez_tmp_5 = 16'h0;
+        casez_tmp_9 = 16'h0;
     endcase
   end // always_comb
   wire        _GEN = eepromBits == 7'h3;
@@ -5856,8 +5812,6 @@ module MemoryMux(
       flashEraseActive <= 1'h0;
       flashEraseAddr <= 17'h0;
       flashEraseRemaining <= 18'h0;
-      openBusReg <= 32'h0;
-      pendingOpenBusUpdateReg <= 1'h0;
       bg2EnableDelayReg <= 3'h0;
       bg3EnableDelayReg <= 3'h0;
       soundMix1Left <= 16'h0;
@@ -6102,12 +6056,6 @@ module MemoryMux(
         flashEraseRemaining <= 18'h1000;
       else if (saveWrite10)
         flashEraseRemaining <= 18'h20000;
-      if ((isRead & io_resp_done_0 & ~openBusResponse | pendingOpenBusUpdateReg
-           & io_resp_done_0) & ~openBusResponse)
-        openBusReg <= mappedReadData;
-      pendingOpenBusUpdateReg <=
-        isRead & ~io_resp_done_0 & ~openBusResponse | pendingOpenBusUpdateReg
-        & ~io_resp_done_0;
       bg2EnableDelayReg <=
         _displayRegs_io_state_dispcnt[10] ? {bg2EnableDelayReg[1:0], 1'h1} : 3'h0;
       bg3EnableDelayReg <=
@@ -6146,8 +6094,8 @@ module MemoryMux(
           : soundMix3Right;
       soundMix14Left <= soundMix4Left * {13'h0, _soundRegs_io_psgVolumeLeft};
       soundMix14Right <= soundMix4Right * {13'h0, _soundRegs_io_psgVolumeRight};
-      soundMix5Left <= casez_tmp_4;
-      soundMix5Right <= casez_tmp_5;
+      soundMix5Left <= casez_tmp_8;
+      soundMix5Right <= casez_tmp_9;
       soundMix6Left <=
         _soundDmaA_io_soundOn
           ? soundMix5Left - _soundDmaA_io_soundOutLeft
@@ -6644,8 +6592,106 @@ module MemoryMux(
     .io_waitCntWritten   (io_waitCntUpdate),
     .io_halt             (io_halt)
   );
-  assign io_resp_readData = openBusResponse ? openBusReg : mappedReadData;
-  assign io_resp_done = io_resp_done_0;
+  assign io_resp_readData =
+    openBusResponse
+      ? casez_tmp_7
+      : isBios
+          ? _bios_io_resp_readData
+          : isGpio
+              ? {28'h0, io_gpio_din}
+              : isGamePakRom
+                  ? casez_tmp_2
+                  : isEeprom
+                      ? (_eepromReadResponse_T_2
+                           ? (io_req_addr[1]
+                                ? {15'h0, _eepromReadBit_T_3[0], 16'h0}
+                                : {31'h0, _eepromReadBit_T_3[0]})
+                           : {31'h0, ~_eepromReadResponse_T})
+                      : isSram
+                          ? (isTiltRegionRead
+                               ? (saveAddr == 28'hE008500
+                                    ? {28'h0, _tiltY_T_1[11:8]}
+                                    : saveAddr == 28'hE008400
+                                        ? {24'h0, _tiltY_T_1[7:0]}
+                                        : saveAddr == 28'hE008300
+                                            ? {28'h8, _tiltX_T_1[11:8]}
+                                            : saveAddr == 28'hE008200
+                                                ? {24'h0, _tiltX_T_1[7:0]}
+                                                : 32'h0)
+                               : casez_tmp_3)
+                          : isIo
+                              ? (isDisplayIo
+                                   ? _displayRegs_io_resp_readData
+                                   : isSoundIo
+                                       ? _soundRegs_io_resp_readData
+                                       : isTimerIo
+                                           ? _timerBlock_io_resp_readData
+                                           : isKeypadIo
+                                               ? _keypadRegs_io_resp_readData
+                                               : isSerialIo
+                                                   ? _serialBlock_io_resp_readData
+                                                   : _systemRegs_io_resp_readData)
+                              : isPalette
+                                  ? _paletteRam_io_resp_readData
+                                  : isVram
+                                      ? _vram_io_resp_readData
+                                      : isOam
+                                          ? _oam_io_resp_readData
+                                          : _workRam_io_resp_readData;
+  assign io_resp_done =
+    isBios
+      ? _bios_io_resp_done
+      : isGpio
+          ? (isRead ? io_gpio_done : io_req_enable)
+          : isGamePakRom
+              ? (isRead ? romAfterPak | romRead & io_rom_done : io_req_enable)
+              : isEeprom
+                  ? eepromDone
+                  : isSram
+                      ? (saveReadDisabled
+                           ? io_req_enable
+                           : isTiltRegionRead | flashAutoselectRead
+                             | flashEraseCompleteRead | flashImmediateWrite
+                             | _flashEraseDone_T & _flashEraseDone_T_1 | saveMemAccess
+                             & io_saveMemory_done & ~flashEraseActive)
+                      : isReservedIo
+                          ? io_req_enable
+                          : isIo
+                              ? (isDisplayIo
+                                   ? (_displayRegs_io_resp_unread
+                                        ? io_req_enable
+                                        : _displayRegs_io_resp_done)
+                                   : isSoundIo
+                                       ? (_soundRegs_io_resp_unread
+                                            ? io_req_enable
+                                            : _soundRegs_io_resp_done)
+                                       : isTimerIo
+                                           ? _timerBlock_io_resp_done
+                                           : isKeypadIo
+                                               ? _keypadRegs_io_resp_done
+                                               : isSerialIo
+                                                   ? (_serialBlock_io_resp_unread
+                                                        ? io_req_enable
+                                                        : _serialBlock_io_resp_done)
+                                                   : _systemRegs_io_resp_unread
+                                                       ? io_req_enable
+                                                       : _systemRegs_io_resp_done)
+                              : isPalette
+                                  ? _paletteRam_io_resp_done
+                                  : isVram
+                                      ? _vram_io_resp_done
+                                        & ~(isVram & ~io_req_readNotWrite
+                                            & ~(io_req_addr[16])
+                                            & ~_displayRegs_io_state_hblank
+                                            & ~_displayRegs_io_state_vblank
+                                            & _displayRegs_io_state_dot < 11'h3D4
+                                            & _displayRegs_io_state_dispcnt[2:0] == 3'h2
+                                            & bg2EnableDelayReg[2] & bg3EnableDelayReg[2])
+                                      : isOam
+                                          ? _oam_io_resp_done
+                                          : isWorkRam
+                                              ? _workRam_io_resp_done
+                                              : io_req_enable;
   assign io_resp_unread = openBusResponse;
   assign io_rom_enable = romRead;
   assign io_rom_addr = {io_req_addr[24:2], 2'h0};

@@ -31,4 +31,3 @@ module ArmBranchCheck(
   assign io_result_writeLink = io_instruction[24] & ~io_useRegister;
   assign io_result_thumb = io_result_thumb_0;
 endmodule
-

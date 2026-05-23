@@ -185,6 +185,9 @@ final class GbaTop extends Module {
   memoryMux.io.coreReset := coreReset
   memoryMux.io.pcInBios := cpu.io.pcInBios
   memoryMux.io.busLowBits := Mux(debugSelected || dma.io.active, 0.U, cpu.io.busLowBits)
+  memoryMux.io.lastRead := cpu.io.lastRead
+  memoryMux.io.lastReadDma := dma.io.lastRead
+  memoryMux.io.lastAccessDma := dma.io.active && !debugSelected
   memoryMux.io.keypad := io.keypad
   memoryMux.io.timerNewCycles := cpu.io.newCycles
   memoryMux.io.timerNewCyclesValid := cpu.io.newCyclesValid

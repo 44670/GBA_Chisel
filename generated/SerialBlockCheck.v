@@ -285,4 +285,3 @@ module SerialBlockCheck(
     .io_irqFlags         (io_irqFlags)
   );
 endmodule
-

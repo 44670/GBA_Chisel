@@ -82,4 +82,3 @@ module ArmShifterCheck(
   assign io_result_value = io_result_rrx ? {io_carryIn, io_value[31:1]} : casez_tmp[31:0];
   assign io_result_carry = io_result_rrx ? io_value[0] : casez_tmp_0;
 endmodule
-

@@ -64,4 +64,3 @@ module ColorEffectsCheck(
                : io_color)
       : io_color;
 endmodule
-

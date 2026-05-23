@@ -46,4 +46,3 @@ module ThumbAluDecodeCheck(
                            : {9'h0, io_instruction[5:3]}};
   assign io_control_isMultiply = io_control_isMultiply_0;
 endmodule
-

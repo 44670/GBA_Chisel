@@ -18,4 +18,3 @@ module ThumbFormat0DecodeCheck(
        ? {9'h0, io_instruction[8:6]}
        : {io_instruction[10:6], io_instruction[12:11], 2'h0, io_instruction[5:3]}};
 endmodule
-

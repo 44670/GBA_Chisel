@@ -232,4 +232,3 @@ module SyncRamDualCheck(
     .io_b_re      (io_b_re)
   );
 endmodule
-

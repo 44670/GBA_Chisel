@@ -397,4 +397,3 @@ module WorkRamCheck(
     .io_resp_unread      (io_resp_unread)
   );
 endmodule
-

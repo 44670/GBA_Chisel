@@ -115,4 +115,3 @@ module SyncFifoCheck(
     .io_empty    (io_empty)
   );
 endmodule
-

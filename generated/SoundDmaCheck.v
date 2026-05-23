@@ -225,4 +225,3 @@ module SoundDmaCheck(
     .io_fifoCount       (io_fifoCount)
   );
 endmodule
-

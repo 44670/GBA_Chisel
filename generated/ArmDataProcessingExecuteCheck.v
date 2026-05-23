@@ -211,4 +211,3 @@ module ArmDataProcessingExecuteCheck(
       : io_result_aluResult_isSub & io_result_aluOp1[31] != io_result_aluOp2[31]
         & io_result_aluOp1[31] != _io_result_aluResult_subValue_T_1[31];
 endmodule
-

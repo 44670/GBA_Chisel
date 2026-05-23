@@ -329,4 +329,3 @@ module OamRamCheck(
     .io_scanReadValid2   (io_scanReadValid2)
   );
 endmodule
-

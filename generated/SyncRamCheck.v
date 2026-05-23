@@ -139,4 +139,3 @@ module SyncRamCheck(
     .io_we      (io_we)
   );
 endmodule
-

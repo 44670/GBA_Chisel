@@ -338,4 +338,3 @@ module ProcRegCheck(
   assign io_readonlyWritten = 1'h0;
   assign io_readonlyByteEnableWritten = 4'h0;
 endmodule
-

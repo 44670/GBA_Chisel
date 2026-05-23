@@ -785,4 +785,3 @@ module SoundRegsCheck(
     .io_waveRam3Written         (io_waveRam3Written)
   );
 endmodule
-

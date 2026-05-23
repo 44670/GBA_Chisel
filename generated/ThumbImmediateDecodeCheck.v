@@ -29,4 +29,3 @@ module ThumbImmediateDecodeCheck(
      4'h0,
      io_instruction[7:0]};
 endmodule
-

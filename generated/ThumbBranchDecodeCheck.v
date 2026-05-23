@@ -21,4 +21,3 @@ module ThumbBranchDecodeCheck(
     io_control_isConditionalGroup & (&(io_instruction[11:8]));
   assign io_control_longBranchWithLink = (&(io_instruction[15:13])) & io_instruction[12];
 endmodule
-

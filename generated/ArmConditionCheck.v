@@ -52,4 +52,3 @@ module ArmConditionCheck(
   end // always_comb
   assign io_execute = io_cond == 4'hE | casez_tmp;
 endmodule
-

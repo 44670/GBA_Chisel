@@ -223,6 +223,7 @@ int main(int argc, char **argv) {
   expectEq("second bus request is write", top.io_busReq_readNotWrite, 0);
   expectEq("write destination address", top.io_busReq_addr, 0x03000000);
   expectEq("write data latched", top.io_busReq_writeData, 0x11223344);
+  expectEq("dma last-read output tracks valid source", top.io_lastRead, 0x11223344);
   expectEq("write dma cycle pulse", top.io_dmaNewCycles, 1);
   expectEq("write dma cycle not first", top.io_dmaFirstCycles, 0);
   expectEq("write dma cycle target region", top.io_dmaCyclesAddrUp, 3);
