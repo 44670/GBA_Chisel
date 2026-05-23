@@ -508,9 +508,26 @@ final class BitmapRenderer extends Module {
   forcedBlankPixel.data := rgb15ToRgb18("h7fff".U)
   forcedBlankPixel.we := forcedBlankReg2
 
+  val transparentScanReg2 = RegNext(RegNext(visible && !forcedBlank && !tileCanRun && !active, false.B), false.B)
+  val transparentScanPixel = Wire(new PixelOut)
+  transparentScanPixel.x := xReg2
+  transparentScanPixel.y := yReg2
+  transparentScanPixel.addr := pixelIndexReg2
+  transparentScanPixel.color15 := 0.U
+  transparentScanPixel.layer := 7.U
+  transparentScanPixel.priority := 0.U
+  transparentScanPixel.semiTransparent := false.B
+  transparentScanPixel.objWindow := false.B
+  transparentScanPixel.data := 0.U
+  transparentScanPixel.we := transparentScanReg2 && !bitmapPixel.we && !tilePixel.we
+
   io.vramScanAddr := Mux(tileCanRun, tileVramAddr, bitmapVramScanAddr)
   io.paletteScanAddr := Mux(tileCanRun, tilePaletteAddr, bitmapPaletteScanAddr)
-  io.pixel := Mux(forcedBlankPixel.we, forcedBlankPixel, Mux(tilePixel.we, tilePixel, bitmapPixel))
+  io.pixel := Mux(
+    forcedBlankPixel.we,
+    forcedBlankPixel,
+    Mux(tilePixel.we, tilePixel, Mux(bitmapPixel.we, bitmapPixel, transparentScanPixel))
+  )
   io.debug := Cat(
     tileY,
     tileX,

@@ -21,7 +21,7 @@ void initialize(VBitmapRendererCheck &top) {
   top.io_display_dispcnt = 0;
   top.io_display_dispstat = 0;
   top.io_display_vcount = 0;
-  top.io_display_dot = 0;
+  top.io_display_dot = 240;
   top.io_display_hblank = 0;
   top.io_display_vblank = 0;
   top.io_display_hblankTrigger = 0;
@@ -164,7 +164,38 @@ int main(int argc, char **argv) {
   top.io_vramScanReadData = 0x7c1f03e0;
   top.io_vramScanReadValid = 1;
   top.eval();
-  expectNoPixelFor(top, "mode3 bg2 disabled suppresses output", 8);
+  tick(top);
+  tick(top);
+  expectEq("mode3 bg2 disabled emits transparent scan pixel", top.io_pixel_we, 1);
+  expectEq("mode3 bg2 disabled transparent layer", top.io_pixel_layer, 7);
+  expectEq("mode3 bg2 disabled transparent x", top.io_pixel_x, 0);
+  expectEq("mode3 bg2 disabled transparent y", top.io_pixel_y, 0);
+
+  initialize(top);
+  top.io_display_dispcnt = 0;
+  top.io_display_vcount = 5;
+  top.io_display_dot = 6;
+  top.eval();
+  tick(top);
+  tick(top);
+  expectEq("mode0 no bg emits transparent scan pixel", top.io_pixel_we, 1);
+  expectEq("mode0 no bg transparent layer", top.io_pixel_layer, 7);
+  expectEq("mode0 no bg transparent x", top.io_pixel_x, 6);
+  expectEq("mode0 no bg transparent y", top.io_pixel_y, 5);
+
+  initialize(top);
+  top.io_display_dispcnt = 0;
+  top.io_display_vcount = 0;
+  top.io_display_dot = 239;
+  top.eval();
+  tick(top);
+  top.io_display_dot = 240;
+  top.eval();
+  tick(top);
+  expectEq("mode0 edge no bg emits delayed transparent scan pixel", top.io_pixel_we, 1);
+  expectEq("mode0 edge no bg transparent layer", top.io_pixel_layer, 7);
+  expectEq("mode0 edge no bg transparent x", top.io_pixel_x, 239);
+  expectEq("mode0 edge no bg transparent y", top.io_pixel_y, 0);
 
   initialize(top);
   top.io_display_dispcnt = 1u << 7;
@@ -262,7 +293,12 @@ int main(int argc, char **argv) {
   top.io_vramScanReadData = 0x0000001f;
   top.io_vramScanReadValid = 1;
   top.eval();
-  expectNoPixelFor(top, "mode5 x out of bounds suppresses output", 8);
+  tick(top);
+  tick(top);
+  expectEq("mode5 x out of bounds emits transparent scan pixel", top.io_pixel_we, 1);
+  expectEq("mode5 x out of bounds transparent layer", top.io_pixel_layer, 7);
+  expectEq("mode5 x out of bounds transparent x", top.io_pixel_x, 160);
+  expectEq("mode5 x out of bounds transparent y", top.io_pixel_y, 0);
 
   initialize(top);
   top.io_display_dispcnt = (1u << 10) | 5u;
@@ -272,7 +308,12 @@ int main(int argc, char **argv) {
   top.io_vramScanReadData = 0x0000001f;
   top.io_vramScanReadValid = 1;
   top.eval();
-  expectNoPixelFor(top, "mode5 y out of bounds suppresses output", 8);
+  tick(top);
+  tick(top);
+  expectEq("mode5 y out of bounds emits transparent scan pixel", top.io_pixel_we, 1);
+  expectEq("mode5 y out of bounds transparent layer", top.io_pixel_layer, 7);
+  expectEq("mode5 y out of bounds transparent x", top.io_pixel_x, 0);
+  expectEq("mode5 y out of bounds transparent y", top.io_pixel_y, 128);
 
   initialize(top);
   top.io_display_dispcnt = (1u << 10) | 3u;

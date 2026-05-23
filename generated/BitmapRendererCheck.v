@@ -660,6 +660,10 @@ module BitmapRenderer(
         casez_tmp_13 = _GEN_28;
     endcase
   end // always_comb
+  wire        bitmapPixel_we =
+    activeReg2 & vramValidReg2 & (~_bitmapPixel_we_T_1 | paletteValidReg);
+  reg         transparentScanReg2_REG;
+  reg         transparentScanReg2;
   wire        _GEN_29 = forcedBlankReg2 | ~tilePixelValid;
   wire        _GEN_30 = regularMosaicRepeat | _GEN_6;
   wire [1:0]  fallbackRegularBg =
@@ -677,6 +681,12 @@ module BitmapRenderer(
   wire        _GEN_31 = _GEN_6 & fallbackRegularBgValid;
   wire        _GEN_32 = regularMosaicRepeat | ~_GEN_31;
   wire        visible = io_display_dot < 11'hF0 & io_display_vcount < 8'hA0;
+  wire        active =
+    io_display_dispcnt[10] & ~(io_display_dispcnt[7]) & visible & (mode3 | mode4 | mode5)
+    & $signed(_affineX_T_4[27:8]) > -20'sh1 & $signed(_affineY_T_4[27:8]) > -20'sh1
+    & (mode5
+         ? $signed(_affineX_T_4[27:8]) < 20'shA0 & $signed(_affineY_T_4[27:8]) < 20'sh80
+         : $signed(_affineX_T_4[27:8]) < 20'shF0 & $signed(_affineY_T_4[27:8]) < 20'shA0);
   wire        _GEN_33 = _GEN_6 & ~fallbackRegularBgValid;
   wire        _GEN_34 = tileState == 4'h1;
   wire        _GEN_35 = tileState == 4'h2;
@@ -759,20 +769,14 @@ module BitmapRenderer(
       tilePixelPriority <= 2'h0;
       tilePixelLayer <= 3'h0;
       tileBgAffine <= 1'h0;
+      transparentScanReg2_REG <= 1'h0;
+      transparentScanReg2 <= 1'h0;
     end
     else begin
       xReg <= io_display_dot[7:0];
       yReg <= io_display_vcount;
       modeReg <= io_display_dispcnt[2:0];
-      activeReg <=
-        io_display_dispcnt[10] & ~(io_display_dispcnt[7]) & visible
-        & (mode3 | mode4 | mode5) & $signed(_affineX_T_4[27:8]) > -20'sh1
-        & $signed(_affineY_T_4[27:8]) > -20'sh1
-        & (mode5
-             ? $signed(_affineX_T_4[27:8]) < 20'shA0
-               & $signed(_affineY_T_4[27:8]) < 20'sh80
-             : $signed(_affineX_T_4[27:8]) < 20'shF0
-               & $signed(_affineY_T_4[27:8]) < 20'shA0);
+      activeReg <= active;
       pixelIndexReg <= {16'h0, io_display_vcount} * 24'hF0 + {13'h0, io_display_dot};
       halfSelectReg <= mode3 ? _mode3ByteAddr_T_2[1] : mode5 & _mode5ByteAddr_T_2[1];
       byteSelectReg <= _mode4ByteAddr_T_1[1:0];
@@ -916,6 +920,9 @@ module BitmapRenderer(
                    & (_GEN_46
                         ? _GEN_12 & ~fallbackRegularBgValid
                         : ~_GEN_16 & _GEN_14 & io_paletteScanReadValid));
+      transparentScanReg2_REG <=
+        visible & ~(io_display_dispcnt[7]) & ~tileCanRun & ~active;
+      transparentScanReg2 <= transparentScanReg2_REG;
     end
   end // always @(posedge)
   assign io_vramScanAddr =
@@ -934,12 +941,21 @@ module BitmapRenderer(
       ? pixelIndexReg2[15:0]
       : tilePixelValid
           ? {8'h0, tilePixelY} * 16'hF0 + {8'h0, tilePixelX}
-          : pixelIndexReg2[15:0];
+          : bitmapPixel_we ? pixelIndexReg2[15:0] : pixelIndexReg2[15:0];
   assign io_pixel_color15 =
-    forcedBlankReg2 ? 15'h7FFF : tilePixelValid ? tilePixelColor : color15;
-  assign io_pixel_layer = _GEN_29 ? 3'h2 : tilePixelLayer;
+    forcedBlankReg2
+      ? 15'h7FFF
+      : tilePixelValid ? tilePixelColor : bitmapPixel_we ? color15 : 15'h0;
+  assign io_pixel_layer =
+    forcedBlankReg2
+      ? 3'h2
+      : tilePixelValid ? tilePixelLayer : bitmapPixel_we ? 3'h2 : 3'h7;
   assign io_pixel_priority =
-    forcedBlankReg2 ? 2'h0 : tilePixelValid ? tilePixelPriority : io_display_bg2cnt[1:0];
+    forcedBlankReg2
+      ? 2'h0
+      : tilePixelValid
+          ? tilePixelPriority
+          : bitmapPixel_we ? io_display_bg2cnt[1:0] : 2'h0;
   assign io_pixel_data =
     forcedBlankReg2
       ? 18'h3FFFF
@@ -950,18 +966,22 @@ module BitmapRenderer(
              tilePixelColor[9],
              tilePixelColor[4:0],
              tilePixelColor[4]}
-          : {color15[14:10],
-             color15[14],
-             color15[9:5],
-             color15[9],
-             color15[4:0],
-             color15[4]};
+          : bitmapPixel_we
+              ? {color15[14:10],
+                 color15[14],
+                 color15[9:5],
+                 color15[9],
+                 color15[4:0],
+                 color15[4]}
+              : 18'h0;
   assign io_pixel_we =
     forcedBlankReg2
       ? forcedBlankReg2
       : tilePixelValid
           ? tilePixelValid
-          : activeReg2 & vramValidReg2 & (~_bitmapPixel_we_T_1 | paletteValidReg);
+          : bitmapPixel_we
+              ? bitmapPixel_we
+              : transparentScanReg2 & ~bitmapPixel_we & ~tilePixelValid;
   assign io_debug =
     {3'h0,
      tileY,
