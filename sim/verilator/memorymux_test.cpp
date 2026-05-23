@@ -190,6 +190,24 @@ void advancePsgSourceCycles(VMemoryMux &top, int cycles) {
   }
 }
 
+void settleAudioMixer(VMemoryMux &top) {
+  for (int i = 0; i < 10; ++i) {
+    tick(top);
+  }
+}
+
+void expectAudioEventually(VMemoryMux &top, const std::string &name, uint32_t expectedLeft, uint32_t expectedRight) {
+  for (int i = 0; i < 16; ++i) {
+    top.eval();
+    if (top.io_audioLeft == expectedLeft && top.io_audioRight == expectedRight) {
+      return;
+    }
+    tick(top);
+  }
+  expectEq(name + " left", top.io_audioLeft, expectedLeft);
+  expectEq(name + " right", top.io_audioRight, expectedRight);
+}
+
 void advanceContinuousTimerCycle(VMemoryMux &top, uint8_t cycles) {
   top.io_req_enable = 0;
   top.io_timerNewCycles = cycles;
@@ -1002,18 +1020,20 @@ int main(int argc, char **argv) {
   writeRam(top, 0x04000064, 0x0000c7ff, 1);
   tick(top);
   expectEq("soundcnt_x ch1 status through memory mux", readRam(top, 0x04000084, 1), 0x0081);
+  expectEq("square channel mixer output is registered", top.io_audioLeft, 0);
+  settleAudioMixer(top);
   expectEq("square channel left audio through mixer", top.io_audioLeft, 0xfac0);
   expectEq("square channel right audio through mixer", top.io_audioRight, 0xfac0);
   advancePsgSourceCycles(top, 28);
   expectEq("square channel still low before divided PSG steps", top.io_audioLeft, 0xfac0);
   advancePsgSourceCycles(top, 88);
-  tick(top);
+  settleAudioMixer(top);
   expectEq("square channel high after divided PSG steps", top.io_audioLeft, 0x0540);
   top.io_coreReset = 1;
   top.eval();
-  expectEq("core reset mutes left mixer", top.io_audioLeft, 0);
-  expectEq("core reset mutes right mixer", top.io_audioRight, 0);
-  tick(top);
+  settleAudioMixer(top);
+  expectEq("core reset drains and mutes left mixer", top.io_audioLeft, 0);
+  expectEq("core reset drains and mutes right mixer", top.io_audioRight, 0);
   expectEq("core reset clears routed channel status", readRam(top, 0x04000084, 1), 0x0080);
   top.io_coreReset = 0;
   tick(top);
@@ -1027,6 +1047,7 @@ int main(int argc, char **argv) {
   writeRam(top, 0x0400006c, 0x0000c7ff, 1);
   tick(top);
   expectEq("soundcnt_x ch2 routed status through memory mux", readRam(top, 0x04000084, 1), 0x0082);
+  settleAudioMixer(top);
   expectEq("square channel 2 left audio through mixer", top.io_audioLeft, 0xfac0);
   expectEq("square channel 2 right audio through mixer", top.io_audioRight, 0xfac0);
   writeRam(top, 0x04000080, 0x00028877, 2);
@@ -1034,30 +1055,28 @@ int main(int argc, char **argv) {
   writeRam(top, 0x0400007c, 0x00008000, 1);
   tick(top);
   expectEq("soundcnt_x noise routed status through memory mux", readRam(top, 0x04000084, 1), 0x0088);
+  settleAudioMixer(top);
   expectEq("noise channel left audio through mixer", top.io_audioLeft, 0xfac0);
   expectEq("noise channel right audio through mixer", top.io_audioRight, 0xfac0);
   writeRam(top, 0x04000080, 0x00024477, 2);
   writeRam(top, 0x04000090, 0x000000ff, 2);
   writeRam(top, 0x04000070, 0x200000c0, 2);
   writeRam(top, 0x04000074, 0x0000c7ff, 1);
-  for (int i = 0; i < 6; ++i) {
-    tick(top);
-  }
+  settleAudioMixer(top);
   expectEq("soundcnt_x wave routed status through memory mux", readRam(top, 0x04000084, 1), 0x0084);
+  settleAudioMixer(top);
   expectEq("wave channel left audio through mixer", top.io_audioLeft, 0x0620);
   expectEq("wave channel right audio through mixer", top.io_audioRight, 0x0620);
   writeRam(top, 0x04000070, 0x00000040, 0);
-  for (int i = 0; i < 3; ++i) {
-    tick(top);
-  }
+  settleAudioMixer(top);
   expectEq("wave output disable clears routed status", readRam(top, 0x04000084, 1), 0x0080);
+  settleAudioMixer(top);
   expectEq("wave output disable mutes left mixer", top.io_audioLeft, 0);
   expectEq("wave output disable mutes right mixer", top.io_audioRight, 0);
   writeRam(top, 0x04000070, 0x000000c0, 0);
-  for (int i = 0; i < 3; ++i) {
-    tick(top);
-  }
+  settleAudioMixer(top);
   expectEq("wave output re-enable restores routed status", readRam(top, 0x04000084, 1), 0x0084);
+  settleAudioMixer(top);
   expectEq("wave output re-enable restores left mixer", top.io_audioLeft, 0x0620);
   expectEq("wave output re-enable restores right mixer", top.io_audioRight, 0x0620);
 
@@ -1066,13 +1085,13 @@ int main(int argc, char **argv) {
   writeRam(top, 0x04000080, 0x00021177, 2);
   writeRam(top, 0x04000060, 0xc0000000, 2);
   writeRam(top, 0x04000064, 0x0000c7ff, 1);
-  tick(top);
+  settleAudioMixer(top);
   expectEq("continuous psg square starts low", top.io_audioLeft, 0xfac0);
   for (int i = 0; i < 120; ++i) {
     advanceContinuousTimerCycle(top, 1);
   }
   clearContinuousTimer(top);
-  tick(top);
+  settleAudioMixer(top);
   expectEq("continuous psg cycles advance square", top.io_audioLeft, 0x0540);
 
   initialize(top);
@@ -1087,8 +1106,7 @@ int main(int argc, char **argv) {
     tick(top);
     tick(top);
   }
-  expectEq("dma a left subtracts before final output scaling", top.io_audioLeft, 0xffe0);
-  expectEq("dma a right subtracts before final output scaling", top.io_audioRight, 0xffe0);
+  expectAudioEventually(top, "dma a subtracts before final output scaling", 0xffe0, 0xffe0);
 
   initialize(top);
   writeRam(top, 0x04000120, 0x11223344, 2);

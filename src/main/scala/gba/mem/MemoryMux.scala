@@ -786,40 +786,66 @@ final class MemoryMux extends Module {
   io.timer1Tick := timerBlock.io.timer1Tick
   io.soundDmaReq := Cat(soundDmaB.io.dmaReq, soundDmaA.io.dmaReq)
   io.soundFifoCount := Cat(soundDmaB.io.fifoCount, soundDmaA.io.fifoCount)
-  val ch1Left = Mux(soundCh1.io.soundOn && soundRegs.io.psgCh1EnableLeft, soundCh1.io.soundOut, 0.S(16.W))
-  val ch1Right = Mux(soundCh1.io.soundOn && soundRegs.io.psgCh1EnableRight, soundCh1.io.soundOut, 0.S(16.W))
-  val ch2Left = Mux(soundCh2.io.soundOn && soundRegs.io.psgCh2EnableLeft, soundCh2.io.soundOut, 0.S(16.W))
-  val ch2Right = Mux(soundCh2.io.soundOn && soundRegs.io.psgCh2EnableRight, soundCh2.io.soundOut, 0.S(16.W))
-  val ch3Left = Mux(soundCh3.io.soundOn && soundRegs.io.psgCh3EnableLeft, soundCh3.io.soundOut, 0.S(16.W))
-  val ch3Right = Mux(soundCh3.io.soundOn && soundRegs.io.psgCh3EnableRight, soundCh3.io.soundOut, 0.S(16.W))
-  val ch4Left = Mux(soundCh4.io.soundOn && soundRegs.io.psgCh4EnableLeft, soundCh4.io.soundOut, 0.S(16.W))
-  val ch4Right = Mux(soundCh4.io.soundOn && soundRegs.io.psgCh4EnableRight, soundCh4.io.soundOut, 0.S(16.W))
-  val psgLeftRouted = ch1Left +& ch2Left +& ch3Left +& ch4Left
-  val psgRightRouted = ch1Right +& ch2Right +& ch3Right +& ch4Right
+  def trunc16(value: SInt): SInt = value.asUInt(15, 0).asSInt
+  def divPow2TowardZero(value: SInt, shift: Int): SInt = {
+    val divisor = 1 << shift
+    val adjusted = Mux(value < 0.S, value + (divisor - 1).S(value.getWidth.W), value)
+    (adjusted >> shift).asSInt
+  }
+
+  val soundMix1Left = RegInit(0.S(16.W))
+  val soundMix1Right = RegInit(0.S(16.W))
+  val soundMix2Left = RegInit(0.S(16.W))
+  val soundMix2Right = RegInit(0.S(16.W))
+  val soundMix3Left = RegInit(0.S(16.W))
+  val soundMix3Right = RegInit(0.S(16.W))
+  val soundMix4Left = RegInit(0.S(16.W))
+  val soundMix4Right = RegInit(0.S(16.W))
+  val soundMix14Left = RegInit(0.S(16.W))
+  val soundMix14Right = RegInit(0.S(16.W))
+  val soundMix5Left = RegInit(0.S(16.W))
+  val soundMix5Right = RegInit(0.S(16.W))
+  val soundMix6Left = RegInit(0.S(16.W))
+  val soundMix6Right = RegInit(0.S(16.W))
+  val soundMix7Left = RegInit(0.S(16.W))
+  val soundMix7Right = RegInit(0.S(16.W))
+  val soundMix8Left = RegInit(0.S(16.W))
+  val soundMix8Right = RegInit(0.S(16.W))
+
+  soundMix1Left := Mux(soundCh1.io.soundOn && soundRegs.io.psgCh1EnableLeft, soundCh1.io.soundOut, 0.S(16.W))
+  soundMix1Right := Mux(soundCh1.io.soundOn && soundRegs.io.psgCh1EnableRight, soundCh1.io.soundOut, 0.S(16.W))
+  soundMix2Left := Mux(soundCh2.io.soundOn && soundRegs.io.psgCh2EnableLeft, trunc16(soundMix1Left +& soundCh2.io.soundOut), soundMix1Left)
+  soundMix2Right := Mux(soundCh2.io.soundOn && soundRegs.io.psgCh2EnableRight, trunc16(soundMix1Right +& soundCh2.io.soundOut), soundMix1Right)
+  soundMix3Left := Mux(soundCh3.io.soundOn && soundRegs.io.psgCh3EnableLeft, trunc16(soundMix2Left +& soundCh3.io.soundOut), soundMix2Left)
+  soundMix3Right := Mux(soundCh3.io.soundOn && soundRegs.io.psgCh3EnableRight, trunc16(soundMix2Right +& soundCh3.io.soundOut), soundMix2Right)
+  soundMix4Left := Mux(soundCh4.io.soundOn && soundRegs.io.psgCh4EnableLeft, trunc16(soundMix3Left +& soundCh4.io.soundOut), soundMix3Left)
+  soundMix4Right := Mux(soundCh4.io.soundOn && soundRegs.io.psgCh4EnableRight, trunc16(soundMix3Right +& soundCh4.io.soundOut), soundMix3Right)
   val psgVolumeLeft = Cat(0.U(1.W), soundRegs.io.psgVolumeLeft).asSInt
   val psgVolumeRight = Cat(0.U(1.W), soundRegs.io.psgVolumeRight).asSInt
-  val psgLeftVolume = psgLeftRouted * psgVolumeLeft
-  val psgRightVolume = psgRightRouted * psgVolumeRight
-  val psgLeftMixed = MuxLookup(soundRegs.io.psgMixVolume, 0.S(24.W))(
+  soundMix14Left := trunc16(soundMix4Left * psgVolumeLeft)
+  soundMix14Right := trunc16(soundMix4Right * psgVolumeRight)
+  soundMix5Left := MuxLookup(soundRegs.io.psgMixVolume, 0.S(16.W))(
     Seq(
-      0.U -> (psgLeftVolume >> 2).asSInt,
-      1.U -> (psgLeftVolume >> 1).asSInt,
-      2.U -> psgLeftVolume.asSInt
+      0.U -> divPow2TowardZero(soundMix14Left, 2),
+      1.U -> divPow2TowardZero(soundMix14Left, 1),
+      2.U -> soundMix14Left
     )
   )
-  val psgRightMixed = MuxLookup(soundRegs.io.psgMixVolume, 0.S(24.W))(
+  soundMix5Right := MuxLookup(soundRegs.io.psgMixVolume, 0.S(16.W))(
     Seq(
-      0.U -> (psgRightVolume >> 2).asSInt,
-      1.U -> (psgRightVolume >> 1).asSInt,
-      2.U -> psgRightVolume.asSInt
+      0.U -> divPow2TowardZero(soundMix14Right, 2),
+      1.U -> divPow2TowardZero(soundMix14Right, 1),
+      2.U -> soundMix14Right
     )
   )
-  val audioLeftMixed =
-    ((psgLeftMixed -& soundDmaA.io.soundOutLeft.asSInt) -& soundDmaB.io.soundOutLeft.asSInt) << 4
-  val audioRightMixed =
-    ((psgRightMixed -& soundDmaA.io.soundOutRight.asSInt) -& soundDmaB.io.soundOutRight.asSInt) << 4
-  io.audioLeft := Mux(soundGbOn, audioLeftMixed.asUInt(15, 0), 0.U)
-  io.audioRight := Mux(soundGbOn, audioRightMixed.asUInt(15, 0), 0.U)
+  soundMix6Left := Mux(soundDmaA.io.soundOn, trunc16(soundMix5Left -& soundDmaA.io.soundOutLeft.asSInt), soundMix5Left)
+  soundMix6Right := Mux(soundDmaA.io.soundOn, trunc16(soundMix5Right -& soundDmaA.io.soundOutRight.asSInt), soundMix5Right)
+  soundMix7Left := Mux(soundDmaB.io.soundOn, trunc16(soundMix6Left -& soundDmaB.io.soundOutLeft.asSInt), soundMix6Left)
+  soundMix7Right := Mux(soundDmaB.io.soundOn, trunc16(soundMix6Right -& soundDmaB.io.soundOutRight.asSInt), soundMix6Right)
+  soundMix8Left := soundMix7Left
+  soundMix8Right := soundMix7Right
+  io.audioLeft := Mux(soundRegs.io.masterEnable, (soundMix8Left << 4).asUInt(15, 0), 0.U)
+  io.audioRight := Mux(soundRegs.io.masterEnable, (soundMix8Right << 4).asUInt(15, 0), 0.U)
   io.displayState := displayRegs.io.state
   io.vramScanReadData := vram.io.scanReadData
   io.vramScanReadValid := vram.io.scanReadValid

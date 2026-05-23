@@ -3330,6 +3330,7 @@ module SoundDma(
   output        io_dmaReq,
   output [15:0] io_soundOutLeft,
   output [15:0] io_soundOutRight,
+  output        io_soundOn,
   output [3:0]  io_fifoCount
 );
 
@@ -3354,6 +3355,7 @@ module SoundDma(
   reg  [15:0] soundOutReg;
   reg         sampleRequestReg;
   reg         dmaReqReg;
+  wire        anyOn = io_enableLeft | io_enableRight;
   reg  [7:0]  casez_tmp;
   always_comb begin
     casez (afterFifoCountReg)
@@ -3479,14 +3481,14 @@ module SoundDma(
          io_volumeHigh ? {soundRawReg, 2'h0} : {soundRawReg[7], soundRawReg, 1'h0}};
       sampleRequestReg <=
         _GEN_0
-        & ((io_enableLeft | io_enableRight)
-           & (io_timerSelect ? io_timer1Tick : io_timer0Tick) | sampleRequestReg);
+        & (anyOn & (io_timerSelect ? io_timer1Tick : io_timer0Tick) | sampleRequestReg);
       dmaReqReg <= ~io_fifoWriteEnable & sampleRequestReg & fifoCountReg < 4'h4;
     end
   end // always @(posedge)
   assign io_dmaReq = dmaReqReg;
   assign io_soundOutLeft = io_enableLeft ? soundOutReg : 16'h0;
   assign io_soundOutRight = io_enableRight ? soundOutReg : 16'h0;
+  assign io_soundOn = anyOn;
   assign io_fifoCount = fifoCountReg;
 endmodule
 
@@ -5271,10 +5273,12 @@ module MemoryMux(
   wire        _soundDmaB_io_dmaReq;
   wire [15:0] _soundDmaB_io_soundOutLeft;
   wire [15:0] _soundDmaB_io_soundOutRight;
+  wire        _soundDmaB_io_soundOn;
   wire [3:0]  _soundDmaB_io_fifoCount;
   wire        _soundDmaA_io_dmaReq;
   wire [15:0] _soundDmaA_io_soundOutLeft;
   wire [15:0] _soundDmaA_io_soundOutRight;
+  wire        _soundDmaA_io_soundOn;
   wire [3:0]  _soundDmaA_io_fifoCount;
   wire [31:0] _timerBlock_io_resp_readData;
   wire        _timerBlock_io_resp_done;
@@ -5655,68 +5659,70 @@ module MemoryMux(
                                           : isWorkRam
                                               ? _workRam_io_resp_done
                                               : io_req_enable;
-  reg  [23:0] casez_tmp_2;
-  wire [15:0] ch1Left =
-    _soundCh1_io_soundOn & _soundRegs_io_psgCh1EnableLeft ? _soundCh1_io_soundOut : 16'h0;
-  wire [15:0] ch2Left =
-    _soundCh2_io_soundOn & _soundRegs_io_psgCh2EnableLeft ? _soundCh2_io_soundOut : 16'h0;
-  wire [15:0] ch3Left =
-    _soundCh3_io_soundOn & _soundRegs_io_psgCh3EnableLeft ? _soundCh3_io_soundOut : 16'h0;
-  wire [15:0] ch4Left =
-    _soundCh4_io_soundOn & _soundRegs_io_psgCh4EnableLeft ? _soundCh4_io_soundOut : 16'h0;
-  wire [16:0] _psgLeftRouted_T = {ch1Left[15], ch1Left} + {ch2Left[15], ch2Left};
-  wire [17:0] _psgLeftRouted_T_1 =
-    {_psgLeftRouted_T[16], _psgLeftRouted_T} + {{2{ch3Left[15]}}, ch3Left};
-  wire [18:0] psgLeftRouted =
-    {_psgLeftRouted_T_1[17], _psgLeftRouted_T_1} + {{3{ch4Left[15]}}, ch4Left};
-  wire [22:0] psgLeftVolume =
-    {{4{psgLeftRouted[18]}}, psgLeftRouted} * {20'h0, _soundRegs_io_psgVolumeLeft};
+  reg  [15:0] soundMix1Left;
+  reg  [15:0] soundMix1Right;
+  reg  [15:0] soundMix2Left;
+  reg  [15:0] soundMix2Right;
+  reg  [15:0] soundMix3Left;
+  reg  [15:0] soundMix3Right;
+  reg  [15:0] soundMix4Left;
+  reg  [15:0] soundMix4Right;
+  reg  [15:0] soundMix14Left;
+  reg  [15:0] soundMix14Right;
+  reg  [15:0] soundMix5Left;
+  reg  [15:0] soundMix5Right;
+  reg  [15:0] soundMix6Left;
+  reg  [15:0] soundMix6Right;
+  reg  [15:0] soundMix7Left;
+  reg  [15:0] soundMix7Right;
+  reg  [15:0] soundMix8Left;
+  reg  [15:0] soundMix8Right;
+  reg  [15:0] casez_tmp_2;
+  wire [15:0] _soundMix5Left_adjusted_T_1 = soundMix14Left + 16'h3;
+  wire [15:0] _soundMix5Left_adjusted_T_5 = soundMix14Left + 16'h1;
+  wire        _soundMix5Left_adjusted_T_4 = $signed(soundMix14Left) < 16'sh0;
+  wire [13:0] soundMix5Left_adjusted =
+    _soundMix5Left_adjusted_T_4
+      ? _soundMix5Left_adjusted_T_1[15:2]
+      : soundMix14Left[15:2];
+  wire [14:0] soundMix5Left_adjusted_1 =
+    _soundMix5Left_adjusted_T_4
+      ? _soundMix5Left_adjusted_T_5[15:1]
+      : soundMix14Left[15:1];
   always_comb begin
     casez (_soundRegs_io_psgMixVolume)
       2'b00:
-        casez_tmp_2 = {{3{psgLeftVolume[22]}}, psgLeftVolume[22:2]};
+        casez_tmp_2 = {{2{soundMix5Left_adjusted[13]}}, soundMix5Left_adjusted};
       2'b01:
-        casez_tmp_2 = {{2{psgLeftVolume[22]}}, psgLeftVolume[22:1]};
+        casez_tmp_2 = {soundMix5Left_adjusted_1[14], soundMix5Left_adjusted_1};
       2'b10:
-        casez_tmp_2 = {psgLeftVolume[22], psgLeftVolume};
+        casez_tmp_2 = soundMix14Left;
       default:
-        casez_tmp_2 = 24'h0;
+        casez_tmp_2 = 16'h0;
     endcase
   end // always_comb
-  reg  [23:0] casez_tmp_3;
-  wire [15:0] ch1Right =
-    _soundCh1_io_soundOn & _soundRegs_io_psgCh1EnableRight
-      ? _soundCh1_io_soundOut
-      : 16'h0;
-  wire [15:0] ch2Right =
-    _soundCh2_io_soundOn & _soundRegs_io_psgCh2EnableRight
-      ? _soundCh2_io_soundOut
-      : 16'h0;
-  wire [15:0] ch3Right =
-    _soundCh3_io_soundOn & _soundRegs_io_psgCh3EnableRight
-      ? _soundCh3_io_soundOut
-      : 16'h0;
-  wire [15:0] ch4Right =
-    _soundCh4_io_soundOn & _soundRegs_io_psgCh4EnableRight
-      ? _soundCh4_io_soundOut
-      : 16'h0;
-  wire [16:0] _psgRightRouted_T = {ch1Right[15], ch1Right} + {ch2Right[15], ch2Right};
-  wire [17:0] _psgRightRouted_T_1 =
-    {_psgRightRouted_T[16], _psgRightRouted_T} + {{2{ch3Right[15]}}, ch3Right};
-  wire [18:0] psgRightRouted =
-    {_psgRightRouted_T_1[17], _psgRightRouted_T_1} + {{3{ch4Right[15]}}, ch4Right};
-  wire [22:0] psgRightVolume =
-    {{4{psgRightRouted[18]}}, psgRightRouted} * {20'h0, _soundRegs_io_psgVolumeRight};
+  reg  [15:0] casez_tmp_3;
+  wire [15:0] _soundMix5Right_adjusted_T_1 = soundMix14Right + 16'h3;
+  wire [15:0] _soundMix5Right_adjusted_T_5 = soundMix14Right + 16'h1;
+  wire        _soundMix5Right_adjusted_T_4 = $signed(soundMix14Right) < 16'sh0;
+  wire [13:0] soundMix5Right_adjusted =
+    _soundMix5Right_adjusted_T_4
+      ? _soundMix5Right_adjusted_T_1[15:2]
+      : soundMix14Right[15:2];
+  wire [14:0] soundMix5Right_adjusted_1 =
+    _soundMix5Right_adjusted_T_4
+      ? _soundMix5Right_adjusted_T_5[15:1]
+      : soundMix14Right[15:1];
   always_comb begin
     casez (_soundRegs_io_psgMixVolume)
       2'b00:
-        casez_tmp_3 = {{3{psgRightVolume[22]}}, psgRightVolume[22:2]};
+        casez_tmp_3 = {{2{soundMix5Right_adjusted[13]}}, soundMix5Right_adjusted};
       2'b01:
-        casez_tmp_3 = {{2{psgRightVolume[22]}}, psgRightVolume[22:1]};
+        casez_tmp_3 = {soundMix5Right_adjusted_1[14], soundMix5Right_adjusted_1};
       2'b10:
-        casez_tmp_3 = {psgRightVolume[22], psgRightVolume};
+        casez_tmp_3 = soundMix14Right;
       default:
-        casez_tmp_3 = 24'h0;
+        casez_tmp_3 = 16'h0;
     endcase
   end // always_comb
   wire        _GEN = eepromBits == 7'h3;
@@ -5773,6 +5779,24 @@ module MemoryMux(
       bg2EnableDelayReg <= 3'h0;
       bg3EnableDelayReg <= 3'h0;
       psgCycleSum <= 10'h0;
+      soundMix1Left <= 16'h0;
+      soundMix1Right <= 16'h0;
+      soundMix2Left <= 16'h0;
+      soundMix2Right <= 16'h0;
+      soundMix3Left <= 16'h0;
+      soundMix3Right <= 16'h0;
+      soundMix4Left <= 16'h0;
+      soundMix4Right <= 16'h0;
+      soundMix14Left <= 16'h0;
+      soundMix14Right <= 16'h0;
+      soundMix5Left <= 16'h0;
+      soundMix5Right <= 16'h0;
+      soundMix6Left <= 16'h0;
+      soundMix6Right <= 16'h0;
+      soundMix7Left <= 16'h0;
+      soundMix7Right <= 16'h0;
+      soundMix8Left <= 16'h0;
+      soundMix8Right <= 16'h0;
     end
     else begin
       if (_eepromReadData_T & eepromDone) begin
@@ -6009,6 +6033,60 @@ module MemoryMux(
         _displayRegs_io_state_dispcnt[11] ? {bg3EnableDelayReg[1:0], 1'h1} : 3'h0;
       psgCycleSum <=
         (|_psgCycleSum_9to2) ? psgCycleSum + _GEN_0 - 10'h4 : psgCycleSum + _GEN_0;
+      soundMix1Left <=
+        _soundCh1_io_soundOn & _soundRegs_io_psgCh1EnableLeft
+          ? _soundCh1_io_soundOut
+          : 16'h0;
+      soundMix1Right <=
+        _soundCh1_io_soundOn & _soundRegs_io_psgCh1EnableRight
+          ? _soundCh1_io_soundOut
+          : 16'h0;
+      soundMix2Left <=
+        _soundCh2_io_soundOn & _soundRegs_io_psgCh2EnableLeft
+          ? soundMix1Left + _soundCh2_io_soundOut
+          : soundMix1Left;
+      soundMix2Right <=
+        _soundCh2_io_soundOn & _soundRegs_io_psgCh2EnableRight
+          ? soundMix1Right + _soundCh2_io_soundOut
+          : soundMix1Right;
+      soundMix3Left <=
+        _soundCh3_io_soundOn & _soundRegs_io_psgCh3EnableLeft
+          ? soundMix2Left + _soundCh3_io_soundOut
+          : soundMix2Left;
+      soundMix3Right <=
+        _soundCh3_io_soundOn & _soundRegs_io_psgCh3EnableRight
+          ? soundMix2Right + _soundCh3_io_soundOut
+          : soundMix2Right;
+      soundMix4Left <=
+        _soundCh4_io_soundOn & _soundRegs_io_psgCh4EnableLeft
+          ? soundMix3Left + _soundCh4_io_soundOut
+          : soundMix3Left;
+      soundMix4Right <=
+        _soundCh4_io_soundOn & _soundRegs_io_psgCh4EnableRight
+          ? soundMix3Right + _soundCh4_io_soundOut
+          : soundMix3Right;
+      soundMix14Left <= soundMix4Left * {13'h0, _soundRegs_io_psgVolumeLeft};
+      soundMix14Right <= soundMix4Right * {13'h0, _soundRegs_io_psgVolumeRight};
+      soundMix5Left <= casez_tmp_2;
+      soundMix5Right <= casez_tmp_3;
+      soundMix6Left <=
+        _soundDmaA_io_soundOn
+          ? soundMix5Left - _soundDmaA_io_soundOutLeft
+          : soundMix5Left;
+      soundMix6Right <=
+        _soundDmaA_io_soundOn
+          ? soundMix5Right - _soundDmaA_io_soundOutRight
+          : soundMix5Right;
+      soundMix7Left <=
+        _soundDmaB_io_soundOn
+          ? soundMix6Left - _soundDmaB_io_soundOutLeft
+          : soundMix6Left;
+      soundMix7Right <=
+        _soundDmaB_io_soundOn
+          ? soundMix6Right - _soundDmaB_io_soundOutRight
+          : soundMix6Right;
+      soundMix8Left <= soundMix7Left;
+      soundMix8Right <= soundMix7Right;
     end
   end // always @(posedge)
   Bios bios (
@@ -6302,6 +6380,7 @@ module MemoryMux(
     .io_dmaReq          (_soundDmaA_io_dmaReq),
     .io_soundOutLeft    (_soundDmaA_io_soundOutLeft),
     .io_soundOutRight   (_soundDmaA_io_soundOutRight),
+    .io_soundOn         (_soundDmaA_io_soundOn),
     .io_fifoCount       (_soundDmaA_io_fifoCount)
   );
   SoundDma soundDmaB (
@@ -6321,6 +6400,7 @@ module MemoryMux(
     .io_dmaReq          (_soundDmaB_io_dmaReq),
     .io_soundOutLeft    (_soundDmaB_io_soundOutLeft),
     .io_soundOutRight   (_soundDmaB_io_soundOutRight),
+    .io_soundOn         (_soundDmaB_io_soundOn),
     .io_fifoCount       (_soundDmaB_io_fifoCount)
   );
   SoundSquareChannel soundCh1 (
@@ -6504,18 +6584,9 @@ module MemoryMux(
   assign io_timer1Tick = _timerBlock_io_timer1Tick;
   assign io_soundDmaReq = {_soundDmaB_io_dmaReq, _soundDmaA_io_dmaReq};
   assign io_soundFifoCount = {_soundDmaB_io_fifoCount, _soundDmaA_io_fifoCount};
-  assign io_audioLeft =
-    soundGbOn
-      ? {casez_tmp_2[11:0] - _soundDmaA_io_soundOutLeft[11:0]
-           - _soundDmaB_io_soundOutLeft[11:0],
-         4'h0}
-      : 16'h0;
+  assign io_audioLeft = _soundRegs_io_masterEnable ? {soundMix8Left[11:0], 4'h0} : 16'h0;
   assign io_audioRight =
-    soundGbOn
-      ? {casez_tmp_3[11:0] - _soundDmaA_io_soundOutRight[11:0]
-           - _soundDmaB_io_soundOutRight[11:0],
-         4'h0}
-      : 16'h0;
+    _soundRegs_io_masterEnable ? {soundMix8Right[11:0], 4'h0} : 16'h0;
   assign io_displayState_dispcnt = _displayRegs_io_state_dispcnt;
   assign io_displayState_dot = _displayRegs_io_state_dot;
   assign io_displayState_hblank = _displayRegs_io_state_hblank;
