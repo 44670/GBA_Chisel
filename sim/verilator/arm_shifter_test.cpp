@@ -124,6 +124,7 @@ int main(int argc, char **argv) {
   check(top, "ror normal", 0x80000001, kRor, 4, false, false);
   check(top, "ror thirty two", 0x80000001, kRor, 32, true, false);
   check(top, "ror register wraps over thirty two", 0x80000001, kRor, 33, true, false);
+  check(top, "ror register wraps max amount", 0x80000001, kRor, 255, true, false);
   check(top, "ror register wrap zero", 0x80000001, kRor, 64, true, false);
   check(top, "ror register wrap zero large", 0x7fffffff, kRor, 96, true, true);
 
