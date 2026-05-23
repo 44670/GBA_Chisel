@@ -642,9 +642,6 @@ module DmaController(
   wire [27:0] _nextSrcAddr_T_1 = srcAddrReg + {{24{srcStepReg[3]}}, srcStepReg};
   wire [27:0] _nextDstAddr_T_1 = dstAddrReg + {{24{dstStepReg[3]}}, dstStepReg};
   wire        repeatActive = casez_tmp_16[9] & (|(casez_tmp_16[13:12]));
-  wire        destReload =
-    (&(casez_tmp_16[6:5])) & ~((|channelReg) & ~(&channelReg) & (&(casez_tmp_16[13:12])));
-  wire [31:0] _srcRegs_T_14 = {4'h0, _nextSrcAddr_T_1};
   wire        _GEN_76 = channelReg == 2'h0;
   wire        _GEN_77 = ~_GEN_17 | readPhaseReg | ~(_GEN_18 & repeatActive & _GEN_76);
   wire        _GEN_78 = channelReg == 2'h1;
@@ -653,8 +650,10 @@ module DmaController(
   wire        _GEN_81 = ~_GEN_17 | readPhaseReg | ~(_GEN_18 & repeatActive & _GEN_80);
   wire        _GEN_82 =
     ~_GEN_17 | readPhaseReg | ~(_GEN_18 & repeatActive & (&channelReg));
-  wire [31:0] _dstRegs_T_14 = {4'h0, _nextDstAddr_T_1};
-  wire [27:0] _GEN_83 = destReload ? casez_tmp_19[27:0] : _nextDstAddr_T_1;
+  wire [27:0] _GEN_83 =
+    (&(casez_tmp_16[6:5])) & ~((|channelReg) & ~(&channelReg) & (&(casez_tmp_16[13:12])))
+      ? casez_tmp_19[27:0]
+      : _nextDstAddr_T_1;
   wire        _GEN_84 = _GEN_18 & repeatActive;
   wire [15:0] _GEN_85 = {1'h0, casez_tmp_17[14:0]};
   always @(posedge clock) begin
@@ -727,66 +726,30 @@ module DmaController(
       vblankPrev <= 1'h0;
     end
     else begin
-      if (_GEN_77) begin
-        if (dmaWrite & _GEN_20 & _GEN_21)
-          srcRegs_0 <= _srcRegs_T_12;
+      if (dmaWrite & _GEN_20 & _GEN_21)
+        srcRegs_0 <= _srcRegs_T_12;
+      if (dmaWrite & _GEN_20 & _GEN_22)
+        srcRegs_1 <= _srcRegs_T_12;
+      if (dmaWrite & _GEN_20 & _GEN_23)
+        srcRegs_2 <= _srcRegs_T_12;
+      if (dmaWrite & _GEN_20 & (&dmaChannel))
+        srcRegs_3 <= _srcRegs_T_12;
+      if (~dmaWrite | _GEN_20 | ~(_GEN_24 & _GEN_21)) begin
       end
       else
-        srcRegs_0 <= _srcRegs_T_14;
-      if (_GEN_79) begin
-        if (dmaWrite & _GEN_20 & _GEN_22)
-          srcRegs_1 <= _srcRegs_T_12;
+        dstRegs_0 <= _dstRegs_T_12;
+      if (~dmaWrite | _GEN_20 | ~(_GEN_24 & _GEN_22)) begin
       end
       else
-        srcRegs_1 <= _srcRegs_T_14;
-      if (_GEN_81) begin
-        if (dmaWrite & _GEN_20 & _GEN_23)
-          srcRegs_2 <= _srcRegs_T_12;
+        dstRegs_1 <= _dstRegs_T_12;
+      if (~dmaWrite | _GEN_20 | ~(_GEN_24 & _GEN_23)) begin
       end
       else
-        srcRegs_2 <= _srcRegs_T_14;
-      if (_GEN_82) begin
-        if (dmaWrite & _GEN_20 & (&dmaChannel))
-          srcRegs_3 <= _srcRegs_T_12;
+        dstRegs_2 <= _dstRegs_T_12;
+      if (~dmaWrite | _GEN_20 | ~(_GEN_24 & (&dmaChannel))) begin
       end
       else
-        srcRegs_3 <= _srcRegs_T_14;
-      if (~_GEN_17 | readPhaseReg
-          | ~(_GEN_18 & repeatActive & ~destReload & _GEN_76)) begin
-        if (~dmaWrite | _GEN_20 | ~(_GEN_24 & _GEN_21)) begin
-        end
-        else
-          dstRegs_0 <= _dstRegs_T_12;
-      end
-      else
-        dstRegs_0 <= _dstRegs_T_14;
-      if (~_GEN_17 | readPhaseReg
-          | ~(_GEN_18 & repeatActive & ~destReload & _GEN_78)) begin
-        if (~dmaWrite | _GEN_20 | ~(_GEN_24 & _GEN_22)) begin
-        end
-        else
-          dstRegs_1 <= _dstRegs_T_12;
-      end
-      else
-        dstRegs_1 <= _dstRegs_T_14;
-      if (~_GEN_17 | readPhaseReg
-          | ~(_GEN_18 & repeatActive & ~destReload & _GEN_80)) begin
-        if (~dmaWrite | _GEN_20 | ~(_GEN_24 & _GEN_23)) begin
-        end
-        else
-          dstRegs_2 <= _dstRegs_T_12;
-      end
-      else
-        dstRegs_2 <= _dstRegs_T_14;
-      if (~_GEN_17 | readPhaseReg
-          | ~(_GEN_18 & repeatActive & ~destReload & (&channelReg))) begin
-        if (~dmaWrite | _GEN_20 | ~(_GEN_24 & (&dmaChannel))) begin
-        end
-        else
-          dstRegs_3 <= _dstRegs_T_12;
-      end
-      else
-        dstRegs_3 <= _dstRegs_T_14;
+        dstRegs_3 <= _dstRegs_T_12;
       if (~dmaWrite | _GEN_26 | ~(_GEN_25 & ~(io_cpuReq_addr[1]) & _GEN_21)) begin
       end
       else

@@ -400,11 +400,9 @@ final class DmaController extends Module {
           irqPulse := 1.U(16.W) << (channelReg + 8.U)
         }
         when(repeatActive) {
-          srcRegs(channelReg) := Cat(0.U(4.W), nextSrcAddr(27, 0))
           startSrcRegs(channelReg) := nextSrcAddr(27, 0)
           startCountRegs(channelReg) := countRegs(channelReg)
           when(!destReload) {
-            dstRegs(channelReg) := Cat(0.U(4.W), nextDstAddr(27, 0))
             startDstRegs(channelReg) := nextDstAddr(27, 0)
           }.otherwise {
             startDstRegs(channelReg) := dstRegs(channelReg)(27, 0)
