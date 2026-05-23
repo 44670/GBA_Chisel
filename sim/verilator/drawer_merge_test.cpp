@@ -9,6 +9,22 @@ namespace {
 
 int failures = 0;
 
+constexpr uint16_t bldBgFirst(unsigned layer) {
+  return static_cast<uint16_t>(1u << layer);
+}
+
+constexpr uint16_t bldBgSecond(unsigned layer) {
+  return static_cast<uint16_t>(1u << (8 + layer));
+}
+
+constexpr uint16_t bldObjFirst = 1u << 4;
+constexpr uint16_t bldObjSecond = 1u << 12;
+constexpr uint16_t bldBackdropFirst = 1u << 5;
+constexpr uint16_t bldBackdropSecond = 1u << 13;
+constexpr uint16_t bldModeAlpha = 1u << 6;
+constexpr uint16_t bldModeBright = 2u << 6;
+constexpr uint16_t bldModeDark = 3u << 6;
+
 void tick(VDrawerMergeCheck &top) {
   top.clock = 0;
   top.eval();
@@ -188,7 +204,7 @@ int main(int argc, char **argv) {
   top.io_objColor = 0x7c00;
   top.io_objPriority = 0;
   top.io_objFirstTarget = 1;
-  top.io_bldcnt = 0x0040;
+  top.io_bldcnt = bldModeAlpha | bldObjFirst | bldBgSecond(0);
   top.io_bldalpha = 0x0808;
   evalLatched(top);
   expectEq("alpha blend selected", top.io_outColor, blendRef(0x7c00, 0x001f, 0x0808));
@@ -202,7 +218,7 @@ int main(int argc, char **argv) {
   top.io_objColor = 0x0008;
   top.io_objPriority = 0;
   top.io_objFirstTarget = 1;
-  top.io_bldcnt = 0x0040;
+  top.io_bldcnt = bldModeAlpha | bldObjFirst | bldBgSecond(0);
   top.io_bldalpha = 0x1f1f;
   evalLatched(top);
   expectEq("alpha blend clamps coefficients", top.io_outColor, blendRef(0x0008, 0x0100, 0x1f1f));
@@ -217,7 +233,7 @@ int main(int argc, char **argv) {
   top.io_objPriority = 1;
   top.io_objSecondTarget = 0;
   top.io_backdrop = 0x001f;
-  top.io_bldcnt = 0x2040;
+  top.io_bldcnt = bldModeAlpha | bldBgFirst(0) | bldBackdropSecond;
   top.io_bldalpha = 0x0808;
   evalLatched(top);
   expectEq("alpha stops at non-target obj", top.io_outColor, 0x03e0);
@@ -231,7 +247,7 @@ int main(int argc, char **argv) {
   top.io_objColor = 0x7c00;
   top.io_objPriority = 0;
   top.io_objSemiTransparent = 1;
-  top.io_bldcnt = 0;
+  top.io_bldcnt = bldBgSecond(0);
   top.io_bldalpha = 0x0808;
   evalLatched(top);
   expectEq("semi-transparent obj forces alpha", top.io_outColor, blendRef(0x7c00, 0x001f, 0x0808));
@@ -246,7 +262,7 @@ int main(int argc, char **argv) {
   top.io_objPriority = 0;
   top.io_objSemiTransparent = 1;
   top.io_backdrop = 0x001f;
-  top.io_bldcnt = 0x2000;
+  top.io_bldcnt = bldBackdropSecond;
   top.io_bldalpha = 0x0808;
   evalLatched(top);
   expectEq("semi-transparent obj stops at non-target bg", top.io_outColor, 0x7c00);
@@ -257,14 +273,14 @@ int main(int argc, char **argv) {
   top.io_objPriority = 0;
   top.io_objSemiTransparent = 1;
   top.io_backdrop = 0x001f;
-  top.io_bldcnt = 0x2000;
+  top.io_bldcnt = bldBackdropSecond;
   top.io_bldalpha = 0x0808;
   evalLatched(top);
   expectEq("semi-transparent obj blends with backdrop second target", top.io_outColor, blendRef(0x7c00, 0x001f, 0x0808));
 
   setDefaults(top);
   top.io_backdrop = 0x001f;
-  top.io_bldcnt = 0x2040 | 0x0020;
+  top.io_bldcnt = bldModeAlpha | bldBackdropFirst | bldBackdropSecond;
   top.io_bldalpha = 0x0808;
   evalLatched(top);
   expectEq("backdrop first target has no second layer", top.io_outColor, 0x001f);
@@ -275,7 +291,7 @@ int main(int argc, char **argv) {
   top.io_bgPriority = 0;
   top.io_bgFirstTarget = 1;
   top.io_backdrop = 0x001f;
-  top.io_bldcnt = 0x2040;
+  top.io_bldcnt = bldModeAlpha | bldBgFirst(0) | bldBackdropSecond;
   top.io_bldalpha = 0x0808;
   evalLatched(top);
   expectEq("bg alpha blends with backdrop second target", top.io_outColor, blendRef(0x03e0, 0x001f, 0x0808));
@@ -285,7 +301,7 @@ int main(int argc, char **argv) {
   top.io_bgColor = 0x4210;
   top.io_bgPriority = 0;
   top.io_bgFirstTarget = 1;
-  top.io_bldcnt = 0x0080;
+  top.io_bldcnt = bldModeBright | bldBgFirst(0);
   top.io_bldy = 16;
   evalLatched(top);
   expectEq("brightness selected", top.io_outColor, brightenRef(0x4210, 16));
@@ -295,7 +311,7 @@ int main(int argc, char **argv) {
   top.io_bgColor = 0x4210;
   top.io_bgPriority = 0;
   top.io_bgFirstTarget = 1;
-  top.io_bldcnt = 0x00c0;
+  top.io_bldcnt = bldModeDark | bldBgFirst(0);
   top.io_bldy = 8;
   evalLatched(top);
   expectEq("darkness selected", top.io_outColor, darkenRef(0x4210, 8));
@@ -418,7 +434,7 @@ int main(int argc, char **argv) {
   top.io_bgColor = 0x4210;
   top.io_bgPriority = 0;
   top.io_bgFirstTarget = 1;
-  top.io_bldcnt = 0x0080;
+  top.io_bldcnt = bldModeBright | bldBgFirst(0);
   top.io_bldy = 16;
   top.io_dispcnt = 1u << 13;
   top.io_win0h = 0x000a;
@@ -435,7 +451,7 @@ int main(int argc, char **argv) {
   top.io_bgLayer = 0;
   top.io_bgPriority = 0;
   top.io_bgFirstTarget = 1;
-  top.io_bldcnt = 0x0080;
+  top.io_bldcnt = bldModeBright | bldBgFirst(0);
   top.io_bldy = 16;
   top.io_dispcnt = 1u << 13;
   top.io_win0h = 0x000a;
@@ -456,6 +472,7 @@ int main(int argc, char **argv) {
   top.io_objPriority = 0;
   top.io_objSemiTransparent = 1;
   top.io_bldalpha = 0x0808;
+  top.io_bldcnt = bldBgSecond(0);
   top.io_dispcnt = 1u << 13;
   top.io_win0h = 0x000a;
   top.io_win0v = 0x000a;
@@ -538,7 +555,7 @@ int main(int argc, char **argv) {
   top.io_bgLayer = 0;
   top.io_bgPriority = 0;
   top.io_bgFirstTarget = 1;
-  top.io_bldcnt = 0x0080;
+  top.io_bldcnt = bldModeBright | bldBgFirst(0);
   top.io_bldy = 16;
   top.io_dispcnt = 1u << 14;
   top.io_win1h = 0x000a;
@@ -555,7 +572,7 @@ int main(int argc, char **argv) {
   top.io_bgLayer = 0;
   top.io_bgPriority = 0;
   top.io_bgFirstTarget = 1;
-  top.io_bldcnt = 0x0080;
+  top.io_bldcnt = bldModeBright | bldBgFirst(0);
   top.io_bldy = 16;
   top.io_dispcnt = 1u << 15;
   top.io_winout = 0x0100;
@@ -569,9 +586,13 @@ int main(int argc, char **argv) {
 
   top.io_bldcnt = 0;
   top.io_bldy = 0;
+  top.io_bgFirstTarget = 0;
+  top.io_bgSecondTarget = 0;
+  top.io_objFirstTarget = 0;
+  top.io_objSecondTarget = 0;
   top.io_hblank = 0;
   top.eval();
-  expectEq("blend controls hold outside hblank", top.io_outColor, brightenRef(0x4210, 16));
+  expectEq("blend target controls ignore live inputs outside hblank", top.io_outColor, brightenRef(0x4210, 16));
 
   if (failures != 0) {
     std::cerr << failures << " drawer merge checks failed\n";

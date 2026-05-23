@@ -6,13 +6,9 @@ module DrawerMerge(
   input  [14:0] io_bg_color,
   input  [2:0]  io_bg_layer,
   input  [1:0]  io_bg_priority,
-  input         io_bg_firstTarget,
-  input         io_bg_secondTarget,
   input         io_obj_valid,
   input  [14:0] io_obj_color,
   input  [1:0]  io_obj_priority,
-  input         io_obj_firstTarget,
-  input         io_obj_secondTarget,
   input         io_obj_semiTransparent,
   input  [14:0] io_backdrop,
   input  [15:0] io_bldcnt,
@@ -72,6 +68,7 @@ module DrawerMerge(
                ? wininReg[13:8]
                : io_objWindow ? winoutReg[13:8] : winoutReg[5:0])
       : 6'h3F;
+  wire        _bgSecondTarget_T_6 = io_bg_layer == 3'h0;
   wire        bgVisible =
     io_bg_valid
     & (io_bg_layer == 3'h3
@@ -80,24 +77,65 @@ module DrawerMerge(
              ? windowEnables[2]
              : io_bg_layer == 3'h1
                  ? windowEnables[1]
-                 : io_bg_layer == 3'h0 & windowEnables[0]);
+                 : _bgSecondTarget_T_6 & windowEnables[0]);
   wire        objVisible = io_obj_valid & windowEnables[4];
   wire        objWins = objVisible & (~bgVisible | io_obj_priority <= io_bg_priority);
   wire        bgWins = bgVisible & ~objWins;
+  reg         casez_tmp;
+  wire        _bgFirstTarget_T_7 = _bgSecondTarget_T_6 & bldcntReg[0];
+  always_comb begin
+    casez (io_bg_layer)
+      3'b000:
+        casez_tmp = _bgFirstTarget_T_7;
+      3'b001:
+        casez_tmp = bldcntReg[1];
+      3'b010:
+        casez_tmp = bldcntReg[2];
+      3'b011:
+        casez_tmp = bldcntReg[3];
+      3'b100:
+        casez_tmp = bldcntReg[4];
+      3'b101:
+        casez_tmp = bldcntReg[5];
+      3'b110:
+        casez_tmp = _bgFirstTarget_T_7;
+      default:
+        casez_tmp = _bgFirstTarget_T_7;
+    endcase
+  end // always_comb
+  reg         casez_tmp_0;
+  wire        _bgSecondTarget_T_7 = _bgSecondTarget_T_6 & bldcntReg[8];
+  always_comb begin
+    casez (io_bg_layer)
+      3'b000:
+        casez_tmp_0 = _bgSecondTarget_T_7;
+      3'b001:
+        casez_tmp_0 = bldcntReg[9];
+      3'b010:
+        casez_tmp_0 = bldcntReg[10];
+      3'b011:
+        casez_tmp_0 = bldcntReg[11];
+      3'b100:
+        casez_tmp_0 = bldcntReg[12];
+      3'b101:
+        casez_tmp_0 = bldcntReg[13];
+      3'b110:
+        casez_tmp_0 = _bgSecondTarget_T_7;
+      default:
+        casez_tmp_0 = _bgSecondTarget_T_7;
+    endcase
+  end // always_comb
   wire [14:0] topColor = objWins ? io_obj_color : bgWins ? io_bg_color : io_backdrop;
   wire        topFirstTarget =
-    windowEnables[5]
-    & (objWins
-         ? io_obj_firstTarget
-         : bgWins ? io_bg_firstTarget : bldcntReg[5] & windowEnables[5]);
+    windowEnables[5] & (objWins ? bldcntReg[4] : bgWins ? casez_tmp : bldcntReg[5]);
   wire [14:0] secondColor =
     objWins
       ? (bgVisible ? io_bg_color : io_backdrop)
       : bgWins & objVisible ? io_obj_color : io_backdrop;
   wire        secondTarget =
     objWins
-      ? (bgVisible ? io_bg_secondTarget : bldcntReg[13])
-      : bgWins & (objVisible ? io_obj_secondTarget : bldcntReg[13]);
+      ? (bgVisible ? casez_tmp_0 : bldcntReg[13])
+      : bgWins & (objVisible ? bldcntReg[12] : bldcntReg[13]);
   wire [9:0]  _GEN = {5'h0, bldalphaReg[4:0] > 5'h10 ? 5'h10 : bldalphaReg[4:0]};
   wire [9:0]  _GEN_0 = {5'h0, bldalphaReg[12:8] > 5'h10 ? 5'h10 : bldalphaReg[12:8]};
   wire [10:0] _alphaColor_mixed_T_2 =
@@ -231,13 +269,9 @@ module DrawerMergeCheck(
     .io_bg_color            (io_bgColor),
     .io_bg_layer            (io_bgLayer),
     .io_bg_priority         (io_bgPriority),
-    .io_bg_firstTarget      (io_bgFirstTarget),
-    .io_bg_secondTarget     (io_bgSecondTarget),
     .io_obj_valid           (io_objValid),
     .io_obj_color           (io_objColor),
     .io_obj_priority        (io_objPriority),
-    .io_obj_firstTarget     (io_objFirstTarget),
-    .io_obj_secondTarget    (io_objSecondTarget),
     .io_obj_semiTransparent (io_objSemiTransparent),
     .io_backdrop            (io_backdrop),
     .io_bldcnt              (io_bldcnt),

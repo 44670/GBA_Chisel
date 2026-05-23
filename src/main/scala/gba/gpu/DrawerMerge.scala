@@ -46,6 +46,14 @@ final class DrawerMerge extends Module {
     Mux(start <= end, pos >= start && pos < end, pos >= start || pos < end)
   private def bgWindowEnable(enables: UInt, layer: UInt): Bool =
     MuxLookup(layer, false.B)(Seq(0.U -> enables(0), 1.U -> enables(1), 2.U -> enables(2), 3.U -> enables(3)))
+  private def firstTargetFor(layer: UInt, bldcnt: UInt): Bool =
+    MuxLookup(layer, false.B)(
+      Seq(0.U -> bldcnt(0), 1.U -> bldcnt(1), 2.U -> bldcnt(2), 3.U -> bldcnt(3), 4.U -> bldcnt(4), 5.U -> bldcnt(5))
+    )
+  private def secondTargetFor(layer: UInt, bldcnt: UInt): Bool =
+    MuxLookup(layer, false.B)(
+      Seq(0.U -> bldcnt(8), 1.U -> bldcnt(9), 2.U -> bldcnt(10), 3.U -> bldcnt(11), 4.U -> bldcnt(12), 5.U -> bldcnt(13))
+    )
 
   val dispcntReg = RegInit(0.U(16.W))
   val win0hReg = RegInit(0.U(16.W))
@@ -93,11 +101,16 @@ final class DrawerMerge extends Module {
 
   val objWins = objVisible && (!bgVisible || io.obj.priority <= io.bg.priority)
   val bgWins = bgVisible && !objWins
-  val backdropFirstTarget = bldcntReg(5) && specialEffectsEnabled
-  val backdropSecondTarget = bldcntReg(13)
+  val backdropLayer = 5.U(3.W)
+  val bgFirstTarget = firstTargetFor(io.bg.layer, bldcntReg)
+  val bgSecondTarget = secondTargetFor(io.bg.layer, bldcntReg)
+  val objFirstTarget = firstTargetFor(4.U, bldcntReg)
+  val objSecondTarget = secondTargetFor(4.U, bldcntReg)
+  val backdropFirstTarget = firstTargetFor(backdropLayer, bldcntReg)
+  val backdropSecondTarget = secondTargetFor(backdropLayer, bldcntReg)
 
   val topColor = Mux(objWins, io.obj.color, Mux(bgWins, io.bg.color, io.backdrop))
-  val topFirstTarget = specialEffectsEnabled && Mux(objWins, io.obj.firstTarget, Mux(bgWins, io.bg.firstTarget, backdropFirstTarget))
+  val topFirstTarget = specialEffectsEnabled && Mux(objWins, objFirstTarget, Mux(bgWins, bgFirstTarget, backdropFirstTarget))
 
   val bgSecondCandidate = bgVisible
   val objSecondCandidate = objVisible
@@ -108,8 +121,8 @@ final class DrawerMerge extends Module {
   )
   val secondTarget = Mux(
     objWins,
-    Mux(bgSecondCandidate, io.bg.secondTarget, backdropSecondTarget),
-    Mux(bgWins, Mux(objSecondCandidate, io.obj.secondTarget, backdropSecondTarget), false.B)
+    Mux(bgSecondCandidate, bgSecondTarget, backdropSecondTarget),
+    Mux(bgWins, Mux(objSecondCandidate, objSecondTarget, backdropSecondTarget), false.B)
   )
 
   val mode = bldcntReg(7, 6)
