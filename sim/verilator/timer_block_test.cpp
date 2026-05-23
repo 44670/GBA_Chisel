@@ -299,6 +299,18 @@ int main(int argc, char **argv) {
   expectEq("timer3 control masks unused bits", read(top, 0x0400010e, 1), 0x00c7);
 
   initialize(top);
+  write(top, 0x04000104, 0x00801111, 2, 0xf);
+  write(top, 0x04000108, 0x00802222, 2, 0xf);
+  write(top, 0x0400010c, 0x00803333, 2, 0xf);
+  tick(top);
+  expectEq("timer1 register map reload/control", read(top, 0x04000104, 2), 0x00801111);
+  expectEq("timer2 register map reload/control", read(top, 0x04000108, 2), 0x00802222);
+  expectEq("timer3 register map reload/control", read(top, 0x0400010c, 2), 0x00803333);
+  expectEq("timer1 control byte lane", read(top, 0x04000106, 0), 0x0080);
+  expectEq("timer2 counter high byte lane", read(top, 0x04000109, 0), 0x0022);
+  expectEq("timer3 control upper byte lane", read(top, 0x0400010f, 0), 0x0000);
+
+  initialize(top);
   write(top, 0x04000100, 0x00000000, 1, 0x3);
   write(top, 0x04000102, 0x00000080, 1, 0xc);
   advance(top, 2);
