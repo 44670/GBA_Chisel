@@ -4837,6 +4837,8 @@ module SystemRegs(
               : io_req_addr[11:2] == 10'h81
                   ? {16'h0, waitCntReg}
                   : io_req_addr[11:2] == 10'h80 ? {ifReg, ieReg} : 32'h0;
+  wire        haltCntByteAccess =
+    hit & io_req_access == 2'h0 & io_req_addr[11:0] == 12'h301;
   reg  [7:0]  casez_tmp_1;
   always_comb begin
     casez (io_req_addr[1:0])
@@ -4952,8 +4954,8 @@ module SystemRegs(
     end
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_4;
-  assign io_resp_done = hit;
-  assign io_resp_unread = io_req_enable & ~hit;
+  assign io_resp_done = hit & ~haltCntByteAccess;
+  assign io_resp_unread = io_req_enable & (~hit | haltCntByteAccess);
   assign io_irqFlags = ifReg;
   assign io_irqWake = |_io_irqWake_T;
   assign io_irqPending = imeReg[0] & (|_io_irqWake_T);

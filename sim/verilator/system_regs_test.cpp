@@ -64,8 +64,25 @@ void write(VSystemRegsCheck &top, uint32_t addr, uint32_t data, uint8_t access, 
   top.io_req_access = access;
   top.io_req_byteEnable = byteEnable;
   top.eval();
-  expectEq("write done", top.io_resp_done, 1);
+  const bool haltCntByteAccess = access == 0 && addr == 0x04000301;
+  expectEq("write done", top.io_resp_done, haltCntByteAccess ? 0 : 1);
+  expectEq("write unread", top.io_resp_unread, haltCntByteAccess ? 1 : 0);
   tick(top);
+  top.io_req_enable = 0;
+  top.eval();
+}
+
+void expectUnreadAccess(VSystemRegsCheck &top, const std::string &name,
+                        uint32_t addr, uint8_t access, bool readNotWrite) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = readNotWrite;
+  top.io_req_enable = 1;
+  top.io_req_access = access;
+  top.io_req_byteEnable = 0xf;
+  top.eval();
+  expectEq(name + " not done", top.io_resp_done, 0);
+  expectEq(name + " unread", top.io_resp_unread, 1);
   top.io_req_enable = 0;
   top.eval();
 }
@@ -238,6 +255,7 @@ int main(int argc, char **argv) {
 
   write(top, 0x04000301, 0x00000000, 0, 0x2);
   expectEq("halt byte write pulse", top.io_halt, 1);
+  expectUnreadAccess(top, "haltcnt write-only byte read", 0x04000301, 0, true);
   tick(top);
   expectEq("halt byte write pulse clears", top.io_halt, 0);
 

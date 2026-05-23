@@ -113,10 +113,11 @@ final class SystemRegs extends Module {
       "h800".U -> memCtrlReg
     )
   )
+  val haltCntByteAccess = hit && io.req.access === AccessSize.byte && offset === "h301".U
 
   io.resp.readData := WorkRamReadData.rotate(readWord, io.req.addr(1, 0), io.req.access)
-  io.resp.done := hit
-  io.resp.unread := io.req.enable && !hit
+  io.resp.done := hit && !haltCntByteAccess
+  io.resp.unread := io.req.enable && (!hit || haltCntByteAccess)
   io.irqFlags := ifReg
   io.irqWake := (ieReg & ifReg) =/= 0.U
   io.irqPending := imeReg(0) && io.irqWake
