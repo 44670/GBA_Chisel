@@ -778,6 +778,7 @@ module BitmapRendererCheck(
   input  [10:0] io_display_dot,
   input         io_display_hblank,
   input         io_display_vblank,
+  input         io_display_hblankTrigger,
   input         io_display_videoDmaStart,
   input         io_display_videoDmaStop,
   input  [15:0] io_display_bg0cnt,
@@ -886,4 +887,3 @@ module BitmapRendererCheck(
   assign io_pixel_semiTransparent = 1'h0;
   assign io_pixel_objWindow = 1'h0;
 endmodule
-

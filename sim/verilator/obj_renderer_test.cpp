@@ -24,6 +24,7 @@ void initialize(VObjRendererCheck &top) {
   top.io_display_dot = 0;
   top.io_display_hblank = 0;
   top.io_display_vblank = 0;
+  top.io_display_hblankTrigger = 0;
   top.io_display_bg0cnt = 0;
   top.io_display_bg0hofs = 0;
   top.io_display_bg0vofs = 0;
@@ -124,6 +125,25 @@ int main(int argc, char **argv) {
   expectEq("first object pixel x", top.io_pixel_x, 7);
   expectEq("first object pixel y", top.io_pixel_y, 5);
   expectEq("first object pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  tick(top);
+  top.io_oamScanReadData = (0x0007u << 16) | 0x0005u;
+  waitUntil(top, "hblank object attr2 address", [&] { return top.io_oamScanAddr == 1; });
+  top.io_oamScanReadData = 0x2003u;
+  waitUntil(top, "hblank object tile address", [&] { return top.io_vramScanAddr == 0x4018; });
+  top.io_vramScanReadData = 0x00000005u;
+  top.io_paletteScanReadData = 0x7c00001fu;
+  top.io_display_hblankTrigger = 1;
+  tick(top);
+  expectEq("hblank trigger suppresses object pixel", top.io_pixel_we, 0);
+  top.io_display_hblankTrigger = 0;
+  waitUntil(top, "hblank trigger restarts object scan", [&] { return top.io_oamScanAddr == 0; });
+  expectEq("hblank trigger object restart address", top.io_oamScanAddr, 0);
 
   initialize(top);
   top.io_display_dispcnt = (1u << 12) | (1u << 6);

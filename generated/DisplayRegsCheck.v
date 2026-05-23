@@ -21,6 +21,7 @@ module DisplayRegs(
   output [10:0] io_state_dot,
   output        io_state_hblank,
   output        io_state_vblank,
+  output        io_state_hblankTrigger,
   output        io_state_videoDmaStart,
   output        io_state_videoDmaStop,
   output [15:0] io_state_bg0cnt,
@@ -857,6 +858,7 @@ module DisplayRegs(
     gpuState == 2'h1 | (&gpuState) ? cycleCounter[10:0] + 11'h3F0 : cycleCounter[10:0];
   assign io_state_hblank = hblankReg;
   assign io_state_vblank = vblankReg;
+  assign io_state_hblankTrigger = hblankEnterReg;
   assign io_state_videoDmaStart = videoDmaStartReg;
   assign io_state_videoDmaStop = videoDmaStopReg;
   assign io_state_bg0cnt = halfRegs_4;
@@ -918,6 +920,7 @@ module DisplayRegsCheck(
   output [10:0] io_state_dot,
   output        io_state_hblank,
   output        io_state_vblank,
+  output        io_state_hblankTrigger,
   output        io_state_videoDmaStart,
   output        io_state_videoDmaStop,
   output [15:0] io_state_bg0cnt,
@@ -978,6 +981,7 @@ module DisplayRegsCheck(
     .io_state_dot           (io_state_dot),
     .io_state_hblank        (io_state_hblank),
     .io_state_vblank        (io_state_vblank),
+    .io_state_hblankTrigger (io_state_hblankTrigger),
     .io_state_videoDmaStart (io_state_videoDmaStart),
     .io_state_videoDmaStop  (io_state_videoDmaStop),
     .io_state_bg0cnt        (io_state_bg0cnt),

@@ -27,6 +27,7 @@ final class DisplayState extends Bundle {
   val dot = UInt(11.W)
   val hblank = Bool()
   val vblank = Bool()
+  val hblankTrigger = Bool()
   val videoDmaStart = Bool()
   val videoDmaStop = Bool()
   val bg0cnt = UInt(16.W)
@@ -239,6 +240,7 @@ final class DisplayRegs extends Module {
   io.state.dot := Mux(gpuState === hblank || gpuState === vblankHblank, (1008.U + cycleCounter)(10, 0), cycleCounter(10, 0))
   io.state.hblank := hblankReg
   io.state.vblank := vblankReg
+  io.state.hblankTrigger := hblankEnterReg
   io.state.videoDmaStart := videoDmaStartReg
   io.state.videoDmaStop := videoDmaStopReg
   io.state.bg0cnt := halfRegs(4)

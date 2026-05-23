@@ -210,7 +210,7 @@ final class ObjRenderer extends Module {
 
   objPixelValid := false.B
   objPixelWindow := false.B
-  when(!enabled) {
+  when(!enabled || io.display.hblankTrigger) {
     state := idle
     objIndex := 0.U
     pixelX := 0.U

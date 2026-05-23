@@ -24,6 +24,7 @@ void initialize(VBitmapRendererCheck &top) {
   top.io_display_dot = 0;
   top.io_display_hblank = 0;
   top.io_display_vblank = 0;
+  top.io_display_hblankTrigger = 0;
   top.io_display_bg0cnt = 0;
   top.io_display_bg0hofs = 0;
   top.io_display_bg0vofs = 0;
