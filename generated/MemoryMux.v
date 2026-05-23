@@ -5255,6 +5255,7 @@ module MemoryMux(
   output        io_irqMasterEnable,
   output [14:0] io_waitCnt,
   output        io_waitCntUpdate,
+  output        io_settle,
   output        io_halt,
   input  [9:0]  io_keypad,
   input  [7:0]  io_timerNewCycles,
@@ -5595,6 +5596,9 @@ module MemoryMux(
     & ~flashEraseStart;
   reg         timerWaitActive;
   reg  [2:0]  timerWaitCounter;
+  reg         registerSettle;
+  reg  [2:0]  registerSettleCounter;
+  reg         ioWriteSettleActive;
   reg  [2:0]  bg2EnableDelayReg;
   reg  [2:0]  bg3EnableDelayReg;
   reg         soundGbOn;
@@ -5808,6 +5812,8 @@ module MemoryMux(
   wire        eepromAddressDone =
     eepromLongAddress ? eepromBits == 7'h10 : eepromBits == 7'h8;
   wire        _GEN_0 = ~io_req_enable | ~isDelayedTimerIo;
+  wire        ioWriteSettleStart =
+    io_req_enable & ~io_req_readNotWrite & isIo & ~ioWriteSettleActive;
   wire        _GEN_1 = eepromWrite & eepromDone;
   wire        _GEN_2 = eepromMode == 3'h0;
   wire        _GEN_3 = eepromMode == 3'h1;
@@ -5853,6 +5859,9 @@ module MemoryMux(
       flashEraseRemaining <= 18'h0;
       timerWaitActive <= 1'h0;
       timerWaitCounter <= 3'h0;
+      registerSettle <= 1'h0;
+      registerSettleCounter <= 3'h0;
+      ioWriteSettleActive <= 1'h0;
       bg2EnableDelayReg <= 3'h0;
       bg3EnableDelayReg <= 3'h0;
       soundGbOn <= 1'h0;
@@ -6107,6 +6116,12 @@ module MemoryMux(
       end
       else
         timerWaitCounter <= 3'h7;
+      registerSettle <= ioWriteSettleStart | (|registerSettleCounter);
+      if (ioWriteSettleStart)
+        registerSettleCounter <= 3'h7;
+      else if (|registerSettleCounter)
+        registerSettleCounter <= registerSettleCounter - 3'h1;
+      ioWriteSettleActive <= io_req_enable & (ioWriteSettleStart | ioWriteSettleActive);
       bg2EnableDelayReg <=
         _displayRegs_io_state_dispcnt[10] ? {bg2EnableDelayReg[1:0], 1'h1} : 3'h0;
       bg3EnableDelayReg <=
@@ -6768,6 +6783,7 @@ module MemoryMux(
   assign io_gpio_dout = io_req_writeData[3:0];
   assign io_gpio_writeEna = io_req_enable & ~io_req_readNotWrite & isGpio;
   assign io_gpio_addr = io_req_addr[2:1] - 2'h2;
+  assign io_settle = registerSettle;
   assign io_timer0Tick = _timerBlock_io_timer0Tick;
   assign io_timer1Tick = _timerBlock_io_timer1Tick;
   assign io_soundDmaReq = {_soundDmaB_io_dmaReq, _soundDmaA_io_dmaReq};

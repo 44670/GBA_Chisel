@@ -10092,6 +10092,7 @@ module MemoryMux(
   output        io_irqMasterEnable,
   output [14:0] io_waitCnt,
   output        io_waitCntUpdate,
+  output        io_settle,
   output        io_halt,
   input  [9:0]  io_keypad,
   input  [7:0]  io_timerNewCycles,
@@ -10418,6 +10419,9 @@ module MemoryMux(
     & ~flashEraseStart;
   reg         timerWaitActive;
   reg  [2:0]  timerWaitCounter;
+  reg         registerSettle;
+  reg  [2:0]  registerSettleCounter;
+  reg         ioWriteSettleActive;
   reg  [2:0]  bg2EnableDelayReg;
   reg  [2:0]  bg3EnableDelayReg;
   reg         soundGbOn;
@@ -10631,6 +10635,8 @@ module MemoryMux(
   wire        eepromAddressDone =
     eepromLongAddress ? eepromBits == 7'h10 : eepromBits == 7'h8;
   wire        _GEN_0 = ~io_req_enable | ~isDelayedTimerIo;
+  wire        ioWriteSettleStart =
+    io_req_enable & ~io_req_readNotWrite & isIo & ~ioWriteSettleActive;
   wire        _GEN_1 = eepromWrite & eepromDone;
   wire        _GEN_2 = eepromMode == 3'h0;
   wire        _GEN_3 = eepromMode == 3'h1;
@@ -10676,6 +10682,9 @@ module MemoryMux(
       flashEraseRemaining <= 18'h0;
       timerWaitActive <= 1'h0;
       timerWaitCounter <= 3'h0;
+      registerSettle <= 1'h0;
+      registerSettleCounter <= 3'h0;
+      ioWriteSettleActive <= 1'h0;
       bg2EnableDelayReg <= 3'h0;
       bg3EnableDelayReg <= 3'h0;
       soundGbOn <= 1'h0;
@@ -10930,6 +10939,12 @@ module MemoryMux(
       end
       else
         timerWaitCounter <= 3'h7;
+      registerSettle <= ioWriteSettleStart | (|registerSettleCounter);
+      if (ioWriteSettleStart)
+        registerSettleCounter <= 3'h7;
+      else if (|registerSettleCounter)
+        registerSettleCounter <= registerSettleCounter - 3'h1;
+      ioWriteSettleActive <= io_req_enable & (ioWriteSettleStart | ioWriteSettleActive);
       bg2EnableDelayReg <=
         _displayRegs_io_state_dispcnt[10] ? {bg2EnableDelayReg[1:0], 1'h1} : 3'h0;
       bg3EnableDelayReg <=
@@ -11580,6 +11595,7 @@ module MemoryMux(
   assign io_gpio_dout = io_req_writeData[3:0];
   assign io_gpio_writeEna = io_req_enable & ~io_req_readNotWrite & isGpio;
   assign io_gpio_addr = io_req_addr[2:1] - 2'h2;
+  assign io_settle = registerSettle;
   assign io_soundDmaReq = {_soundDmaB_io_dmaReq, _soundDmaA_io_dmaReq};
   assign io_audioLeft = _soundRegs_io_masterEnable ? {soundMix8Left[11:0], 4'h0} : 16'h0;
   assign io_audioRight =
@@ -14702,6 +14718,7 @@ module GbaTop(
   wire        _memoryMux_io_irqMasterEnable;
   wire [14:0] _memoryMux_io_waitCnt;
   wire        _memoryMux_io_waitCntUpdate;
+  wire        _memoryMux_io_settle;
   wire        _memoryMux_io_halt;
   wire [1:0]  _memoryMux_io_soundDmaReq;
   wire [15:0] _memoryMux_io_displayState_dispcnt;
@@ -14958,7 +14975,8 @@ module GbaTop(
     .io_waitCntValue          (_memoryMux_io_waitCnt),
     .io_waitCntUpdate         (_memoryMux_io_waitCntUpdate),
     .io_busLowBits            (_cpu_io_busLowBits),
-    .io_settle                (_dma_io_soon & _cpu_io_newCyclesValid),
+    .io_settle
+      (_memoryMux_io_settle | _dma_io_soon & _cpu_io_newCyclesValid),
     .io_dmaOn                 (_dma_io_active),
     .io_busBusy               (_cpu_io_busBusy),
     .io_pcInBios              (_cpu_io_pcInBios),
@@ -15117,6 +15135,7 @@ module GbaTop(
     .io_irqMasterEnable            (_memoryMux_io_irqMasterEnable),
     .io_waitCnt                    (_memoryMux_io_waitCnt),
     .io_waitCntUpdate              (_memoryMux_io_waitCntUpdate),
+    .io_settle                     (_memoryMux_io_settle),
     .io_halt                       (_memoryMux_io_halt),
     .io_keypad                     (io_keypad),
     .io_timerNewCycles             (_cpu_io_newCycles),

@@ -1237,6 +1237,18 @@ int main(int argc, char **argv) {
   top.io_req_enable = 0;
   tick(top);
 
+  evalWrite(top, 0x04000000, 0x00000080, 1);
+  expectEq("io register write settle waits for clock edge", top.io_settle, 0);
+  tick(top);
+  expectEq("io register write asserts settle after clock edge", top.io_settle, 1);
+  top.io_req_enable = 0;
+  for (int i = 0; i < 7; ++i) {
+    tick(top);
+    expectEq("io register write settle countdown holds", top.io_settle, 1);
+  }
+  tick(top);
+  expectEq("io register write settle countdown clears", top.io_settle, 0);
+
   writeRam(top, 0x04000084, 0x00000080, 1);
   writeRam(top, 0x04000080, 0x0b000000, 2);
   writeRam(top, 0x040000a0, 0x00000001, 2);

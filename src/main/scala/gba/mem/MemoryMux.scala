@@ -69,6 +69,7 @@ final class MemoryMuxIo extends Bundle {
   val irqMasterEnable = Output(Bool())
   val waitCnt = Output(UInt(15.W))
   val waitCntUpdate = Output(Bool())
+  val settle = Output(Bool())
   val halt = Output(Bool())
   val keypad = Input(UInt(10.W))
   val timerNewCycles = Input(UInt(8.W))
@@ -230,6 +231,25 @@ final class MemoryMux extends Module {
     timerWaitCounter := timerWaitCounter - 1.U
   }
   val timerWaitDone = !isDelayedTimerIo || (timerWaitActive && timerWaitCounter === 0.U)
+
+  val registerSettle = RegInit(false.B)
+  val registerSettleCounter = RegInit(0.U(3.W))
+  val ioWriteSettleActive = RegInit(false.B)
+  val ioWriteSettleStart = io.req.enable && !io.req.readNotWrite && isIo && !ioWriteSettleActive
+  when(!io.req.enable) {
+    ioWriteSettleActive := false.B
+  }.elsewhen(ioWriteSettleStart) {
+    ioWriteSettleActive := true.B
+  }
+  registerSettle := false.B
+  when(registerSettleCounter =/= 0.U) {
+    registerSettle := true.B
+    registerSettleCounter := registerSettleCounter - 1.U
+  }
+  when(ioWriteSettleStart) {
+    registerSettle := true.B
+    registerSettleCounter := 7.U
+  }
 
   val bios = Module(new Bios)
   bios.io.req := io.req
@@ -782,6 +802,7 @@ final class MemoryMux extends Module {
   io.irqMasterEnable := systemRegs.io.irqMasterEnable
   io.waitCnt := systemRegs.io.waitCnt
   io.waitCntUpdate := systemRegs.io.waitCntWritten
+  io.settle := registerSettle
   io.halt := systemRegs.io.halt
   io.displayDebug := displayRegs.io.debug
   io.timerDebug0 := timerBlock.io.debug0
