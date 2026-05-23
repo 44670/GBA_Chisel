@@ -435,7 +435,27 @@ final class MemoryMux extends Module {
   systemRegs.io.irqLineFlags := io.irqLineFlags | displayRegs.io.irqFlags | keypadRegs.io.irqFlags |
     timerBlock.io.irqFlags | serialBlock.io.irqFlags
 
-  io.rom.enable := romRead
+  val romLineAddr = io.req.addr(24, 3)
+  val romLineBufferAddr = RegInit(Fill(22, 1.U(1.W)))
+  val romLineBufferData = RegInit(0.U(64.W))
+  val romLineBufferHit = romLineBufferAddr === romLineAddr
+  val romLineBufferHalfHit = romLineBufferHit && io.req.access === AccessSize.halfword && !io.req.addr(0)
+  val romLineBufferWordHit = romLineBufferHit && io.req.access === AccessSize.word && io.req.addr(1, 0) === 0.U
+  val romLineBufferRead = romRead && (romLineBufferHalfHit || romLineBufferWordHit)
+  val romBufferedWord = Mux(io.req.addr(2), romLineBufferData(63, 32), romLineBufferData(31, 0))
+
+  when(io.req.reset) {
+    romLineBufferAddr := Fill(22, 1.U(1.W))
+  }.elsewhen(romRead && io.rom.done && !romLineBufferRead) {
+    romLineBufferAddr := romLineAddr
+    romLineBufferData := Mux(
+      io.req.addr(2),
+      Cat(io.rom.data, io.rom.secondDword),
+      Cat(io.rom.secondDword, io.rom.data)
+    )
+  }
+
+  io.rom.enable := romRead && !romLineBufferRead
   io.rom.addr := Cat(io.req.addr(24, 2), 0.U(2.W))
   io.gpio.readEna := isRead && isGpio
   io.gpio.writeEna := io.req.enable && !io.req.readNotWrite && isGpio
@@ -457,7 +477,7 @@ final class MemoryMux extends Module {
 
   val byteLane = io.req.addr(1, 0)
   val afterPakData = Cat(io.req.addr(16, 2), 1.U(1.W), io.req.addr(16, 2), 0.U(1.W))
-  val romReadWord = Mux(romAfterPak, afterPakData, io.rom.data)
+  val romReadWord = Mux(romAfterPak, afterPakData, Mux(romLineBufferRead, romBufferedWord, io.rom.data))
   val readData = WorkRamReadData.rotate(romReadWord, byteLane, io.req.access)
   val saveReadByte = io.saveMemory.writeData(7, 0)
   val flashManufacturerId = Mux(io.cartFlash1m, "h62".U(8.W), "h32".U(8.W))
@@ -548,7 +568,7 @@ final class MemoryMux extends Module {
       Mux(isRead, io.gpio.done, io.req.enable),
       Mux(
       isGamePakRom,
-      Mux(isRead, Mux(romAfterPak, true.B, romRead && io.rom.done), io.req.enable),
+        Mux(isRead, Mux(romAfterPak || romLineBufferRead, true.B, romRead && io.rom.done), io.req.enable),
       Mux(
         isEeprom,
         eepromDone,

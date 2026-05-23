@@ -436,9 +436,46 @@ int main(int argc, char **argv) {
   expectEq("unread word prefers dma last-read input", top.io_resp_readData, 0xccddaabb);
   top.io_lastAccessDma = 0;
 
+  top.io_req_reset = 1;
+  tick(top);
+  top.io_req_reset = 0;
   evalRead(top, 0x0C000004, 2);
   expectEq("waitstate 2 rom enable", top.io_rom_enable, 1);
   expectEq("waitstate 2 rom addr", top.io_rom_addr, 0x00000004);
+
+  top.io_req_reset = 1;
+  tick(top);
+  top.io_req_reset = 0;
+  evalRead(top, 0x08000000, 2);
+  top.io_rom_data = 0x11223344;
+  top.io_rom_secondDword = 0x55667788;
+  top.eval();
+  expectEq("rom line fill lower word data", top.io_resp_readData, 0x11223344);
+  expectEq("rom line fill issues rom request", top.io_rom_enable, 1);
+  tick(top);
+  evalRead(top, 0x08000004, 2);
+  expectEq("rom line buffer upper word data", top.io_resp_readData, 0x55667788);
+  expectEq("rom line buffer upper word suppresses rom", top.io_rom_enable, 0);
+  expectEq("rom line buffer upper word done", top.io_resp_done, 1);
+  evalRead(top, 0x08000006, 1);
+  expectEq("rom line buffer upper halfword data", top.io_resp_readData, 0x00005566);
+  expectEq("rom line buffer upper halfword suppresses rom", top.io_rom_enable, 0);
+  evalRead(top, 0x08000005, 1);
+  expectEq("rom odd halfword bypasses line buffer", top.io_rom_enable, 1);
+
+  top.io_req_reset = 1;
+  tick(top);
+  top.io_req_reset = 0;
+  evalRead(top, 0x08000004, 2);
+  expectEq("rom line buffer reset invalidates hit", top.io_rom_enable, 1);
+  top.io_rom_data = 0xa1b2c3d4;
+  top.io_rom_secondDword = 0x01020304;
+  top.eval();
+  tick(top);
+  evalRead(top, 0x08000000, 2);
+  expectEq("rom line buffer lower word after upper fill", top.io_resp_readData, 0x01020304);
+  expectEq("rom line buffer lower word suppresses rom", top.io_rom_enable, 0);
+
   evalRead(top, 0x0D000000, 0);
   expectEq("eeprom idle read data", top.io_resp_readData, 1);
   expectEq("eeprom idle read done", top.io_resp_done, 1);

@@ -226,7 +226,7 @@ final class GbaTop extends Module {
   io.rom.readEna := romCache.io.memReadEna
   io.rom.readAddr := Cat(romCache.io.memReadAddr(22, 0), 0.U(2.W))
   memoryMux.io.rom.data := romCache.io.readData
-  memoryMux.io.rom.secondDword := romCache.io.readFull(63, 32)
+  memoryMux.io.rom.secondDword := Mux(memoryMux.io.rom.addr(2), romCache.io.readFull(31, 0), romCache.io.readFull(63, 32))
   memoryMux.io.rom.done := romCache.io.readDone
   memoryMux.io.cartFlash1m := io.cartFlash1m
   memoryMux.io.cartSaveEnable := io.cartSaveEnable
