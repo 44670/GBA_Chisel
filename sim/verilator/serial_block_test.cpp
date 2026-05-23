@@ -250,6 +250,29 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("siocnt active restart irq after full restarted transfer", top.io_irqFlags, 0x0080);
 
+  initialize(top);
+  write(top, 0x04000128, 0x00004082, 1, 0x3);
+  tick(top);
+  for (int i = 0; i < 7; ++i) {
+    advance(top, 8);
+    tick(top);
+  }
+  write(top, 0x04000129, 0x00000040, 0, 0x2);
+  tick(top);
+  expectEq("siocnt active high-byte rewrite keeps start set", read(top, 0x04000128, 1), 0x4082);
+  advance(top, 8);
+  tick(top);
+  expectEq("siocnt active high-byte rewrite reset bit counter", top.io_irqFlags, 0);
+  for (int i = 0; i < 6; ++i) {
+    advance(top, 8);
+    tick(top);
+    expectEq("siocnt active high-byte rewrite waits for restarted final bit", top.io_irqFlags, 0);
+  }
+  advance(top, 8);
+  expectEq("siocnt active high-byte rewrite final valid cycle waits", top.io_irqFlags, 0);
+  tick(top);
+  expectEq("siocnt active high-byte rewrite irq after full restarted transfer", top.io_irqFlags, 0x0080);
+
   write(top, 0x04000140, 0x000000a5, 0, 0x1);
   expectEq("joycnt low byte write", read(top, 0x04000140, 1), 0x00a5);
   write(top, 0x04000141, 0x00000040, 0, 0x2);
