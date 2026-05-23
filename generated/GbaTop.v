@@ -15254,6 +15254,8 @@ module GbaTop(
   wire [7:0]  _cpu_io_newCycles;
   wire        _cpu_io_newCyclesValid;
   wire        coreReset = ~io_resetN | ~io_gbaOn;
+  wire [7:0]  effectiveNewCycles = _memoryMux_io_vramCycle ? 8'h1 : _cpu_io_newCycles;
+  wire        effectiveNewCyclesValid = _memoryMux_io_vramCycle | _cpu_io_newCyclesValid;
   reg  [6:0]  casez_tmp;
   always_comb begin
     casez (io_debugBus_access)
@@ -15417,7 +15419,7 @@ module GbaTop(
     .io_waitCntUpdate         (_memoryMux_io_waitCntUpdate),
     .io_busLowBits            (_cpu_io_busLowBits),
     .io_settle
-      (_memoryMux_io_settle | _dma_io_soon & _cpu_io_newCyclesValid),
+      (_memoryMux_io_settle | _dma_io_soon & effectiveNewCyclesValid),
     .io_dmaOn                 (_dma_io_active),
     .io_pcInBios              (_cpu_io_pcInBios),
     .io_lastRead              (_cpu_io_lastRead),
@@ -15464,8 +15466,8 @@ module GbaTop(
     .io_cpuReq_byteEnable   (_cpu_io_busReq_byteEnable),
     .io_cpuReq_reset        (_cpu_io_busReq_reset),
     .io_cpuBusBusy          (_cpu_io_busReq_enable),
-    .io_cpuNewCycles        (_cpu_io_newCycles),
-    .io_cpuNewCyclesValid   (_cpu_io_newCyclesValid),
+    .io_cpuNewCycles        (effectiveNewCycles),
+    .io_cpuNewCyclesValid   (effectiveNewCyclesValid),
     .io_cpuResp_readData    (_dma_io_cpuResp_readData),
     .io_cpuResp_done        (_dma_io_cpuResp_done),
     .io_soundDmaReq         (_memoryMux_io_soundDmaReq),
@@ -15589,8 +15591,8 @@ module GbaTop(
     .io_settle                     (_memoryMux_io_settle),
     .io_halt                       (_memoryMux_io_halt),
     .io_keypad                     (io_keypad),
-    .io_timerNewCycles             (_memoryMux_io_vramCycle ? 8'h1 : _cpu_io_newCycles),
-    .io_timerNewCyclesValid        (_memoryMux_io_vramCycle | _cpu_io_newCyclesValid),
+    .io_timerNewCycles             (effectiveNewCycles),
+    .io_timerNewCyclesValid        (effectiveNewCyclesValid),
     .io_vramCycle                  (_memoryMux_io_vramCycle),
     .io_displayDebug               (io_debug_display),
     .io_soundDmaReq                (_memoryMux_io_soundDmaReq),

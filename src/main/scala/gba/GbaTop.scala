@@ -129,12 +129,14 @@ final class GbaTop extends Module {
   val bitmapRenderer = Module(new BitmapRenderer)
   val drawerMerge = Module(new DrawerMerge)
   val objRenderer = Module(new ObjRenderer)
+  val effectiveNewCycles = Mux(memoryMux.io.vramCycle, 1.U, cpu.io.newCycles)
+  val effectiveNewCyclesValid = memoryMux.io.vramCycle || cpu.io.newCyclesValid
 
   cpu.io.gbaOn := io.gbaOn
   cpu.io.coreReset := coreReset
   cpu.io.waitCntValue := memoryMux.io.waitCnt
   cpu.io.waitCntUpdate := memoryMux.io.waitCntUpdate
-  cpu.io.settle := memoryMux.io.settle || (dma.io.soon && cpu.io.newCyclesValid)
+  cpu.io.settle := memoryMux.io.settle || (dma.io.soon && effectiveNewCyclesValid)
   cpu.io.dmaOn := dma.io.active
   cpu.io.doStep := true.B
   cpu.io.dmaCycles.newCycles := dma.io.dmaNewCycles
@@ -156,8 +158,8 @@ final class GbaTop extends Module {
 
   dma.io.cpuReq := cpu.io.busReq
   dma.io.cpuBusBusy := cpu.io.busReq.enable
-  dma.io.cpuNewCycles := cpu.io.newCycles
-  dma.io.cpuNewCyclesValid := cpu.io.newCyclesValid
+  dma.io.cpuNewCycles := effectiveNewCycles
+  dma.io.cpuNewCyclesValid := effectiveNewCyclesValid
   dma.io.soundDmaReq := memoryMux.io.soundDmaReq
   dma.io.displayHblank := memoryMux.io.displayState.hblank
   dma.io.displayVblank := memoryMux.io.displayState.vblank
@@ -190,8 +192,8 @@ final class GbaTop extends Module {
   memoryMux.io.lastReadDma := dma.io.lastRead
   memoryMux.io.lastAccessDma := dma.io.busActive && !debugSelected
   memoryMux.io.keypad := io.keypad
-  memoryMux.io.timerNewCycles := Mux(memoryMux.io.vramCycle, 1.U, cpu.io.newCycles)
-  memoryMux.io.timerNewCyclesValid := memoryMux.io.vramCycle || cpu.io.newCyclesValid
+  memoryMux.io.timerNewCycles := effectiveNewCycles
+  memoryMux.io.timerNewCyclesValid := effectiveNewCyclesValid
   dma.io.busResp := busHold.io.respOut
   memoryMux.io.irqLineFlags := dma.io.irqFlags
   bitmapRenderer.io.display := memoryMux.io.displayState
