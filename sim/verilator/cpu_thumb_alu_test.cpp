@@ -185,6 +185,32 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_coreReset = 0;
   tick(top);
+  expectEq("thumb invalid high register initial fetch address", top.io_busReq_addr, 0);
+
+  fetch(top, 0xe3a00080, 4);  // MOV r0,#0x80
+  fetch(top, 0xe3a01007, 8);  // MOV r1,#7
+  fetch(top, 0xe3a02007, 12); // MOV r2,#7
+  fetch(top, 0xe3a03081, 16); // MOV r3,#0x81
+  fetch(top, 0xe12fff13, 0x80); // BX r3 -> Thumb 0x80
+  fetch(top, 0x0000440a, 0x82); // invalid high-register ADD low,low is a no-op
+  top.io_busResp_readData = 0x00006002; // STR r2,[r0,#0]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, 0x80, 7);
+  fetch(top, 0x0000450a, 0x86); // invalid high-register CMP low,low leaves flags unchanged
+  fetch(top, 0x0000d001, 0x88); // BEQ must not branch after the invalid CMP no-op
+  fetch(top, 0x00004780, 0x8a); // invalid high-register BX with H1 set is a no-op
+  expectEq("invalid high-register BX keeps sequential PC", top.io_busReq_addr, 0x8a);
+
+  top.reset = 1;
+  tick(top);
+  top.reset = 0;
+  top.eval();
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
   expectEq("thumb boolean alu initial fetch address", top.io_busReq_addr, 0);
 
   fetch(top, 0xe3a00080, 4);  // MOV r0,#0x80

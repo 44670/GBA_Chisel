@@ -142,6 +142,8 @@ final class GbaCpu extends Module {
   val thumbHighRegister = thumbReg && fetchedThumbInstruction(15, 10) === "b010001".U
   val thumbHighRegisterBx = thumbHighRegister && fetchedThumbInstruction(9, 8) === "b11".U
   val thumbHighRegisterData = thumbHighRegister && fetchedThumbInstruction(9, 8) =/= "b11".U
+  val thumbHighRegisterHasHighOperand = fetchedThumbInstruction(7) || fetchedThumbInstruction(6)
+  val thumbHighRegisterBxValid = thumbHighRegisterBx && !fetchedThumbInstruction(7)
   val thumbPcRelativeLoad = thumbReg && fetchedThumbInstruction(15, 11) === "b01001".U
   val thumbRegisterOffsetTransfer =
     thumbReg && fetchedThumbInstruction(15, 12) === "b0101".U && !fetchedThumbInstruction(9)
@@ -575,14 +577,14 @@ final class GbaCpu extends Module {
                 regs.io.writeIndex := 14.U
                 regs.io.writeData := thumbPcPlusFour + highOffset
               }
-            }.elsewhen(thumbHighRegisterBx) {
+            }.elsewhen(thumbHighRegisterBxValid) {
               jumpReg := true.B
               pc := thumbBranchExchangeResult.target
               thumbReg := thumbBranchExchangeResult.thumb
             }.elsewhen(thumbHighRegisterData) {
               switch(fetchedThumbInstruction(9, 8)) {
                 is("b00".U) {
-                  when(fetchedThumbInstruction(7, 0) =/= 0.U) {
+                  when(thumbHighRegisterHasHighOperand) {
                     when(regs.io.readIndexA === 15.U) {
                       jumpReg := true.B
                       pc := Cat(thumbHighAdd.value(31, 1), 0.U(1.W))
@@ -594,10 +596,12 @@ final class GbaCpu extends Module {
                   }
                 }
                 is("b01".U) {
-                  zeroReg := thumbHighCmp.zero
-                  carryReg := thumbHighCmp.carry
-                  negativeReg := thumbHighCmp.negative
-                  overflowReg := thumbHighCmp.overflow
+                  when(thumbHighRegisterHasHighOperand) {
+                    zeroReg := thumbHighCmp.zero
+                    carryReg := thumbHighCmp.carry
+                    negativeReg := thumbHighCmp.negative
+                    overflowReg := thumbHighCmp.overflow
+                  }
                 }
                 is("b10".U) {
                   when(regs.io.readIndexA === 15.U) {
