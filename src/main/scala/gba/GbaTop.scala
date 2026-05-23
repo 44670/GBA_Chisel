@@ -190,8 +190,8 @@ final class GbaTop extends Module {
   memoryMux.io.lastReadDma := dma.io.lastRead
   memoryMux.io.lastAccessDma := dma.io.busActive && !debugSelected
   memoryMux.io.keypad := io.keypad
-  memoryMux.io.timerNewCycles := cpu.io.newCycles
-  memoryMux.io.timerNewCyclesValid := cpu.io.newCyclesValid
+  memoryMux.io.timerNewCycles := Mux(memoryMux.io.vramCycle, 1.U, cpu.io.newCycles)
+  memoryMux.io.timerNewCyclesValid := memoryMux.io.vramCycle || cpu.io.newCyclesValid
   dma.io.busResp := busHold.io.respOut
   memoryMux.io.irqLineFlags := dma.io.irqFlags
   bitmapRenderer.io.display := memoryMux.io.displayState

@@ -584,6 +584,7 @@ int main(int argc, char **argv) {
   expectEq("iwram stack word survives BIOS clear through mux", readRam(top, 0x03007ef4, 2), 0x00000258);
 
   writeRam(top, 0x04000000, 0x00000c02, 1);
+  expectEq("mode2 BG2/BG3 enable readback", readRam(top, 0x04000000, 1), 0x0c02);
   waitIdle(top);
   top.io_req_addr = 0x06000000;
   top.io_req_writeData = 0x12345678;
@@ -593,8 +594,20 @@ int main(int argc, char **argv) {
   top.io_req_byteEnable = 0xf;
   tick(top);
   expectEq("mode2 low vram write blocked while visible", top.io_resp_done, 0);
+  expectEq("mode2 low vram write wait emits cycle", top.io_vramCycle, 1);
   tick(top);
   expectEq("mode2 low vram write remains blocked", top.io_resp_done, 0);
+  expectEq("mode2 low vram write wait keeps emitting cycles", top.io_vramCycle, 1);
+  top.io_timerNewCycles = 250;
+  top.io_timerNewCyclesValid = 1;
+  for (int i = 0; i < 4; ++i) {
+    tick(top);
+  }
+  top.io_timerNewCycles = 0;
+  top.io_timerNewCyclesValid = 0;
+  top.eval();
+  expectEq("mode2 low vram write completes after visible block", top.io_resp_done, 1);
+  expectEq("mode2 low vram write clears wait cycle when released", top.io_vramCycle, 0);
   top.io_req_enable = 0;
   tick(top);
   waitIdle(top);

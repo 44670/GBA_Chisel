@@ -5382,6 +5382,7 @@ module MemoryMux(
   input  [9:0]  io_keypad,
   input  [7:0]  io_timerNewCycles,
   input         io_timerNewCyclesValid,
+  output        io_vramCycle,
   output [31:0] io_displayDebug,
   output [31:0] io_timerDebug0,
   output [31:0] io_timerDebug1,
@@ -5723,6 +5724,13 @@ module MemoryMux(
   reg         ioWriteSettleActive;
   reg  [2:0]  bg2EnableDelayReg;
   reg  [2:0]  bg3EnableDelayReg;
+  wire        vramBlocked =
+    ~_displayRegs_io_state_hblank & ~_displayRegs_io_state_vblank
+    & _displayRegs_io_state_dot < 11'h3D4 & _displayRegs_io_state_dispcnt[2:0] == 3'h2
+    & bg2EnableDelayReg[2] & bg3EnableDelayReg[2];
+  reg         vramWaitWriteActive;
+  wire        vramWaitWriteRequest =
+    io_req_enable & isVram & ~io_req_readNotWrite & ~(io_req_addr[16]);
   reg         soundGbOn;
   reg  [21:0] romLineBufferAddr;
   reg  [63:0] romLineBufferData;
@@ -5998,6 +6006,7 @@ module MemoryMux(
       ioWriteSettleActive <= 1'h0;
       bg2EnableDelayReg <= 3'h0;
       bg3EnableDelayReg <= 3'h0;
+      vramWaitWriteActive <= 1'h0;
       soundGbOn <= 1'h0;
       romLineBufferAddr <= 22'h3FFFFF;
       romLineBufferData <= 64'h0;
@@ -6262,6 +6271,7 @@ module MemoryMux(
         _displayRegs_io_state_dispcnt[10] ? {bg2EnableDelayReg[1:0], 1'h1} : 3'h0;
       bg3EnableDelayReg <=
         _displayRegs_io_state_dispcnt[11] ? {bg3EnableDelayReg[1:0], 1'h1} : 3'h0;
+      vramWaitWriteActive <= ~(io_req_reset | ~vramWaitWriteRequest | ~vramBlocked);
       soundGbOn <= _soundRegs_io_masterEnable & ~io_coreReset;
       if (io_req_reset)
         romLineBufferAddr <= 22'h3FFFFF;
@@ -6907,12 +6917,7 @@ module MemoryMux(
                                   : isVram
                                       ? _vram_io_resp_done
                                         & ~(isVram & ~io_req_readNotWrite
-                                            & ~(io_req_addr[16])
-                                            & ~_displayRegs_io_state_hblank
-                                            & ~_displayRegs_io_state_vblank
-                                            & _displayRegs_io_state_dot < 11'h3D4
-                                            & _displayRegs_io_state_dispcnt[2:0] == 3'h2
-                                            & bg2EnableDelayReg[2] & bg3EnableDelayReg[2])
+                                            & ~(io_req_addr[16]) & vramBlocked)
                                       : isOam
                                           ? _oam_io_resp_done
                                           : isWorkRam
@@ -6939,6 +6944,7 @@ module MemoryMux(
   assign io_gpio_writeEna = io_req_enable & ~io_req_readNotWrite & isGpio;
   assign io_gpio_addr = io_req_addr[2:1] - 2'h2;
   assign io_settle = registerSettle;
+  assign io_vramCycle = vramWaitWriteActive & vramWaitWriteRequest & vramBlocked;
   assign io_timer0Tick = _timerBlock_io_timer0Tick;
   assign io_timer1Tick = _timerBlock_io_timer1Tick;
   assign io_soundDmaReq = {_soundDmaB_io_dmaReq, _soundDmaA_io_dmaReq};

@@ -10495,6 +10495,7 @@ module MemoryMux(
   input  [9:0]  io_keypad,
   input  [7:0]  io_timerNewCycles,
   input         io_timerNewCyclesValid,
+  output        io_vramCycle,
   output [31:0] io_displayDebug,
   output [1:0]  io_soundDmaReq,
   output [15:0] io_audioLeft,
@@ -10822,6 +10823,13 @@ module MemoryMux(
   reg         ioWriteSettleActive;
   reg  [2:0]  bg2EnableDelayReg;
   reg  [2:0]  bg3EnableDelayReg;
+  wire        vramBlocked =
+    ~_displayRegs_io_state_hblank & ~_displayRegs_io_state_vblank
+    & _displayRegs_io_state_dot < 11'h3D4 & _displayRegs_io_state_dispcnt[2:0] == 3'h2
+    & bg2EnableDelayReg[2] & bg3EnableDelayReg[2];
+  reg         vramWaitWriteActive;
+  wire        vramWaitWriteRequest =
+    io_req_enable & isVram & ~io_req_readNotWrite & ~(io_req_addr[16]);
   reg         soundGbOn;
   reg  [21:0] romLineBufferAddr;
   reg  [63:0] romLineBufferData;
@@ -11097,6 +11105,7 @@ module MemoryMux(
       ioWriteSettleActive <= 1'h0;
       bg2EnableDelayReg <= 3'h0;
       bg3EnableDelayReg <= 3'h0;
+      vramWaitWriteActive <= 1'h0;
       soundGbOn <= 1'h0;
       romLineBufferAddr <= 22'h3FFFFF;
       romLineBufferData <= 64'h0;
@@ -11361,6 +11370,7 @@ module MemoryMux(
         _displayRegs_io_state_dispcnt[10] ? {bg2EnableDelayReg[1:0], 1'h1} : 3'h0;
       bg3EnableDelayReg <=
         _displayRegs_io_state_dispcnt[11] ? {bg3EnableDelayReg[1:0], 1'h1} : 3'h0;
+      vramWaitWriteActive <= ~(io_req_reset | ~vramWaitWriteRequest | ~vramBlocked);
       soundGbOn <= _soundRegs_io_masterEnable & ~io_coreReset;
       if (io_req_reset)
         romLineBufferAddr <= 22'h3FFFFF;
@@ -11995,12 +12005,7 @@ module MemoryMux(
                                   : isVram
                                       ? _vram_io_resp_done
                                         & ~(isVram & ~io_req_readNotWrite
-                                            & ~(io_req_addr[16])
-                                            & ~_displayRegs_io_state_hblank
-                                            & ~_displayRegs_io_state_vblank
-                                            & _displayRegs_io_state_dot < 11'h3D4
-                                            & _displayRegs_io_state_dispcnt[2:0] == 3'h2
-                                            & bg2EnableDelayReg[2] & bg3EnableDelayReg[2])
+                                            & ~(io_req_addr[16]) & vramBlocked)
                                       : isOam
                                           ? _oam_io_resp_done
                                           : isWorkRam
@@ -12027,6 +12032,7 @@ module MemoryMux(
   assign io_gpio_writeEna = io_req_enable & ~io_req_readNotWrite & isGpio;
   assign io_gpio_addr = io_req_addr[2:1] - 2'h2;
   assign io_settle = registerSettle;
+  assign io_vramCycle = vramWaitWriteActive & vramWaitWriteRequest & vramBlocked;
   assign io_soundDmaReq = {_soundDmaB_io_dmaReq, _soundDmaA_io_dmaReq};
   assign io_audioLeft = _soundRegs_io_masterEnable ? {soundMix8Left[11:0], 4'h0} : 16'h0;
   assign io_audioRight =
@@ -15150,6 +15156,7 @@ module GbaTop(
   wire        _memoryMux_io_waitCntUpdate;
   wire        _memoryMux_io_settle;
   wire        _memoryMux_io_halt;
+  wire        _memoryMux_io_vramCycle;
   wire [1:0]  _memoryMux_io_soundDmaReq;
   wire [15:0] _memoryMux_io_displayState_dispcnt;
   wire [7:0]  _memoryMux_io_displayState_vcount;
@@ -15582,8 +15589,9 @@ module GbaTop(
     .io_settle                     (_memoryMux_io_settle),
     .io_halt                       (_memoryMux_io_halt),
     .io_keypad                     (io_keypad),
-    .io_timerNewCycles             (_cpu_io_newCycles),
-    .io_timerNewCyclesValid        (_cpu_io_newCyclesValid),
+    .io_timerNewCycles             (_memoryMux_io_vramCycle ? 8'h1 : _cpu_io_newCycles),
+    .io_timerNewCyclesValid        (_memoryMux_io_vramCycle | _cpu_io_newCyclesValid),
+    .io_vramCycle                  (_memoryMux_io_vramCycle),
     .io_displayDebug               (io_debug_display),
     .io_soundDmaReq                (_memoryMux_io_soundDmaReq),
     .io_audioLeft                  (io_audio_left),

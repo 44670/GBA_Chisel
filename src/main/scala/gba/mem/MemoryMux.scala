@@ -74,6 +74,7 @@ final class MemoryMuxIo extends Bundle {
   val keypad = Input(UInt(10.W))
   val timerNewCycles = Input(UInt(8.W))
   val timerNewCyclesValid = Input(Bool())
+  val vramCycle = Output(Bool())
   val displayDebug = Output(UInt(32.W))
   val timerDebug0 = Output(UInt(32.W))
   val timerDebug1 = Output(UInt(32.W))
@@ -293,6 +294,14 @@ final class MemoryMux extends Module {
   val vramBlockMode = displayMode === 2.U && bg2EnableDelayReg(2) && bg3EnableDelayReg(2)
   val vramBlocked = !displayRegs.io.state.hblank && !displayRegs.io.state.vblank && displayRegs.io.state.dot < 980.U && vramBlockMode
   val vramLowWriteBlocked = isVram && !io.req.readNotWrite && !io.req.addr(16) && vramBlocked
+  val vramWaitWriteActive = RegInit(false.B)
+  val vramWaitWriteRequest = io.req.enable && isVram && !io.req.readNotWrite && !io.req.addr(16)
+  io.vramCycle := vramWaitWriteActive && vramWaitWriteRequest && vramBlocked
+  when(io.req.reset || !vramWaitWriteRequest || !vramBlocked) {
+    vramWaitWriteActive := false.B
+  }.otherwise {
+    vramWaitWriteActive := true.B
+  }
   vram.io.bitmapMode := displayMode >= 3.U && displayMode <= 5.U
   val soundRegs = Module(new SoundRegs)
   soundRegs.io.req := io.req
