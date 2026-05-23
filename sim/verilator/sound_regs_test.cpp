@@ -102,6 +102,21 @@ void expectInvalidWrite(VSoundRegsCheck &top, uint32_t addr) {
   top.eval();
 }
 
+void expectUnreadAccess(VSoundRegsCheck &top, const std::string &name,
+                        uint32_t addr, bool readNotWrite) {
+  top.io_req_addr = addr;
+  top.io_req_writeData = 0;
+  top.io_req_readNotWrite = readNotWrite;
+  top.io_req_enable = 1;
+  top.io_req_access = 2;
+  top.io_req_byteEnable = 0xf;
+  top.eval();
+  expectEq(name + " not done", top.io_resp_done, 0);
+  expectEq(name + " unread", top.io_resp_unread, 1);
+  top.io_req_enable = 0;
+  top.eval();
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -575,10 +590,12 @@ int main(int argc, char **argv) {
   expectEq("fifo a write data", top.io_fifoAWriteData, 0x55667788);
   expectEq("fifo a byte enable", top.io_fifoAByteEnable, 0xf);
   expectEq("fifo b idle during fifo a write", top.io_fifoBWriteEnable, 0);
+  expectEq("fifo a write-only write not done", top.io_resp_done, 0);
+  expectEq("fifo a write-only write unread", top.io_resp_unread, 1);
   tick(top);
   top.io_req_enable = 0;
   top.eval();
-  expectEq("fifo a write-only read", read(top, 0x040000a0, 2), 0);
+  expectUnreadAccess(top, "fifo a write-only read", 0x040000a0, true);
 
   top.io_req_addr = 0x040000a0;
   top.io_req_writeData = 0x000000aa;
@@ -643,10 +660,12 @@ int main(int argc, char **argv) {
   expectEq("fifo b write pulse", top.io_fifoBWriteEnable, 1);
   expectEq("fifo b write data", top.io_fifoBWriteData, 0x0000aa55);
   expectEq("fifo b byte enable", top.io_fifoBByteEnable, 0x3);
+  expectEq("fifo b write-only write not done", top.io_resp_done, 0);
+  expectEq("fifo b write-only write unread", top.io_resp_unread, 1);
   tick(top);
   top.io_req_enable = 0;
   top.eval();
-  expectEq("fifo b write-only read", read(top, 0x040000a4, 2), 0);
+  expectUnreadAccess(top, "fifo b write-only read", 0x040000a4, true);
 
   top.io_req_addr = 0x040000a4;
   top.io_req_writeData = 0x000000aa;

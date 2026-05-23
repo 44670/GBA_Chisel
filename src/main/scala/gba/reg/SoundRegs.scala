@@ -212,10 +212,11 @@ final class SoundRegs extends Module {
   val soundCntXStatus = Cat(0.U(24.W), regs(9)(7), 0.U(3.W), ch4RoutedOn, ch3RoutedOn, ch2RoutedOn, ch1RoutedOn)
   val maskedReadWord = regs(slot) & readMask
   val readWord = Mux(slot === 9.U, soundCntXStatus, maskedReadWord)
+  val fifoAccess = hit && (slot === 16.U || slot === 17.U)
 
   io.resp.readData := WorkRamReadData.rotate(readWord, io.req.addr(1, 0), io.req.access)
-  io.resp.done := hit
-  io.resp.unread := io.req.enable && !hit
+  io.resp.done := hit && !fifoAccess
+  io.resp.unread := io.req.enable && (!hit || fifoAccess)
   io.soundCntHWritten := write && slot === 8.U && io.req.byteEnable(3)
   io.masterEnable := regs(9)(7)
   val liveSound1Cnt = Mux(write && slot === 0.U, mergedWrite, regs(0))

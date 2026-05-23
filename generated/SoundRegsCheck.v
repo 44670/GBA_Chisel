@@ -299,6 +299,7 @@ module SoundRegs(
                                                      : (|_slot_T_2)
                                                          ? 32'hFFFFFFFF
                                                          : 32'hFFC0007F);
+  wire        fifoAccess = hit & (_io_fifoAWriteEnable_T | _io_fifoBWriteEnable_T);
   reg  [7:0]  casez_tmp_2;
   always_comb begin
     casez (io_req_addr[1:0])
@@ -439,8 +440,8 @@ module SoundRegs(
     end
   end // always @(posedge)
   assign io_resp_readData = casez_tmp_5;
-  assign io_resp_done = hit;
-  assign io_resp_unread = io_req_enable & ~hit;
+  assign io_resp_done = hit & ~fifoAccess;
+  assign io_resp_unread = io_req_enable & (~hit | fifoAccess);
   assign io_soundCntHWritten = write & _io_dmaBResetFifo_T & io_req_byteEnable[3];
   assign io_masterEnable = regs_9[7];
   assign io_ch1SweepShift = liveSound1Cnt[2:0];
