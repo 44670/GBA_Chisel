@@ -151,6 +151,18 @@ int main(int argc, char **argv) {
   serviceSample(top);
   expectEq("same-cycle timer write sample service clears request", top.io_newSample, 0);
 
+  initialize(top);
+  top.io_enableLeft = 1;
+  writeFifo(top, 0x01020304);
+  requestSample(top);
+  expectEq("pending sample before side disable", top.io_newSample, 1);
+  top.io_enableLeft = 0;
+  top.eval();
+  expectEq("side disable mutes sound while sample pending", top.io_soundOn, 0);
+  serviceSample(top);
+  expectEq("pending sample survives side disable", top.io_newSample, 0);
+  expectEq("pending sample after side disable requests dma", top.io_dmaReq, 1);
+
   top.io_enableLeft = 1;
   top.io_enableRight = 1;
   writeFifo(top, 0x04fe0201);
