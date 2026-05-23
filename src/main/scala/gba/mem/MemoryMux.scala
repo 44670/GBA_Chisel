@@ -9,6 +9,7 @@ import chisel3.util.is
 import chisel3.util.switch
 import gba.apu.SoundDma
 import gba.apu.SoundNoiseChannel
+import gba.apu.PsgCycleDivider
 import gba.apu.SoundSquareChannel
 import gba.apu.SoundWaveChannel
 import gba.cart.GpioPeripheralBus
@@ -298,14 +299,10 @@ final class MemoryMux extends Module {
   soundDmaB.io.volumeHigh := soundRegs.io.dmaBVolumeHigh
   soundDmaB.io.timer0Tick := timerBlock.io.timer0Tick
   soundDmaB.io.timer1Tick := timerBlock.io.timer1Tick
-  val psgCycleSum = RegInit(0.U(10.W))
-  val psgNewCyclesValid = WireDefault(false.B)
-  val psgIncomingCycles = Mux(io.timerNewCyclesValid, io.timerNewCycles, 0.U(8.W))
-  psgCycleSum := (psgCycleSum +& psgIncomingCycles)(9, 0)
-  when(psgCycleSum >= 4.U) {
-    psgCycleSum := (psgCycleSum - 4.U +& psgIncomingCycles)(9, 0)
-    psgNewCyclesValid := true.B
-  }
+  val psgCycleDivider = Module(new PsgCycleDivider)
+  psgCycleDivider.io.newCycles := io.timerNewCycles
+  psgCycleDivider.io.newCyclesValid := io.timerNewCyclesValid
+  val psgNewCyclesValid = psgCycleDivider.io.tick
   val soundGbOn = soundRegs.io.masterEnable && !io.coreReset
   soundCh1.io.gbOn := soundGbOn
   soundCh1.io.coreReset := io.coreReset

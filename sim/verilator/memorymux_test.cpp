@@ -1164,7 +1164,11 @@ int main(int argc, char **argv) {
   for (int i = 0; i < 120; ++i) {
     advanceContinuousTimerCycle(top, 1);
   }
+  expectEq("continuous psg stays low while bus cycles remain valid", top.io_audioLeft, 0xfac0);
   clearContinuousTimer(top);
+  for (int i = 0; i < 180; ++i) {
+    tick(top);
+  }
   settleAudioMixer(top);
   expectEq("continuous psg cycles advance square", top.io_audioLeft, 0x0540);
 

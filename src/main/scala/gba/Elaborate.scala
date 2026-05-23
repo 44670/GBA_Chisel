@@ -6,6 +6,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import gba.apu.SoundDmaCheck
 import gba.apu.SoundNoiseChannelCheck
+import gba.apu.PsgCycleDividerCheck
 import gba.apu.SoundSquareChannelCheck
 import gba.apu.SoundWaveChannelCheck
 import gba.cart.GpioPeripheralCheck
@@ -136,6 +137,8 @@ object Elaborate extends App {
   val soundRegsVerilogPath = generatedDir.resolve("SoundRegsCheck.v")
   val soundDmaFirrtlPath = intermediateDir.resolve("SoundDmaCheck.fir")
   val soundDmaVerilogPath = generatedDir.resolve("SoundDmaCheck.v")
+  val psgCycleDividerFirrtlPath = intermediateDir.resolve("PsgCycleDividerCheck.fir")
+  val psgCycleDividerVerilogPath = generatedDir.resolve("PsgCycleDividerCheck.v")
   val soundSquareFirrtlPath = intermediateDir.resolve("SoundSquareChannelCheck.fir")
   val soundSquareVerilogPath = generatedDir.resolve("SoundSquareChannelCheck.v")
   val soundNoiseFirrtlPath = intermediateDir.resolve("SoundNoiseChannelCheck.fir")
@@ -221,6 +224,7 @@ object Elaborate extends App {
   Files.writeString(serialBlockFirrtlPath, ChiselStage.emitCHIRRTL(new SerialBlockCheck), StandardCharsets.UTF_8)
   Files.writeString(soundRegsFirrtlPath, ChiselStage.emitCHIRRTL(new SoundRegsCheck), StandardCharsets.UTF_8)
   Files.writeString(soundDmaFirrtlPath, ChiselStage.emitCHIRRTL(new SoundDmaCheck), StandardCharsets.UTF_8)
+  Files.writeString(psgCycleDividerFirrtlPath, ChiselStage.emitCHIRRTL(new PsgCycleDividerCheck), StandardCharsets.UTF_8)
   Files.writeString(soundSquareFirrtlPath, ChiselStage.emitCHIRRTL(new SoundSquareChannelCheck), StandardCharsets.UTF_8)
   Files.writeString(soundNoiseFirrtlPath, ChiselStage.emitCHIRRTL(new SoundNoiseChannelCheck), StandardCharsets.UTF_8)
   Files.writeString(soundWaveFirrtlPath, ChiselStage.emitCHIRRTL(new SoundWaveChannelCheck), StandardCharsets.UTF_8)
@@ -288,6 +292,7 @@ object Elaborate extends App {
   runFirtool(serialBlockFirrtlPath, serialBlockVerilogPath)
   runFirtool(soundRegsFirrtlPath, soundRegsVerilogPath)
   runFirtool(soundDmaFirrtlPath, soundDmaVerilogPath)
+  runFirtool(psgCycleDividerFirrtlPath, psgCycleDividerVerilogPath)
   runFirtool(soundSquareFirrtlPath, soundSquareVerilogPath)
   runFirtool(soundNoiseFirrtlPath, soundNoiseVerilogPath)
   runFirtool(soundWaveFirrtlPath, soundWaveVerilogPath)
