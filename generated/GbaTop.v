@@ -3696,38 +3696,38 @@ module DmaController(
   wire        hblankTrigger = io_displayHblank & ~hblankPrev;
   wire        vblankTrigger = io_displayVblank & ~vblankPrev;
   wire        blankTrigger_0 =
-    controlRegs_0[13:12] == 2'h1 & vblankTrigger | controlRegs_0[13:12] == 2'h2
+    startControlRegs_0[13:12] == 2'h1 & vblankTrigger | startControlRegs_0[13:12] == 2'h2
     & hblankTrigger;
   wire        startBlank_0 = pendingBlankRegs_0 | blankTrigger_0;
   wire        blankTrigger_1 =
-    controlRegs_1[13:12] == 2'h1 & vblankTrigger | controlRegs_1[13:12] == 2'h2
+    startControlRegs_1[13:12] == 2'h1 & vblankTrigger | startControlRegs_1[13:12] == 2'h2
     & hblankTrigger;
   wire        startBlank_1 = pendingBlankRegs_1 | blankTrigger_1;
   wire        blankTrigger_2 =
-    controlRegs_2[13:12] == 2'h1 & vblankTrigger | controlRegs_2[13:12] == 2'h2
+    startControlRegs_2[13:12] == 2'h1 & vblankTrigger | startControlRegs_2[13:12] == 2'h2
     & hblankTrigger;
   wire        startBlank_2 = pendingBlankRegs_2 | blankTrigger_2;
   wire        blankTrigger_3 =
-    controlRegs_3[13:12] == 2'h1 & vblankTrigger | controlRegs_3[13:12] == 2'h2
+    startControlRegs_3[13:12] == 2'h1 & vblankTrigger | startControlRegs_3[13:12] == 2'h2
     & hblankTrigger;
   wire        startBlank_3 = pendingBlankRegs_3 | blankTrigger_3;
-  wire        _soundEnabledMask_T_3 = controlRegs_2[15] & (&(controlRegs_2[13:12]));
-  wire        _soundEnabledMask_T_7 = controlRegs_1[15] & (&(controlRegs_1[13:12]));
+  wire        _soundEnabledMask_T_3 = controlRegs_2[15] & (&(startControlRegs_2[13:12]));
+  wire        _soundEnabledMask_T_7 = controlRegs_1[15] & (&(startControlRegs_1[13:12]));
   wire [1:0]  _nextPendingSound_T = pendingSoundReg | io_soundDmaReq;
   wire        startVideo = pendingVideoReg | io_videoDmaStart;
   wire        _channelStartRequest_1_T_6 = _nextPendingSound_T[0] & _soundEnabledMask_T_7;
   wire        channelStartRequest_1 =
     controlRegs_1[15]
-    & (~(|(startControlRegs_1[13:12])) | startBlank_1 | (&(controlRegs_1[13:12]))
+    & (~(|(startControlRegs_1[13:12])) | startBlank_1 | (&(startControlRegs_1[13:12]))
        & _channelStartRequest_1_T_6);
   wire        _channelStartRequest_2_T_6 = _nextPendingSound_T[1] & _soundEnabledMask_T_3;
   wire        channelStartRequest_2 =
     controlRegs_2[15]
-    & (~(|(startControlRegs_2[13:12])) | startBlank_2 | (&(controlRegs_2[13:12]))
+    & (~(|(startControlRegs_2[13:12])) | startBlank_2 | (&(startControlRegs_2[13:12]))
        & _channelStartRequest_2_T_6);
   wire        channelStartRequest_3 =
     controlRegs_3[15]
-    & (~(|(startControlRegs_3[13:12])) | startBlank_3 | (&(controlRegs_3[13:12]))
+    & (~(|(startControlRegs_3[13:12])) | startBlank_3 | (&(startControlRegs_3[13:12]))
        & startVideo);
   wire        _noLowerPending0_T_1 =
     channelStartRequest_1 | channelStartRequest_2 | channelStartRequest_3;
@@ -3853,7 +3853,8 @@ module DmaController(
         casez_tmp_12 = dstStepReg_amount_5;
     endcase
   end // always_comb
-  wire        _GEN_10 = _GEN_2 & (&(controlRegs_1[13:12])) & _channelStartRequest_1_T_6;
+  wire        _GEN_10 =
+    _GEN_2 & (&(startControlRegs_1[13:12])) & _channelStartRequest_1_T_6;
   wire        _GEN_11 = _GEN_4 & startBlank_2;
   wire        _GEN_12 = _GEN_9 | _GEN_10;
   wire [3:0]  dstStepReg_amount_6 = startControlRegs_2[10] ? 4'h4 : 4'h2;
@@ -3870,7 +3871,8 @@ module DmaController(
         casez_tmp_13 = dstStepReg_amount_6;
     endcase
   end // always_comb
-  wire        _GEN_13 = _GEN_4 & (&(controlRegs_2[13:12])) & _channelStartRequest_2_T_6;
+  wire        _GEN_13 =
+    _GEN_4 & (&(startControlRegs_2[13:12])) & _channelStartRequest_2_T_6;
   wire        _GEN_14 = _GEN_6 & startBlank_3;
   wire        _GEN_15 = _GEN_11 | _GEN_13;
   wire [3:0]  dstStepReg_amount_7 = startControlRegs_3[10] ? 4'h4 : 4'h2;
@@ -3887,7 +3889,7 @@ module DmaController(
         casez_tmp_14 = dstStepReg_amount_7;
     endcase
   end // always_comb
-  wire        _GEN_16 = _GEN_6 & (&(controlRegs_3[13:12])) & startVideo;
+  wire        _GEN_16 = _GEN_6 & (&(startControlRegs_3[13:12])) & startVideo;
   wire [3:0]  dstStepReg_amount_8 = startControlRegs_3[10] ? 4'h4 : 4'h2;
   reg  [3:0]  casez_tmp_15;
   always_comb begin
@@ -3908,41 +3910,54 @@ module DmaController(
   always_comb begin
     casez (channelReg)
       2'b00:
-        casez_tmp_16 = controlRegs_0;
+        casez_tmp_16 = startControlRegs_0;
       2'b01:
-        casez_tmp_16 = controlRegs_1;
+        casez_tmp_16 = startControlRegs_1;
       2'b10:
-        casez_tmp_16 = controlRegs_2;
+        casez_tmp_16 = startControlRegs_2;
       default:
-        casez_tmp_16 = controlRegs_3;
+        casez_tmp_16 = startControlRegs_3;
     endcase
   end // always_comb
   wire        _GEN_18 = _nextRemaining_T == 17'h0;
-  wire [30:0] _irqPulse_T_2 = 31'h1 << {2'h0, channelReg} - 4'h8;
   reg  [15:0] casez_tmp_17;
   always_comb begin
     casez (channelReg)
       2'b00:
-        casez_tmp_17 = countRegs_0;
+        casez_tmp_17 = controlRegs_0;
       2'b01:
-        casez_tmp_17 = countRegs_1;
+        casez_tmp_17 = controlRegs_1;
       2'b10:
-        casez_tmp_17 = countRegs_2;
+        casez_tmp_17 = controlRegs_2;
       default:
-        casez_tmp_17 = countRegs_3;
+        casez_tmp_17 = controlRegs_3;
     endcase
   end // always_comb
-  reg  [31:0] casez_tmp_18;
+  wire [30:0] _irqPulse_T_2 = 31'h1 << {2'h0, channelReg} - 4'h8;
+  reg  [15:0] casez_tmp_18;
   always_comb begin
     casez (channelReg)
       2'b00:
-        casez_tmp_18 = dstRegs_0;
+        casez_tmp_18 = countRegs_0;
       2'b01:
-        casez_tmp_18 = dstRegs_1;
+        casez_tmp_18 = countRegs_1;
       2'b10:
-        casez_tmp_18 = dstRegs_2;
+        casez_tmp_18 = countRegs_2;
       default:
-        casez_tmp_18 = dstRegs_3;
+        casez_tmp_18 = countRegs_3;
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_19;
+  always_comb begin
+    casez (channelReg)
+      2'b00:
+        casez_tmp_19 = dstRegs_0;
+      2'b01:
+        casez_tmp_19 = dstRegs_1;
+      2'b10:
+        casez_tmp_19 = dstRegs_2;
+      default:
+        casez_tmp_19 = dstRegs_3;
     endcase
   end // always_comb
   wire [27:0] rawBusAddr = readPhaseReg ? srcAddrReg : dstAddrReg;
@@ -3952,17 +3967,17 @@ module DmaController(
       ? {rawBusAddr[27:2], 2'h0}
       : accessReg == 2'h1 ? {rawBusAddr[27:1], 1'h0} : rawBusAddr;
   wire        io_busReq_enable_0 = activeReg & ~requestIssuedReg;
-  reg  [6:0]  casez_tmp_19;
+  reg  [6:0]  casez_tmp_20;
   always_comb begin
     casez (accessReg)
       2'b00:
-        casez_tmp_19 = 7'h1 << alignedBusAddr[1:0];
+        casez_tmp_20 = 7'h1 << alignedBusAddr[1:0];
       2'b01:
-        casez_tmp_19 = {3'h0, alignedBusAddr[1] ? 4'hC : 4'h3};
+        casez_tmp_20 = {3'h0, alignedBusAddr[1] ? 4'hC : 4'h3};
       2'b10:
-        casez_tmp_19 = 7'hF;
+        casez_tmp_20 = 7'hF;
       default:
-        casez_tmp_19 = 7'hF;
+        casez_tmp_20 = 7'hF;
     endcase
   end // always_comb
   wire        dmaReadCyclePulse = io_busReq_enable_0 & readPhaseReg;
@@ -3971,43 +3986,43 @@ module DmaController(
     casez_tmp_4 & {4'hF, &dmaChannel, 11'h7E0};
   wire [7:0]  _io_cpuResp_readData_selectedWord_T_7 =
     casez_tmp_4[15:8] & {4'hF, &dmaChannel, 3'h7};
-  reg  [31:0] casez_tmp_20;
+  reg  [31:0] casez_tmp_21;
   always_comb begin
     casez (io_cpuReq_addr[1:0])
       2'b00:
-        casez_tmp_20 = {_io_cpuResp_readData_selectedWord_T_4, 16'h0};
+        casez_tmp_21 = {_io_cpuResp_readData_selectedWord_T_4, 16'h0};
       2'b01:
-        casez_tmp_20 = {8'h0, _io_cpuResp_readData_selectedWord_T_4, 8'h0};
+        casez_tmp_21 = {8'h0, _io_cpuResp_readData_selectedWord_T_4, 8'h0};
       2'b10:
-        casez_tmp_20 = {16'h0, _io_cpuResp_readData_selectedWord_T_4};
+        casez_tmp_21 = {16'h0, _io_cpuResp_readData_selectedWord_T_4};
       default:
-        casez_tmp_20 =
+        casez_tmp_21 =
           {_io_cpuResp_readData_selectedWord_T_4[7:0],
            16'h0,
            _io_cpuResp_readData_selectedWord_T_7};
     endcase
   end // always_comb
-  reg  [31:0] casez_tmp_21;
+  reg  [31:0] casez_tmp_22;
   wire        _io_cpuResp_readData_selectedWord_T_11 = io_cpuReq_addr[1:0] == 2'h2;
   always_comb begin
     casez (io_cpuReq_access)
       2'b00:
-        casez_tmp_21 =
+        casez_tmp_22 =
           {24'h0,
            (&(io_cpuReq_addr[1:0]))
              ? _io_cpuResp_readData_selectedWord_T_7
              : _io_cpuResp_readData_selectedWord_T_11 ? {casez_tmp_4[7:5], 5'h0} : 8'h0};
       2'b01:
-        casez_tmp_21 =
+        casez_tmp_22 =
           (&(io_cpuReq_addr[1:0]))
             ? {casez_tmp_4[7:5], 21'h0, _io_cpuResp_readData_selectedWord_T_7}
             : _io_cpuResp_readData_selectedWord_T_11
                 ? {16'h0, _io_cpuResp_readData_selectedWord_T_4}
                 : 32'h0;
       2'b10:
-        casez_tmp_21 = casez_tmp_20;
+        casez_tmp_22 = casez_tmp_21;
       default:
-        casez_tmp_21 = casez_tmp_20;
+        casez_tmp_22 = casez_tmp_21;
     endcase
   end // always_comb
   wire        dmaWrite = dmaHit & ~io_cpuReq_readNotWrite;
@@ -4091,7 +4106,8 @@ module DmaController(
   wire        _GEN_58 = io_cpuNewCycles >= {6'h0, waitTicksRegs_3};
   wire        _GEN_59 = _GEN_57 & _GEN_58;
   wire        _GEN_60 = _GEN_59 | startReadyRegs_3;
-  wire        _GEN_61 = io_videoDmaStop & controlRegs_3[15] & (&(controlRegs_3[13:12]));
+  wire        _GEN_61 =
+    io_videoDmaStop & controlRegs_3[15] & (&(startControlRegs_3[13:12]));
   wire        _GEN_62 = _GEN_61 | ~(controlRegs_3[15]);
   wire        _GEN_63 = ~_GEN_62 & _GEN_60;
   wire        _GEN_64 = _GEN_61 & activeReg & (&channelReg);
@@ -4127,9 +4143,9 @@ module DmaController(
   wire        _GEN_82 =
     ~_GEN_17 | readPhaseReg | ~(_GEN_18 & repeatActive & (&channelReg));
   wire [31:0] _dstRegs_T_14 = {4'h0, _nextDstAddr_T_1};
-  wire [27:0] _GEN_83 = destReload ? casez_tmp_18[27:0] : _nextDstAddr_T_1;
+  wire [27:0] _GEN_83 = destReload ? casez_tmp_19[27:0] : _nextDstAddr_T_1;
   wire        _GEN_84 = _GEN_18 & repeatActive;
-  wire [15:0] _GEN_85 = {1'h0, casez_tmp_16[14:0]};
+  wire [15:0] _GEN_85 = {1'h0, casez_tmp_17[14:0]};
   always @(posedge clock) begin
     if (reset) begin
       srcRegs_0 <= 32'h0;
@@ -4381,7 +4397,7 @@ module DmaController(
           startCountRegs_0 <= rawCount;
       end
       else
-        startCountRegs_0 <= casez_tmp_17;
+        startCountRegs_0 <= casez_tmp_18;
       if (_GEN_79) begin
         if (_GEN_29) begin
         end
@@ -4389,7 +4405,7 @@ module DmaController(
           startCountRegs_1 <= rawCount;
       end
       else
-        startCountRegs_1 <= casez_tmp_17;
+        startCountRegs_1 <= casez_tmp_18;
       if (_GEN_81) begin
         if (_GEN_30) begin
         end
@@ -4397,7 +4413,7 @@ module DmaController(
           startCountRegs_2 <= rawCount;
       end
       else
-        startCountRegs_2 <= casez_tmp_17;
+        startCountRegs_2 <= casez_tmp_18;
       if (_GEN_82) begin
         if (_GEN_31) begin
         end
@@ -4405,39 +4421,23 @@ module DmaController(
           startCountRegs_3 <= rawCount;
       end
       else
-        startCountRegs_3 <= casez_tmp_17;
-      if (_GEN_77) begin
-        if (_GEN_28) begin
-        end
-        else
-          startControlRegs_0 <= nextControl;
+        startCountRegs_3 <= casez_tmp_18;
+      if (_GEN_28) begin
       end
       else
-        startControlRegs_0 <= casez_tmp_16;
-      if (_GEN_79) begin
-        if (_GEN_29) begin
-        end
-        else
-          startControlRegs_1 <= nextControl;
+        startControlRegs_0 <= nextControl;
+      if (_GEN_29) begin
       end
       else
-        startControlRegs_1 <= casez_tmp_16;
-      if (_GEN_81) begin
-        if (_GEN_30) begin
-        end
-        else
-          startControlRegs_2 <= nextControl;
+        startControlRegs_1 <= nextControl;
+      if (_GEN_30) begin
       end
       else
-        startControlRegs_2 <= casez_tmp_16;
-      if (_GEN_82) begin
-        if (_GEN_31) begin
-        end
-        else
-          startControlRegs_3 <= nextControl;
+        startControlRegs_2 <= nextControl;
+      if (_GEN_31) begin
       end
       else
-        startControlRegs_3 <= casez_tmp_16;
+        startControlRegs_3 <= nextControl;
       activeReg <=
         (~_GEN_17 | readPhaseReg | ~_GEN_18) & (_GEN_73 | ~_GEN_64 & _GEN_33 & activeReg);
       readPhaseReg <=
@@ -4774,18 +4774,18 @@ module DmaController(
       vblankPrev <= io_displayVblank;
     end
   end // always @(posedge)
-  assign io_cpuResp_readData = casez_tmp_21;
+  assign io_cpuResp_readData = casez_tmp_22;
   assign io_cpuResp_done = dmaHit & (|(_dmaRegOffset_T_6[11:3]));
   assign io_busReq_addr = alignedBusAddr;
   assign io_busReq_writeData = readDataReg;
   assign io_busReq_readNotWrite = readPhaseReg;
   assign io_busReq_enable = io_busReq_enable_0;
   assign io_busReq_access = accessReg;
-  assign io_busReq_byteEnable = casez_tmp_19[3:0];
+  assign io_busReq_byteEnable = casez_tmp_20[3:0];
   assign io_active = activeReg;
   assign io_soon = |{waitArmedRegs_3, waitArmedRegs_2, waitArmedRegs_1, waitArmedRegs_0};
   assign io_irqFlags =
-    ~_GEN_17 | readPhaseReg | ~(_GEN_18 & casez_tmp_16[14]) ? 16'h0 : _irqPulse_T_2[15:0];
+    ~_GEN_17 | readPhaseReg | ~(_GEN_18 & casez_tmp_17[14]) ? 16'h0 : _irqPulse_T_2[15:0];
   assign io_eepromCount = eepromCountReg;
   assign io_dmaNewCycles = dmaReadCyclePulse | dmaWriteCyclePulse;
   assign io_dmaFirstCycles = dmaReadCyclePulse & firstCycleReg;
@@ -4808,7 +4808,7 @@ module DmaController(
   assign io_dmaCyclesAddrUp = dmaWriteCyclePulse ? dstAddrReg[27:24] : srcAddrReg[27:24];
   assign io_lastRead = lastDmaValueReg;
   assign io_debug =
-    {channelReg, activeReg, readPhaseReg, remainingReg[11:0], casez_tmp_16};
+    {channelReg, activeReg, readPhaseReg, remainingReg[11:0], casez_tmp_17};
 endmodule
 
 module ProcBusHold(

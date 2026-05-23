@@ -220,8 +220,8 @@ final class DmaController extends Module {
   val blankTrigger = Wire(Vec(4, Bool()))
   val startBlank = Wire(Vec(4, Bool()))
   for (i <- 0 until 4) {
-    blankTrigger(i) := (controlRegs(i)(13, 12) === 1.U && vblankTrigger) ||
-      (controlRegs(i)(13, 12) === 2.U && hblankTrigger)
+    blankTrigger(i) := (startControlRegs(i)(13, 12) === 1.U && vblankTrigger) ||
+      (startControlRegs(i)(13, 12) === 2.U && hblankTrigger)
     startBlank(i) := pendingBlankRegs(i) || blankTrigger(i)
     when(blankTrigger(i)) {
       pendingBlankRegs(i) := true.B
@@ -231,7 +231,10 @@ final class DmaController extends Module {
     }
   }
   val soundEnabledMask =
-    Cat(controlRegs(2)(15) && controlRegs(2)(13, 12) === 3.U, controlRegs(1)(15) && controlRegs(1)(13, 12) === 3.U)
+    Cat(
+      controlRegs(2)(15) && startControlRegs(2)(13, 12) === 3.U,
+      controlRegs(1)(15) && startControlRegs(1)(13, 12) === 3.U
+    )
   val nextPendingSound = (pendingSoundReg | io.soundDmaReq) & soundEnabledMask
   pendingSoundReg := nextPendingSound
   val startSound = nextPendingSound
@@ -245,11 +248,11 @@ final class DmaController extends Module {
   val channelStartRequest = Wire(Vec(4, Bool()))
   channelStartRequest(0) := controlRegs(0)(15) && (startControlRegs(0)(13, 12) === 0.U || startBlank(0))
   channelStartRequest(1) := controlRegs(1)(15) &&
-    (startControlRegs(1)(13, 12) === 0.U || startBlank(1) || (controlRegs(1)(13, 12) === 3.U && startSound(0)))
+    (startControlRegs(1)(13, 12) === 0.U || startBlank(1) || (startControlRegs(1)(13, 12) === 3.U && startSound(0)))
   channelStartRequest(2) := controlRegs(2)(15) &&
-    (startControlRegs(2)(13, 12) === 0.U || startBlank(2) || (controlRegs(2)(13, 12) === 3.U && startSound(1)))
+    (startControlRegs(2)(13, 12) === 0.U || startBlank(2) || (startControlRegs(2)(13, 12) === 3.U && startSound(1)))
   channelStartRequest(3) := controlRegs(3)(15) &&
-    (startControlRegs(3)(13, 12) === 0.U || startBlank(3) || (controlRegs(3)(13, 12) === 3.U && startVideo))
+    (startControlRegs(3)(13, 12) === 0.U || startBlank(3) || (startControlRegs(3)(13, 12) === 3.U && startVideo))
   val noLowerPending0 = !(channelStartRequest(1) || channelStartRequest(2) || channelStartRequest(3))
   val noLowerPending1 = !(channelStartRequest(2) || channelStartRequest(3))
   val noLowerPending2 = !channelStartRequest(3)
@@ -279,7 +282,7 @@ final class DmaController extends Module {
     }
   }
 
-  when(io.videoDmaStop && controlRegs(3)(15) && controlRegs(3)(13, 12) === 3.U) {
+  when(io.videoDmaStop && controlRegs(3)(15) && startControlRegs(3)(13, 12) === 3.U) {
     controlRegs(3) := controlRegs(3) & "h7fff".U
     pendingVideoReg := false.B
     waitArmedRegs(3) := false.B
@@ -313,7 +316,7 @@ final class DmaController extends Module {
       startReadyRegs(1) := false.B
       pendingBlankRegs(1) := false.B
       startDma(1.U, startControlRegs(1), startCountRegs(1), noLowerPending1)
-    }.elsewhen(controlRegs(1)(15) && startReadyRegs(1) && controlRegs(1)(13, 12) === 3.U && startSound(0)) {
+    }.elsewhen(controlRegs(1)(15) && startReadyRegs(1) && startControlRegs(1)(13, 12) === 3.U && startSound(0)) {
       startReadyRegs(1) := false.B
       pendingSoundReg := nextPendingSound & "b10".U
       activeReg := true.B
@@ -332,7 +335,7 @@ final class DmaController extends Module {
       startReadyRegs(2) := false.B
       pendingBlankRegs(2) := false.B
       startDma(2.U, startControlRegs(2), startCountRegs(2), noLowerPending2)
-    }.elsewhen(controlRegs(2)(15) && startReadyRegs(2) && controlRegs(2)(13, 12) === 3.U && startSound(1)) {
+    }.elsewhen(controlRegs(2)(15) && startReadyRegs(2) && startControlRegs(2)(13, 12) === 3.U && startSound(1)) {
       startReadyRegs(2) := false.B
       pendingSoundReg := nextPendingSound & "b01".U
       activeReg := true.B
@@ -351,7 +354,7 @@ final class DmaController extends Module {
       startReadyRegs(3) := false.B
       pendingBlankRegs(3) := false.B
       startDma(3.U, startControlRegs(3), startCountRegs(3))
-    }.elsewhen(controlRegs(3)(15) && startReadyRegs(3) && controlRegs(3)(13, 12) === 3.U && startVideo) {
+    }.elsewhen(controlRegs(3)(15) && startReadyRegs(3) && startControlRegs(3)(13, 12) === 3.U && startVideo) {
       startReadyRegs(3) := false.B
       pendingVideoReg := false.B
       startDma(3.U, startControlRegs(3), startCountRegs(3))
@@ -383,9 +386,10 @@ final class DmaController extends Module {
       val nextRemaining = remainingReg - 1.U
       val nextSrcAddr = (srcAddrReg.asSInt + srcStepReg).asUInt
       val nextDstAddr = (dstAddrReg.asSInt + dstStepReg).asUInt
-      val soundSpecialActive = channelReg =/= 0.U && channelReg =/= 3.U && controlRegs(channelReg)(13, 12) === 3.U
-      val repeatActive = controlRegs(channelReg)(9) && controlRegs(channelReg)(13, 12) =/= 0.U
-      val destReload = controlRegs(channelReg)(6, 5) === 3.U && !soundSpecialActive
+      val latchedControl = startControlRegs(channelReg)
+      val soundSpecialActive = channelReg =/= 0.U && channelReg =/= 3.U && latchedControl(13, 12) === 3.U
+      val repeatActive = latchedControl(9) && latchedControl(13, 12) =/= 0.U
+      val destReload = latchedControl(6, 5) === 3.U && !soundSpecialActive
       remainingReg := nextRemaining
       srcAddrReg := nextSrcAddr
       dstAddrReg := nextDstAddr
@@ -399,7 +403,6 @@ final class DmaController extends Module {
           srcRegs(channelReg) := Cat(0.U(4.W), nextSrcAddr(27, 0))
           startSrcRegs(channelReg) := nextSrcAddr(27, 0)
           startCountRegs(channelReg) := countRegs(channelReg)
-          startControlRegs(channelReg) := controlRegs(channelReg)
           when(!destReload) {
             dstRegs(channelReg) := Cat(0.U(4.W), nextDstAddr(27, 0))
             startDstRegs(channelReg) := nextDstAddr(27, 0)
