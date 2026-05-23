@@ -5639,9 +5639,9 @@ module MemoryMux(
   wire [11:0] _tiltX_T_1 = {{4{io_analogTiltX[7]}}, io_analogTiltX} + 12'h3A0;
   wire [11:0] _tiltY_T_1 = {{4{io_analogTiltY[7]}}, io_analogTiltY} + 12'h3A0;
   wire        openBusResponse =
-    io_req_enable & ~isBios & ~isGamePakRom & io_req_addr[27:24] != 4'h4
-    & io_req_addr[27:24] != 4'h5 & io_req_addr[27:24] != 4'h6 & io_req_addr[27:24] != 4'h7
-    & ~isWorkRam & io_req_addr[27:24] != 4'hD & ~isSram | saveReadDisabled | isReservedIo
+    ~isBios & ~isGamePakRom & io_req_addr[27:24] != 4'h4 & io_req_addr[27:24] != 4'h5
+    & io_req_addr[27:24] != 4'h6 & io_req_addr[27:24] != 4'h7 & ~isWorkRam
+    & io_req_addr[27:24] != 4'hD & ~isSram & isRead | saveReadDisabled | isReservedIo
     | isDisplayIo & _displayRegs_io_resp_unread | isSoundIo & _soundRegs_io_resp_unread
     | isSerialIo & _serialBlock_io_resp_unread | isIo & ~isDisplayIo & ~isSoundIo
     & ~isTimerIo & ~isKeypadIo & ~isSerialIo & _systemRegs_io_resp_unread;

@@ -577,6 +577,9 @@ int main(int argc, char **argv) {
   expectEq("unmapped open bus read", top.io_resp_readData, 0x00000258);
   expectEq("unmapped done", top.io_resp_done, 1);
   expectEq("unmapped unread", top.io_resp_unread, 1);
+  evalWrite(top, 0x01000000, 0x12345678, 2);
+  expectEq("unmapped write completes", top.io_resp_done, 1);
+  expectEq("unmapped write is not unread", top.io_resp_unread, 0);
 
   evalRead(top, 0x04000208, 2);
   expectEq("io rom disabled", top.io_rom_enable, 0);

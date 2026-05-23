@@ -499,7 +499,7 @@ final class MemoryMux extends Module {
   val displayOpenBus = isDisplayIo && displayRegs.io.resp.unread
   val soundOpenBus = isSoundIo && soundRegs.io.resp.unread
   val systemOpenBus = isIo && !isDisplayIo && !isSoundIo && !isTimerIo && !isKeypadIo && !isSerialIo && systemRegs.io.resp.unread
-  val openBusResponse = isUnmapped || saveReadDisabled || isReservedIo || displayOpenBus || soundOpenBus || (isSerialIo && serialBlock.io.resp.unread) || systemOpenBus
+  val openBusResponse = (isUnmapped && isRead) || saveReadDisabled || isReservedIo || displayOpenBus || soundOpenBus || (isSerialIo && serialBlock.io.resp.unread) || systemOpenBus
   val openBusSource = Mux(io.lastAccessDma, io.lastReadDma, io.lastRead)
   val openBusReadData = WorkRamReadData.rotate(openBusSource, io.req.addr(1, 0), io.req.access)
   io.resp.readData := Mux(openBusResponse, openBusReadData, mappedReadData)
