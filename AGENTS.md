@@ -52,6 +52,32 @@ snapshot, and optional CPU trace.
 - `../GBA_SystemVerilog/scripts/`: regression and validation script reference.
 - `../GBA_SystemVerilog/docs/`: translation status and GoodBoy validation notes.
 
+## Execution Strategy
+
+- Do not spend future work cycles only adding small edge-case tests around
+  already-translated behavior. Focus on closing substantive `partial` rows from
+  `docs/translation-manifest.md` and `docs/completion-audit.md`.
+- For each milestone, choose one meaningful missing behavior from CPU, GPU/PPU,
+  APU, DMA/timing, memory map, cartridge, or top-level integration, then
+  implement the Chisel behavior and validate it. A milestone should normally
+  include production RTL changes, not only a new focused test, unless the test
+  exposes or protects a newly completed behavior.
+- Prefer vertical slices that move real ROM execution closer to reference
+  behavior, such as DMA wait scheduling, CPU/display cycle accounting, PPU
+  layer/window/blend completeness, PSG frame-sequencer timing, cartridge
+  wait/prefetch/open-bus behavior, or broader real-ROM compatibility.
+- Before editing, inspect the relevant VHDL source and current Chisel module,
+  identify the exact missing behavior, and keep the change scoped to that
+  behavior. Update `docs/translation-manifest.md` when the translated coverage
+  changes or when a deviation/exclusion is clarified.
+- Avoid declaring a broad row complete unless the row has no remaining true GBA
+  behavior listed as missing and the verification evidence covers the full row,
+  not just elaboration or a GoodBoy smoke run.
+- Commit every completed milestone separately. Each commit should represent a
+  coherent translated behavior or validation improvement, with the relevant
+  focused test(s), manifest updates, and GoodBoy smoke evidence when the change
+  can affect end-to-end execution.
+
 ## Project Design
 
 - Put Chisel source under `src/main/scala/`.
