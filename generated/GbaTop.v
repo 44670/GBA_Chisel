@@ -1405,9 +1405,175 @@ module GbaCpu(
            : _GEN_5 >> {27'h0, executeInstruction[11:8], 1'h0}
              | _msrImmediate_rotated_T_3[31:0])
       : rmValue;
-  wire         _GEN_6 = io_coreReset | ~io_gbaOn;
   wire         _requestState_T = state == 3'h1;
-  wire         _requestState_T_1 = state == 3'h2;
+  wire         _memoryState_T = state == 3'h2;
+  wire         requestStateForCycles =
+    _requestState_T | _memoryState_T | (&state) | _io_busLowBits_T;
+  wire         completedCpuBeat =
+    requestStateForCycles
+    & (requestStateForCycles & ~requestIssuedReg & ~io_dmaOn & ~haltReg & io_gbaOn
+       & ~io_coreReset | requestIssuedReg) & io_busResp_done & io_gbaOn & ~io_coreReset;
+  reg  [7:0]   casez_tmp_5;
+  always_comb begin
+    casez (io_dmaCycles_addrUp)
+      4'b0000:
+        casez_tmp_5 = 8'h0;
+      4'b0001:
+        casez_tmp_5 = 8'h0;
+      4'b0010:
+        casez_tmp_5 = 8'h5;
+      4'b0011:
+        casez_tmp_5 = 8'h0;
+      4'b0100:
+        casez_tmp_5 = 8'h0;
+      4'b0101:
+        casez_tmp_5 = 8'h1;
+      4'b0110:
+        casez_tmp_5 = 8'h1;
+      4'b0111:
+        casez_tmp_5 = 8'h0;
+      4'b1000:
+        casez_tmp_5 = memoryWait32Regs_8;
+      4'b1001:
+        casez_tmp_5 = memoryWait32Regs_9;
+      4'b1010:
+        casez_tmp_5 = memoryWait32Regs_10;
+      4'b1011:
+        casez_tmp_5 = memoryWait32Regs_11;
+      4'b1100:
+        casez_tmp_5 = memoryWait32Regs_12;
+      4'b1101:
+        casez_tmp_5 = memoryWait32Regs_13;
+      4'b1110:
+        casez_tmp_5 = memoryWait32Regs_14;
+      default:
+        casez_tmp_5 = 8'h0;
+    endcase
+  end // always_comb
+  reg  [7:0]   casez_tmp_6;
+  always_comb begin
+    casez (io_dmaCycles_addrUp)
+      4'b0000:
+        casez_tmp_6 = 8'h0;
+      4'b0001:
+        casez_tmp_6 = 8'h0;
+      4'b0010:
+        casez_tmp_6 = 8'h2;
+      4'b0011:
+        casez_tmp_6 = 8'h0;
+      4'b0100:
+        casez_tmp_6 = 8'h0;
+      4'b0101:
+        casez_tmp_6 = 8'h0;
+      4'b0110:
+        casez_tmp_6 = 8'h0;
+      4'b0111:
+        casez_tmp_6 = 8'h0;
+      4'b1000:
+        casez_tmp_6 = memoryWait16Regs_8;
+      4'b1001:
+        casez_tmp_6 = memoryWait16Regs_9;
+      4'b1010:
+        casez_tmp_6 = memoryWait16Regs_10;
+      4'b1011:
+        casez_tmp_6 = memoryWait16Regs_11;
+      4'b1100:
+        casez_tmp_6 = memoryWait16Regs_12;
+      4'b1101:
+        casez_tmp_6 = memoryWait16Regs_13;
+      4'b1110:
+        casez_tmp_6 = memoryWait16Regs_14;
+      default:
+        casez_tmp_6 = 8'h0;
+    endcase
+  end // always_comb
+  reg  [7:0]   casez_tmp_7;
+  always_comb begin
+    casez (io_dmaCycles_addrUp)
+      4'b0000:
+        casez_tmp_7 = 8'h0;
+      4'b0001:
+        casez_tmp_7 = 8'h0;
+      4'b0010:
+        casez_tmp_7 = 8'h5;
+      4'b0011:
+        casez_tmp_7 = 8'h0;
+      4'b0100:
+        casez_tmp_7 = 8'h0;
+      4'b0101:
+        casez_tmp_7 = 8'h1;
+      4'b0110:
+        casez_tmp_7 = 8'h1;
+      4'b0111:
+        casez_tmp_7 = 8'h0;
+      4'b1000:
+        casez_tmp_7 = memoryWaitSeq32Regs_8;
+      4'b1001:
+        casez_tmp_7 = memoryWaitSeq32Regs_9;
+      4'b1010:
+        casez_tmp_7 = memoryWaitSeq32Regs_10;
+      4'b1011:
+        casez_tmp_7 = memoryWaitSeq32Regs_11;
+      4'b1100:
+        casez_tmp_7 = memoryWaitSeq32Regs_12;
+      4'b1101:
+        casez_tmp_7 = memoryWaitSeq32Regs_13;
+      4'b1110:
+        casez_tmp_7 = memoryWaitSeq32Regs_14;
+      default:
+        casez_tmp_7 = 8'h0;
+    endcase
+  end // always_comb
+  reg  [7:0]   casez_tmp_8;
+  always_comb begin
+    casez (io_dmaCycles_addrUp)
+      4'b0000:
+        casez_tmp_8 = 8'h0;
+      4'b0001:
+        casez_tmp_8 = 8'h0;
+      4'b0010:
+        casez_tmp_8 = 8'h2;
+      4'b0011:
+        casez_tmp_8 = 8'h0;
+      4'b0100:
+        casez_tmp_8 = 8'h0;
+      4'b0101:
+        casez_tmp_8 = 8'h0;
+      4'b0110:
+        casez_tmp_8 = 8'h0;
+      4'b0111:
+        casez_tmp_8 = 8'h0;
+      4'b1000:
+        casez_tmp_8 = memoryWaitSeq16Regs_8;
+      4'b1001:
+        casez_tmp_8 = memoryWaitSeq16Regs_9;
+      4'b1010:
+        casez_tmp_8 = memoryWaitSeq16Regs_10;
+      4'b1011:
+        casez_tmp_8 = memoryWaitSeq16Regs_11;
+      4'b1100:
+        casez_tmp_8 = memoryWaitSeq16Regs_12;
+      4'b1101:
+        casez_tmp_8 = memoryWaitSeq16Regs_13;
+      4'b1110:
+        casez_tmp_8 = memoryWaitSeq16Regs_14;
+      default:
+        casez_tmp_8 = 8'h0;
+    endcase
+  end // always_comb
+  wire         dmaCycleValid = io_dmaCycles_initCycles | io_dmaCycles_newCycles;
+  wire [7:0]   exportedCycleCount =
+    dmaCycleValid
+      ? (io_dmaCycles_initCycles
+           ? 8'h2
+           : io_dmaCycles_firstCycles
+               ? (io_dmaCycles_dwordCycles
+                    ? (io_dmaCycles_toRom ? casez_tmp_5 + 8'h3 : casez_tmp_5 + 8'h1)
+                    : io_dmaCycles_toRom ? casez_tmp_6 + 8'h3 : casez_tmp_6 + 8'h1)
+               : io_dmaCycles_dwordCycles ? casez_tmp_7 + 8'h1 : casez_tmp_8 + 8'h1)
+      : {5'h0, haltCycleReg ? 3'h6 : {2'h0, completedCpuBeat}};
+  wire         exportedCycleValid = dmaCycleValid | haltCycleReg | completedCpuBeat;
+  wire         _GEN_6 = io_coreReset | ~io_gbaOn;
   wire         _GEN_7 = ~haltReg & ~io_newHalt;
   wire         takeIrq = irqTriggerReg & ~irqDisableReg;
   wire         _GEN_8 = _GEN_7 & (|state);
@@ -1460,7 +1626,7 @@ module GbaCpu(
   wire [31:0]  registerOffsetSource_1 =
     (&(io_busResp_readData[3:0])) ? _registerOffsetSource_T_6 : _regs_io_readDataC;
   wire         shiftedRegisterOffset_immZero = io_busResp_readData[11:7] == 5'h0;
-  reg  [286:0] casez_tmp_5;
+  reg  [286:0] casez_tmp_9;
   wire [286:0] _GEN_33 = {255'h0, registerOffsetSource_1};
   wire [94:0]  _GEN_34 = {63'h0, registerOffsetSource_1};
   wire [7:0]   shiftedRegisterOffset_amount =
@@ -1472,14 +1638,14 @@ module GbaCpu(
   always_comb begin
     casez (io_busResp_readData[6:5])
       2'b00:
-        casez_tmp_5 =
+        casez_tmp_9 =
           shiftedRegisterOffset_amount[5]
             ? 287'h0
             : (|(shiftedRegisterOffset_amount[5:0]))
                 ? _GEN_33 << shiftedRegisterOffset_amount
                 : _GEN_33;
       2'b01:
-        casez_tmp_5 =
+        casez_tmp_9 =
           {255'h0,
            shiftedRegisterOffset_amount[5]
              ? 32'h0
@@ -1487,7 +1653,7 @@ module GbaCpu(
                  ? registerOffsetSource_1 >> _GEN_35
                  : registerOffsetSource_1};
       2'b10:
-        casez_tmp_5 =
+        casez_tmp_9 =
           {255'h0,
            shiftedRegisterOffset_amount[5]
              ? {32{registerOffsetSource_1[31]}}
@@ -1495,7 +1661,7 @@ module GbaCpu(
                  ? $signed($signed(registerOffsetSource_1) >>> _GEN_35)
                  : registerOffsetSource_1};
       default:
-        casez_tmp_5 =
+        casez_tmp_9 =
           {192'h0,
            shiftedRegisterOffset_amount < 8'h20 & (|(shiftedRegisterOffset_amount[5:0]))
              ? {63'h0, registerOffsetSource_1 >> shiftedRegisterOffset_amount[4:0]}
@@ -1515,7 +1681,7 @@ module GbaCpu(
   wire         _GEN_37 = memWritebackReg & _GEN_36;
   wire         _GEN_38 = memLoadReg & memWritebackReg & _GEN_36;
   wire         _GEN_39 = state == 3'h3;
-  wire         _GEN_40 = _requestState_T_1 | _GEN_39;
+  wire         _GEN_40 = _memoryState_T | _GEN_39;
   wire         _GEN_41 = ~blockLoadReg | (&blockRegIndexReg);
   wire [30:0]  _currentMask_T = 31'h1 << blockRegIndexReg;
   wire [15:0]  _nextList_T = ~(_currentMask_T[15:0]);
@@ -1527,7 +1693,7 @@ module GbaCpu(
   wire         _GEN_45 = state == 3'h5;
   wire         _GEN_46 = state == 3'h6;
   wire         _GEN_47 = _GEN_45 | ~_GEN_46;
-  reg  [4:0]   casez_tmp_6;
+  reg  [4:0]   casez_tmp_10;
   wire [4:0]   _GEN_48 = {1'h0, executeInstruction[19:16]};
   wire [4:0]   _GEN_49 = {1'h0, executeInstruction[15:12]};
   wire [4:0]   _GEN_50 = {1'h0, blockRegIndexReg};
@@ -1536,9 +1702,9 @@ module GbaCpu(
   always_comb begin
     casez (state)
       3'b000:
-        casez_tmp_6 = _GEN_52;
+        casez_tmp_10 = _GEN_52;
       3'b001:
-        casez_tmp_6 =
+        casez_tmp_10 =
           io_busResp_done
             ? (takeIrq
                  ? 5'hE
@@ -1591,16 +1757,16 @@ module GbaCpu(
                          : 5'h0)
             : 5'h0;
       3'b010:
-        casez_tmp_6 =
+        casez_tmp_10 =
           io_busResp_done
             ? (memLoadReg
                  ? ((&memLoadRdReg) ? 5'h0 : {1'h0, memLoadRdReg})
                  : _GEN_37 ? _GEN_51 : 5'h0)
             : 5'h0;
       3'b011:
-        casez_tmp_6 = _GEN_36 ? _GEN_51 : 5'h0;
+        casez_tmp_10 = _GEN_36 ? _GEN_51 : 5'h0;
       3'b100:
-        casez_tmp_6 =
+        casez_tmp_10 =
           io_busResp_done
             ? (_GEN_44
                  ? (blockLoadReg
@@ -1609,15 +1775,15 @@ module GbaCpu(
                  : _GEN_41 ? 5'h0 : _GEN_50)
             : 5'h0;
       3'b101:
-        casez_tmp_6 = 5'h0;
+        casez_tmp_10 = 5'h0;
       3'b110:
-        casez_tmp_6 = _GEN_52;
+        casez_tmp_10 = _GEN_52;
       default:
-        casez_tmp_6 = _GEN_52;
+        casez_tmp_10 = _GEN_52;
     endcase
   end // always_comb
   wire         _GEN_53 = _GEN_6 | ~_GEN_8;
-  reg  [31:0]  casez_tmp_7;
+  reg  [31:0]  casez_tmp_11;
   wire [3:0]   msrEffectiveSpsrMask = (|modeReg) ? executeInstruction[19:16] : 4'h0;
   wire [31:0]  _GEN_54 = {23'h0, io_busResp_readData[6:0], 2'h0};
   wire [31:0]  _regs_io_writeData_T_4 = pc + 32'h2;
@@ -1625,9 +1791,9 @@ module GbaCpu(
   always_comb begin
     casez (state)
       3'b000:
-        casez_tmp_7 = _GEN_55;
+        casez_tmp_11 = _GEN_55;
       3'b001:
-        casez_tmp_7 =
+        casez_tmp_11 =
           io_busResp_done
             ? (takeIrq
                  ? _regs_io_writeData_T_23
@@ -1711,16 +1877,16 @@ module GbaCpu(
                          : 32'h0)
             : 32'h0;
       3'b010:
-        casez_tmp_7 =
+        casez_tmp_11 =
           io_busResp_done
             ? (memLoadReg
                  ? ((&memLoadRdReg) ? 32'h0 : loadedData)
                  : _GEN_37 ? memWritebackDataReg : 32'h0)
             : 32'h0;
       3'b011:
-        casez_tmp_7 = _GEN_36 ? memWritebackDataReg : 32'h0;
+        casez_tmp_11 = _GEN_36 ? memWritebackDataReg : 32'h0;
       3'b100:
-        casez_tmp_7 =
+        casez_tmp_11 =
           io_busResp_done
             ? (_GEN_44
                  ? (blockLoadReg
@@ -1729,22 +1895,22 @@ module GbaCpu(
                  : _GEN_41 ? 32'h0 : io_busResp_readData)
             : 32'h0;
       3'b101:
-        casez_tmp_7 = 32'h0;
+        casez_tmp_11 = 32'h0;
       3'b110:
-        casez_tmp_7 = _GEN_55;
+        casez_tmp_11 = _GEN_55;
       default:
-        casez_tmp_7 = _GEN_55;
+        casez_tmp_11 = _GEN_55;
     endcase
   end // always_comb
   wire         _GEN_56 = (&state) & io_busResp_done;
-  reg  [2:0]   casez_tmp_8;
+  reg  [2:0]   casez_tmp_12;
   wire [2:0]   _GEN_57 = _GEN_46 | _GEN_56 ? 3'h1 : state;
   always_comb begin
     casez (state)
       3'b000:
-        casez_tmp_8 = _GEN_57;
+        casez_tmp_12 = _GEN_57;
       3'b001:
-        casez_tmp_8 =
+        casez_tmp_12 =
           _GEN_11
             ? state
             : thumbReg
@@ -1779,196 +1945,42 @@ module GbaCpu(
                                             ? state
                                             : 3'h2;
       3'b010:
-        casez_tmp_8 =
+        casez_tmp_12 =
           io_busResp_done ? (swapPendingReg ? 3'h7 : {1'h0, _GEN_38, 1'h1}) : state;
       3'b011:
-        casez_tmp_8 = 3'h1;
+        casez_tmp_12 = 3'h1;
       3'b100:
-        casez_tmp_8 =
+        casez_tmp_12 =
           io_busResp_done
             ? (_GEN_42
                  ? {1'h0, blockLoadReg & blockWritebackReg & _state_T_1, 1'h1}
                  : 3'h5)
             : state;
       3'b101:
-        casez_tmp_8 = 3'h4;
+        casez_tmp_12 = 3'h4;
       3'b110:
-        casez_tmp_8 = 3'h1;
+        casez_tmp_12 = 3'h1;
       default:
-        casez_tmp_8 = _GEN_57;
+        casez_tmp_12 = _GEN_57;
     endcase
   end // always_comb
-  wire         memoryState = state == 3'h2 | (&state);
-  wire         requestState_1 = state == 3'h1 | memoryState | _io_busLowBits_T;
-  wire         io_busReq_enable_0 =
-    requestState_1 & ~requestIssuedReg & ~io_dmaOn & ~haltReg & io_gbaOn & ~io_coreReset;
+  wire         memoryState = _memoryState_T | (&state);
+  wire         requestState = _requestState_T | memoryState | _io_busLowBits_T;
   wire [1:0]   fetchAccess = thumbReg ? 2'h1 : 2'h2;
   wire [6:0]   io_busReq_byteEnable_byteMask_1 = 7'h1 << memAddrReg[1:0];
-  reg  [6:0]   casez_tmp_9;
+  reg  [6:0]   casez_tmp_13;
   always_comb begin
     casez (fetchAccess)
       2'b00:
-        casez_tmp_9 = 7'h1 << pc[1:0];
+        casez_tmp_13 = 7'h1 << pc[1:0];
       2'b01:
-        casez_tmp_9 = {3'h0, pc[1] ? 4'hC : 4'h3};
+        casez_tmp_13 = {3'h0, pc[1] ? 4'hC : 4'h3};
       2'b10:
-        casez_tmp_9 = 7'hF;
+        casez_tmp_13 = 7'hF;
       default:
-        casez_tmp_9 = 7'hF;
+        casez_tmp_13 = 7'hF;
     endcase
   end // always_comb
-  reg  [7:0]   casez_tmp_10;
-  always_comb begin
-    casez (io_dmaCycles_addrUp)
-      4'b0000:
-        casez_tmp_10 = 8'h0;
-      4'b0001:
-        casez_tmp_10 = 8'h0;
-      4'b0010:
-        casez_tmp_10 = 8'h5;
-      4'b0011:
-        casez_tmp_10 = 8'h0;
-      4'b0100:
-        casez_tmp_10 = 8'h0;
-      4'b0101:
-        casez_tmp_10 = 8'h1;
-      4'b0110:
-        casez_tmp_10 = 8'h1;
-      4'b0111:
-        casez_tmp_10 = 8'h0;
-      4'b1000:
-        casez_tmp_10 = memoryWait32Regs_8;
-      4'b1001:
-        casez_tmp_10 = memoryWait32Regs_9;
-      4'b1010:
-        casez_tmp_10 = memoryWait32Regs_10;
-      4'b1011:
-        casez_tmp_10 = memoryWait32Regs_11;
-      4'b1100:
-        casez_tmp_10 = memoryWait32Regs_12;
-      4'b1101:
-        casez_tmp_10 = memoryWait32Regs_13;
-      4'b1110:
-        casez_tmp_10 = memoryWait32Regs_14;
-      default:
-        casez_tmp_10 = 8'h0;
-    endcase
-  end // always_comb
-  reg  [7:0]   casez_tmp_11;
-  always_comb begin
-    casez (io_dmaCycles_addrUp)
-      4'b0000:
-        casez_tmp_11 = 8'h0;
-      4'b0001:
-        casez_tmp_11 = 8'h0;
-      4'b0010:
-        casez_tmp_11 = 8'h2;
-      4'b0011:
-        casez_tmp_11 = 8'h0;
-      4'b0100:
-        casez_tmp_11 = 8'h0;
-      4'b0101:
-        casez_tmp_11 = 8'h0;
-      4'b0110:
-        casez_tmp_11 = 8'h0;
-      4'b0111:
-        casez_tmp_11 = 8'h0;
-      4'b1000:
-        casez_tmp_11 = memoryWait16Regs_8;
-      4'b1001:
-        casez_tmp_11 = memoryWait16Regs_9;
-      4'b1010:
-        casez_tmp_11 = memoryWait16Regs_10;
-      4'b1011:
-        casez_tmp_11 = memoryWait16Regs_11;
-      4'b1100:
-        casez_tmp_11 = memoryWait16Regs_12;
-      4'b1101:
-        casez_tmp_11 = memoryWait16Regs_13;
-      4'b1110:
-        casez_tmp_11 = memoryWait16Regs_14;
-      default:
-        casez_tmp_11 = 8'h0;
-    endcase
-  end // always_comb
-  reg  [7:0]   casez_tmp_12;
-  always_comb begin
-    casez (io_dmaCycles_addrUp)
-      4'b0000:
-        casez_tmp_12 = 8'h0;
-      4'b0001:
-        casez_tmp_12 = 8'h0;
-      4'b0010:
-        casez_tmp_12 = 8'h5;
-      4'b0011:
-        casez_tmp_12 = 8'h0;
-      4'b0100:
-        casez_tmp_12 = 8'h0;
-      4'b0101:
-        casez_tmp_12 = 8'h1;
-      4'b0110:
-        casez_tmp_12 = 8'h1;
-      4'b0111:
-        casez_tmp_12 = 8'h0;
-      4'b1000:
-        casez_tmp_12 = memoryWaitSeq32Regs_8;
-      4'b1001:
-        casez_tmp_12 = memoryWaitSeq32Regs_9;
-      4'b1010:
-        casez_tmp_12 = memoryWaitSeq32Regs_10;
-      4'b1011:
-        casez_tmp_12 = memoryWaitSeq32Regs_11;
-      4'b1100:
-        casez_tmp_12 = memoryWaitSeq32Regs_12;
-      4'b1101:
-        casez_tmp_12 = memoryWaitSeq32Regs_13;
-      4'b1110:
-        casez_tmp_12 = memoryWaitSeq32Regs_14;
-      default:
-        casez_tmp_12 = 8'h0;
-    endcase
-  end // always_comb
-  reg  [7:0]   casez_tmp_13;
-  always_comb begin
-    casez (io_dmaCycles_addrUp)
-      4'b0000:
-        casez_tmp_13 = 8'h0;
-      4'b0001:
-        casez_tmp_13 = 8'h0;
-      4'b0010:
-        casez_tmp_13 = 8'h2;
-      4'b0011:
-        casez_tmp_13 = 8'h0;
-      4'b0100:
-        casez_tmp_13 = 8'h0;
-      4'b0101:
-        casez_tmp_13 = 8'h0;
-      4'b0110:
-        casez_tmp_13 = 8'h0;
-      4'b0111:
-        casez_tmp_13 = 8'h0;
-      4'b1000:
-        casez_tmp_13 = memoryWaitSeq16Regs_8;
-      4'b1001:
-        casez_tmp_13 = memoryWaitSeq16Regs_9;
-      4'b1010:
-        casez_tmp_13 = memoryWaitSeq16Regs_10;
-      4'b1011:
-        casez_tmp_13 = memoryWaitSeq16Regs_11;
-      4'b1100:
-        casez_tmp_13 = memoryWaitSeq16Regs_12;
-      4'b1101:
-        casez_tmp_13 = memoryWaitSeq16Regs_13;
-      4'b1110:
-        casez_tmp_13 = memoryWaitSeq16Regs_14;
-      default:
-        casez_tmp_13 = 8'h0;
-    endcase
-  end // always_comb
-  wire         dmaCycleValid = io_dmaCycles_initCycles | io_dmaCycles_newCycles;
-  wire         completedCpuBeat =
-    requestState_1 & (io_busReq_enable_0 | requestIssuedReg) & io_busResp_done & io_gbaOn
-    & ~io_coreReset;
   wire [23:0]  thumbBranchResult_imm24 =
     thumbBranchControl_isConditionalGroup
       ? {{16{io_busResp_readData[7]}}, io_busResp_readData[7:0]}
@@ -2046,7 +2058,7 @@ module GbaCpu(
     io_busResp_readData[25]
       ? (shiftedRegisterOffset_immZero & (&(io_busResp_readData[6:5]))
            ? {carryReg, registerOffsetSource_1[31:1]}
-           : casez_tmp_5[31:0])
+           : casez_tmp_9[31:0])
       : {20'h0, io_busResp_readData[11:0]};
   wire [31:0]  offsetAddress_1 =
     io_busResp_readData[23] ? rnValue + offset_6 : rnValue - offset_6;
@@ -2089,12 +2101,10 @@ module GbaCpu(
     armDataProcessing & executeInstruction[20] & (&(executeInstruction[15:12]));
   wire         _GEN_62 = _GEN_6 | haltReg & io_irqWake;
   wire         _GEN_63 = haltReg & ~io_dmaOn & ~io_settle;
-  wire         requestState =
-    _requestState_T | _requestState_T_1 | (&state) | _io_busLowBits_T;
   wire         irqUnmasked = io_irqPending & ~irqDisableReg;
   wire         _GEN_64 = ~irqTriggerReg & ~(|irqDelayReg) & (|state);
-  wire         _GEN_65 = (|irqDelayReg) & io_busResp_done & ~io_dmaOn & ~io_settle;
-  wire         _GEN_66 = irqDelayReg == 3'h1;
+  wire         _GEN_65 = (|irqDelayReg) & exportedCycleValid;
+  wire         _GEN_66 = exportedCycleCount >= {5'h0, irqDelayReg};
   wire         _GEN_67 = ~_GEN_64 & _GEN_65 & _GEN_66 | irqTriggerReg;
   wire         _GEN_68 = _GEN_13 | ~(_GEN_16 & thumbHighRegisterHasHighOperand);
   wire         load_1 = io_busResp_readData[11] | io_busResp_readData[10];
@@ -2154,7 +2164,7 @@ module GbaCpu(
   wire         _GEN_99 = _GEN_40 | ~(_io_busLowBits_T & io_busResp_done & _GEN_42);
   wire         _GEN_100 = _GEN_40 | ~_GEN_96;
   wire         _GEN_101 = _GEN_39 | _io_busLowBits_T | _GEN_45 | _GEN_46;
-  wire [2:0]   _GEN_102 = _GEN_66 ? 3'h0 : irqDelayReg - 3'h1;
+  wire [2:0]   _GEN_102 = _GEN_66 ? 3'h0 : irqDelayReg - exportedCycleCount[2:0];
   wire         _GEN_103 = _GEN_40 | ~_GEN_96 | _GEN_42;
   wire [15:0]  regList_1 = emptyRegList_1 ? 16'h8000 : rawRegList_1;
   wire [15:0]  _blockWritebackReg_T_11 =
@@ -2495,7 +2505,7 @@ module GbaCpu(
         end
         if (_GEN_7) begin
           if (|state)
-            state <= casez_tmp_8;
+            state <= casez_tmp_12;
           else
             state <= 3'h1;
         end
@@ -2558,7 +2568,7 @@ module GbaCpu(
                                                       2'h0})
                           : _pc_T_1;
           end
-          else if (_requestState_T_1) begin
+          else if (_memoryState_T) begin
             if (io_busResp_done & memLoadReg & (&memLoadRdReg))
               pc <= {loadedData[31:2], 2'h0};
           end
@@ -2963,7 +2973,7 @@ module GbaCpu(
             else
               lastReadReg <= io_busResp_readData;
           end
-          else if (_requestState_T_1) begin
+          else if (_memoryState_T) begin
             if (io_busResp_done)
               lastReadReg <= io_busResp_readData;
           end
@@ -3143,7 +3153,7 @@ module GbaCpu(
                                           : _GEN_93
                                               ? memWriteReg
                                               : ~(io_busResp_readData[20])))
-                  : _requestState_T_1
+                  : _memoryState_T
                       ? _GEN_95 | memWriteReg
                       : (_GEN_101 | ~_GEN_56) & memWriteReg)
              : memWriteReg);
@@ -3174,7 +3184,7 @@ module GbaCpu(
                                           : _GEN_93
                                               ? memLoadReg
                                               : io_busResp_readData[20]))
-                  : ~(_requestState_T_1 & _GEN_95) & memLoadReg)
+                  : ~(_memoryState_T & _GEN_95) & memLoadReg)
              : memLoadReg);
       memLoadSignedReg <=
         ~_GEN_6
@@ -3216,7 +3226,7 @@ module GbaCpu(
                                          | io_busResp_readData[21])
                                         & ~(io_busResp_readData[20]
                                             & io_busResp_readData[19:16] == io_busResp_readData[15:12])))
-                  : _requestState_T_1
+                  : _memoryState_T
                       ? (~io_busResp_done | swapPendingReg | _GEN_38) & memWritebackReg
                       : ~_GEN_39 & (_GEN_98 | memWritebackReg))
              : memWritebackReg);
@@ -3226,7 +3236,7 @@ module GbaCpu(
              ? (_requestState_T
                   ? io_busResp_done & ~_GEN_79 & conditionPass & ~_GEN_80 & armSwap
                     | swapPendingReg
-                  : (_requestState_T_1 | _GEN_101 | ~_GEN_56) & swapPendingReg)
+                  : (_memoryState_T | _GEN_101 | ~_GEN_56) & swapPendingReg)
              : swapPendingReg);
       blockLoadReg <=
         ~_GEN_6
@@ -3307,8 +3317,8 @@ module GbaCpu(
           thumbReg ? {16'h0, io_busResp_readData[15:0]} : io_busResp_readData;
       end
       requestIssuedReg <=
-        ~(_GEN_6 | io_busResp_done | ~requestState)
-        & (requestState & ~requestIssuedReg & ~io_dmaOn & ~haltReg & io_gbaOn
+        ~(_GEN_6 | io_busResp_done | ~requestStateForCycles)
+        & (requestStateForCycles & ~requestIssuedReg & ~io_dmaOn & ~haltReg & io_gbaOn
            & ~io_coreReset & ~io_busResp_done | ~io_newHalt & requestIssuedReg);
       waitCntUpdateReg <= ~_GEN_6 & io_waitCntUpdate;
       irqTriggerReg <=
@@ -3392,7 +3402,7 @@ module GbaCpu(
                                           : armLongMultiply | ~armSwap
                                             & (armMultiply | ~_GEN_30 & _GEN_31
                                                & ~(&(executeInstruction[15:12])))))))))
-            : _requestState_T_1
+            : _memoryState_T
                 ? io_busResp_done & (memLoadReg ? ~(&memLoadRdReg) : _GEN_37)
                 : _GEN_39
                     ? _GEN_36
@@ -3403,8 +3413,8 @@ module GbaCpu(
                                : blockLoadReg & ~(&blockRegIndexReg))
                         : ~_GEN_45 & _GEN_46)),
     .io_writeMode       (regs_io_writeMode),
-    .io_writeIndex      (_GEN_53 ? 5'h0 : casez_tmp_6),
-    .io_writeData       (_GEN_53 ? 32'h0 : casez_tmp_7),
+    .io_writeIndex      (_GEN_53 ? 5'h0 : casez_tmp_10),
+    .io_writeData       (_GEN_53 ? 32'h0 : casez_tmp_11),
     .io_writeUserBank
       (~_GEN_6 & _GEN_7 & ~(~(|state) | _requestState_T | _GEN_40) & _io_busLowBits_T
        & io_busResp_done & blockLoadReg & ~(&blockRegIndexReg) & blockUserBankReg),
@@ -3431,7 +3441,8 @@ module GbaCpu(
       : memoryState ? memWriteDataReg : 32'h0;
   assign io_busReq_readNotWrite =
     _io_busLowBits_T ? blockLoadReg : ~memoryState | ~memWriteReg;
-  assign io_busReq_enable = io_busReq_enable_0;
+  assign io_busReq_enable =
+    requestState & ~requestIssuedReg & ~io_dmaOn & ~haltReg & io_gbaOn & ~io_coreReset;
   assign io_busReq_access =
     _io_busLowBits_T ? 2'h2 : memoryState ? memAccessReg : fetchAccess;
   assign io_busReq_byteEnable =
@@ -3443,25 +3454,16 @@ module GbaCpu(
                : memAccessReg == 2'h1
                    ? (memAddrReg[1] ? 4'hC : 4'h3)
                    : (|memAccessReg) ? 4'hF : io_busReq_byteEnable_byteMask_1[3:0])
-          : casez_tmp_9[3:0];
+          : casez_tmp_13[3:0];
   assign io_busReq_reset = io_coreReset;
   assign io_busLowBits =
     _io_busLowBits_T ? blockAddrReg[1:0] : memoryState ? memAddrReg[1:0] : pc[1:0];
-  assign io_busBusy = requestState_1 & ~haltReg & io_gbaOn & ~io_coreReset;
+  assign io_busBusy = requestState & ~haltReg & io_gbaOn & ~io_coreReset;
   assign io_pcInBios = pc[27:14] == 14'h0;
   assign io_lastRead = lastReadReg;
   assign io_debugPc = pc;
-  assign io_newCycles =
-    dmaCycleValid
-      ? (io_dmaCycles_initCycles
-           ? 8'h2
-           : io_dmaCycles_firstCycles
-               ? (io_dmaCycles_dwordCycles
-                    ? (io_dmaCycles_toRom ? casez_tmp_10 + 8'h3 : casez_tmp_10 + 8'h1)
-                    : io_dmaCycles_toRom ? casez_tmp_11 + 8'h3 : casez_tmp_11 + 8'h1)
-               : io_dmaCycles_dwordCycles ? casez_tmp_12 + 8'h1 : casez_tmp_13 + 8'h1)
-      : {5'h0, haltCycleReg ? 3'h6 : {2'h0, completedCpuBeat}};
-  assign io_newCyclesValid = dmaCycleValid | haltCycleReg | completedCpuBeat;
+  assign io_newCycles = exportedCycleCount;
+  assign io_newCyclesValid = exportedCycleValid;
   assign io_trace_valid = traceValidReg;
   assign io_trace_pc = tracePcReg;
   assign io_trace_instr = traceInstrReg;

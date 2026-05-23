@@ -399,6 +399,30 @@ final class GbaCpu extends Module {
     Seq(0.U -> 4.U, 1.U -> 3.U, 2.U -> 2.U, 3.U -> 8.U)
   )
 
+  def memoryWait16(region: UInt): UInt = memoryWait16Regs(region)
+  def memoryWaitSeq16(region: UInt): UInt = memoryWaitSeq16Regs(region)
+  def memoryWait32(region: UInt): UInt = memoryWait32Regs(region)
+  def memoryWaitSeq32(region: UInt): UInt = memoryWaitSeq32Regs(region)
+
+  val requestStateForCycles = state === sFetch || state === sMem || state === sSwapStore || state === sBlock
+  val busReqEnableForCycles = requestStateForCycles && !requestIssuedReg && !io.dmaOn && !haltReg && io.gbaOn && !io.coreReset
+  val completedCpuBeat = requestStateForCycles && (busReqEnableForCycles || requestIssuedReg) && io.busResp.done && io.gbaOn && !io.coreReset
+  val dmaCycleRegion = io.dmaCycles.addrUp
+  val dmaFirstCycles = Mux(
+    io.dmaCycles.dwordCycles,
+    Mux(io.dmaCycles.toRom, 3.U + memoryWait32(dmaCycleRegion), 1.U + memoryWait32(dmaCycleRegion)),
+    Mux(io.dmaCycles.toRom, 3.U + memoryWait16(dmaCycleRegion), 1.U + memoryWait16(dmaCycleRegion))
+  )
+  val dmaSeqCycles = Mux(
+    io.dmaCycles.dwordCycles,
+    1.U + memoryWaitSeq32(dmaCycleRegion),
+    1.U + memoryWaitSeq16(dmaCycleRegion)
+  )
+  val dmaCycleCount = Mux(io.dmaCycles.initCycles, 2.U, Mux(io.dmaCycles.firstCycles, dmaFirstCycles, dmaSeqCycles))
+  val dmaCycleValid = io.dmaCycles.initCycles || io.dmaCycles.newCycles
+  val exportedCycleCount = Mux(dmaCycleValid, dmaCycleCount, Mux(haltCycleReg, 6.U, Mux(completedCpuBeat, 1.U, 0.U)))
+  val exportedCycleValid = dmaCycleValid || haltCycleReg || completedCpuBeat
+
   traceValidReg := false.B
   jumpReg := false.B
   haltCycleReg := false.B
@@ -493,11 +517,10 @@ final class GbaCpu extends Module {
         haltCycleReg := true.B
       }
     }
-    val requestState = state === sFetch || state === sMem || state === sSwapStore || state === sBlock
-    when(requestState && !requestIssuedReg && !io.dmaOn && !haltReg && io.gbaOn && !io.coreReset && !io.busResp.done) {
+    when(requestStateForCycles && !requestIssuedReg && !io.dmaOn && !haltReg && io.gbaOn && !io.coreReset && !io.busResp.done) {
       requestIssuedReg := true.B
     }
-    when(io.busResp.done || !requestState) {
+    when(io.busResp.done || !requestStateForCycles) {
       requestIssuedReg := false.B
     }
     val irqUnmasked = io.irqPending && !irqDisableReg
@@ -506,12 +529,12 @@ final class GbaCpu extends Module {
       irqTriggerReg := false.B
     }.elsewhen(!irqTriggerReg && irqDelayReg === 0.U && state =/= sIdle) {
       irqDelayReg := 4.U
-    }.elsewhen(irqDelayReg =/= 0.U && io.busResp.done && !io.dmaOn && !io.settle) {
-      when(irqDelayReg === 1.U) {
+    }.elsewhen(irqDelayReg =/= 0.U && exportedCycleValid) {
+      when(exportedCycleCount >= irqDelayReg) {
         irqDelayReg := 0.U
         irqTriggerReg := true.B
       }.otherwise {
-        irqDelayReg := irqDelayReg - 1.U
+        irqDelayReg := irqDelayReg - exportedCycleCount
       }
     }
     when(!haltReg && !io.newHalt) {
@@ -1121,27 +1144,8 @@ final class GbaCpu extends Module {
   io.debugRegs := regs.io.debugRegs
   io.jump := jumpReg
 
-  def memoryWait16(region: UInt): UInt = memoryWait16Regs(region)
-  def memoryWaitSeq16(region: UInt): UInt = memoryWaitSeq16Regs(region)
-  def memoryWait32(region: UInt): UInt = memoryWait32Regs(region)
-  def memoryWaitSeq32(region: UInt): UInt = memoryWaitSeq32Regs(region)
-
-  val dmaCycleRegion = io.dmaCycles.addrUp
-  val dmaFirstCycles = Mux(
-    io.dmaCycles.dwordCycles,
-    Mux(io.dmaCycles.toRom, 3.U + memoryWait32(dmaCycleRegion), 1.U + memoryWait32(dmaCycleRegion)),
-    Mux(io.dmaCycles.toRom, 3.U + memoryWait16(dmaCycleRegion), 1.U + memoryWait16(dmaCycleRegion))
-  )
-  val dmaSeqCycles = Mux(
-    io.dmaCycles.dwordCycles,
-    1.U + memoryWaitSeq32(dmaCycleRegion),
-    1.U + memoryWaitSeq16(dmaCycleRegion)
-  )
-  val dmaCycleCount = Mux(io.dmaCycles.initCycles, 2.U, Mux(io.dmaCycles.firstCycles, dmaFirstCycles, dmaSeqCycles))
-  val dmaCycleValid = io.dmaCycles.initCycles || io.dmaCycles.newCycles
-  val completedCpuBeat = requestState && (io.busReq.enable || requestIssuedReg) && io.busResp.done && io.gbaOn && !io.coreReset
-  io.newCycles := Mux(dmaCycleValid, dmaCycleCount, Mux(haltCycleReg, 6.U, Mux(completedCpuBeat, 1.U, 0.U)))
-  io.newCyclesValid := dmaCycleValid || haltCycleReg || completedCpuBeat
+  io.newCycles := exportedCycleCount
+  io.newCyclesValid := exportedCycleValid
 
   io.trace.valid := traceValidReg
   io.trace.pc := tracePcReg

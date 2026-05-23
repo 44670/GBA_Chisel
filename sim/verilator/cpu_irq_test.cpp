@@ -122,7 +122,36 @@ int main(int argc, char **argv) {
   fetch(top, 0xe25ef004, 0x1c);  // SUBS PC,LR,#4 restores SPSR_irq.
   expectEq("arm irq restored status", top.io_trace_mixed, 0xc0);
 
-  fetch(top, 0xe3a03021, 0x20);  // MOV r3,#0x21
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  fetch(top, 0xe321f013, 4);  // MSR CPSR_c,#0x13 clears I/F in supervisor.
+  top.io_irqPending = 1;
+  fetch(top, 0xe1a00000, 8);  // Pending IRQ starts the reference-style delay.
+  top.io_busResp_done = 0;
+  top.io_busResp_readData = 0;
+  top.io_dmaOn = 1;
+  top.io_dmaCycles_initCycles = 1;
+  tick(top);
+  top.io_dmaCycles_initCycles = 0;
+  tick(top);
+  top.io_dmaCycles_initCycles = 1;
+  tick(top);
+  top.io_dmaCycles_initCycles = 0;
+  top.io_dmaOn = 0;
+  fetch(top, 0xe1a00000, 0x18); // DMA cycles have completed the IRQ delay.
+  expectEq("dma-cycle irq mode", top.io_trace_mixed, 0x480);
+  top.io_irqPending = 0;
+  fetch(top, 0xe25ef004, 8); // SUBS PC,LR,#4 restores supervisor state.
+  expectEq("dma-cycle irq restored status", top.io_trace_mixed, 0xc0);
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+
+  fetch(top, 0xe321f013, 4);  // MSR CPSR_c,#0x13 clears I/F in supervisor.
+  fetch(top, 0xe3a03021, 8);  // MOV r3,#0x21
   fetch(top, 0xe12fff13, 0x20); // BX r3 -> Thumb 0x20
 
   top.io_irqPending = 1;
