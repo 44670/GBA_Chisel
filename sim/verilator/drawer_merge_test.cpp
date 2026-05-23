@@ -41,6 +41,15 @@ void evalLatched(VDrawerMergeCheck &top) {
   top.eval();
 }
 
+void drainPipeline(VDrawerMergeCheck &top) {
+  top.io_enable = 0;
+  top.io_hblank = 0;
+  for (int i = 0; i < 4; ++i) {
+    tick(top);
+  }
+  top.eval();
+}
+
 void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
   if (actual != expected) {
     std::cerr << name << ": expected 0x" << std::hex << expected
@@ -121,8 +130,11 @@ void setDefaults(VDrawerMergeCheck &top) {
   top.io_bldalpha = 0;
   top.io_bldy = 0;
   top.io_hblank = 1;
+  top.io_enable = 1;
   top.io_x = 0;
   top.io_y = 0;
+  top.io_addr = 0;
+  top.io_forcedBlank = 0;
   top.io_dispcnt = dispcntAllLayers;
   top.io_win0h = 0;
   top.io_win1h = 0;
@@ -762,6 +774,57 @@ int main(int argc, char **argv) {
   top.io_hblank = 0;
   top.eval();
   expectEq("blend target controls hold outside hblank", top.io_outColor, brightenRef(0x4210, 16));
+
+  drainPipeline(top);
+  expectEq("pipeline drained write enable", top.io_pixelWe, 0);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x03e0;
+  top.io_bgPriority = 0;
+  top.io_x = 12;
+  top.io_y = 34;
+  top.io_addr = 12 + 34 * 240;
+  top.io_enable = 0;
+  evalLatched(top);
+  top.io_enable = 1;
+  tick(top);
+  top.io_enable = 0;
+  top.io_hblank = 0;
+  for (int i = 0; i < 3; ++i) {
+    tick(top);
+  }
+  expectEq("pipeline write enable after merge latency", top.io_pixelWe, 1);
+  expectEq("pipeline x after merge latency", top.io_pixelX, 12);
+  expectEq("pipeline y after merge latency", top.io_pixelY, 34);
+  expectEq("pipeline addr after merge latency", top.io_pixelAddr, 12 + 34 * 240);
+  expectEq("pipeline color after merge latency", top.io_pixelColor, 0x03e0);
+  expectEq("pipeline rgb after merge latency", top.io_pixelRgb18, rgb18Ref(0x03e0));
+  expectEq("pipeline layer after merge latency", top.io_pixelLayer, 0);
+  tick(top);
+  expectEq("pipeline write enable clears after one pixel", top.io_pixelWe, 0);
+
+  drainPipeline(top);
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x03e0;
+  top.io_bgPriority = 0;
+  top.io_forcedBlank = 1;
+  top.io_x = 5;
+  top.io_y = 6;
+  top.io_addr = 5 + 6 * 240;
+  top.io_enable = 0;
+  evalLatched(top);
+  top.io_enable = 1;
+  tick(top);
+  top.io_enable = 0;
+  top.io_forcedBlank = 0;
+  top.io_hblank = 0;
+  for (int i = 0; i < 3; ++i) {
+    tick(top);
+  }
+  expectEq("pipeline forced blank rgb is white", top.io_pixelRgb18, 0x3ffff);
+  expectEq("pipeline forced blank preserves address", top.io_pixelAddr, 5 + 6 * 240);
 
   if (failures != 0) {
     std::cerr << failures << " drawer merge checks failed\n";

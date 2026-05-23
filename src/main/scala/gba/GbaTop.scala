@@ -334,8 +334,11 @@ final class GbaTop extends Module {
   drawerMerge.io.bldalpha := memoryMux.io.displayState.bldalpha
   drawerMerge.io.bldy := memoryMux.io.displayState.bldy
   drawerMerge.io.hblank := memoryMux.io.displayState.hblank
+  drawerMerge.io.enable := bitmapPixelReg.we && !overlayClearing
   drawerMerge.io.x := bitmapPixelReg.x
   drawerMerge.io.y := bitmapPixelReg.y
+  drawerMerge.io.addr := bitmapPixelReg.addr
+  drawerMerge.io.forcedBlank := memoryMux.io.displayState.dispcnt(7)
   drawerMerge.io.dispcnt := memoryMux.io.displayState.dispcnt
   drawerMerge.io.win0h := memoryMux.io.displayState.win0h
   drawerMerge.io.win1h := memoryMux.io.displayState.win1h
@@ -345,11 +348,11 @@ final class GbaTop extends Module {
   drawerMerge.io.winout := memoryMux.io.displayState.winout
   drawerMerge.io.objWindow := objWindowReadData
 
-  io.pixel_out_x := bitmapPixelReg.x
-  io.pixel_out_y := bitmapPixelReg.y
-  io.pixel_out_addr := bitmapPixelReg.addr
-  io.pixel_out_data := Mux(memoryMux.io.displayState.dispcnt(7), "h3FFFF".U, drawerMerge.io.outRgb18)
-  io.pixel_out_we := bitmapPixelReg.we && !overlayClearing
+  io.pixel_out_x := drawerMerge.io.pixelX
+  io.pixel_out_y := drawerMerge.io.pixelY
+  io.pixel_out_addr := drawerMerge.io.pixelAddr
+  io.pixel_out_data := drawerMerge.io.pixelRgb18
+  io.pixel_out_we := drawerMerge.io.pixelWe
 
   io.audio_left := memoryMux.io.audioLeft
   io.audio_right := memoryMux.io.audioRight

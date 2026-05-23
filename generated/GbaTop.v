@@ -13401,8 +13401,11 @@ module DrawerMerge(
   input  [15:0] io_bldalpha,
   input  [4:0]  io_bldy,
   input         io_hblank,
+  input         io_enable,
   input  [7:0]  io_x,
   input  [7:0]  io_y,
+  input  [15:0] io_addr,
+  input         io_forcedBlank,
   input  [15:0] io_dispcnt,
   input  [15:0] io_win0h,
   input  [15:0] io_win1h,
@@ -13411,7 +13414,11 @@ module DrawerMerge(
   input  [15:0] io_winin,
   input  [15:0] io_winout,
   input         io_objWindow,
-  output [17:0] io_outRgb18
+  output [17:0] io_pixelRgb18,
+  output [7:0]  io_pixelX,
+  output [7:0]  io_pixelY,
+  output [15:0] io_pixelAddr,
+  output        io_pixelWe
 );
 
   reg  [15:0] dispcntReg;
@@ -13535,19 +13542,6 @@ module DrawerMerge(
                ? 3'h3
                : secondLayer_take_1 ? 3'h2 : {2'h0, secondLayer_take})
           : 3'h5;
-  wire        _secondLayerAvailable_T = topLayer_layer == 3'h5;
-  wire [14:0] topColor =
-    _secondLayerAvailable_T
-      ? io_backdrop
-      : _topLayer_T_3
-          ? io_obj_color
-          : topLayer_next_2_valid
-              ? (topLayer_take_2
-                   ? io_bg_3_color
-                   : topLayer_take_1
-                       ? io_bg_2_color
-                       : topLayer_take ? io_bg_1_color : io_bg_0_color)
-              : 15'h0;
   reg         casez_tmp;
   wire        _topFirstTarget_T_7 = _topFirstTarget_T_6 & bldcntReg[0];
   always_comb begin
@@ -13570,20 +13564,6 @@ module DrawerMerge(
         casez_tmp = _topFirstTarget_T_7;
     endcase
   end // always_comb
-  wire        topFirstTarget = windowEnables[5] & casez_tmp;
-  wire        _secondTarget_T_16 = secondLayer_layer == 3'h5;
-  wire [14:0] secondColor =
-    _secondTarget_T_16
-      ? io_backdrop
-      : _secondLayer_T_3
-          ? io_obj_color
-          : secondLayer_next_2_valid
-              ? (secondLayer_take_2
-                   ? io_bg_3_color
-                   : secondLayer_take_1
-                       ? io_bg_2_color
-                       : secondLayer_take ? io_bg_1_color : io_bg_0_color)
-              : 15'h0;
   reg         casez_tmp_0;
   wire        _secondTarget_T_7 = secondLayer_layer == 3'h0 & bldcntReg[8];
   always_comb begin
@@ -13606,6 +13586,53 @@ module DrawerMerge(
         casez_tmp_0 = _secondTarget_T_7;
     endcase
   end // always_comb
+  reg         pixelValidPipe_0;
+  reg         pixelValidPipe_1;
+  reg         pixelValidPipe_2;
+  reg         pixelValidPipe_3;
+  reg  [17:0] pixelRgbPipe_0;
+  reg  [17:0] pixelRgbPipe_1;
+  reg  [17:0] pixelRgbPipe_2;
+  reg  [17:0] pixelRgbPipe_3;
+  reg  [7:0]  pixelXPipe_0;
+  reg  [7:0]  pixelXPipe_1;
+  reg  [7:0]  pixelXPipe_2;
+  reg  [7:0]  pixelXPipe_3;
+  reg  [7:0]  pixelYPipe_0;
+  reg  [7:0]  pixelYPipe_1;
+  reg  [7:0]  pixelYPipe_2;
+  reg  [7:0]  pixelYPipe_3;
+  reg  [15:0] pixelAddrPipe_0;
+  reg  [15:0] pixelAddrPipe_1;
+  reg  [15:0] pixelAddrPipe_2;
+  reg  [15:0] pixelAddrPipe_3;
+  wire        _secondLayerAvailable_T = topLayer_layer == 3'h5;
+  wire [14:0] topColor =
+    _secondLayerAvailable_T
+      ? io_backdrop
+      : _topLayer_T_3
+          ? io_obj_color
+          : topLayer_next_2_valid
+              ? (topLayer_take_2
+                   ? io_bg_3_color
+                   : topLayer_take_1
+                       ? io_bg_2_color
+                       : topLayer_take ? io_bg_1_color : io_bg_0_color)
+              : 15'h0;
+  wire        topFirstTarget = windowEnables[5] & casez_tmp;
+  wire        _secondTarget_T_16 = secondLayer_layer == 3'h5;
+  wire [14:0] secondColor =
+    _secondTarget_T_16
+      ? io_backdrop
+      : _secondLayer_T_3
+          ? io_obj_color
+          : secondLayer_next_2_valid
+              ? (secondLayer_take_2
+                   ? io_bg_3_color
+                   : secondLayer_take_1
+                       ? io_bg_2_color
+                       : secondLayer_take ? io_bg_1_color : io_bg_0_color)
+              : 15'h0;
   wire        secondTarget =
     ~(_secondLayerAvailable_T & _secondTarget_T_16) & casez_tmp_0;
   wire [9:0]  _GEN = {5'h0, bldalphaReg[4:0] > 5'h10 ? 5'h10 : bldalphaReg[4:0]};
@@ -13677,31 +13704,79 @@ module DrawerMerge(
       bgPriorityRegs_1 <= 2'h0;
       bgPriorityRegs_2 <= 2'h0;
       bgPriorityRegs_3 <= 2'h0;
+      pixelValidPipe_0 <= 1'h0;
+      pixelValidPipe_1 <= 1'h0;
+      pixelValidPipe_2 <= 1'h0;
+      pixelValidPipe_3 <= 1'h0;
+      pixelRgbPipe_0 <= 18'h0;
+      pixelRgbPipe_1 <= 18'h0;
+      pixelRgbPipe_2 <= 18'h0;
+      pixelRgbPipe_3 <= 18'h0;
+      pixelXPipe_0 <= 8'h0;
+      pixelXPipe_1 <= 8'h0;
+      pixelXPipe_2 <= 8'h0;
+      pixelXPipe_3 <= 8'h0;
+      pixelYPipe_0 <= 8'h0;
+      pixelYPipe_1 <= 8'h0;
+      pixelYPipe_2 <= 8'h0;
+      pixelYPipe_3 <= 8'h0;
+      pixelAddrPipe_0 <= 16'h0;
+      pixelAddrPipe_1 <= 16'h0;
+      pixelAddrPipe_2 <= 16'h0;
+      pixelAddrPipe_3 <= 16'h0;
     end
-    else if (io_hblank) begin
-      dispcntReg <= io_dispcnt;
-      win0hReg <= io_win0h;
-      win1hReg <= io_win1h;
-      win0vReg <= io_win0v;
-      win1vReg <= io_win1v;
-      wininReg <= io_winin;
-      winoutReg <= io_winout;
-      bldcntReg <= io_bldcnt;
-      bldalphaReg <= io_bldalpha;
-      bldyReg <= io_bldy;
-      bgPriorityRegs_0 <= io_bgPriority_0;
-      bgPriorityRegs_1 <= io_bgPriority_1;
-      bgPriorityRegs_2 <= io_bgPriority_2;
-      bgPriorityRegs_3 <= io_bgPriority_3;
+    else begin
+      if (io_hblank) begin
+        dispcntReg <= io_dispcnt;
+        win0hReg <= io_win0h;
+        win1hReg <= io_win1h;
+        win0vReg <= io_win0v;
+        win1vReg <= io_win1v;
+        wininReg <= io_winin;
+        winoutReg <= io_winout;
+        bldcntReg <= io_bldcnt;
+        bldalphaReg <= io_bldalpha;
+        bldyReg <= io_bldy;
+        bgPriorityRegs_0 <= io_bgPriority_0;
+        bgPriorityRegs_1 <= io_bgPriority_1;
+        bgPriorityRegs_2 <= io_bgPriority_2;
+        bgPriorityRegs_3 <= io_bgPriority_3;
+      end
+      pixelValidPipe_0 <= io_enable;
+      pixelValidPipe_1 <= pixelValidPipe_0;
+      pixelValidPipe_2 <= pixelValidPipe_1;
+      pixelValidPipe_3 <= pixelValidPipe_2;
+      pixelRgbPipe_0 <=
+        io_forcedBlank
+          ? 18'h3FFFF
+          : {finalColor[14:10],
+             finalColor[14],
+             finalColor[9:5],
+             finalColor[9],
+             finalColor[4:0],
+             finalColor[4]};
+      pixelRgbPipe_1 <= pixelRgbPipe_0;
+      pixelRgbPipe_2 <= pixelRgbPipe_1;
+      pixelRgbPipe_3 <= pixelRgbPipe_2;
+      pixelXPipe_0 <= io_x;
+      pixelXPipe_1 <= pixelXPipe_0;
+      pixelXPipe_2 <= pixelXPipe_1;
+      pixelXPipe_3 <= pixelXPipe_2;
+      pixelYPipe_0 <= io_y;
+      pixelYPipe_1 <= pixelYPipe_0;
+      pixelYPipe_2 <= pixelYPipe_1;
+      pixelYPipe_3 <= pixelYPipe_2;
+      pixelAddrPipe_0 <= io_addr;
+      pixelAddrPipe_1 <= pixelAddrPipe_0;
+      pixelAddrPipe_2 <= pixelAddrPipe_1;
+      pixelAddrPipe_3 <= pixelAddrPipe_2;
     end
   end // always @(posedge)
-  assign io_outRgb18 =
-    {finalColor[14:10],
-     finalColor[14],
-     finalColor[9:5],
-     finalColor[9],
-     finalColor[4:0],
-     finalColor[4]};
+  assign io_pixelRgb18 = pixelRgbPipe_3;
+  assign io_pixelX = pixelXPipe_3;
+  assign io_pixelY = pixelYPipe_3;
+  assign io_pixelAddr = pixelAddrPipe_3;
+  assign io_pixelWe = pixelValidPipe_3;
 endmodule
 
 module ObjRenderer(
@@ -14482,7 +14557,6 @@ module GbaTop(
   wire        _objRenderer_io_pixel_semiTransparent;
   wire        _objRenderer_io_pixel_objWindow;
   wire        _objRenderer_io_pixel_we;
-  wire [17:0] _drawerMerge_io_outRgb18;
   wire [14:0] _bitmapRenderer_io_vramScanAddr;
   wire [7:0]  _bitmapRenderer_io_paletteScanAddr;
   wire [7:0]  _bitmapRenderer_io_pixel_x;
@@ -15102,8 +15176,11 @@ module GbaTop(
     .io_bldalpha            (_memoryMux_io_displayState_bldalpha),
     .io_bldy                (_memoryMux_io_displayState_bldy),
     .io_hblank              (_memoryMux_io_displayState_hblank),
+    .io_enable              (bitmapPixelReg_we & ~overlayClearing),
     .io_x                   (bitmapPixelReg_x),
     .io_y                   (bitmapPixelReg_y),
+    .io_addr                (bitmapPixelReg_addr),
+    .io_forcedBlank         (_memoryMux_io_displayState_dispcnt[7]),
     .io_dispcnt             (_memoryMux_io_displayState_dispcnt),
     .io_win0h               (_memoryMux_io_displayState_win0h),
     .io_win1h               (_memoryMux_io_displayState_win1h),
@@ -15112,7 +15189,11 @@ module GbaTop(
     .io_winin               (_memoryMux_io_displayState_winin),
     .io_winout              (_memoryMux_io_displayState_winout),
     .io_objWindow           (_objWindowOverlay_ext_R0_data),
-    .io_outRgb18            (_drawerMerge_io_outRgb18)
+    .io_pixelRgb18          (io_pixel_out_data),
+    .io_pixelX              (io_pixel_out_x),
+    .io_pixelY              (io_pixel_out_y),
+    .io_pixelAddr           (io_pixel_out_addr),
+    .io_pixelWe             (io_pixel_out_we)
   );
   ObjRenderer objRenderer (
     .clock                    (clock),
@@ -15179,12 +15260,6 @@ module GbaTop(
   );
   assign io_rom_readAddr = {_romCache_io_memReadAddr[22:0], 2'h0};
   assign io_debugBus_readData = debugReadDataReg;
-  assign io_pixel_out_x = bitmapPixelReg_x;
-  assign io_pixel_out_y = bitmapPixelReg_y;
-  assign io_pixel_out_addr = bitmapPixelReg_addr;
-  assign io_pixel_out_data =
-    _memoryMux_io_displayState_dispcnt[7] ? 18'h3FFFF : _drawerMerge_io_outRgb18;
-  assign io_pixel_out_we = bitmapPixelReg_we & ~overlayClearing;
   assign io_debug_irq =
     {14'h0,
      _memoryMux_io_irqMasterEnable,

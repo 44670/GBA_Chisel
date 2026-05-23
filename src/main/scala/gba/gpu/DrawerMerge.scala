@@ -21,8 +21,11 @@ final class DrawerMergeIo extends Bundle {
   val bldalpha = Input(UInt(16.W))
   val bldy = Input(UInt(5.W))
   val hblank = Input(Bool())
+  val enable = Input(Bool())
   val x = Input(UInt(8.W))
   val y = Input(UInt(8.W))
+  val addr = Input(UInt(16.W))
+  val forcedBlank = Input(Bool())
   val dispcnt = Input(UInt(16.W))
   val win0h = Input(UInt(16.W))
   val win1h = Input(UInt(16.W))
@@ -34,6 +37,13 @@ final class DrawerMergeIo extends Bundle {
   val outColor = Output(UInt(15.W))
   val outRgb18 = Output(UInt(18.W))
   val outLayer = Output(UInt(3.W))
+  val pixelColor = Output(UInt(15.W))
+  val pixelRgb18 = Output(UInt(18.W))
+  val pixelLayer = Output(UInt(3.W))
+  val pixelX = Output(UInt(8.W))
+  val pixelY = Output(UInt(8.W))
+  val pixelAddr = Output(UInt(16.W))
+  val pixelWe = Output(Bool())
 }
 
 final class DrawerMerge extends Module {
@@ -172,6 +182,40 @@ final class DrawerMerge extends Module {
   io.outColor := finalColor
   io.outRgb18 := rgb15ToRgb18(finalColor)
   io.outLayer := topLayer.layer
+
+  val pixelValidPipe = RegInit(VecInit(Seq.fill(4)(false.B)))
+  val pixelColorPipe = RegInit(VecInit(Seq.fill(4)(0.U(15.W))))
+  val pixelRgbPipe = RegInit(VecInit(Seq.fill(4)(0.U(18.W))))
+  val pixelLayerPipe = RegInit(VecInit(Seq.fill(4)(0.U(3.W))))
+  val pixelXPipe = RegInit(VecInit(Seq.fill(4)(0.U(8.W))))
+  val pixelYPipe = RegInit(VecInit(Seq.fill(4)(0.U(8.W))))
+  val pixelAddrPipe = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
+
+  val finalRgb18 = Mux(io.forcedBlank, "h3ffff".U(18.W), rgb15ToRgb18(finalColor))
+  pixelValidPipe(0) := io.enable
+  pixelColorPipe(0) := finalColor
+  pixelRgbPipe(0) := finalRgb18
+  pixelLayerPipe(0) := topLayer.layer
+  pixelXPipe(0) := io.x
+  pixelYPipe(0) := io.y
+  pixelAddrPipe(0) := io.addr
+  for (i <- 1 until 4) {
+    pixelValidPipe(i) := pixelValidPipe(i - 1)
+    pixelColorPipe(i) := pixelColorPipe(i - 1)
+    pixelRgbPipe(i) := pixelRgbPipe(i - 1)
+    pixelLayerPipe(i) := pixelLayerPipe(i - 1)
+    pixelXPipe(i) := pixelXPipe(i - 1)
+    pixelYPipe(i) := pixelYPipe(i - 1)
+    pixelAddrPipe(i) := pixelAddrPipe(i - 1)
+  }
+
+  io.pixelColor := pixelColorPipe(3)
+  io.pixelRgb18 := pixelRgbPipe(3)
+  io.pixelLayer := pixelLayerPipe(3)
+  io.pixelX := pixelXPipe(3)
+  io.pixelY := pixelYPipe(3)
+  io.pixelAddr := pixelAddrPipe(3)
+  io.pixelWe := pixelValidPipe(3)
 }
 
 final class DrawerMergeCheck extends Module {
@@ -201,8 +245,11 @@ final class DrawerMergeCheck extends Module {
     val bldalpha = Input(UInt(16.W))
     val bldy = Input(UInt(5.W))
     val hblank = Input(Bool())
+    val enable = Input(Bool())
     val x = Input(UInt(8.W))
     val y = Input(UInt(8.W))
+    val addr = Input(UInt(16.W))
+    val forcedBlank = Input(Bool())
     val dispcnt = Input(UInt(16.W))
     val win0h = Input(UInt(16.W))
     val win1h = Input(UInt(16.W))
@@ -214,6 +261,13 @@ final class DrawerMergeCheck extends Module {
     val outColor = Output(UInt(15.W))
     val outRgb18 = Output(UInt(18.W))
     val outLayer = Output(UInt(3.W))
+    val pixelColor = Output(UInt(15.W))
+    val pixelRgb18 = Output(UInt(18.W))
+    val pixelLayer = Output(UInt(3.W))
+    val pixelX = Output(UInt(8.W))
+    val pixelY = Output(UInt(8.W))
+    val pixelAddr = Output(UInt(16.W))
+    val pixelWe = Output(Bool())
   })
 
   val merge = Module(new DrawerMerge)
@@ -253,8 +307,11 @@ final class DrawerMergeCheck extends Module {
   merge.io.bldalpha := io.bldalpha
   merge.io.bldy := io.bldy
   merge.io.hblank := io.hblank
+  merge.io.enable := io.enable
   merge.io.x := io.x
   merge.io.y := io.y
+  merge.io.addr := io.addr
+  merge.io.forcedBlank := io.forcedBlank
   merge.io.dispcnt := io.dispcnt
   merge.io.win0h := io.win0h
   merge.io.win1h := io.win1h
@@ -266,4 +323,11 @@ final class DrawerMergeCheck extends Module {
   io.outColor := merge.io.outColor
   io.outRgb18 := merge.io.outRgb18
   io.outLayer := merge.io.outLayer
+  io.pixelColor := merge.io.pixelColor
+  io.pixelRgb18 := merge.io.pixelRgb18
+  io.pixelLayer := merge.io.pixelLayer
+  io.pixelX := merge.io.pixelX
+  io.pixelY := merge.io.pixelY
+  io.pixelAddr := merge.io.pixelAddr
+  io.pixelWe := merge.io.pixelWe
 }
