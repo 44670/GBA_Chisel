@@ -48,6 +48,7 @@ final class SoundSquareChannel(hasSweep: Boolean) extends Module {
   val soundCyclesEnvelope = RegInit(0.U(18.W))
   val soundCyclesLength = RegInit(0.U(17.W))
   val soundOutReg = RegInit(0.S(16.W))
+  val soundOnReg = RegInit(false.B)
 
   val dutyPattern = MuxLookup(io.waveDuty, "b00000001".U(8.W))(
     Seq(
@@ -82,10 +83,13 @@ final class SoundSquareChannel(hasSweep: Boolean) extends Module {
     soundCyclesEnvelope := 0.U
     soundCyclesLength := 0.U
     soundOutReg := 0.S
+    soundOnReg := false.B
   }.elsewhen(io.coreReset) {
     soundOutReg := 0.S
     channelOn := false.B
+    soundOnReg := false.B
   }.otherwise {
+    soundOnReg := channelOn
     when(io.waveDutyWritten) {
       sweepCount := 0.U
     }
@@ -183,7 +187,7 @@ final class SoundSquareChannel(hasSweep: Boolean) extends Module {
   }
 
   io.soundOut := soundOutReg
-  io.soundOn := channelOn
+  io.soundOn := soundOnReg
   io.debug := Cat(wavetablePtr, volume, lengthLeft, freqCount, soundCyclesFreq(5, 0))
 }
 

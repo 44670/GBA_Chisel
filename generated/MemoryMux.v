@@ -3511,6 +3511,7 @@ module SoundSquareChannel(
   reg  [17:0] soundCyclesEnvelope;
   reg  [16:0] soundCyclesLength;
   reg  [15:0] soundOutReg;
+  reg         soundOnReg;
   wire [4:0]  _GEN = {1'h0, io_initialVolume};
   wire [4:0]  _volume_T = _GEN + envelopeAdd;
   wire [3:0]  nextVolume =
@@ -3524,21 +3525,21 @@ module SoundSquareChannel(
     (|io_envelopeStepTime) & envelopeCount >= {3'h0, io_envelopeStepTime};
   wire [11:0] sweepDelta = freqDivider >> io_sweepShift;
   wire [11:0] _sweepOverflow_T_1 = freqDivider + sweepDelta;
-  wire        _GEN_2 = io_initialWritten & io_initial;
-  wire        _GEN_3 = _GEN_2 | channelOn;
-  wire        _GEN_4 = (|io_sweepTime) & sweepCount >= {5'h0, io_sweepTime};
-  wire        _GEN_5 = ~channelOn | io_newCyclesValid;
-  wire        _GEN_6 =
-    _GEN_4 & (io_sweepDecrease ? sweepDelta > freqDivider : _sweepOverflow_T_1[11]);
-  wire        _GEN_7 = (|(soundCyclesLength[16:14])) & (|lengthLeft) & lengthOn;
-  wire        _GEN_8 = ~io_gbOn | io_coreReset;
+  wire        _GEN_2 = ~io_gbOn | io_coreReset;
+  wire        _GEN_3 = io_initialWritten & io_initial;
+  wire        _GEN_4 = _GEN_3 | channelOn;
+  wire        _GEN_5 = (|io_sweepTime) & sweepCount >= {5'h0, io_sweepTime};
+  wire        _GEN_6 = ~channelOn | io_newCyclesValid;
+  wire        _GEN_7 =
+    _GEN_5 & (io_sweepDecrease ? sweepDelta > freqDivider : _sweepOverflow_T_1[11]);
+  wire        _GEN_8 = (|(soundCyclesLength[16:14])) & (|lengthLeft) & lengthOn;
   wire [4:0]  _GEN_9 = {1'h0, volume};
   wire [7:0]  _waveOn_T_2 =
     ((&io_waveDuty) ? 8'h7E : io_waveDuty == 2'h2 ? 8'h87 : {io_waveDuty == 2'h1, 7'h1})
     >> 3'h7 - wavetablePtr;
   wire [4:0]  _soundOutReg_T_3 = _waveOn_T_2[0] ? _GEN_9 : 5'h0 - _GEN_9;
-  wire        _GEN_10 = _GEN_2 | io_waveDutyWritten;
-  wire        _GEN_11 = _GEN_2 | io_initialVolumeWritten;
+  wire        _GEN_10 = _GEN_3 | io_waveDutyWritten;
+  wire        _GEN_11 = _GEN_3 | io_initialVolumeWritten;
   always @(posedge clock) begin
     if (reset) begin
       wavetablePtr <= 3'h0;
@@ -3556,6 +3557,7 @@ module SoundSquareChannel(
       soundCyclesEnvelope <= 18'h0;
       soundCyclesLength <= 17'h0;
       soundOutReg <= 16'h0;
+      soundOnReg <= 1'h0;
     end
     else begin
       if (io_gbOn) begin
@@ -3564,28 +3566,28 @@ module SoundSquareChannel(
         else begin
           if (~channelOn | io_newCyclesValid
               | ~((|(soundCyclesFreq[7:2])) & _GEN_0)) begin
-            if (_GEN_2)
+            if (_GEN_3)
               wavetablePtr <= 3'h0;
           end
           else
             wavetablePtr <= wavetablePtr + 3'h1;
-          if (_GEN_5) begin
+          if (_GEN_6) begin
             if (_GEN_10)
               sweepCount <= 8'h0;
           end
-          else if (_GEN_4)
+          else if (_GEN_5)
             sweepCount <= 8'h0;
           else if ((|(soundCyclesSweep[16:15])) & (|io_sweepTime))
             sweepCount <= sweepCount + 8'h1;
           else if (_GEN_10)
             sweepCount <= 8'h0;
-          if (~channelOn | io_newCyclesValid | ~_GEN_7) begin
+          if (~channelOn | io_newCyclesValid | ~_GEN_8) begin
             if (io_soundLengthWritten)
               lengthLeft <= 7'h40 - {1'h0, io_soundLength};
           end
           else
             lengthLeft <= lengthLeft - 7'h1;
-          if (_GEN_5) begin
+          if (_GEN_6) begin
             if (_GEN_11)
               envelopeCount <= 6'h0;
           end
@@ -3610,7 +3612,7 @@ module SoundSquareChannel(
               io_envelopeIncrease
                 ? (_volume_T[4] ? 4'hF : nextVolume)
                 : _GEN >= envelopeAdd ? nextVolume : 4'h0;
-          if (~channelOn | io_newCyclesValid | ~_GEN_4) begin
+          if (~channelOn | io_newCyclesValid | ~_GEN_5) begin
             if (frequencyWritten)
               freqDivider <= nextFreqDivider;
           end
@@ -3618,7 +3620,7 @@ module SoundSquareChannel(
             freqDivider <=
               io_sweepDecrease ? freqDivider - sweepDelta : _sweepOverflow_T_1;
           if (~channelOn | io_newCyclesValid | ~(|(soundCyclesFreq[7:2]))) begin
-            if (_GEN_2)
+            if (_GEN_3)
               freqCount <= frequencyWritten ? nextFreqDivider : freqDivider;
           end
           else
@@ -3659,16 +3661,17 @@ module SoundSquareChannel(
       end
       lengthOn <= io_gbOn & (io_coreReset ? lengthOn : io_lengthEnable);
       channelOn <=
-        ~_GEN_8
-        & (_GEN_5
-             ? _GEN_3
-             : _GEN_7 ? ~(lengthLeft == 7'h1 | _GEN_6) & _GEN_3 : ~_GEN_6 & _GEN_3);
+        ~_GEN_2
+        & (_GEN_6
+             ? _GEN_4
+             : _GEN_8 ? ~(lengthLeft == 7'h1 | _GEN_7) & _GEN_4 : ~_GEN_7 & _GEN_4);
       soundOutReg <=
-        _GEN_8 | ~channelOn ? 16'h0 : {{11{_soundOutReg_T_3[4]}}, _soundOutReg_T_3};
+        _GEN_2 | ~channelOn ? 16'h0 : {{11{_soundOutReg_T_3[4]}}, _soundOutReg_T_3};
+      soundOnReg <= ~_GEN_2 & channelOn;
     end
   end // always @(posedge)
   assign io_soundOut = soundOutReg;
-  assign io_soundOn = channelOn;
+  assign io_soundOn = soundOnReg;
 endmodule
 
 module SoundSquareChannel_1(
@@ -3707,6 +3710,7 @@ module SoundSquareChannel_1(
   reg  [17:0] soundCyclesEnvelope;
   reg  [16:0] soundCyclesLength;
   reg  [15:0] soundOutReg;
+  reg         soundOnReg;
   wire [4:0]  _GEN = {1'h0, io_initialVolume};
   wire [4:0]  _volume_T = _GEN + envelopeAdd;
   wire [3:0]  nextVolume =
@@ -3718,15 +3722,15 @@ module SoundSquareChannel_1(
   wire [11:0] nextFreqDivider =
     {io_frequencyHighWritten ? {1'h0, io_frequency[10:8]} : freqDivider[11:8],
      io_frequencyLowWritten ? io_frequency[7:0] : freqDivider[7:0]};
-  wire        _GEN_2 = io_initialWritten & io_initial;
-  wire        _GEN_3 = (|lengthLeft) & lengthOn;
-  wire        _GEN_4 = ~io_gbOn | io_coreReset;
+  wire        _GEN_2 = ~io_gbOn | io_coreReset;
+  wire        _GEN_3 = io_initialWritten & io_initial;
+  wire        _GEN_4 = (|lengthLeft) & lengthOn;
   wire [4:0]  _GEN_5 = {1'h0, volume};
   wire [7:0]  _waveOn_T_2 =
     ((&io_waveDuty) ? 8'h7E : io_waveDuty == 2'h2 ? 8'h87 : {io_waveDuty == 2'h1, 7'h1})
     >> 3'h7 - wavetablePtr;
   wire [4:0]  _soundOutReg_T_3 = _waveOn_T_2[0] ? _GEN_5 : 5'h0 - _GEN_5;
-  wire        _GEN_6 = _GEN_2 | io_initialVolumeWritten;
+  wire        _GEN_6 = _GEN_3 | io_initialVolumeWritten;
   always @(posedge clock) begin
     if (reset) begin
       wavetablePtr <= 3'h0;
@@ -3742,6 +3746,7 @@ module SoundSquareChannel_1(
       soundCyclesEnvelope <= 18'h0;
       soundCyclesLength <= 17'h0;
       soundOutReg <= 16'h0;
+      soundOnReg <= 1'h0;
     end
     else begin
       if (io_gbOn) begin
@@ -3750,13 +3755,13 @@ module SoundSquareChannel_1(
         else begin
           if (~channelOn | io_newCyclesValid
               | ~((|(soundCyclesFreq[7:2])) & _GEN_0)) begin
-            if (_GEN_2)
+            if (_GEN_3)
               wavetablePtr <= 3'h0;
           end
           else
             wavetablePtr <= wavetablePtr + 3'h1;
           if (~channelOn | io_newCyclesValid
-              | ~((|(soundCyclesLength[16:14])) & _GEN_3)) begin
+              | ~((|(soundCyclesLength[16:14])) & _GEN_4)) begin
             if (io_soundLengthWritten)
               lengthLeft <= 7'h40 - {1'h0, io_soundLength};
           end
@@ -3788,7 +3793,7 @@ module SoundSquareChannel_1(
                 ? (_volume_T[4] ? 4'hF : nextVolume)
                 : _GEN >= envelopeAdd ? nextVolume : 4'h0;
           if (~channelOn | io_newCyclesValid | ~(|(soundCyclesFreq[7:2]))) begin
-            if (_GEN_2)
+            if (_GEN_3)
               freqCount <= frequencyWritten ? nextFreqDivider : freqDivider;
           end
           else
@@ -3828,16 +3833,17 @@ module SoundSquareChannel_1(
       end
       lengthOn <= io_gbOn & (io_coreReset ? lengthOn : io_lengthEnable);
       channelOn <=
-        ~_GEN_4
+        ~_GEN_2
         & (~channelOn | io_newCyclesValid
-           | ~((|(soundCyclesLength[16:14])) & _GEN_3 & lengthLeft == 7'h1))
-        & (_GEN_2 | channelOn);
+           | ~((|(soundCyclesLength[16:14])) & _GEN_4 & lengthLeft == 7'h1))
+        & (_GEN_3 | channelOn);
       soundOutReg <=
-        _GEN_4 | ~channelOn ? 16'h0 : {{11{_soundOutReg_T_3[4]}}, _soundOutReg_T_3};
+        _GEN_2 | ~channelOn ? 16'h0 : {{11{_soundOutReg_T_3[4]}}, _soundOutReg_T_3};
+      soundOnReg <= ~_GEN_2 & channelOn;
     end
   end // always @(posedge)
   assign io_soundOut = soundOutReg;
-  assign io_soundOn = channelOn;
+  assign io_soundOn = soundOnReg;
 endmodule
 
 module SoundWaveChannel(
@@ -3951,6 +3957,7 @@ module SoundWaveChannel(
   reg  [7:0]  soundCyclesFreq;
   reg  [16:0] soundCyclesLength;
   reg  [15:0] soundOutReg;
+  reg         soundOnReg;
   reg  [3:0]  casez_tmp;
   always_comb begin
     casez (wavetablePtr)
@@ -4041,11 +4048,11 @@ module SoundWaveChannel(
     $unsigned($signed($signed({_waveVolShifted_T[8], _waveVolShifted_T}) / 10'sh4));
   wire        _GEN_0 = io_coreReset | ~channelOn | io_newCyclesValid;
   wire [5:0]  _soundOutReg_T = channelOutputOn ? waveVolShifted : 6'h0;
-  wire        _GEN_1 = io_coreReset | ~io_sampleRateWritten;
-  wire        _GEN_2 = io_sampleRateWritten & io_initial;
-  wire        _GEN_3 = freqCount >= freqCheck;
-  wire        _GEN_4 = (|lengthLeft) & lengthOn;
-  wire        _GEN_5 = ~io_gbOn | io_coreReset;
+  wire        _GEN_1 = ~io_gbOn | io_coreReset;
+  wire        _GEN_2 = io_coreReset | ~io_sampleRateWritten;
+  wire        _GEN_3 = io_sampleRateWritten & io_initial;
+  wire        _GEN_4 = freqCount >= freqCheck;
+  wire        _GEN_5 = (|lengthLeft) & lengthOn;
   always @(posedge clock) begin
     if (reset) begin
       waveRam_0_0 <= 4'h0;
@@ -4127,6 +4134,7 @@ module SoundWaveChannel(
       soundCyclesFreq <= 8'h0;
       soundCyclesLength <= 17'h0;
       soundOutReg <= 16'h0;
+      soundOnReg <= 1'h0;
     end
     else begin
       if (io_waveRam0Written & bankPlay) begin
@@ -4214,7 +4222,7 @@ module SoundWaveChannel(
         & (io_coreReset
              ? bankPlay
              : ~channelOn | io_newCyclesValid
-               | ~(_GEN_3 & (&wavetablePtr) & io_waveRamDimension
+               | ~(_GEN_4 & (&wavetablePtr) & io_waveRamDimension
                    & ~io_waveRamBankWritten)
                  ? (io_waveRamBankWritten ? io_waveRamBank : bankPlay)
                  : ~bankPlay);
@@ -4225,28 +4233,28 @@ module SoundWaveChannel(
         if (io_coreReset) begin
         end
         else begin
-          if (~channelOn | io_newCyclesValid | ~_GEN_3) begin
-            if (_GEN_2)
+          if (~channelOn | io_newCyclesValid | ~_GEN_4) begin
+            if (_GEN_3)
               wavetablePtr <= 5'h0;
           end
           else
             wavetablePtr <= wavetablePtr + 5'h1;
           if (~channelOn | io_newCyclesValid
-              | ~((|(soundCyclesLength[16:14])) & _GEN_4)) begin
+              | ~((|(soundCyclesLength[16:14])) & _GEN_5)) begin
             if (io_soundLengthWritten)
               lengthLeft <= 9'h100 - {1'h0, io_soundLength};
           end
           else
             lengthLeft <= lengthLeft - 9'h1;
           if (~channelOn | io_newCyclesValid) begin
-            if (_GEN_2)
+            if (_GEN_3)
               freqCount <= 12'h0;
           end
-          else if (_GEN_3)
+          else if (_GEN_4)
             freqCount <= freqCount - freqCheck;
           else if (|(soundCyclesFreq[7:1]))
             freqCount <= freqCount + 12'h1;
-          else if (_GEN_2)
+          else if (_GEN_3)
             freqCount <= 12'h0;
         end
         if (_GEN_0) begin
@@ -4261,7 +4269,7 @@ module SoundWaveChannel(
         end
         else
           waveVolShifted <= io_forceVolume ? _waveVolShifted_T_1[5:0] : casez_tmp_0;
-        if (_GEN_1) begin
+        if (_GEN_2) begin
         end
         else
           freqDivider <= {1'h0, io_sampleRate};
@@ -4294,22 +4302,23 @@ module SoundWaveChannel(
         soundCyclesFreq <= 8'h0;
         soundCyclesLength <= 17'h0;
       end
-      lengthOn <= io_gbOn & (_GEN_1 ? lengthOn : io_lengthEnable);
+      lengthOn <= io_gbOn & (_GEN_2 ? lengthOn : io_lengthEnable);
       channelOn <=
-        ~_GEN_5
+        ~_GEN_1
         & (~channelOn | io_newCyclesValid
-           | ~((|(soundCyclesLength[16:14])) & _GEN_4 & lengthLeft == 9'h1))
-        & (_GEN_2 | channelOn);
-      if (_GEN_5 | ~channelOn)
+           | ~((|(soundCyclesLength[16:14])) & _GEN_5 & lengthLeft == 9'h1))
+        & (_GEN_3 | channelOn);
+      if (_GEN_1 | ~channelOn)
         soundOutReg <= 16'h0;
       else if (io_newCyclesValid) begin
       end
       else
         soundOutReg <= {{10{_soundOutReg_T[5]}}, _soundOutReg_T};
+      soundOnReg <= ~_GEN_1 & channelOn;
     end
   end // always @(posedge)
   assign io_soundOut = soundOutReg;
-  assign io_soundOn = channelOn;
+  assign io_soundOn = soundOnReg;
 endmodule
 
 module SoundNoiseChannel(
@@ -4349,6 +4358,7 @@ module SoundNoiseChannel(
   reg  [17:0] soundCyclesEnvelope;
   reg  [16:0] soundCyclesLength;
   reg  [15:0] soundOutReg;
+  reg         soundOnReg;
   reg  [23:0] casez_tmp;
   always_comb begin
     casez (io_dividingRatio)
@@ -4378,14 +4388,14 @@ module SoundNoiseChannel(
     (|io_envelopeStepTime) & envelopeCount >= {3'h0, io_envelopeStepTime};
   wire [38:0] _freqDivider_T = {15'h0, casez_tmp} << io_shiftClockFrequency;
   wire        _GEN_1 = soundCyclesFreq >= freqDivider;
-  wire        _GEN_2 = io_coreReset | ~io_dividingRatioWritten;
-  wire        _GEN_3 = io_initialWritten & io_initial;
-  wire        _GEN_4 = ~channelOn | io_newCyclesValid;
-  wire        _GEN_5 = (|lengthLeft) & lengthOn;
-  wire        _GEN_6 = ~io_gbOn | io_coreReset;
+  wire        _GEN_2 = ~io_gbOn | io_coreReset;
+  wire        _GEN_3 = io_coreReset | ~io_dividingRatioWritten;
+  wire        _GEN_4 = io_initialWritten & io_initial;
+  wire        _GEN_5 = ~channelOn | io_newCyclesValid;
+  wire        _GEN_6 = (|lengthLeft) & lengthOn;
   wire [4:0]  _GEN_7 = {1'h0, volume};
   wire [4:0]  _soundOutReg_T_3 = waveOn ? _GEN_7 : 5'h0 - _GEN_7;
-  wire        _GEN_8 = _GEN_3 | io_initialVolumeWritten;
+  wire        _GEN_8 = _GEN_4 | io_initialVolumeWritten;
   wire        feedback = lfsr[1] ^ lfsr[0];
   always @(posedge clock) begin
     if (reset) begin
@@ -4403,6 +4413,7 @@ module SoundNoiseChannel(
       soundCyclesEnvelope <= 18'h0;
       soundCyclesLength <= 17'h0;
       soundOutReg <= 16'h0;
+      soundOnReg <= 1'h0;
     end
     else begin
       if (io_gbOn) begin
@@ -4410,13 +4421,13 @@ module SoundNoiseChannel(
         end
         else begin
           if (~channelOn | io_newCyclesValid
-              | ~((|(soundCyclesLength[16:14])) & _GEN_5)) begin
+              | ~((|(soundCyclesLength[16:14])) & _GEN_6)) begin
             if (io_soundLengthWritten)
               lengthLeft <= 7'h40 - {1'h0, io_soundLength};
           end
           else
             lengthLeft <= lengthLeft - 7'h1;
-          if (_GEN_4) begin
+          if (_GEN_5) begin
             if (_GEN_8)
               envelopeCount <= 6'h0;
           end
@@ -4442,13 +4453,13 @@ module SoundNoiseChannel(
                 ? (_volume_T < 6'h10 ? nextVolume : 4'hF)
                 : _GEN >= envelopeAdd ? nextVolume : 4'h0;
           if (~channelOn | io_newCyclesValid | ~_GEN_1) begin
-            if (_GEN_3)
+            if (_GEN_4)
               lfsr <= io_counterStepWidth ? 15'h7F : 15'h7FFF;
           end
           else
             lfsr <= lfsr7Bit ? {8'h0, feedback, lfsr[6:1]} : {feedback, lfsr[14:1]};
         end
-        if (_GEN_2) begin
+        if (_GEN_3) begin
         end
         else
           freqDivider <= _freqDivider_T[23:0];
@@ -4479,21 +4490,22 @@ module SoundNoiseChannel(
         soundCyclesEnvelope <= 18'h0;
         soundCyclesLength <= 17'h0;
       end
-      waveOn <= io_gbOn & (io_coreReset ? waveOn : _GEN_4 ? _GEN_3 | waveOn : ~(lfsr[0]));
+      waveOn <= io_gbOn & (io_coreReset ? waveOn : _GEN_5 ? _GEN_4 | waveOn : ~(lfsr[0]));
       lengthOn <=
         io_gbOn & (io_coreReset | ~io_initialWritten ? lengthOn : io_lengthEnable);
       channelOn <=
-        ~_GEN_6
+        ~_GEN_2
         & (~channelOn | io_newCyclesValid
-           | ~((|(soundCyclesLength[16:14])) & _GEN_5 & lengthLeft == 7'h1))
-        & (_GEN_3 | channelOn);
-      lfsr7Bit <= io_gbOn & (_GEN_2 ? lfsr7Bit : io_counterStepWidth);
+           | ~((|(soundCyclesLength[16:14])) & _GEN_6 & lengthLeft == 7'h1))
+        & (_GEN_4 | channelOn);
+      lfsr7Bit <= io_gbOn & (_GEN_3 ? lfsr7Bit : io_counterStepWidth);
       soundOutReg <=
-        _GEN_6 | ~channelOn ? 16'h0 : {{11{_soundOutReg_T_3[4]}}, _soundOutReg_T_3};
+        _GEN_2 | ~channelOn ? 16'h0 : {{11{_soundOutReg_T_3[4]}}, _soundOutReg_T_3};
+      soundOnReg <= ~_GEN_2 & channelOn;
     end
   end // always @(posedge)
   assign io_soundOut = soundOutReg;
-  assign io_soundOn = channelOn;
+  assign io_soundOn = soundOnReg;
 endmodule
 
 module KeypadRegs(

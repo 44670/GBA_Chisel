@@ -37,6 +37,7 @@ module SoundNoiseChannel(
   reg  [17:0] soundCyclesEnvelope;
   reg  [16:0] soundCyclesLength;
   reg  [15:0] soundOutReg;
+  reg         soundOnReg;
   reg  [23:0] casez_tmp;
   always_comb begin
     casez (io_dividingRatio)
@@ -66,14 +67,14 @@ module SoundNoiseChannel(
     (|io_envelopeStepTime) & envelopeCount >= {3'h0, io_envelopeStepTime};
   wire [38:0] _freqDivider_T = {15'h0, casez_tmp} << io_shiftClockFrequency;
   wire        _GEN_1 = soundCyclesFreq >= freqDivider;
-  wire        _GEN_2 = io_coreReset | ~io_dividingRatioWritten;
-  wire        _GEN_3 = io_initialWritten & io_initial;
-  wire        _GEN_4 = ~channelOn | io_newCyclesValid;
-  wire        _GEN_5 = (|lengthLeft) & lengthOn;
-  wire        _GEN_6 = ~io_gbOn | io_coreReset;
+  wire        _GEN_2 = ~io_gbOn | io_coreReset;
+  wire        _GEN_3 = io_coreReset | ~io_dividingRatioWritten;
+  wire        _GEN_4 = io_initialWritten & io_initial;
+  wire        _GEN_5 = ~channelOn | io_newCyclesValid;
+  wire        _GEN_6 = (|lengthLeft) & lengthOn;
   wire [4:0]  _GEN_7 = {1'h0, volume};
   wire [4:0]  _soundOutReg_T_3 = waveOn ? _GEN_7 : 5'h0 - _GEN_7;
-  wire        _GEN_8 = _GEN_3 | io_initialVolumeWritten;
+  wire        _GEN_8 = _GEN_4 | io_initialVolumeWritten;
   wire        feedback = lfsr[1] ^ lfsr[0];
   always @(posedge clock) begin
     if (reset) begin
@@ -91,6 +92,7 @@ module SoundNoiseChannel(
       soundCyclesEnvelope <= 18'h0;
       soundCyclesLength <= 17'h0;
       soundOutReg <= 16'h0;
+      soundOnReg <= 1'h0;
     end
     else begin
       if (io_gbOn) begin
@@ -98,13 +100,13 @@ module SoundNoiseChannel(
         end
         else begin
           if (~channelOn | io_newCyclesValid
-              | ~((|(soundCyclesLength[16:14])) & _GEN_5)) begin
+              | ~((|(soundCyclesLength[16:14])) & _GEN_6)) begin
             if (io_soundLengthWritten)
               lengthLeft <= 7'h40 - {1'h0, io_soundLength};
           end
           else
             lengthLeft <= lengthLeft - 7'h1;
-          if (_GEN_4) begin
+          if (_GEN_5) begin
             if (_GEN_8)
               envelopeCount <= 6'h0;
           end
@@ -130,13 +132,13 @@ module SoundNoiseChannel(
                 ? (_volume_T < 6'h10 ? nextVolume : 4'hF)
                 : _GEN >= envelopeAdd ? nextVolume : 4'h0;
           if (~channelOn | io_newCyclesValid | ~_GEN_1) begin
-            if (_GEN_3)
+            if (_GEN_4)
               lfsr <= io_counterStepWidth ? 15'h7F : 15'h7FFF;
           end
           else
             lfsr <= lfsr7Bit ? {8'h0, feedback, lfsr[6:1]} : {feedback, lfsr[14:1]};
         end
-        if (_GEN_2) begin
+        if (_GEN_3) begin
         end
         else
           freqDivider <= _freqDivider_T[23:0];
@@ -167,21 +169,22 @@ module SoundNoiseChannel(
         soundCyclesEnvelope <= 18'h0;
         soundCyclesLength <= 17'h0;
       end
-      waveOn <= io_gbOn & (io_coreReset ? waveOn : _GEN_4 ? _GEN_3 | waveOn : ~(lfsr[0]));
+      waveOn <= io_gbOn & (io_coreReset ? waveOn : _GEN_5 ? _GEN_4 | waveOn : ~(lfsr[0]));
       lengthOn <=
         io_gbOn & (io_coreReset | ~io_initialWritten ? lengthOn : io_lengthEnable);
       channelOn <=
-        ~_GEN_6
+        ~_GEN_2
         & (~channelOn | io_newCyclesValid
-           | ~((|(soundCyclesLength[16:14])) & _GEN_5 & lengthLeft == 7'h1))
-        & (_GEN_3 | channelOn);
-      lfsr7Bit <= io_gbOn & (_GEN_2 ? lfsr7Bit : io_counterStepWidth);
+           | ~((|(soundCyclesLength[16:14])) & _GEN_6 & lengthLeft == 7'h1))
+        & (_GEN_4 | channelOn);
+      lfsr7Bit <= io_gbOn & (_GEN_3 ? lfsr7Bit : io_counterStepWidth);
       soundOutReg <=
-        _GEN_6 | ~channelOn ? 16'h0 : {{11{_soundOutReg_T_3[4]}}, _soundOutReg_T_3};
+        _GEN_2 | ~channelOn ? 16'h0 : {{11{_soundOutReg_T_3[4]}}, _soundOutReg_T_3};
+      soundOnReg <= ~_GEN_2 & channelOn;
     end
   end // always @(posedge)
   assign io_soundOut = soundOutReg;
-  assign io_soundOn = channelOn;
+  assign io_soundOn = soundOnReg;
   assign io_debug = {lfsr7Bit, volume, lengthLeft, lfsr, soundCyclesFreq[4:0]};
 endmodule
 
@@ -233,4 +236,3 @@ module SoundNoiseChannelCheck(
     .io_debug                (io_debug)
   );
 endmodule
-

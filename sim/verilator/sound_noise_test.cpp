@@ -213,8 +213,10 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_initialWritten = 0;
   top.io_initial = 0;
+  tick(top);
   expectEq("noise length test starts", top.io_soundOn, 1);
   pulseCpuCycles(top, 16384);
+  tick(top);
   expectEq("noise length counter disables channel", top.io_soundOn, 0);
 
   initialize(top);
@@ -233,6 +235,7 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_initialWritten = 0;
   top.io_initial = 0;
+  tick(top);
   expectEq("noise length latch test starts", top.io_soundOn, 1);
   top.io_lengthEnable = 1;
   pulseCpuCycles(top, 16384);
@@ -241,6 +244,7 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_initialWritten = 0;
   pulseCpuCycles(top, 16384);
+  tick(top);
   expectEq("noise initial write without trigger latches length flag", top.io_soundOn, 0);
 
   initialize(top);

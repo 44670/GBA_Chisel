@@ -54,6 +54,7 @@ final class SoundWaveChannel extends Module {
   val soundCyclesFreq = RegInit(0.U(8.W))
   val soundCyclesLength = RegInit(0.U(17.W))
   val soundOutReg = RegInit(0.S(16.W))
+  val soundOnReg = RegInit(false.B)
 
   val bankAccess = !bankPlay
 
@@ -93,10 +94,13 @@ final class SoundWaveChannel extends Module {
     soundCyclesFreq := 0.U
     soundCyclesLength := 0.U
     soundOutReg := 0.S
+    soundOnReg := false.B
   }.elsewhen(io.coreReset) {
     soundOutReg := 0.S
     channelOn := false.B
+    soundOnReg := false.B
   }.otherwise {
+    soundOnReg := channelOn
     when(io.channelEnableWritten) {
       channelOutputOn := io.channelEnable
     }
@@ -171,7 +175,7 @@ final class SoundWaveChannel extends Module {
   }
 
   io.soundOut := soundOutReg
-  io.soundOn := channelOn
+  io.soundOn := soundOnReg
   io.debug := Cat(bankPlay, channelOutputOn, wavetablePtr, lengthLeft, freqCount, waveVol.asUInt(5, 0))
 }
 

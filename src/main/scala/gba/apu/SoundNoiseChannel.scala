@@ -43,6 +43,7 @@ final class SoundNoiseChannel extends Module {
   val soundCyclesEnvelope = RegInit(0.U(18.W))
   val soundCyclesLength = RegInit(0.U(17.W))
   val soundOutReg = RegInit(0.S(16.W))
+  val soundOnReg = RegInit(false.B)
 
   val dividerBase = MuxLookup(io.dividingRatio, 8.U(24.W))(
     Seq(
@@ -73,10 +74,13 @@ final class SoundNoiseChannel extends Module {
     soundCyclesEnvelope := 0.U
     soundCyclesLength := 0.U
     soundOutReg := 0.S
+    soundOnReg := false.B
   }.elsewhen(io.coreReset) {
     soundOutReg := 0.S
     channelOn := false.B
+    soundOnReg := false.B
   }.otherwise {
+    soundOnReg := channelOn
     when(io.soundLengthWritten) {
       lengthLeft := 64.U - io.soundLength
     }
@@ -153,7 +157,7 @@ final class SoundNoiseChannel extends Module {
   }
 
   io.soundOut := soundOutReg
-  io.soundOn := channelOn
+  io.soundOn := soundOnReg
   io.debug := Cat(lfsr7Bit, volume, lengthLeft, lfsr, soundCyclesFreq(4, 0))
 }
 

@@ -180,6 +180,7 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_initialWritten = 0;
   top.io_initial = 0;
+  tick(top);
   expectEq("core reset test starts", top.io_soundOn, 1);
   top.io_coreReset = 1;
   tick(top);
@@ -203,6 +204,7 @@ int main(int argc, char **argv) {
   top.io_frequencyHighWritten = 0;
   top.io_initialWritten = 0;
   top.io_initial = 0;
+  tick(top);
   expectEq("same-cycle frequency trigger starts", top.io_soundOn, 1);
   expectEq("same-cycle frequency trigger loads divider", debugFreqCount(top), 2047);
 
@@ -222,8 +224,10 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_initialWritten = 0;
   top.io_initial = 0;
+  tick(top);
   expectEq("length test starts", top.io_soundOn, 1);
   pulseCpuCycles(top, 16384);
+  tick(top);
   expectEq("length counter disables channel", top.io_soundOn, 0);
 
   initialize(top);
@@ -242,9 +246,11 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_initialWritten = 0;
   top.io_initial = 0;
+  tick(top);
   expectEq("live length gate test starts", top.io_soundOn, 1);
   top.io_lengthEnable = 1;
   pulseCpuCycles(top, 16384);
+  tick(top);
   expectEq("square length flag follows live register", top.io_soundOn, 0);
 
   initialize(top);
@@ -348,6 +354,7 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_initialWritten = 0;
   top.io_initial = 0;
+  tick(top);
   expectEq("sweep overflow test starts", top.io_soundOn, 1);
   expectEq("no-sweep mirror starts", top.noSweepSoundOn, 1);
   pulseCpuCycles(top, 32768);
