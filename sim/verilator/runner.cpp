@@ -399,6 +399,13 @@ int main(int argc, char **argv) {
   std::array<uint8_t, kSaveMemoryBytes> saveMemory{};
   bool sawPixel = false;
   bool prevVblank = false;
+  uint64_t pixelWriteCount = 0;
+  uint64_t whitePixelWriteCount = 0;
+  uint64_t nonWhitePixelWriteCount = 0;
+  uint64_t lastPixelCycle = 0;
+  uint64_t lastPixelFrame = 0;
+  uint64_t lastNonWhitePixelCycle = 0;
+  uint64_t lastNonWhitePixelFrame = 0;
   uint64_t framesObserved = 0;
   uint64_t cyclesExecuted = 0;
   uint64_t simTime = 0;
@@ -450,8 +457,19 @@ int main(int argc, char **argv) {
       const auto x = static_cast<unsigned>(top.io_pixel_out_x);
       const auto y = static_cast<unsigned>(top.io_pixel_out_y);
       if (x < kWidth && y < kHeight) {
-        framebuffer[y * kWidth + x] = rgb18ToRgb888(top.io_pixel_out_data);
+        const auto rgb = rgb18ToRgb888(top.io_pixel_out_data);
+        framebuffer[y * kWidth + x] = rgb;
         sawPixel = true;
+        ++pixelWriteCount;
+        lastPixelCycle = cycle;
+        lastPixelFrame = framesObserved;
+        if (rgb == 0xffffffu) {
+          ++whitePixelWriteCount;
+        } else {
+          ++nonWhitePixelWriteCount;
+          lastNonWhitePixelCycle = cycle;
+          lastNonWhitePixelFrame = framesObserved;
+        }
       }
     }
 
@@ -572,6 +590,13 @@ int main(int argc, char **argv) {
         << "  \"trace_start\": " << opts.traceStart << ",\n"
         << "  \"trace_rows\": " << traceRows << ",\n"
         << "  \"pixels_observed\": " << (sawPixel ? "true" : "false") << ",\n"
+        << "  \"pixel_write_count\": " << pixelWriteCount << ",\n"
+        << "  \"white_pixel_write_count\": " << whitePixelWriteCount << ",\n"
+        << "  \"nonwhite_pixel_write_count\": " << nonWhitePixelWriteCount << ",\n"
+        << "  \"last_pixel_cycle\": " << lastPixelCycle << ",\n"
+        << "  \"last_pixel_frame\": " << lastPixelFrame << ",\n"
+        << "  \"last_nonwhite_pixel_cycle\": " << lastNonWhitePixelCycle << ",\n"
+        << "  \"last_nonwhite_pixel_frame\": " << lastNonWhitePixelFrame << ",\n"
         << "  \"rom_read_enable\": " << (top.io_rom_readEna ? "true" : "false") << ",\n"
         << "  \"rom_read_addr\": " << top.io_rom_readAddr << ",\n"
         << "  \"debug_irq\": " << top.io_debug_irq << ",\n"
