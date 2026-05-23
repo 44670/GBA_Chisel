@@ -472,9 +472,9 @@ module DmaController(
     endcase
   end // always_comb
   wire [27:0] rawBusAddr = readPhaseReg ? srcAddrReg : dstAddrReg;
-  wire        io_dmaDwordCycles_0 = accessReg == 2'h2;
+  wire        _io_dmaDwordCycles_T = accessReg == 2'h2;
   wire [27:0] alignedBusAddr =
-    io_dmaDwordCycles_0
+    _io_dmaDwordCycles_T
       ? {rawBusAddr[27:2], 2'h0}
       : accessReg == 2'h1 ? {rawBusAddr[27:1], 1'h0} : rawBusAddr;
   wire        io_busReq_enable_0 = activeReg & ~requestIssuedReg;
@@ -493,6 +493,7 @@ module DmaController(
   end // always_comb
   wire        dmaReadCyclePulse = io_busReq_enable_0 & readPhaseReg;
   wire        dmaWriteCyclePulse = io_busReq_enable_0 & ~readPhaseReg;
+  wire        dmaCyclePulse = dmaReadCyclePulse | dmaWriteCyclePulse;
   wire [15:0] _io_cpuResp_readData_selectedWord_T_4 =
     casez_tmp_4 & {4'hF, &dmaChannel, 11'h7E0};
   wire [7:0]  _io_cpuResp_readData_selectedWord_T_7 =
@@ -1262,10 +1263,10 @@ module DmaController(
   assign io_irqFlags =
     ~_GEN_17 | readPhaseReg | ~(_GEN_18 & casez_tmp_17[14]) ? 16'h0 : _irqPulse_T_2[15:0];
   assign io_eepromCount = eepromCountReg;
-  assign io_dmaNewCycles = dmaReadCyclePulse | dmaWriteCyclePulse;
+  assign io_dmaNewCycles = dmaCyclePulse;
   assign io_dmaFirstCycles = dmaReadCyclePulse & firstCycleReg;
-  assign io_dmaDwordCycles = io_dmaDwordCycles_0;
-  assign io_dmaToRom = ~(srcAddrReg[27]) & dstAddrReg[27];
+  assign io_dmaDwordCycles = dmaCyclePulse & _io_dmaDwordCycles_T;
+  assign io_dmaToRom = dmaCyclePulse & ~(srcAddrReg[27]) & dstAddrReg[27];
   assign io_dmaInitCycles =
     _GEN
     & (_GEN_1
@@ -1280,7 +1281,8 @@ module DmaController(
                         : _GEN_12
                             ? ~_noLowerPending1_T
                             : _GEN_15 ? ~channelStartRequest_3 : _GEN_14 | _GEN_16));
-  assign io_dmaCyclesAddrUp = dmaWriteCyclePulse ? dstAddrReg[27:24] : srcAddrReg[27:24];
+  assign io_dmaCyclesAddrUp =
+    dmaCyclePulse ? (dmaWriteCyclePulse ? dstAddrReg[27:24] : srcAddrReg[27:24]) : 4'h0;
   assign io_lastRead = lastDmaValueReg;
   assign io_debug =
     {channelReg, activeReg, readPhaseReg, remainingReg[11:0], casez_tmp_17};

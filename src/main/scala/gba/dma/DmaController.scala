@@ -425,12 +425,13 @@ final class DmaController extends Module {
   io.busReq.reset := false.B
   val dmaReadCyclePulse = io.busReq.enable && readPhaseReg
   val dmaWriteCyclePulse = io.busReq.enable && !readPhaseReg
+  val dmaCyclePulse = dmaReadCyclePulse || dmaWriteCyclePulse
   io.dmaNewCycles := dmaReadCyclePulse || dmaWriteCyclePulse
   io.dmaFirstCycles := dmaReadCyclePulse && firstCycleReg
-  io.dmaDwordCycles := accessReg === AccessSize.word
-  io.dmaToRom := srcAddrReg(27) === 0.U && dstAddrReg(27) === 1.U
+  io.dmaDwordCycles := dmaCyclePulse && accessReg === AccessSize.word
+  io.dmaToRom := dmaCyclePulse && srcAddrReg(27) === 0.U && dstAddrReg(27) === 1.U
   io.dmaInitCycles := dmaInitPulse
-  io.dmaCyclesAddrUp := Mux(dmaWriteCyclePulse, dstAddrReg(27, 24), srcAddrReg(27, 24))
+  io.dmaCyclesAddrUp := Mux(dmaCyclePulse, Mux(dmaWriteCyclePulse, dstAddrReg(27, 24), srcAddrReg(27, 24)), 0.U)
   io.lastRead := lastDmaValueReg
   val readableControlMask = Mux(dmaChannel === 3.U, "hffe0".U(16.W), "hf7e0".U(16.W))
   val cpuReadWord = Cat(controlRegs(dmaChannel) & readableControlMask, 0.U(16.W))
