@@ -227,10 +227,16 @@ int main(int argc, char **argv) {
   expectEq("count/control word read returns masked control", readReg(top, 0x040000b8, 2), 0x44000000);
   expectEq("count/control word read done", top.io_cpuResp_done, 1);
   expectEq("count/control word read is mapped", top.io_cpuResp_unread, 0);
+  expectEq("dma0 count low halfword reads zero", readReg(top, 0x040000b8, 1), 0x0000);
+  expectEq("dma0 count low halfword read done", top.io_cpuResp_done, 1);
+  expectEq("dma0 count low halfword read is mapped", top.io_cpuResp_unread, 0);
 
   expectEq("dma3 zero count expands for eeprom", top.io_eepromCount, 0x10000);
   writeReg(top, 0x040000dc, 0x00000040);
   expectEq("dma3 eeprom count tracks nonzero count", top.io_eepromCount, 0x40);
+  expectEq("dma3 count low halfword reads zero", readReg(top, 0x040000dc, 1), 0x0000);
+  expectEq("dma3 count low halfword read done", top.io_cpuResp_done, 1);
+  expectEq("dma3 count low halfword read is mapped", top.io_cpuResp_unread, 0);
   writeReg(top, 0x040000dc, 0x00000000);
   expectEq("dma3 eeprom count restores zero expansion", top.io_eepromCount, 0x10000);
   writeReg(top, 0x040000dc, 0x00000034, 0x1);
