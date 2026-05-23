@@ -94,7 +94,7 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
   val tmMinReg = RegInit("h59".U(7.W))
   val tmSecReg = RegInit("h45".U(7.W))
 
-  val solarThreshold = MuxLookup(io.solarIn, "hfa".U(8.W))(
+  val solarThresholdNext = MuxLookup(io.solarIn, "hfa".U(8.W))(
     Seq(
       0.U -> "hfa".U,
       1.U -> "hf0".U,
@@ -106,22 +106,24 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
       7.U -> "h44".U
     )
   )
-  val solarHigh = selectedReg === 7.U && clockSlowReg >= solarThreshold
+  val solarThresholdReg = RegInit("hfa".U(8.W))
   val analogPositiveHalf = Cat(0.U(9.W), io.analogX.asUInt(7, 1))
   val analogMagnitudeHalf = Cat(0.U(9.W), (-io.analogX).asUInt(7, 1))
-  val gyroValue = Wire(UInt(16.W))
+  val gyroValueNext = Wire(UInt(16.W))
   when(io.analogX < -110.S) {
-    gyroValue := "h0bc1".U
+    gyroValueNext := "h0bc1".U
   }.elsewhen(io.analogX > 110.S) {
-    gyroValue := "h0eff".U
+    gyroValueNext := "h0eff".U
   }.elsewhen(io.analogX > 5.S) {
-    gyroValue := "h0d80".U(16.W) + analogPositiveHalf
+    gyroValueNext := "h0d80".U(16.W) + analogPositiveHalf
   }.elsewhen(io.analogX < -5.S) {
-    gyroValue := "h0d80".U(16.W) - analogMagnitudeHalf
+    gyroValueNext := "h0d80".U(16.W) - analogMagnitudeHalf
   }.otherwise {
-    gyroValue := "h0d80".U
+    gyroValueNext := "h0d80".U
   }
-  val gyroHigh = selectedReg === "hb".U && gyroValue(clockSlowReg(3, 0))
+  val gyroValueReg = RegInit("h0d80".U(16.W))
+  val solarHigh = selectedReg === 7.U && clockSlowReg >= solarThresholdReg
+  val gyroHigh = selectedReg === "hb".U && gyroValueReg(clockSlowReg(3, 0))
   val gpioDataRead = Mux(
     enableReg,
     Mux(selectedReg(2), retvalReg, 0.U(4.W)) |
@@ -219,6 +221,8 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
   }
 
   doneReg := false.B
+  solarThresholdReg := solarThresholdNext
+  gyroValueReg := gyroValueNext
   rtcTimestampNewReg := io.rtc.timestampNew
   rtcSaveLoadedReg := io.rtc.saveLoaded
   when(rtcSecondTick) {

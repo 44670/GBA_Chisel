@@ -211,6 +211,19 @@ int main(int argc, char **argv) {
 
   initialize(top);
   writeGpio(top, 2, 1);
+  writeGpio(top, 1, 0x7);
+  top.io_solarIn = 7;
+  writeGpio(top, 0, 0x2);
+  for (int i = 0; i < 0x44; ++i) {
+    writeGpio(top, 0, 0x1);
+  }
+  expectEq("solar registered threshold high before input change", readGpio(top, 0), 0x9);
+  top.io_solarIn = 0;
+  expectEq("solar registered threshold one-cycle latency", readGpio(top, 0), 0x9);
+  expectEq("solar registered threshold updates after read cycle", readGpio(top, 0), 0x1);
+
+  initialize(top);
+  writeGpio(top, 2, 1);
   writeGpio(top, 1, 0xb);
   writeGpio(top, 0, 0x1);
   for (int i = 0; i < 4; ++i) {
@@ -230,6 +243,18 @@ int main(int argc, char **argv) {
   top.io_analogX = static_cast<uint8_t>(-120);
   expectEq("gyro negative saturation bit10", readGyroBit(top, 10), 0);
   expectEq("gyro negative saturation bit8", readGyroBit(top, 8), 1);
+
+  initialize(top);
+  writeGpio(top, 2, 1);
+  writeGpio(top, 1, 0xb);
+  writeGpio(top, 0, 0x1);
+  for (int i = 15; i > 8; --i) {
+    writeGpio(top, 0, 0x2);
+  }
+  expectEq("gyro middle bit8 before input change", readGpio(top, 0), 0x4);
+  top.io_analogX = 120;
+  expectEq("gyro registered adc one-cycle latency", readGpio(top, 0), 0x4);
+  expectEq("gyro registered adc updates after read cycle", readGpio(top, 0), 0x0);
 
   initialize(top);
   writeGpio(top, 2, 1);

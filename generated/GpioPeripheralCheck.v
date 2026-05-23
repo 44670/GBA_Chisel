@@ -77,6 +77,8 @@ module GpioPeripheral(
         casez_tmp = 8'h44;
     endcase
   end // always_comb
+  reg  [7:0]  solarThresholdReg;
+  reg  [15:0] gyroValueReg;
   reg  [7:0]  casez_tmp_0;
   always_comb begin
     casez (bitsReg[5:3])
@@ -99,17 +101,7 @@ module GpioPeripheral(
     endcase
   end // always_comb
   wire [7:0]  _clockSlowReg_T = clockSlowReg + 8'h1;
-  wire [7:0]  _analogMagnitudeHalf_T = 8'h0 - io_analogX;
-  wire [15:0] _gyroHigh_T_2 =
-    ($signed(io_analogX) < -8'sh6E
-       ? 16'hBC1
-       : $signed(io_analogX) > 8'sh6E
-           ? 16'hEFF
-           : $signed(io_analogX) > 8'sh5
-               ? {9'h0, io_analogX[7:1]} + 16'hD80
-               : $signed(io_analogX) < -8'sh5
-                   ? 16'hD80 - {9'h0, _analogMagnitudeHalf_T[7:1]}
-                   : 16'hD80) >> clockSlowReg[3:0];
+  wire [15:0] _gyroHigh_T_2 = gyroValueReg >> clockSlowReg[3:0];
   wire [7:0]  rtcDateTime_4 = {2'h0, tmHourReg};
   wire [7:0]  rtcDateTime_5 = {1'h0, tmMinReg};
   wire [7:0]  rtcDateTime_6 = {1'h0, tmSecReg};
@@ -154,6 +146,7 @@ module GpioPeripheral(
   wire        _GEN_19 = _GEN_5 | _GEN_6 | _GEN_7 | _GEN_8;
   wire        _GEN_20 = _GEN_12 | ~_GEN_15;
   wire        rtcAdvanceTime = (&rtcSecondCounterReg) | rtcCatchUpTick;
+  wire [7:0]  _analogMagnitudeHalf_T = 8'h0 - io_analogX;
   always @(posedge clock) begin
     if (reset) begin
       enableReg <= 1'h0;
@@ -190,6 +183,8 @@ module GpioPeripheral(
       tmHourReg <= 6'h23;
       tmMinReg <= 7'h59;
       tmSecReg <= 7'h45;
+      solarThresholdReg <= 8'hFA;
+      gyroValueReg <= 16'hD80;
     end
     else begin
       if (~_GEN | ~(|io_gpio_addr) | _GEN_17 | io_gpio_addr != 2'h2) begin
@@ -264,7 +259,7 @@ module GpioPeripheral(
                 ? selectedReg
                 : ~(|io_gpio_addr) & enableReg
                     ? (selectedReg[2] ? retvalReg : 4'h0)
-                      | {_solarHigh_T & clockSlowReg >= casez_tmp,
+                      | {_solarHigh_T & clockSlowReg >= solarThresholdReg,
                          _retvalReg_T_5 & _gyroHigh_T_2[0],
                          2'h0}
                     : 4'h0;
@@ -444,6 +439,17 @@ module GpioPeripheral(
         tmMinReg <= dataRegs_5[6:0];
         tmSecReg <= casez_tmp_0[7:1];
       end
+      solarThresholdReg <= casez_tmp;
+      gyroValueReg <=
+        $signed(io_analogX) < -8'sh6E
+          ? 16'hBC1
+          : $signed(io_analogX) > 8'sh6E
+              ? 16'hEFF
+              : $signed(io_analogX) > 8'sh5
+                  ? {9'h0, io_analogX[7:1]} + 16'hD80
+                  : $signed(io_analogX) < -8'sh5
+                      ? 16'hD80 - {9'h0, _analogMagnitudeHalf_T[7:1]}
+                      : 16'hD80;
     end
   end // always @(posedge)
   assign io_gpio_done = doneReg;
