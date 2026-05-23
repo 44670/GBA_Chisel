@@ -234,6 +234,12 @@ int main(int argc, char **argv) {
   initialize(top);
   writeGpio(top, 2, 1);
   writeGpio(top, 1, 0x4);
+  rtcStart(top);
+  expectEq("rtc start keeps previous retval", readGpio(top, 0), 0x1);
+
+  initialize(top);
+  writeGpio(top, 2, 1);
+  writeGpio(top, 1, 0x4);
   rtcCommand(top, 0x63);
   expectEq("rtc control read", rtcReadByte(top), 0x40);
   expectEq("rtc in use after command", top.io_rtc_inUse, 1);

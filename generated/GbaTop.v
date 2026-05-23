@@ -12216,14 +12216,6 @@ module GpioPeripheral(
           else if (io_gpio_dout[0])
             clockSlowReg <= _clockSlowReg_T;
         end
-        retvalReg <=
-          _GEN_1
-            ? io_gpio_dout
-            : _GEN_2
-                ? (_GEN_3 | ~(_GEN_12 & selectedReg[2])
-                     ? io_gpio_dout
-                     : {io_gpio_dout[3:2], _retvalReg_T_1[0], io_gpio_dout[0]})
-                : ({4{~_retvalReg_T_5}} | selectedReg) & io_gpio_dout;
         commandReg <=
           _GEN_1 ? 8'h0 : {8{_GEN_2 & _GEN_3}} & _commandNext_T_6 | commandReg;
         if (_GEN_1) begin
@@ -12279,6 +12271,15 @@ module GpioPeripheral(
                          _retvalReg_T_5 & _gyroHigh_T_2[0],
                          2'h0}
                     : 4'h0;
+      if (~_GEN_0 | _GEN_1) begin
+      end
+      else
+        retvalReg <=
+          _GEN_2
+            ? (_GEN_3 | ~(_GEN_12 & selectedReg[2])
+                 ? io_gpio_dout
+                 : {io_gpio_dout[3:2], _retvalReg_T_1[0], io_gpio_dout[0]})
+            : ({4{~_retvalReg_T_5}} | selectedReg) & io_gpio_dout;
       if (~_GEN_0 | _GEN_1 | ~(_GEN_2 & _GEN_3 & _GEN_4) | _GEN_5) begin
       end
       else if (_GEN_9)

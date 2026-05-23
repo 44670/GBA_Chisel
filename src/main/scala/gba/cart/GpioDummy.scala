@@ -280,7 +280,6 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
           bitsReg := 0.U
           commandReg := 0.U
           rtcInUseReg := true.B
-          retvalReg := io.gpio.dout
         }.elsewhen(!retvalReg(0) && io.gpio.dout(0)) {
           retvalReg := io.gpio.dout
           switch(stateReg) {
