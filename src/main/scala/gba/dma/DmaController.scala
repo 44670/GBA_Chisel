@@ -93,7 +93,7 @@ final class DmaController extends Module {
   val dmaRegOffset = dmaRelativeOffset - MuxLookup(dmaChannel, 36.U)(Seq(0.U -> 0.U, 1.U -> 12.U, 2.U -> 24.U, 3.U -> 36.U))
   val dmaCountControlHit = dmaHit && dmaRegOffset >= 8.U
   val dmaWriteOnlyRead = dmaHit && io.cpuReq.readNotWrite && dmaRegOffset < 8.U
-  val dmaWrite = dmaHit && !io.cpuReq.readNotWrite
+  val dmaWrite = dmaHit && !io.cpuReq.readNotWrite && !io.cpuReq.reset
   val alignedWriteData = WorkRamWriteData.align(io.cpuReq.writeData, io.cpuReq.addr(1, 0), io.cpuReq.access)
   val writeBytes = Wire(Vec(4, UInt(8.W)))
   writeBytes(0) := alignedWriteData(7, 0)
@@ -324,6 +324,15 @@ final class DmaController extends Module {
       requestIssuedReg := false.B
       readPhaseReg := true.B
       interTransferWaitReg := false.B
+    }
+  }
+
+  when(io.cpuReq.reset) {
+    for (i <- 0 until 4) {
+      srcRegs(i) := 0.U
+      dstRegs(i) := 0.U
+      countRegs(i) := 0.U
+      controlRegs(i) := 0.U
     }
   }
 

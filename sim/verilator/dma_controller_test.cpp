@@ -114,6 +114,23 @@ void writeReg(VDmaControllerCheck &top, uint32_t addr, uint32_t data,
   top.eval();
 }
 
+void resetWhileWritingReg(VDmaControllerCheck &top, uint32_t addr,
+                          uint32_t data, uint8_t byteEnable = 0xf) {
+  top.io_cpuReq_addr = addr;
+  top.io_cpuReq_writeData = data;
+  top.io_cpuReq_readNotWrite = 0;
+  top.io_cpuReq_enable = 1;
+  top.io_cpuReq_access = 2;
+  top.io_cpuReq_byteEnable = byteEnable;
+  top.io_cpuReq_reset = 1;
+  tick(top);
+  top.io_cpuReq_enable = 0;
+  top.io_cpuReq_readNotWrite = 1;
+  top.io_cpuReq_writeData = 0;
+  top.io_cpuReq_reset = 0;
+  top.eval();
+}
+
 void expectWriteResponse(VDmaControllerCheck &top, const std::string &name,
                          uint32_t addr, uint32_t data, uint8_t byteEnable,
                          uint32_t expectedDone, uint32_t expectedUnread) {
@@ -1238,6 +1255,29 @@ int main(int argc, char **argv) {
   expectEq("latched video stop clears after control rewrite", readReg(top, 0x040000de, 1), 0x2600);
   triggerVideoDmaStart(top);
   expectEq("latched video stop prevents restart after rewrite", top.io_active, 0);
+
+  initialize(top);
+  writeReg(top, 0x040000b0, 0x02006000);
+  writeReg(top, 0x040000b4, 0x03006000);
+  resetWhileWritingReg(top, 0x040000b8, 0x84000001);
+  expectEq("proc reset suppresses same-cycle dma enable", top.io_soon, 0);
+  expectEq("proc reset keeps dma inactive", top.io_active, 0);
+  expectEq("proc reset clears dma0 control", readReg(top, 0x040000ba, 1), 0x0000);
+  expectEq("proc reset clears dma0 count", readReg(top, 0x040000b8, 1), 0x0000);
+  writeReg(top, 0x040000b8, 0x84000001);
+  advanceImmediateDmaToActive(top);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0xa5a55a5a;
+  top.eval();
+  expectEq("proc reset clears dma0 source storage", top.io_busReq_addr, 0x00000000);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("proc reset clears dma0 destination storage", top.io_busReq_addr, 0x00000000);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("proc reset transfer completes", top.io_active, 0);
 
   initialize(top);
   expectWriteResponse(top, "source register write-only write", 0x040000b0, 0x02000000, 0xf, 0, 0);
