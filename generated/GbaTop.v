@@ -13145,11 +13145,11 @@ module DrawerMerge(
                ? wininReg[13:8]
                : io_objWindow ? winoutReg[13:8] : winoutReg[5:0])
       : 6'h3F;
-  wire        bgCandidates_0_valid = io_bg_0_valid & windowEnables[0];
-  wire        bgCandidates_1_valid = io_bg_1_valid & windowEnables[1];
-  wire        bgCandidates_2_valid = io_bg_2_valid & windowEnables[2];
-  wire        bgCandidates_3_valid = io_bg_3_valid & windowEnables[3];
-  wire        objCandidate_valid = io_obj_valid & windowEnables[4];
+  wire        bgCandidates_0_valid = io_bg_0_valid & windowEnables[0] & dispcntReg[8];
+  wire        bgCandidates_1_valid = io_bg_1_valid & windowEnables[1] & dispcntReg[9];
+  wire        bgCandidates_2_valid = io_bg_2_valid & windowEnables[2] & dispcntReg[10];
+  wire        bgCandidates_3_valid = io_bg_3_valid & windowEnables[3] & dispcntReg[11];
+  wire        objCandidate_valid = io_obj_valid & windowEnables[4] & dispcntReg[12];
   wire        topLayer_take =
     bgCandidates_1_valid & (~bgCandidates_0_valid | io_bg_1_priority < io_bg_0_priority);
   wire        topLayer_next_valid =

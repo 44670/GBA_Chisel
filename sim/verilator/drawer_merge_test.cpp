@@ -23,6 +23,7 @@ constexpr uint16_t bldBackdropSecond = 1u << 13;
 constexpr uint16_t bldModeAlpha = 1u << 6;
 constexpr uint16_t bldModeBright = 2u << 6;
 constexpr uint16_t bldModeDark = 3u << 6;
+constexpr uint16_t dispcntAllLayers = (1u << 8) | (1u << 9) | (1u << 10) | (1u << 11) | (1u << 12);
 
 void tick(VDrawerMergeCheck &top) {
   top.clock = 0;
@@ -117,7 +118,7 @@ void setDefaults(VDrawerMergeCheck &top) {
   top.io_hblank = 1;
   top.io_x = 0;
   top.io_y = 0;
-  top.io_dispcnt = 0;
+  top.io_dispcnt = dispcntAllLayers;
   top.io_win0h = 0;
   top.io_win1h = 0;
   top.io_win0v = 0;
@@ -222,6 +223,56 @@ int main(int argc, char **argv) {
   top.io_objPriority = 1;
   evalLatched(top);
   expectEq("multi-bg higher-priority bg masks obj despite obj-bg tie", top.io_outColor, 0x001f);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x001f;
+  top.io_bgLayer = 0;
+  top.io_bgPriority = 0;
+  top.io_bg1Valid = 1;
+  top.io_bg1Color = 0x03e0;
+  top.io_bg1Priority = 1;
+  top.io_dispcnt = dispcntAllLayers & ~(1u << 8);
+  evalLatched(top);
+  expectEq("dispcnt disabled bg0 reveals bg1", top.io_outColor, 0x03e0);
+
+  setDefaults(top);
+  top.io_bg1Valid = 1;
+  top.io_bg1Color = 0x03e0;
+  top.io_bg1Priority = 0;
+  top.io_dispcnt = dispcntAllLayers & ~(1u << 9);
+  evalLatched(top);
+  expectEq("dispcnt disabled bg1 falls to backdrop", top.io_outColor, 0x001f);
+
+  setDefaults(top);
+  top.io_bg2Valid = 1;
+  top.io_bg2Color = 0x7c00;
+  top.io_bg2Priority = 0;
+  top.io_bg3Valid = 1;
+  top.io_bg3Color = 0x4210;
+  top.io_bg3Priority = 1;
+  top.io_dispcnt = dispcntAllLayers & ~(1u << 10);
+  evalLatched(top);
+  expectEq("dispcnt disabled bg2 reveals bg3", top.io_outColor, 0x4210);
+
+  setDefaults(top);
+  top.io_bg3Valid = 1;
+  top.io_bg3Color = 0x4210;
+  top.io_bg3Priority = 0;
+  top.io_dispcnt = dispcntAllLayers & ~(1u << 11);
+  evalLatched(top);
+  expectEq("dispcnt disabled bg3 falls to backdrop", top.io_outColor, 0x001f);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x03e0;
+  top.io_bgPriority = 1;
+  top.io_objValid = 1;
+  top.io_objColor = 0x7c00;
+  top.io_objPriority = 0;
+  top.io_dispcnt = dispcntAllLayers & ~(1u << 12);
+  evalLatched(top);
+  expectEq("dispcnt disabled obj reveals bg", top.io_outColor, 0x03e0);
 
   setDefaults(top);
   evalLatched(top);
@@ -389,7 +440,7 @@ int main(int argc, char **argv) {
   top.io_bgColor = 0x03e0;
   top.io_bgLayer = 1;
   top.io_bgPriority = 0;
-  top.io_dispcnt = 1u << 13;
+  top.io_dispcnt = dispcntAllLayers | (1u << 13);
   top.io_win0h = 0x000a;
   top.io_win0v = 0x000a;
   top.io_winin = 0x003d;
@@ -403,7 +454,7 @@ int main(int argc, char **argv) {
   top.io_objValid = 1;
   top.io_objColor = 0x7c00;
   top.io_objPriority = 0;
-  top.io_dispcnt = 1u << 13;
+  top.io_dispcnt = dispcntAllLayers | (1u << 13);
   top.io_win0h = 0x000a;
   top.io_win0v = 0x000a;
   top.io_winin = 0x002f;
@@ -421,7 +472,7 @@ int main(int argc, char **argv) {
   top.io_objValid = 1;
   top.io_objColor = 0x7c00;
   top.io_objPriority = 0;
-  top.io_dispcnt = 1u << 13;
+  top.io_dispcnt = dispcntAllLayers | (1u << 13);
   top.io_win0h = 0x000a;
   top.io_win0v = 0x000a;
   top.io_winin = 0x002f;
@@ -439,7 +490,7 @@ int main(int argc, char **argv) {
   top.io_objValid = 1;
   top.io_objColor = 0x7c00;
   top.io_objPriority = 1;
-  top.io_dispcnt = 1u << 13;
+  top.io_dispcnt = dispcntAllLayers | (1u << 13);
   top.io_win0h = 0x000a;
   top.io_win0v = 0x000a;
   top.io_winin = 0x003e;
@@ -457,7 +508,7 @@ int main(int argc, char **argv) {
   top.io_bg1Valid = 1;
   top.io_bg1Color = 0x03e0;
   top.io_bg1Priority = 1;
-  top.io_dispcnt = 1u << 13;
+  top.io_dispcnt = dispcntAllLayers | (1u << 13);
   top.io_win0h = 0x000a;
   top.io_win0v = 0x000a;
   top.io_winin = 0x003e;
@@ -472,7 +523,7 @@ int main(int argc, char **argv) {
   top.io_bgColor = 0x03e0;
   top.io_bgLayer = 1;
   top.io_bgPriority = 0;
-  top.io_dispcnt = 1u << 14;
+  top.io_dispcnt = dispcntAllLayers | (1u << 14);
   top.io_win1h = 0xfa05;
   top.io_win1v = 0x000a;
   top.io_winin = 0x3d00;
@@ -487,7 +538,7 @@ int main(int argc, char **argv) {
   top.io_bgColor = 0x03e0;
   top.io_bgLayer = 0;
   top.io_bgPriority = 0;
-  top.io_dispcnt = 1u << 13;
+  top.io_dispcnt = dispcntAllLayers | (1u << 13);
   top.io_win0h = 0x000a;
   top.io_win0v = 0x000a;
   top.io_winout = 0x3000;
@@ -503,7 +554,7 @@ int main(int argc, char **argv) {
   top.io_bgColor = 0x03e0;
   top.io_bgLayer = 0;
   top.io_bgPriority = 0;
-  top.io_dispcnt = 1u << 13;
+  top.io_dispcnt = dispcntAllLayers | (1u << 13);
   top.io_win0h = 0x000a;
   top.io_win0v = 0x000a;
   top.io_winin = 0x003f;
@@ -521,7 +572,7 @@ int main(int argc, char **argv) {
   top.io_bgPriority = 0;
   top.io_bldcnt = bldModeBright | bldBgFirst(0);
   top.io_bldy = 16;
-  top.io_dispcnt = 1u << 13;
+  top.io_dispcnt = dispcntAllLayers | (1u << 13);
   top.io_win0h = 0x000a;
   top.io_win0v = 0x000a;
   top.io_winout = 0x000f;
@@ -537,7 +588,7 @@ int main(int argc, char **argv) {
   top.io_bgPriority = 0;
   top.io_bldcnt = bldModeBright | bldBgFirst(0);
   top.io_bldy = 16;
-  top.io_dispcnt = 1u << 13;
+  top.io_dispcnt = dispcntAllLayers | (1u << 13);
   top.io_win0h = 0x000a;
   top.io_win0v = 0x000a;
   top.io_winin = 0x0001;
@@ -556,7 +607,7 @@ int main(int argc, char **argv) {
   top.io_objSemiTransparent = 1;
   top.io_bldalpha = 0x0808;
   top.io_bldcnt = bldBgSecond(0);
-  top.io_dispcnt = 1u << 13;
+  top.io_dispcnt = dispcntAllLayers | (1u << 13);
   top.io_win0h = 0x000a;
   top.io_win0v = 0x000a;
   top.io_winout = 0x001f;
@@ -570,7 +621,7 @@ int main(int argc, char **argv) {
   top.io_bgColor = 0x03e0;
   top.io_bgLayer = 0;
   top.io_bgPriority = 0;
-  top.io_dispcnt = 1u << 15;
+  top.io_dispcnt = dispcntAllLayers | (1u << 15);
   top.io_winout = 0x3000;
   top.io_objWindow = 1;
   evalLatched(top);
@@ -581,7 +632,7 @@ int main(int argc, char **argv) {
   top.io_objValid = 1;
   top.io_objColor = 0x7c00;
   top.io_objPriority = 0;
-  top.io_dispcnt = 1u << 15;
+  top.io_dispcnt = dispcntAllLayers | (1u << 15);
   top.io_winout = 0x1000;
   top.io_objWindow = 1;
   evalLatched(top);
@@ -593,7 +644,7 @@ int main(int argc, char **argv) {
   top.io_bgColor = 0x03e0;
   top.io_bgLayer = 0;
   top.io_bgPriority = 0;
-  top.io_dispcnt = 1u << 13;
+  top.io_dispcnt = dispcntAllLayers | (1u << 13);
   top.io_win0h = 0xe60a;
   top.io_win0v = 0x000a;
   top.io_winin = 0x003e;
@@ -614,7 +665,7 @@ int main(int argc, char **argv) {
   top.io_bgColor = 0x03e0;
   top.io_bgLayer = 0;
   top.io_bgPriority = 0;
-  top.io_dispcnt = (1u << 13) | (1u << 14);
+  top.io_dispcnt = dispcntAllLayers | (1u << 13) | (1u << 14);
   top.io_win0h = 0x000a;
   top.io_win0v = 0x000a;
   top.io_win1h = 0x000f;
@@ -639,7 +690,7 @@ int main(int argc, char **argv) {
   top.io_bgPriority = 0;
   top.io_bldcnt = bldModeBright | bldBgFirst(0);
   top.io_bldy = 16;
-  top.io_dispcnt = 1u << 14;
+  top.io_dispcnt = dispcntAllLayers | (1u << 14);
   top.io_win1h = 0x000a;
   top.io_win1v = 0x000a;
   top.io_winin = 0x0100;
@@ -655,7 +706,7 @@ int main(int argc, char **argv) {
   top.io_bgPriority = 0;
   top.io_bldcnt = bldModeBright | bldBgFirst(0);
   top.io_bldy = 16;
-  top.io_dispcnt = 1u << 15;
+  top.io_dispcnt = dispcntAllLayers | (1u << 15);
   top.io_winout = 0x0100;
   top.io_objWindow = 1;
   evalLatched(top);

@@ -129,12 +129,12 @@ final class DrawerMerge extends Module {
   val bgCandidates = Wire(Vec(4, new MergeLayerPixel))
   for (i <- 0 until 4) {
     bgCandidates(i) := io.bg(i)
-    bgCandidates(i).valid := io.bg(i).valid && bgWindowEnable(windowEnables, i.U)
+    bgCandidates(i).valid := io.bg(i).valid && bgWindowEnable(windowEnables, i.U) && dispcntReg(8 + i)
     bgCandidates(i).layer := i.U
   }
   val objCandidate = Wire(new MergeLayerPixel)
   objCandidate := io.obj
-  objCandidate.valid := io.obj.valid && windowEnables(4)
+  objCandidate.valid := io.obj.valid && windowEnables(4) && dispcntReg(12)
   objCandidate.layer := 4.U
   val topLayer = chooseTop(bgCandidates, objCandidate)
   val secondCandidates = Wire(Vec(4, new MergeLayerPixel))
