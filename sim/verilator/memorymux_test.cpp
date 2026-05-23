@@ -545,6 +545,12 @@ int main(int argc, char **argv) {
   evalRead(top, 0x0400008c, 2);
   expectEq("reserved sound gap completes as unread", top.io_resp_done, 1);
   expectEq("reserved sound gap unread", top.io_resp_unread, 1);
+  evalRead(top, 0x040000a8, 2);
+  expectEq("reserved sound fifo tail gap completes as unread", top.io_resp_done, 1);
+  expectEq("reserved sound fifo tail gap unread", top.io_resp_unread, 1);
+  evalRead(top, 0x040000ac, 2);
+  expectEq("reserved sound fifo tail upper gap completes as unread", top.io_resp_done, 1);
+  expectEq("reserved sound fifo tail upper gap unread", top.io_resp_unread, 1);
   waitIdle(top);
   evalWrite(top, 0x040000a0, 0x11223344, 2);
   expectEq("sound fifo write completes as unread", top.io_resp_done, 1);

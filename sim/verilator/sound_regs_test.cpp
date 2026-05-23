@@ -498,6 +498,10 @@ int main(int argc, char **argv) {
   expectInvalidWrite(top, 0x0400008c);
   expectInvalidRead(top, 0x0400008e);
   expectInvalidWrite(top, 0x0400008e);
+  expectInvalidRead(top, 0x040000a8);
+  expectInvalidWrite(top, 0x040000a8);
+  expectInvalidRead(top, 0x040000ac);
+  expectInvalidWrite(top, 0x040000ac);
 
   write(top, 0x04000090, 0x11223344, 2, 0xf);
   expectEq("wave ram readback", read(top, 0x04000090, 2), 0x11223344);
