@@ -122,6 +122,7 @@ final class MemoryMux extends Module {
   val isDisplayIo = isLowIo && !isReservedIo && io.req.addr(11, 8) === 0.U && io.req.addr(7, 0) < "h60".U
   val isSoundIo = isLowIo && !isReservedIo && io.req.addr(11, 0) >= "h060".U && io.req.addr(11, 0) < "h0a8".U
   val isTimerIo = isLowIo && io.req.addr(11, 4) === "h10".U
+  val isDelayedTimerIo = isTimerIo && io.req.addr(11, 0) >= "h100".U && io.req.addr(11, 0) <= "h10c".U
   val isKeypadIo = isLowIo && io.req.addr(11, 2) === "h04C".U
   val isSerialIo = isLowIo && !isKeypadIo && io.req.addr(11, 0) >= "h120".U && io.req.addr(11, 0) < "h15c".U
   val isPalette = region === "h5".U
@@ -216,6 +217,20 @@ final class MemoryMux extends Module {
   val flashImmediateWrite = saveWrite && flashMode && !flashProgramWrite && !flashEraseStart && !flashEraseActive
   val saveMemAccess = flashEraseActive || (io.req.enable && isSram && !saveReadDisabled && !isTiltRegionRead &&
     !flashAutoselectRead && !flashEraseCompleteRead && !flashImmediateWrite && !flashEraseStart)
+
+  val timerWaitActive = RegInit(false.B)
+  val timerWaitCounter = RegInit(0.U(3.W))
+  when(!io.req.enable || !isDelayedTimerIo) {
+    timerWaitActive := false.B
+    timerWaitCounter := 0.U
+  }.elsewhen(!timerWaitActive) {
+    timerWaitActive := true.B
+    timerWaitCounter := 7.U
+  }.elsewhen(timerWaitCounter =/= 0.U) {
+    timerWaitCounter := timerWaitCounter - 1.U
+  }
+  val timerWaitDone = !isDelayedTimerIo || (timerWaitActive && timerWaitCounter === 0.U)
+
   val bios = Module(new Bios)
   bios.io.req := io.req
   bios.io.pcInBios := io.pcInBios
@@ -541,7 +556,7 @@ final class MemoryMux extends Module {
                 Mux(soundRegs.io.resp.unread, io.req.enable, soundRegs.io.resp.done),
                 Mux(
                   isTimerIo,
-                  timerBlock.io.resp.done,
+                  timerBlock.io.resp.done && timerWaitDone,
                   Mux(
                     isKeypadIo,
                     keypadRegs.io.resp.done,

@@ -1226,6 +1226,17 @@ int main(int argc, char **argv) {
   expectEq("continuous psg cycles advance square", top.io_audioLeft, 0x0540);
 
   initialize(top);
+  evalRead(top, 0x04000100, 1);
+  expectEq("timer register read waits before VHDL IO delay", top.io_resp_done, 0);
+  for (int i = 0; i < 7; ++i) {
+    tick(top);
+    expectEq("timer register read holds during VHDL IO delay", top.io_resp_done, 0);
+  }
+  tick(top);
+  expectEq("timer register read completes after VHDL IO delay", top.io_resp_done, 1);
+  top.io_req_enable = 0;
+  tick(top);
+
   writeRam(top, 0x04000084, 0x00000080, 1);
   writeRam(top, 0x04000080, 0x0b000000, 2);
   writeRam(top, 0x040000a0, 0x00000001, 2);
