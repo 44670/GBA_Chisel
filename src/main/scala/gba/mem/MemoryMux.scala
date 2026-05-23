@@ -234,7 +234,19 @@ final class MemoryMux extends Module {
   displayRegs.io.newCycles := io.timerNewCycles
   displayRegs.io.newCyclesValid := io.timerNewCyclesValid
   val displayMode = displayRegs.io.state.dispcnt(2, 0)
-  val vramBlockMode = displayMode === 2.U && displayRegs.io.state.dispcnt(10) && displayRegs.io.state.dispcnt(11)
+  val bg2EnableDelayReg = RegInit(0.U(3.W))
+  val bg3EnableDelayReg = RegInit(0.U(3.W))
+  when(displayRegs.io.state.dispcnt(10)) {
+    bg2EnableDelayReg := Cat(bg2EnableDelayReg(1, 0), 1.U(1.W))
+  }.otherwise {
+    bg2EnableDelayReg := 0.U
+  }
+  when(displayRegs.io.state.dispcnt(11)) {
+    bg3EnableDelayReg := Cat(bg3EnableDelayReg(1, 0), 1.U(1.W))
+  }.otherwise {
+    bg3EnableDelayReg := 0.U
+  }
+  val vramBlockMode = displayMode === 2.U && bg2EnableDelayReg(2) && bg3EnableDelayReg(2)
   val vramBlocked = !displayRegs.io.state.hblank && !displayRegs.io.state.vblank && displayRegs.io.state.dot < 980.U && vramBlockMode
   val vramLowWriteBlocked = isVram && !io.req.readNotWrite && !io.req.addr(16) && vramBlocked
   vram.io.bitmapMode := displayMode >= 3.U && displayMode <= 5.U

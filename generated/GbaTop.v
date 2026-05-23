@@ -10112,6 +10112,8 @@ module MemoryMux(
     & ~flashEraseCompleteRead & ~flashImmediateWrite & ~flashEraseStart;
   reg  [31:0] openBusReg;
   reg         pendingOpenBusUpdateReg;
+  reg  [2:0]  bg2EnableDelayReg;
+  reg  [2:0]  bg3EnableDelayReg;
   reg  [9:0]  psgCycleSum;
   assign _psgCycleSum_9to2 = psgCycleSum[9:2];
   wire        soundGbOn = _soundRegs_io_masterEnable & ~io_coreReset;
@@ -10262,8 +10264,7 @@ module MemoryMux(
                                             & ~_displayRegs_io_state_vblank
                                             & _displayRegs_io_state_dot < 11'h3D4
                                             & _displayRegs_io_state_dispcnt[2:0] == 3'h2
-                                            & _displayRegs_io_state_dispcnt[10]
-                                            & _displayRegs_io_state_dispcnt[11])
+                                            & bg2EnableDelayReg[2] & bg3EnableDelayReg[2])
                                       : isOam
                                           ? _oam_io_resp_done
                                           : isWorkRam
@@ -10384,6 +10385,8 @@ module MemoryMux(
       flashEraseRemaining <= 18'h0;
       openBusReg <= 32'h0;
       pendingOpenBusUpdateReg <= 1'h0;
+      bg2EnableDelayReg <= 3'h0;
+      bg3EnableDelayReg <= 3'h0;
       psgCycleSum <= 10'h0;
     end
     else begin
@@ -10615,6 +10618,10 @@ module MemoryMux(
       pendingOpenBusUpdateReg <=
         isRead & ~io_resp_done_0 & ~openBusResponse | pendingOpenBusUpdateReg
         & ~io_resp_done_0;
+      bg2EnableDelayReg <=
+        _displayRegs_io_state_dispcnt[10] ? {bg2EnableDelayReg[1:0], 1'h1} : 3'h0;
+      bg3EnableDelayReg <=
+        _displayRegs_io_state_dispcnt[11] ? {bg3EnableDelayReg[1:0], 1'h1} : 3'h0;
       psgCycleSum <=
         (|_psgCycleSum_9to2) ? psgCycleSum + _GEN_0 - 10'h4 : psgCycleSum + _GEN_0;
     end
