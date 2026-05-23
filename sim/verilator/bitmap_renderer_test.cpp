@@ -947,6 +947,39 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_display_dispcnt = (1u << 10) | 2u;
+  top.io_display_bg2cnt = (2u << 2) | (4u << 8); // BG2 affine: char block 2, screen block 4, 128x128.
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  bool firstAffineMapCachedPixelSeen = false;
+  auto driveMode2CachedMap = [&] {
+    if (top.io_pixel_we && top.io_pixel_x == 0) {
+      firstAffineMapCachedPixelSeen = true;
+    }
+    if (top.io_vramScanAddr == 0x800) {
+      top.io_vramScanReadData = 0x00000006; // Tile 6 in affine byte map lane 0.
+      top.io_vramScanReadValid = firstAffineMapCachedPixelSeen ? 0 : 1;
+    } else if (top.io_vramScanAddr == 0x2060) {
+      top.io_vramScanReadData = 0x00000201; // x0 index 1, x1 index 2.
+      top.io_vramScanReadValid = 1;
+    } else {
+      top.io_vramScanReadData = 0;
+      top.io_vramScanReadValid = 1;
+    }
+    top.io_paletteScanReadData = top.io_paletteScanAddr == 1 ? 0x00007c00 : 0x03e0001f;
+    top.io_paletteScanReadValid = 1;
+  };
+  waitUntilDriven(top, "mode2 cached map first pixel", driveMode2CachedMap, [&] {
+    return top.io_pixel_we == 1 && top.io_pixel_x == 0;
+  });
+  expectEq("mode2 cached map first pixel data", top.io_pixel_data, expandRgb15(0x03e0));
+  waitUntilDriven(top, "mode2 cached map second pixel without map valid", driveMode2CachedMap, [&] {
+    return top.io_pixel_we == 1 && top.io_pixel_x == 1;
+  });
+  expectEq("mode2 cached map second pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 2u;
   top.io_display_bg2cnt = (2u << 2) | (4u << 8); // BG2 affine, overflow transparent.
   top.io_display_bg2x = 200u << 8;
   top.io_vramScanReadData = 0xffffffff;

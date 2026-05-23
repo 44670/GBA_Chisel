@@ -137,6 +137,10 @@ final class BitmapRenderer extends Module {
   val tilePaletteHalf = RegInit(false.B)
   val tileByteLane = RegInit(0.U(2.W))
   val tileNibbleHigh = RegInit(false.B)
+  val tileUseCachedMap = RegInit(false.B)
+  val tileLastMapAddr = RegInit(0.U(15.W))
+  val tileLastMapData = RegInit(0.U(32.W))
+  val tileLastMapValid = RegInit(false.B)
   val tileUseCachedColor = RegInit(false.B)
   val tileLastColorAddr = RegInit(0.U(15.W))
   val tileLastColorData = RegInit(0.U(32.W))
@@ -248,14 +252,15 @@ final class BitmapRenderer extends Module {
   val affineMapByteAddr = Cat(selectedBgCnt(12, 8), 0.U(11.W)) + affineTileY(10, 3) * affineTilesPerRow + affineTileX(10, 3)
   val affineMapWordAddr = affineMapByteAddr(15, 2)
   val mapWordAddr = Mux(tileAffineActive, affineMapWordAddr, regularMapWordAddr)
-  val regularMapEntry = Mux(screenTileIndex(0), io.vramScanReadData(31, 16), io.vramScanReadData(15, 0))
+  val tileMapWord = Mux(tileUseCachedMap, tileLastMapData, io.vramScanReadData)
+  val regularMapEntry = Mux(screenTileIndex(0), tileMapWord(31, 16), tileMapWord(15, 0))
   val affineMapByteLane = affineMapByteAddr(1, 0)
-  val affineMapEntry = MuxLookup(affineMapByteLane, io.vramScanReadData(7, 0))(
+  val affineMapEntry = MuxLookup(affineMapByteLane, tileMapWord(7, 0))(
     Seq(
-      0.U -> io.vramScanReadData(7, 0),
-      1.U -> io.vramScanReadData(15, 8),
-      2.U -> io.vramScanReadData(23, 16),
-      3.U -> io.vramScanReadData(31, 24)
+      0.U -> tileMapWord(7, 0),
+      1.U -> tileMapWord(15, 8),
+      2.U -> tileMapWord(23, 16),
+      3.U -> tileMapWord(31, 24)
     )
   )
   val tileNumber = Mux(tileAffineActive, Cat(0.U(2.W), affineMapEntry), regularMapEntry(9, 0))
@@ -324,6 +329,7 @@ final class BitmapRenderer extends Module {
     tileState := tileIdle
     tileX := 0.U
     tileY := 0.U
+    tileLastMapValid := false.B
     tileLastColorValid := false.B
     tileMosaicCount := 15.U
     tileMosaicRepeatVisible := false.B
@@ -351,8 +357,9 @@ final class BitmapRenderer extends Module {
           }
         }.otherwise {
           tileVramAddr := mapWordAddr
+          tileUseCachedMap := tileAffineActive && tileLastMapValid && tileLastMapAddr === mapWordAddr
           tileUseCachedColor := false.B
-          tileState := tileMapReq
+          tileState := Mux(tileAffineActive && tileLastMapValid && tileLastMapAddr === mapWordAddr, tileMapWait1, tileMapReq)
         }
       }
       is(tileRetry) {
@@ -366,8 +373,9 @@ final class BitmapRenderer extends Module {
           }
         }.otherwise {
           tileVramAddr := mapWordAddr
+          tileUseCachedMap := tileAffineActive && tileLastMapValid && tileLastMapAddr === mapWordAddr
           tileUseCachedColor := false.B
-          tileState := tileMapReq
+          tileState := Mux(tileAffineActive && tileLastMapValid && tileLastMapAddr === mapWordAddr, tileMapWait1, tileMapReq)
         }
       }
       is(tileMapReq) {
@@ -377,7 +385,13 @@ final class BitmapRenderer extends Module {
         tileState := tileMapWait1
       }
       is(tileMapWait1) {
-        when(io.vramScanReadValid) {
+        when(tileUseCachedMap || io.vramScanReadValid) {
+          when(!tileUseCachedMap && tileAffineActive) {
+            tileLastMapAddr := tileVramAddr
+            tileLastMapData := io.vramScanReadData
+            tileLastMapValid := true.B
+          }
+          tileUseCachedMap := false.B
           tilePaletteBank := mapEntry(15, 12)
           tileByteLane := tileByteOffset(1, 0)
           tileNibbleHigh := tileLocalX(0)
