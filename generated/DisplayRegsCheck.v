@@ -201,8 +201,7 @@ module DisplayRegs(
     io_req_enable & io_req_addr[27:24] == 4'h4 & io_req_addr < 28'h4000400
     & io_req_addr[11:8] == 4'h0
     & ({io_req_addr[7:2], 2'h0} < 8'h49 | io_req_addr[7:2] == 6'h14
-       | io_req_addr[7:1] == 7'h26 | io_req_addr[7:1] == 7'h2A
-       | io_req_addr[7:1] == 7'h2B);
+       | io_req_addr[7:1] == 7'h26 | io_req_addr[7:1] == 7'h2A);
   reg  [31:0] casez_tmp_4;
   always_comb begin
     casez (io_req_addr[1:0])

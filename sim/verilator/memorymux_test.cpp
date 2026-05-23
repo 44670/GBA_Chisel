@@ -533,6 +533,9 @@ int main(int argc, char **argv) {
   expectEq("display mosaic upper gap unread", top.io_resp_unread, 1);
   expectEq("display gap open bus first", readImmediate(top, 0x0400004e, 1), 0x00000258);
   expectEq("display gap open bus remains latched", readImmediate(top, 0x0400004e, 1), 0x00000258);
+  evalRead(top, 0x04000056, 1);
+  expectEq("display bldy upper gap completes as unread", top.io_resp_done, 1);
+  expectEq("display bldy upper gap unread", top.io_resp_unread, 1);
   waitIdle(top);
   evalWrite(top, 0x04000010, 0x00000123, 1);
   expectEq("display write-only scroll completes as unread", top.io_resp_done, 1);

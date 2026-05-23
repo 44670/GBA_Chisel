@@ -15,8 +15,7 @@ object DisplayRegs {
     val wordBase = Cat(offset(7, 2), 0.U(2.W))
     val halfBase = Cat(offset(7, 1), 0.U(1.W))
     wordBase <= "h048".U || wordBase === "h050".U ||
-    halfBase === "h04c".U || halfBase === "h054".U ||
-    halfBase === "h056".U
+    halfBase === "h04c".U || halfBase === "h054".U
   }
 }
 

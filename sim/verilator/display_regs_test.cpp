@@ -425,8 +425,8 @@ int main(int argc, char **argv) {
   write(top, 0x04000054, 0x0000ffff, 1, 0x3);
   expectWriteOnlyRead(top, "bldy write-only read", 0x04000054, 1);
   expectEq("bldy state", top.io_state_bldy, 0x001f);
-  write(top, 0x04000056, 0x0000ffff, 1, 0xc);
-  expectEq("bldy high half gap reads zero", read(top, 0x04000056, 1), 0x0000);
+  expectInvalidWrite(top, 0x04000056);
+  expectInvalidRead(top, 0x04000056);
   expectWriteOnlyRead(top, "bldy high half gap leaves write-only read", 0x04000054, 1);
   expectEq("bldy state unchanged by high half gap write", top.io_state_bldy, 0x001f);
   write(top, 0x04000054, 0x000000aa, 0, 0x1);
