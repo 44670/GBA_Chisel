@@ -3527,6 +3527,7 @@ module SoundSquareChannel(
   reg  [3:0]  volume;
   reg  [11:0] freqDivider;
   reg  [11:0] freqCount;
+  reg  [11:0] sweepNextReg;
   reg         lengthOn;
   reg         channelOn;
   reg  [7:0]  soundCyclesFreq;
@@ -3544,8 +3545,7 @@ module SoundSquareChannel(
   wire        _GEN_0 = freqCount == 12'h7FF;
   wire        _GEN_1 =
     (|io_envelopeStepTime) & envelopeCount >= {3'h0, io_envelopeStepTime};
-  wire [11:0] sweepDelta = freqDivider >> io_sweepShift;
-  wire [11:0] _sweepOverflow_T_1 = freqDivider + sweepDelta;
+  wire [11:0] _sweepOverflow_T_1 = freqDivider + sweepNextReg;
   wire        _GEN_2 = ~io_gbOn | io_coreReset;
   wire        _GEN_3 = io_initialWritten & io_initial;
   wire        _GEN_4 = _GEN_3 | channelOn;
@@ -3553,7 +3553,7 @@ module SoundSquareChannel(
   wire        _GEN_6 = (|io_sweepTime) & sweepCount >= {5'h0, io_sweepTime};
   wire        _GEN_7 = ~channelOn | io_newCyclesValid;
   wire        _GEN_8 =
-    _GEN_6 & (io_sweepDecrease ? sweepDelta > freqDivider : _sweepOverflow_T_1[11]);
+    _GEN_6 & (io_sweepDecrease ? sweepNextReg > freqDivider : _sweepOverflow_T_1[11]);
   wire        _GEN_9 = (|(soundCyclesLength[16:14])) & (|lengthLeft) & lengthOn;
   wire [4:0]  _GEN_10 = {1'h0, volume};
   wire [4:0]  _soundOutReg_T_3 = waveOnReg ? _GEN_10 : 5'h0 - _GEN_10;
@@ -3570,6 +3570,7 @@ module SoundSquareChannel(
       volume <= 4'h0;
       freqDivider <= 12'h0;
       freqCount <= 12'h0;
+      sweepNextReg <= 12'h0;
       lengthOn <= 1'h0;
       channelOn <= 1'h0;
       soundCyclesFreq <= 8'h0;
@@ -3642,7 +3643,7 @@ module SoundSquareChannel(
           end
           else
             freqDivider <=
-              io_sweepDecrease ? freqDivider - sweepDelta : _sweepOverflow_T_1;
+              io_sweepDecrease ? freqDivider - sweepNextReg : _sweepOverflow_T_1;
           if (~channelOn | io_newCyclesValid | ~(|(soundCyclesFreq[7:2]))) begin
             if (_GEN_3)
               freqCount <= freqDivider;
@@ -3650,6 +3651,10 @@ module SoundSquareChannel(
           else
             freqCount <= _GEN_0 ? freqDivider : freqCount + 12'h1;
         end
+        if (io_coreReset | ~channelOn | io_newCyclesValid) begin
+        end
+        else
+          sweepNextReg <= freqDivider >> io_sweepShift;
         if (_GEN_5) begin
         end
         else begin
@@ -3684,6 +3689,7 @@ module SoundSquareChannel(
         volume <= 4'h0;
         freqDivider <= 12'h0;
         freqCount <= 12'h0;
+        sweepNextReg <= 12'h0;
         soundCyclesFreq <= 8'h0;
         soundCyclesSweep <= 17'h0;
         soundCyclesEnvelope <= 18'h0;

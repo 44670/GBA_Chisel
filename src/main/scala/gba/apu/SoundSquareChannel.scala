@@ -41,6 +41,7 @@ final class SoundSquareChannel(hasSweep: Boolean) extends Module {
   val volume = RegInit(0.U(4.W))
   val freqDivider = RegInit(0.U(12.W))
   val freqCount = RegInit(0.U(12.W))
+  val sweepNextReg = RegInit(0.U(12.W))
   val lengthOn = RegInit(false.B)
   val channelOn = RegInit(false.B)
   val soundCyclesFreq = RegInit(0.U(8.W))
@@ -61,8 +62,8 @@ final class SoundSquareChannel(hasSweep: Boolean) extends Module {
     )
   )
   val sweepDelta = freqDivider >> io.sweepShift
-  val sweepNext = Mux(io.sweepDecrease, freqDivider - sweepDelta, freqDivider + sweepDelta)
-  val sweepOverflow = Mux(io.sweepDecrease, sweepDelta > freqDivider, freqDivider + sweepDelta >= 2048.U)
+  val sweepNext = Mux(io.sweepDecrease, freqDivider - sweepNextReg, freqDivider + sweepNextReg)
+  val sweepOverflow = Mux(io.sweepDecrease, sweepNextReg > freqDivider, freqDivider + sweepNextReg >= 2048.U)
   val frequencyWritten = io.frequencyLowWritten || io.frequencyHighWritten
   val nextFreqHigh = Mux(io.frequencyHighWritten, Cat(0.U(1.W), io.frequency(10, 8)), freqDivider(11, 8))
   val nextFreqLow = Mux(io.frequencyLowWritten, io.frequency(7, 0), freqDivider(7, 0))
@@ -77,6 +78,7 @@ final class SoundSquareChannel(hasSweep: Boolean) extends Module {
     volume := 0.U
     freqDivider := 0.U
     freqCount := 0.U
+    sweepNextReg := 0.U
     lengthOn := false.B
     channelOn := false.B
     soundCyclesFreq := 0.U
@@ -124,6 +126,8 @@ final class SoundSquareChannel(hasSweep: Boolean) extends Module {
         soundCyclesEnvelope := soundCyclesEnvelope + 1.U
         soundCyclesLength := soundCyclesLength + 1.U
       }.otherwise {
+        sweepNextReg := sweepDelta
+
         when(soundCyclesFreq >= 4.U) {
           soundCyclesFreq := soundCyclesFreq - 4.U
           when(freqCount === 2047.U) {

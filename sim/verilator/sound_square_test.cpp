@@ -374,6 +374,33 @@ int main(int argc, char **argv) {
   expectEq("sweep overflow disables channel", top.io_soundOn, 0);
   expectEq("no-sweep channel ignores sweep overflow", top.noSweepSoundOn, 1);
 
+  initialize(top);
+  top.io_gbOn = 1;
+  top.io_initialVolume = 2;
+  top.io_initialVolumeWritten = 1;
+  tick(top);
+  top.io_initialVolumeWritten = 0;
+  top.io_frequency = 1024;
+  top.io_frequencyLowWritten = 1;
+  top.io_frequencyHighWritten = 1;
+  tick(top);
+  top.io_frequencyLowWritten = 0;
+  top.io_frequencyHighWritten = 0;
+  top.io_sweepShift = 0;
+  top.io_sweepTime = 1;
+  top.io_sweepDecrease = 0;
+  top.io_initial = 1;
+  top.io_initialWritten = 1;
+  tick(top);
+  top.io_initialWritten = 0;
+  top.io_initial = 0;
+  tick(top);
+  pulseCpuCycles(top, 32768);
+  tick(top);
+  top.io_sweepShift = 2;
+  tick(top);
+  expectEq("sweep uses registered previous delta", top.io_soundOn, 0);
+
   if (failures != 0) {
     std::cerr << failures << " sound square checks failed\n";
     return 1;
