@@ -133,6 +133,33 @@ int main(int argc, char **argv) {
   write(top, 0x04000088, 0xffffffff, 2, 0xf);
   expectEq("soundbias write mask", read(top, 0x04000088, 1), 0xc3ff);
 
+  write(top, 0x04000080, 0xffffffff, 2, 0xf);
+  write(top, 0x04000084, 0x00000080, 0, 0x1);
+  write(top, 0x04000090, 0x11223344, 2, 0xf);
+  top.io_req_addr = 0x040000a0;
+  top.io_req_writeData = 0xa5a55a5a;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 2;
+  top.io_req_byteEnable = 0xf;
+  top.io_req_reset = 1;
+  top.eval();
+  expectEq("bus reset suppresses fifo a write pulse", top.io_fifoAWriteEnable, 0);
+  expectEq("bus reset suppresses soundcnt h write pulse", top.io_soundCntHWritten, 0);
+  expectEq("bus reset suppresses dma a reset pulse", top.io_dmaAResetFifo, 0);
+  expectEq("bus reset suppresses dma b reset pulse", top.io_dmaBResetFifo, 0);
+  tick(top);
+  top.io_req_reset = 0;
+  top.io_req_enable = 0;
+  top.eval();
+  expectEq("bus reset restores soundbias default", read(top, 0x04000088, 1), 0x0200);
+  expectEq("bus reset clears soundcnt", read(top, 0x04000080, 2), 0x00000000);
+  expectEq("bus reset clears soundcnt_x master", read(top, 0x04000084, 1), 0x0000);
+  expectEq("bus reset clears wave ram", read(top, 0x04000090, 2), 0x00000000);
+  expectEq("bus reset clears psg right master volume", top.io_psgVolumeRight, 0);
+  expectEq("bus reset clears psg left master volume", top.io_psgVolumeLeft, 0);
+  expectEq("bus reset clears master output", top.io_masterEnable, 0);
+
   write(top, 0x04000060, 0xffffffff, 2, 0xf);
   expectEq("sound1 read mask", read(top, 0x04000060, 2), 0xffc0007f);
 

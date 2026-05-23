@@ -8,6 +8,27 @@ import gba.mem.WorkRamReadData
 import gba.mem.WorkRamWriteData
 
 object SoundRegs {
+  def resetValues: Seq[UInt] = Seq(
+    0.U(32.W), // 0x060 SOUND1CNT_L/H
+    0.U(32.W), // 0x064 SOUND1CNT_X
+    0.U(32.W), // 0x068 SOUND2CNT_L
+    0.U(32.W), // 0x06c SOUND2CNT_H
+    0.U(32.W), // 0x070 SOUND3CNT_L/H
+    0.U(32.W), // 0x074 SOUND3CNT_X
+    0.U(32.W), // 0x078 SOUND4CNT_L
+    0.U(32.W), // 0x07c SOUND4CNT_H
+    0.U(32.W), // 0x080 SOUNDCNT_L/H
+    0.U(32.W), // 0x084 SOUNDCNT_X
+    "h00000200".U(32.W), // 0x088 SOUNDBIAS
+    0.U(32.W), // 0x08c reserved in the sound register gap
+    0.U(32.W), // 0x090 WAVE_RAM
+    0.U(32.W), // 0x094 WAVE_RAM2
+    0.U(32.W), // 0x098 WAVE_RAM3
+    0.U(32.W), // 0x09c WAVE_RAM4
+    0.U(32.W), // 0x0a0 FIFO_A
+    0.U(32.W) // 0x0a4 FIFO_B
+  )
+
   def isSoundOffset(offset: UInt): Bool = {
     val wordBase = Cat(offset(11, 2), 0.U(2.W))
     wordBase === "h060".U || wordBase === "h064".U ||
@@ -130,34 +151,12 @@ final class SoundRegsIo extends Bundle {
 final class SoundRegs extends Module {
   val io = IO(new SoundRegsIo)
 
-  val regs = RegInit(
-    VecInit(
-      Seq(
-        0.U(32.W), // 0x060 SOUND1CNT_L/H
-        0.U(32.W), // 0x064 SOUND1CNT_X
-        0.U(32.W), // 0x068 SOUND2CNT_L
-        0.U(32.W), // 0x06c SOUND2CNT_H
-        0.U(32.W), // 0x070 SOUND3CNT_L/H
-        0.U(32.W), // 0x074 SOUND3CNT_X
-        0.U(32.W), // 0x078 SOUND4CNT_L
-        0.U(32.W), // 0x07c SOUND4CNT_H
-        0.U(32.W), // 0x080 SOUNDCNT_L/H
-        0.U(32.W), // 0x084 SOUNDCNT_X
-        "h00000200".U(32.W), // 0x088 SOUNDBIAS
-        0.U(32.W), // 0x08c reserved in the sound register gap
-        0.U(32.W), // 0x090 WAVE_RAM
-        0.U(32.W), // 0x094 WAVE_RAM2
-        0.U(32.W), // 0x098 WAVE_RAM3
-        0.U(32.W), // 0x09c WAVE_RAM4
-        0.U(32.W), // 0x0a0 FIFO_A
-        0.U(32.W) // 0x0a4 FIFO_B
-      )
-    )
-  )
+  val regs = RegInit(VecInit(SoundRegs.resetValues))
 
   val inLowIo = io.req.addr(27, 0) < "h4000400".U(28.W)
   val hit = io.req.enable && io.req.addr(27, 24) === "h4".U && inLowIo && SoundRegs.isSoundOffset(io.req.addr(11, 0))
   val write = hit && !io.req.readNotWrite
+  val regWrite = write && !io.req.reset
   val slot = ((Cat(0.U(1.W), io.req.addr(7, 2)) - "h18".U)(4, 0))
   val alignedWriteData = WorkRamWriteData.align(io.req.writeData, io.req.addr(1, 0), io.req.access)
   val writeBytes = Wire(Vec(4, UInt(8.W)))
@@ -183,7 +182,9 @@ final class SoundRegs extends Module {
     )
   )
 
-  when(write) {
+  when(io.req.reset) {
+    regs := VecInit(SoundRegs.resetValues)
+  }.elsewhen(regWrite) {
     regs(slot) := (mergedWrite & writeMask) | (regs(slot) & ~writeMask)
   }
 
@@ -217,10 +218,10 @@ final class SoundRegs extends Module {
   io.resp.readData := WorkRamReadData.rotate(readWord, io.req.addr(1, 0), io.req.access)
   io.resp.done := hit && !fifoAccess
   io.resp.unread := io.req.enable && (!hit || fifoAccess)
-  io.soundCntHWritten := write && slot === 8.U && io.req.byteEnable(3)
+  io.soundCntHWritten := regWrite && slot === 8.U && io.req.byteEnable(3)
   io.masterEnable := regs(9)(7)
-  val liveSound1Cnt = Mux(write && slot === 0.U, mergedWrite, regs(0))
-  val liveSound1CntX = Mux(write && slot === 1.U, mergedWrite, regs(1))
+  val liveSound1Cnt = Mux(regWrite && slot === 0.U, mergedWrite, regs(0))
+  val liveSound1CntX = Mux(regWrite && slot === 1.U, mergedWrite, regs(1))
   io.ch1SweepShift := liveSound1Cnt(2, 0)
   io.ch1SweepDecrease := liveSound1Cnt(3)
   io.ch1SweepTime := liveSound1Cnt(6, 4)
@@ -232,14 +233,14 @@ final class SoundRegs extends Module {
   io.ch1Frequency := liveSound1CntX(10, 0)
   io.ch1LengthEnable := liveSound1CntX(14)
   io.ch1Initial := liveSound1CntX(15)
-  io.ch1SoundLengthWritten := write && slot === 0.U && io.req.byteEnable(2)
-  io.ch1WaveDutyWritten := write && slot === 0.U && io.req.byteEnable(2)
-  io.ch1InitialVolumeWritten := write && slot === 0.U && io.req.byteEnable(3)
-  io.ch1FrequencyLowWritten := write && slot === 1.U && io.req.byteEnable(0)
-  io.ch1FrequencyHighWritten := write && slot === 1.U && io.req.byteEnable(1)
-  io.ch1InitialWritten := write && slot === 1.U && io.req.byteEnable(1)
-  val liveSound2Cnt = Mux(write && slot === 2.U, mergedWrite, regs(2))
-  val liveSound2CntH = Mux(write && slot === 3.U, mergedWrite, regs(3))
+  io.ch1SoundLengthWritten := regWrite && slot === 0.U && io.req.byteEnable(2)
+  io.ch1WaveDutyWritten := regWrite && slot === 0.U && io.req.byteEnable(2)
+  io.ch1InitialVolumeWritten := regWrite && slot === 0.U && io.req.byteEnable(3)
+  io.ch1FrequencyLowWritten := regWrite && slot === 1.U && io.req.byteEnable(0)
+  io.ch1FrequencyHighWritten := regWrite && slot === 1.U && io.req.byteEnable(1)
+  io.ch1InitialWritten := regWrite && slot === 1.U && io.req.byteEnable(1)
+  val liveSound2Cnt = Mux(regWrite && slot === 2.U, mergedWrite, regs(2))
+  val liveSound2CntH = Mux(regWrite && slot === 3.U, mergedWrite, regs(3))
   io.ch2SoundLength := liveSound2Cnt(5, 0)
   io.ch2WaveDuty := liveSound2Cnt(7, 6)
   io.ch2EnvelopeStepTime := liveSound2Cnt(10, 8)
@@ -248,14 +249,14 @@ final class SoundRegs extends Module {
   io.ch2Frequency := liveSound2CntH(10, 0)
   io.ch2LengthEnable := liveSound2CntH(14)
   io.ch2Initial := liveSound2CntH(15)
-  io.ch2SoundLengthWritten := write && slot === 2.U && io.req.byteEnable(0)
-  io.ch2WaveDutyWritten := write && slot === 2.U && io.req.byteEnable(0)
-  io.ch2InitialVolumeWritten := write && slot === 2.U && io.req.byteEnable(1)
-  io.ch2FrequencyLowWritten := write && slot === 3.U && io.req.byteEnable(0)
-  io.ch2FrequencyHighWritten := write && slot === 3.U && io.req.byteEnable(1)
-  io.ch2InitialWritten := write && slot === 3.U && io.req.byteEnable(1)
-  val liveSound3Cnt = Mux(write && slot === 4.U, mergedWrite, regs(4))
-  val liveSound3CntX = Mux(write && slot === 5.U, mergedWrite, regs(5))
+  io.ch2SoundLengthWritten := regWrite && slot === 2.U && io.req.byteEnable(0)
+  io.ch2WaveDutyWritten := regWrite && slot === 2.U && io.req.byteEnable(0)
+  io.ch2InitialVolumeWritten := regWrite && slot === 2.U && io.req.byteEnable(1)
+  io.ch2FrequencyLowWritten := regWrite && slot === 3.U && io.req.byteEnable(0)
+  io.ch2FrequencyHighWritten := regWrite && slot === 3.U && io.req.byteEnable(1)
+  io.ch2InitialWritten := regWrite && slot === 3.U && io.req.byteEnable(1)
+  val liveSound3Cnt = Mux(regWrite && slot === 4.U, mergedWrite, regs(4))
+  val liveSound3CntX = Mux(regWrite && slot === 5.U, mergedWrite, regs(5))
   io.ch3WaveRamDimension := liveSound3Cnt(5)
   io.ch3WaveRamBank := liveSound3Cnt(6)
   io.ch3Enable := liveSound3Cnt(7)
@@ -265,14 +266,14 @@ final class SoundRegs extends Module {
   io.ch3SampleRate := liveSound3CntX(10, 0)
   io.ch3LengthEnable := liveSound3CntX(14)
   io.ch3Initial := liveSound3CntX(15)
-  io.ch3WaveRamBankWritten := write && slot === 4.U && io.req.byteEnable(0)
-  io.ch3EnableWritten := write && slot === 4.U && io.req.byteEnable(0)
-  io.ch3SoundLengthWritten := write && slot === 4.U && io.req.byteEnable(2)
-  io.ch3SoundVolumeWritten := write && slot === 4.U && io.req.byteEnable(3)
-  io.ch3SampleRateWritten := write && slot === 5.U && (io.req.byteEnable(0) || io.req.byteEnable(1))
-  io.ch3InitialWritten := write && slot === 5.U && io.req.byteEnable(1)
-  val liveSound4Cnt = Mux(write && slot === 6.U, mergedWrite, regs(6))
-  val liveSound4CntH = Mux(write && slot === 7.U, mergedWrite, regs(7))
+  io.ch3WaveRamBankWritten := regWrite && slot === 4.U && io.req.byteEnable(0)
+  io.ch3EnableWritten := regWrite && slot === 4.U && io.req.byteEnable(0)
+  io.ch3SoundLengthWritten := regWrite && slot === 4.U && io.req.byteEnable(2)
+  io.ch3SoundVolumeWritten := regWrite && slot === 4.U && io.req.byteEnable(3)
+  io.ch3SampleRateWritten := regWrite && slot === 5.U && (io.req.byteEnable(0) || io.req.byteEnable(1))
+  io.ch3InitialWritten := regWrite && slot === 5.U && io.req.byteEnable(1)
+  val liveSound4Cnt = Mux(regWrite && slot === 6.U, mergedWrite, regs(6))
+  val liveSound4CntH = Mux(regWrite && slot === 7.U, mergedWrite, regs(7))
   io.ch4SoundLength := liveSound4Cnt(5, 0)
   io.ch4EnvelopeStepTime := liveSound4Cnt(10, 8)
   io.ch4EnvelopeIncrease := liveSound4Cnt(11)
@@ -282,11 +283,11 @@ final class SoundRegs extends Module {
   io.ch4ShiftClockFrequency := liveSound4CntH(7, 4)
   io.ch4LengthEnable := liveSound4CntH(14)
   io.ch4Initial := liveSound4CntH(15)
-  io.ch4SoundLengthWritten := write && slot === 6.U && io.req.byteEnable(0)
-  io.ch4InitialVolumeWritten := write && slot === 6.U && io.req.byteEnable(1)
-  io.ch4DividingRatioWritten := write && slot === 7.U && io.req.byteEnable(0)
-  io.ch4InitialWritten := write && slot === 7.U && io.req.byteEnable(1)
-  val liveSoundCnt = Mux(write && slot === 8.U, mergedWrite, regs(8))
+  io.ch4SoundLengthWritten := regWrite && slot === 6.U && io.req.byteEnable(0)
+  io.ch4InitialVolumeWritten := regWrite && slot === 6.U && io.req.byteEnable(1)
+  io.ch4DividingRatioWritten := regWrite && slot === 7.U && io.req.byteEnable(0)
+  io.ch4InitialWritten := regWrite && slot === 7.U && io.req.byteEnable(1)
+  val liveSoundCnt = Mux(regWrite && slot === 8.U, mergedWrite, regs(8))
   io.psgVolumeRight := liveSoundCnt(2, 0)
   io.psgVolumeLeft := liveSoundCnt(6, 4)
   io.psgCh1EnableRight := liveSoundCnt(8)
@@ -303,25 +304,25 @@ final class SoundRegs extends Module {
   io.dmaAEnableRight := liveSoundCnt(24)
   io.dmaAEnableLeft := liveSoundCnt(25)
   io.dmaATimerSelect := liveSoundCnt(26)
-  io.dmaAResetFifo := write && slot === 8.U && io.req.byteEnable(3) && mergedWrite(27)
+  io.dmaAResetFifo := regWrite && slot === 8.U && io.req.byteEnable(3) && mergedWrite(27)
   io.dmaBEnableRight := liveSoundCnt(28)
   io.dmaBEnableLeft := liveSoundCnt(29)
   io.dmaBTimerSelect := liveSoundCnt(30)
-  io.dmaBResetFifo := write && slot === 8.U && io.req.byteEnable(3) && mergedWrite(31)
+  io.dmaBResetFifo := regWrite && slot === 8.U && io.req.byteEnable(3) && mergedWrite(31)
   io.fifoAWriteData := alignedWriteData
-  io.fifoAWriteEnable := write && slot === 16.U
+  io.fifoAWriteEnable := regWrite && slot === 16.U
   io.fifoAByteEnable := io.req.byteEnable
   io.fifoBWriteData := alignedWriteData
-  io.fifoBWriteEnable := write && slot === 17.U
+  io.fifoBWriteEnable := regWrite && slot === 17.U
   io.fifoBByteEnable := io.req.byteEnable
-  io.waveRam0 := Mux(write && slot === 12.U, mergedWrite, regs(12))
-  io.waveRam1 := Mux(write && slot === 13.U, mergedWrite, regs(13))
-  io.waveRam2 := Mux(write && slot === 14.U, mergedWrite, regs(14))
-  io.waveRam3 := Mux(write && slot === 15.U, mergedWrite, regs(15))
-  io.waveRam0Written := write && slot === 12.U
-  io.waveRam1Written := write && slot === 13.U
-  io.waveRam2Written := write && slot === 14.U
-  io.waveRam3Written := write && slot === 15.U
+  io.waveRam0 := Mux(regWrite && slot === 12.U, mergedWrite, regs(12))
+  io.waveRam1 := Mux(regWrite && slot === 13.U, mergedWrite, regs(13))
+  io.waveRam2 := Mux(regWrite && slot === 14.U, mergedWrite, regs(14))
+  io.waveRam3 := Mux(regWrite && slot === 15.U, mergedWrite, regs(15))
+  io.waveRam0Written := regWrite && slot === 12.U
+  io.waveRam1Written := regWrite && slot === 13.U
+  io.waveRam2Written := regWrite && slot === 14.U
+  io.waveRam3Written := regWrite && slot === 15.U
 }
 
 final class SoundRegsCheck extends Module {
