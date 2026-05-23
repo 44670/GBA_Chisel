@@ -162,6 +162,29 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_coreReset = 0;
   tick(top);
+  expectEq("thumb high register data initial fetch address", top.io_busReq_addr, 0);
+
+  fetch(top, 0xe3a00080, 4);  // MOV r0,#0x80
+  fetch(top, 0xe3a02051, 8);  // MOV r2,#0x51
+  fetch(top, 0xe12fff12, 0x50); // BX r2 -> Thumb 0x50
+  fetch(top, 0x00004480, 0x52); // ADD r8,r0
+  fetch(top, 0x00004641, 0x54); // MOV r1,r8
+  fetch(top, 0x00004541, 0x56); // CMP r1,r8
+  expectEq("thumb high register cmp zero", top.io_trace_mixed & flagsMask, flagZ | flagC);
+  top.io_busResp_readData = 0x00006001; // STR r1,[r0,#0]
+  top.io_busResp_done = 1;
+  tick(top);
+  completeStore(top, 0x80, 0x80);
+
+  top.reset = 1;
+  tick(top);
+  top.reset = 0;
+  top.eval();
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
   expectEq("thumb boolean alu initial fetch address", top.io_busReq_addr, 0);
 
   fetch(top, 0xe3a00080, 4);  // MOV r0,#0x80
