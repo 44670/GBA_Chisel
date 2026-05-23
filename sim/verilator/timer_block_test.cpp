@@ -36,6 +36,7 @@ void initialize(VTimerBlockCheck &top) {
   top.io_req_access = 2;
   top.io_req_byteEnable = 0xf;
   top.io_req_reset = 0;
+  top.io_gbOn = 1;
   top.io_newCycles = 0;
   top.io_newCyclesValid = 0;
   tick(top);
@@ -386,6 +387,26 @@ int main(int argc, char **argv) {
 
   expectInvalidRead(top, 0x04000110);
   expectInvalidWrite(top, 0x04000110);
+
+  initialize(top);
+  top.io_gbOn = 0;
+  write(top, 0x04000100, 0x0000ff00, 1, 0x3);
+  write(top, 0x04000102, 0x000000c0, 1, 0xc);
+  advance(top, 8);
+  finishAdvance(top);
+  tick(top);
+  expectEq("timer0 gb_off stores reload without starting", read(top, 0x04000100, 1), 0x0000);
+  expectEq("timer0 gb_off stores readable control", read(top, 0x04000102, 1), 0x00c0);
+  expectEq("timer0 gb_off suppresses tick", top.io_timer0Tick, 0);
+  expectEq("timer0 gb_off suppresses irq", top.io_irqFlags, 0);
+  top.io_gbOn = 1;
+  advance(top, 8);
+  finishAdvance(top);
+  tick(top);
+  expectEq("timer0 gb_on return does not replay off start write", read(top, 0x04000100, 1), 0x0000);
+  write(top, 0x04000102, 0x000000c0, 1, 0xc);
+  tick(top);
+  expectEq("timer0 starts after gb_on rewrite", read(top, 0x04000100, 1), 0xff00);
 
   if (failures != 0) {
     std::cerr << failures << " timer block checks failed\n";

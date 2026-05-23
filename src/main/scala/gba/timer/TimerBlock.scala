@@ -8,6 +8,7 @@ import gba.mem.WorkRamReadData
 import gba.mem.WorkRamWriteData
 
 final class TimerBlockIo extends Bundle {
+  val gbOn = Input(Bool())
   val req = Input(new ProcBusRequest)
   val resp = Output(new ProcBusResponse)
   val newCycles = Input(UInt(8.W))
@@ -27,6 +28,7 @@ final class TimerBlock extends Module {
   val reloadRegs = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
   val controlRegs = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
   val timerOnRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
+  val timerOnNextRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
   val counterRegs = RegInit(VecInit(Seq.fill(4)(0.U(17.W))))
   val counterReadbackRegs = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
   val prescaleRegs = RegInit(VecInit(Seq.fill(4)(0.U(11.W))))
@@ -72,9 +74,12 @@ final class TimerBlock extends Module {
   when(writeControl) {
     val wasStopped = !timerOnRegs(timerIndex)
     controlRegs(timerIndex) := nextControl
-    when(nextControl(7) && wasStopped) {
-      counterRegs(timerIndex) := Cat(0.U(1.W), Mux(writeReload, nextReload, reloadRegs(timerIndex)))
-      prescaleRegs(timerIndex) := 0.U
+    when(io.gbOn) {
+      timerOnNextRegs(timerIndex) := nextControl(7)
+      when(nextControl(7) && wasStopped) {
+        counterRegs(timerIndex) := Cat(0.U(1.W), Mux(writeReload, nextReload, reloadRegs(timerIndex)))
+        prescaleRegs(timerIndex) := 0.U
+      }
     }
   }
 
@@ -92,7 +97,7 @@ final class TimerBlock extends Module {
   for (i <- 0 until 4) {
     val control = controlRegs(i)
     val timerOn = timerOnRegs(i)
-    val timerOnNext = control(7)
+    val timerOnNext = timerOnNextRegs(i)
     val countUp = control(2) && i.U =/= 0.U
     val previousTick = if (i == 0) false.B else tickRegs(i - 1)
     val active = timerOn && timerOnNext
@@ -110,10 +115,10 @@ final class TimerBlock extends Module {
     val reloadAfterOverflowPlusIncoming = reloadAfterOverflow +& incomingCycles
     val prescaleAfterBorderPlusIncoming = prescaleRegs(i) - border +& incomingCycles
 
-    when(io.newCyclesValid) {
+    when(io.gbOn && io.newCyclesValid) {
       timerOnRegs(i) := timerOnNext
     }
-    when(timerOnNext) {
+    when(io.gbOn && timerOnNext) {
       when(startCycle) {
         when(control(1, 0) === 0.U) {
           counterRegs(i) := counterPlusStartCycles(16, 0)

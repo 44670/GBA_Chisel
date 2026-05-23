@@ -253,6 +253,7 @@ final class MemoryMux extends Module {
   val soundRegs = Module(new SoundRegs)
   soundRegs.io.req := io.req
   val timerBlock = Module(new TimerBlock)
+  timerBlock.io.gbOn := !io.coreReset
   timerBlock.io.req := io.req
   timerBlock.io.newCycles := io.timerNewCycles
   timerBlock.io.newCyclesValid := io.timerNewCyclesValid
