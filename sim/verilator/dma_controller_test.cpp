@@ -71,6 +71,34 @@ void advanceDmaWaitToActive(VDmaControllerCheck &top) {
   top.eval();
 }
 
+void expectImmediateDmaPending(VDmaControllerCheck &top,
+                               const std::string &name) {
+  tick(top);
+  top.eval();
+  expectEq(name + " arms soon", top.io_soon, 1);
+  expectEq(name + " waits before active start", top.io_active, 0);
+  expectEq(name + " has no bus request before wait", top.io_busReq_enable, 0);
+}
+
+void advanceImmediateDmaToInit(VDmaControllerCheck &top) {
+  top.io_cpuReq_enable = 0;
+  top.io_cpuNewCycles = 0;
+  top.io_cpuNewCyclesValid = 0;
+  tick(top);
+  top.io_cpuNewCycles = 3;
+  top.io_cpuNewCyclesValid = 1;
+  tick(top);
+  top.io_cpuNewCycles = 0;
+  top.io_cpuNewCyclesValid = 0;
+  top.eval();
+}
+
+void advanceImmediateDmaToActive(VDmaControllerCheck &top) {
+  advanceImmediateDmaToInit(top);
+  tick(top);
+  top.eval();
+}
+
 void writeReg(VDmaControllerCheck &top, uint32_t addr, uint32_t data,
               uint8_t byteEnable = 0xf) {
   top.io_cpuReq_addr = addr;
@@ -198,11 +226,15 @@ int main(int argc, char **argv) {
   top.io_cpuReq_access = 2;
   top.io_cpuReq_byteEnable = 0xf;
   top.eval();
-  expectEq("dma init cycle pulse", top.io_dmaInitCycles, 1);
   tick(top);
   top.io_cpuReq_enable = 0;
   top.io_cpuReq_readNotWrite = 1;
   top.io_cpuReq_writeData = 0;
+  top.eval();
+  expectImmediateDmaPending(top, "dma immediate enable");
+  advanceImmediateDmaToInit(top);
+  expectEq("dma init cycle pulse", top.io_dmaInitCycles, 1);
+  tick(top);
   top.eval();
 
   top.io_busResp_done = 1;
@@ -286,6 +318,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000d4, 0x02000000);
   writeReg(top, 0x040000d8, 0x03000000);
   writeReg(top, 0x040000dc, 0x80000011);
+  expectImmediateDmaPending(top, "dma3 immediate eeprom count");
   expectEq("dma3 eeprom count latches full count on start", top.io_eepromCount, 0x11);
   writeReg(top, 0x040000de, 0x00000000);
   expectEq("dma3 eeprom count holds last started count after disable", top.io_eepromCount, 0x11);
@@ -303,7 +336,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000b0, 0x02002000);
   writeReg(top, 0x040000b4, 0x03002000);
   writeReg(top, 0x040000b8, 0x84000002);
-  top.eval();
+  advanceImmediateDmaToActive(top);
   expectEq("dma active before disable write", top.io_active, 1);
   writeReg(top, 0x040000ba, 0x00000000);
   expectEq("dma inactive after disable write", top.io_active, 0);
@@ -312,6 +345,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000b0, 0x01000000);
   writeReg(top, 0x040000b4, 0x03000010);
   writeReg(top, 0x040000b8, 0x84000001);
+  advanceImmediateDmaToActive(top);
   top.io_busResp_done = 1;
   top.io_busResp_unread = 0;
   top.io_busResp_readData = 0xdeadbeef;
@@ -328,6 +362,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000b0, 0x02004000);
   writeReg(top, 0x040000b4, 0x03000014);
   writeReg(top, 0x040000b8, 0x84000001);
+  advanceImmediateDmaToActive(top);
   top.io_busResp_done = 1;
   top.io_busResp_unread = 1;
   top.io_busResp_readData = 0x55667788;
@@ -345,6 +380,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000b0, 0x02001200);
   writeReg(top, 0x040000b4, 0x03001200);
   writeReg(top, 0x040000b8, 0x84000000);
+  advanceImmediateDmaToActive(top);
   top.io_busResp_done = 1;
   top.io_busResp_readData = 0x01010101;
   top.eval();
@@ -365,6 +401,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000b0, 0x02001800);
   writeReg(top, 0x040000b4, 0x03001800);
   writeReg(top, 0x040000b8, 0x84008001);
+  advanceImmediateDmaToActive(top);
   top.io_busResp_done = 1;
   top.io_busResp_readData = 0x1234abcd;
   top.eval();
@@ -383,6 +420,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000bc, 0x0a000100);
   writeReg(top, 0x040000c0, 0x0b000100);
   writeReg(top, 0x040000c4, 0x84000001);
+  advanceImmediateDmaToActive(top);
   top.io_busResp_done = 1;
   top.io_busResp_readData = 0x31415926;
   top.eval();
@@ -400,6 +438,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000bc, 0x02001c00);
   writeReg(top, 0x040000c0, 0x03001c00);
   writeReg(top, 0x040000c4, 0x8400c001);
+  advanceImmediateDmaToActive(top);
   top.io_busResp_done = 1;
   top.io_busResp_readData = 0x55667788;
   top.eval();
@@ -418,6 +457,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000c8, 0x02002000);
   writeReg(top, 0x040000cc, 0x03002000);
   writeReg(top, 0x040000d0, 0x84004001);
+  advanceImmediateDmaToActive(top);
   top.io_busResp_done = 1;
   top.io_busResp_readData = 0x99aabbcc;
   top.eval();
@@ -439,6 +479,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000b4, 0x03000000);
   writeReg(top, 0x040000b4, 0x00000078, 0x1);
   writeReg(top, 0x040000b8, 0x84000001);
+  advanceImmediateDmaToActive(top);
   top.io_busResp_done = 1;
   top.io_busResp_readData = 0x2468ace0;
   top.eval();
@@ -455,6 +496,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000b0, 0x0a000002);
   writeReg(top, 0x040000b4, 0x0b000006);
   writeReg(top, 0x040000b8, 0x84000001);
+  advanceImmediateDmaToActive(top);
   top.io_busResp_done = 1;
   top.io_busResp_readData = 0x01020304;
   top.eval();
@@ -471,6 +513,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000b0, 0x02005001);
   writeReg(top, 0x040000b4, 0x03005003);
   writeReg(top, 0x040000b8, 0x80000002);
+  advanceImmediateDmaToActive(top);
   top.io_busResp_done = 1;
   for (uint32_t i = 0; i < 2; ++i) {
     top.io_busResp_readData = 0x0000e000 | i;
@@ -503,6 +546,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000d4, 0x0200d000);
   writeReg(top, 0x040000d8, 0x08000000);
   writeReg(top, 0x040000dc, 0x84000001);
+  advanceImmediateDmaToActive(top);
   top.io_busResp_done = 1;
   top.io_busResp_readData = 0x13579bdf;
   top.eval();
@@ -522,6 +566,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000b0, 0x02009004);
   writeReg(top, 0x040000b4, 0x03009004);
   writeReg(top, 0x040000b8, 0x84a00002);
+  advanceImmediateDmaToActive(top);
   top.io_busResp_done = 1;
   for (uint32_t i = 0; i < 2; ++i) {
     top.io_busResp_readData = 0x0d000000 | i;
@@ -541,6 +586,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000b0, 0x02009400);
   writeReg(top, 0x040000b4, 0x03009400);
   writeReg(top, 0x040000b8, 0x84400002);
+  advanceImmediateDmaToActive(top);
   top.io_busResp_done = 1;
   for (uint32_t i = 0; i < 2; ++i) {
     top.io_busResp_readData = 0x0e000000 | i;
@@ -560,6 +606,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000b0, 0x02009800);
   writeReg(top, 0x040000b4, 0x03009800);
   writeReg(top, 0x040000b8, 0x85000002);
+  advanceImmediateDmaToActive(top);
   top.io_busResp_done = 1;
   for (uint32_t i = 0; i < 2; ++i) {
     top.io_busResp_readData = 0x0f000000 | i;
@@ -579,6 +626,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000b0, 0x02009e00);
   writeReg(top, 0x040000b4, 0x03009e00);
   writeReg(top, 0x040000b8, 0x85800002);
+  advanceImmediateDmaToActive(top);
   top.io_busResp_done = 1;
   for (uint32_t i = 0; i < 2; ++i) {
     top.io_busResp_readData = 0x0f800000 | i;
@@ -615,6 +663,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000bc, 0x02006000);
   writeReg(top, 0x040000c0, 0x03006000);
   writeReg(top, 0x040000c4, 0x84000001);
+  advanceImmediateDmaToActive(top);
   expectEq("dma1 active before pending dma0", top.io_active, 1);
   writeReg(top, 0x040000b0, 0x02007000);
   writeReg(top, 0x040000b4, 0x03007000);
@@ -871,6 +920,7 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000d4, 0x08000000);
   writeReg(top, 0x040000d8, 0x03000020);
   writeReg(top, 0x040000dc, 0x85000002);
+  advanceImmediateDmaToActive(top);
   top.io_busResp_done = 1;
   for (uint32_t i = 0; i < 2; ++i) {
     top.io_busResp_readData = 0xc0000000 | i;

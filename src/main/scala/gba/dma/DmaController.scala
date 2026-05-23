@@ -207,8 +207,6 @@ final class DmaController extends Module {
             activeReg := false.B
             requestIssuedReg := false.B
             readPhaseReg := true.B
-          }.elsewhen(nextControl(15) && nextControl(13, 12) === 0.U && !activeReg) {
-            startDmaFrom(dmaChannel, nextControl, rawCount, srcRegs(dmaChannel)(27, 0), dstRegs(dmaChannel)(27, 0))
           }
         }
       }
