@@ -100,7 +100,7 @@ final class SoundWaveChannel extends Module {
     channelOn := false.B
     soundOnReg := false.B
   }.otherwise {
-    soundOnReg := channelOn
+    soundOnReg := channelOn && channelOutputOn
     when(io.channelEnableWritten) {
       channelOutputOn := io.channelEnable
     }

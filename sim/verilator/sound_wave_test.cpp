@@ -172,7 +172,7 @@ int main(int argc, char **argv) {
   for (int i = 0; i < 3; ++i) {
     tick(top);
   }
-  expectEq("wave output enable keeps channel status on", top.io_soundOn, 1);
+  expectEq("wave output enable clears outward status", top.io_soundOn, 0);
   expectEq("wave output enable mutes output", soundOut(top), 0);
 
   top.io_channelEnable = 1;
@@ -182,7 +182,7 @@ int main(int argc, char **argv) {
   for (int i = 0; i < 3; ++i) {
     tick(top);
   }
-  expectEq("wave output enable resumes sound on", top.io_soundOn, 1);
+  expectEq("wave output enable resumes status without retrigger", top.io_soundOn, 1);
 
   top.io_gbOn = 0;
   tick(top);

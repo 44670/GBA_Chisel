@@ -1046,6 +1046,20 @@ int main(int argc, char **argv) {
   expectEq("soundcnt_x wave routed status through memory mux", readRam(top, 0x04000084, 1), 0x0084);
   expectEq("wave channel left audio through mixer", top.io_audioLeft, 0x0620);
   expectEq("wave channel right audio through mixer", top.io_audioRight, 0x0620);
+  writeRam(top, 0x04000070, 0x00000040, 0);
+  for (int i = 0; i < 3; ++i) {
+    tick(top);
+  }
+  expectEq("wave output disable clears routed status", readRam(top, 0x04000084, 1), 0x0080);
+  expectEq("wave output disable mutes left mixer", top.io_audioLeft, 0);
+  expectEq("wave output disable mutes right mixer", top.io_audioRight, 0);
+  writeRam(top, 0x04000070, 0x000000c0, 0);
+  for (int i = 0; i < 3; ++i) {
+    tick(top);
+  }
+  expectEq("wave output re-enable restores routed status", readRam(top, 0x04000084, 1), 0x0084);
+  expectEq("wave output re-enable restores left mixer", top.io_audioLeft, 0x0620);
+  expectEq("wave output re-enable restores right mixer", top.io_audioRight, 0x0620);
 
   initialize(top);
   writeRam(top, 0x04000084, 0x00000080, 1);

@@ -9244,7 +9244,7 @@ module SoundWaveChannel(
       end
       else
         soundOutReg <= {{10{_soundOutReg_T[5]}}, _soundOutReg_T};
-      soundOnReg <= ~_GEN_1 & channelOn;
+      soundOnReg <= ~_GEN_1 & channelOn & channelOutputOn;
     end
   end // always @(posedge)
   assign io_soundOut = soundOutReg;
