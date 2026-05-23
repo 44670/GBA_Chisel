@@ -50,16 +50,13 @@ final class BitmapRenderer extends Module {
   val mosaicX = x - (x % mosaicHPeriod)
   val mosaicY = y - (y % mosaicVPeriod)
   val bitmapSourceDot = Mux(bg2Mosaic && io.display.mosaic(3, 0) =/= 0.U, mosaicX, x)
-  val bitmapSourceLine = Mux(bg2Mosaic && io.display.mosaic(7, 4) =/= 0.U, mosaicY, y)
   val visible = io.display.dot < 240.U && io.display.vcount < 160.U
   val mode3 = mode === 3.U
   val mode4 = mode === 4.U
   val mode5 = mode === 5.U
   val bitmapMode = mode3 || mode4 || mode5
-  val affineX = io.display.bg2x.asSInt + (io.display.bg2pa.asSInt * bitmapSourceDot.zext) +
-    (io.display.bg2pb.asSInt * bitmapSourceLine.zext)
-  val affineY = io.display.bg2y.asSInt + (io.display.bg2pc.asSInt * bitmapSourceDot.zext) +
-    (io.display.bg2pd.asSInt * bitmapSourceLine.zext)
+  val affineX = io.display.bg2x.asSInt + (io.display.bg2pa.asSInt * bitmapSourceDot.zext)
+  val affineY = io.display.bg2y.asSInt + (io.display.bg2pc.asSInt * bitmapSourceDot.zext)
   val sourceXInt = affineX >> 8
   val sourceYInt = affineY >> 8
   val bitmapInBounds =
@@ -218,11 +215,8 @@ final class BitmapRenderer extends Module {
   val selectedAffinePc = Mux(currentBg === 3.U, io.display.bg3pc, io.display.bg2pc)
   val selectedAffinePd = Mux(currentBg === 3.U, io.display.bg3pd, io.display.bg2pd)
   val affineSourceX = Mux(tileMosaic && io.display.mosaic(3, 0) =/= 0.U, tileX - (tileX % mosaicHPeriod), tileX)
-  val affineSourceY = Mux(tileMosaic && io.display.mosaic(7, 4) =/= 0.U, tileY - (tileY % mosaicVPeriod), tileY)
-  val affineTileXRaw = (selectedAffineX.asSInt + (selectedAffinePa.asSInt * affineSourceX.zext) +
-    (selectedAffinePb.asSInt * affineSourceY.zext)) >> 8
-  val affineTileYRaw = (selectedAffineY.asSInt + (selectedAffinePc.asSInt * affineSourceX.zext) +
-    (selectedAffinePd.asSInt * affineSourceY.zext)) >> 8
+  val affineTileXRaw = (selectedAffineX.asSInt + (selectedAffinePa.asSInt * affineSourceX.zext)) >> 8
+  val affineTileYRaw = (selectedAffineY.asSInt + (selectedAffinePc.asSInt * affineSourceX.zext)) >> 8
   val affineSize = MuxLookup(selectedBgSize, 128.U(11.W))(Seq(1.U -> 256.U, 2.U -> 512.U, 3.U -> 1024.U))
   val affineWrapMask = affineSize - 1.U
   val affineInBounds =

@@ -137,6 +137,7 @@ int main(int argc, char **argv) {
   top.io_display_dispcnt = (1u << 10) | 3u;
   top.io_display_vcount = 1;
   top.io_display_dot = 2;
+  top.io_display_bg2y = 1u << 8;
   top.io_vramScanReadData = 0x7c1f03e0;
   top.io_vramScanReadValid = 1;
   top.eval();
@@ -239,6 +240,7 @@ int main(int argc, char **argv) {
   top.io_display_dispcnt = (1u << 10) | (1u << 4) | 5u;
   top.io_display_vcount = 10;
   top.io_display_dot = 4;
+  top.io_display_bg2y = 10u << 8;
   top.io_vramScanReadData = 0x0000001f;
   top.io_vramScanReadValid = 1;
   top.eval();
@@ -262,6 +264,7 @@ int main(int argc, char **argv) {
   top.io_display_dispcnt = (1u << 10) | 5u;
   top.io_display_vcount = 128;
   top.io_display_dot = 0;
+  top.io_display_bg2y = 128u << 8;
   top.io_vramScanReadData = 0x0000001f;
   top.io_vramScanReadValid = 1;
   top.eval();
@@ -286,10 +289,23 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_display_dispcnt = (1u << 10) | 3u;
+  top.io_display_vcount = 3;
+  top.io_display_dot = 0;
+  top.io_display_bg2x = 10u << 8; // DisplayRegs has already advanced the active line ref.
+  top.io_display_bg2pb = 1u << 8;
+  top.io_display_bg2pd = 0;
+  top.io_vramScanReadData = 0x001f7c00;
+  top.io_vramScanReadValid = 1;
+  top.eval();
+  expectEq("mode3 active ref does not double count PB by vcount", top.io_vramScanAddr, 5);
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 3u;
   top.io_display_bg2cnt = (1u << 6);
   top.io_display_mosaic = (1u << 4) | 1u;
   top.io_display_vcount = 3;
   top.io_display_dot = 3;
+  top.io_display_bg2y = 2u << 8; // Active mosaic ref for the 2-line block covering line 3.
   top.io_vramScanReadData = 0x7c00001f;
   top.io_vramScanReadValid = 1;
   top.eval();
