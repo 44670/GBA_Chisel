@@ -204,8 +204,31 @@ void serviceFourWordDma(VDmaControllerCheck &top, uint32_t src, uint32_t dst,
     expectEq("sound dma fixed fifo address", top.io_busReq_addr, dst);
     expectEq("sound dma write data", top.io_busReq_writeData, dataBase | i);
     tick(top);
+    if (i + 1 < 4) {
+      top.eval();
+      expectEq("sound dma inter-transfer stays active", top.io_active, 1);
+      expectEq("sound dma inter-transfer holds bus request", top.io_busReq_enable, 0);
+      expectEq("sound dma inter-transfer metadata idle", top.io_dmaNewCycles, 0);
+      tick(top);
+    }
   }
   top.io_busResp_done = 0;
+  top.eval();
+}
+
+void expectInterTransferWait(VDmaControllerCheck &top,
+                             const std::string &name) {
+  top.eval();
+  expectEq(name + " stays active", top.io_active, 1);
+  expectEq(name + " holds bus request", top.io_busReq_enable, 0);
+  expectEq(name + " metadata idle", top.io_dmaNewCycles, 0);
+  expectEq(name + " first-cycle idle", top.io_dmaFirstCycles, 0);
+}
+
+void advanceInterTransferWait(VDmaControllerCheck &top,
+                              const std::string &name) {
+  expectInterTransferWait(top, name);
+  tick(top);
   top.eval();
 }
 
@@ -538,6 +561,9 @@ int main(int argc, char **argv) {
     expectEq("halfword dma write not dword", top.io_dmaDwordCycles, 0);
     expectEq("halfword dma write target region", top.io_dmaCyclesAddrUp, 3);
     tick(top);
+    if (i + 1 < 2) {
+      advanceInterTransferWait(top, "halfword dma inter-transfer wait");
+    }
   }
   top.io_busResp_done = 0;
   top.eval();
@@ -588,6 +614,9 @@ int main(int argc, char **argv) {
     expectEq("decrement dma write address", top.io_busReq_addr, 0x03009004 - i * 4);
     expectEq("decrement dma write data", top.io_busReq_writeData, 0x0d000000 | i);
     tick(top);
+    if (i + 1 < 2) {
+      advanceInterTransferWait(top, "decrement dma inter-transfer wait");
+    }
   }
   top.io_busResp_done = 0;
   top.eval();
@@ -608,6 +637,9 @@ int main(int argc, char **argv) {
     expectEq("fixed destination dma write address", top.io_busReq_addr, 0x03009400);
     expectEq("fixed destination dma write data", top.io_busReq_writeData, 0x0e000000 | i);
     tick(top);
+    if (i + 1 < 2) {
+      advanceInterTransferWait(top, "fixed destination dma inter-transfer wait");
+    }
   }
   top.io_busResp_done = 0;
   top.eval();
@@ -628,6 +660,9 @@ int main(int argc, char **argv) {
     expectEq("fixed source dma write increments", top.io_busReq_addr, 0x03009800 + i * 4);
     expectEq("fixed source dma write data", top.io_busReq_writeData, 0x0f000000 | i);
     tick(top);
+    if (i + 1 < 2) {
+      advanceInterTransferWait(top, "fixed source dma inter-transfer wait");
+    }
   }
   top.io_busResp_done = 0;
   top.eval();
@@ -648,6 +683,9 @@ int main(int argc, char **argv) {
     expectEq("prohibited source control dma write increments", top.io_busReq_addr, 0x03009e00 + i * 4);
     expectEq("prohibited source control dma write data", top.io_busReq_writeData, 0x0f800000 | i);
     tick(top);
+    if (i + 1 < 2) {
+      advanceInterTransferWait(top, "prohibited source dma inter-transfer wait");
+    }
   }
   top.io_busResp_done = 0;
   top.eval();
@@ -980,6 +1018,9 @@ int main(int argc, char **argv) {
     expectEq("rom fixed-source dma write address", top.io_busReq_addr, 0x03000020 + i * 4);
     expectEq("rom fixed-source dma write data", top.io_busReq_writeData, 0xc0000000 | i);
     tick(top);
+    if (i + 1 < 2) {
+      advanceInterTransferWait(top, "rom fixed-source dma inter-transfer wait");
+    }
   }
   top.io_busResp_done = 0;
   top.eval();
@@ -1023,6 +1064,9 @@ int main(int argc, char **argv) {
     expectEq("video dma3 reload keeps destination fixed", top.io_busReq_addr, 0x03008800);
     expectEq("video dma3 reload write data", top.io_busReq_writeData, 0x76540000 | i);
     tick(top);
+    if (i + 1 < 2) {
+      advanceInterTransferWait(top, "video dma3 reload inter-transfer wait");
+    }
   }
   top.io_busResp_done = 0;
   top.eval();

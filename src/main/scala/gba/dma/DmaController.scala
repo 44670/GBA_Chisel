@@ -61,6 +61,7 @@ final class DmaController extends Module {
   val srcStepReg = RegInit(0.S(4.W))
   val dstStepReg = RegInit(0.S(4.W))
   val firstCycleReg = RegInit(false.B)
+  val interTransferWaitReg = RegInit(false.B)
   val pendingBlankRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
   val pendingSoundReg = RegInit(0.U(2.W))
   val pendingVideoReg = RegInit(false.B)
@@ -149,6 +150,7 @@ final class DmaController extends Module {
     activeReg := true.B
     readPhaseReg := true.B
     requestIssuedReg := false.B
+    interTransferWaitReg := false.B
     channelReg := channel
     srcAddrReg := startSource
     dstAddrReg := maskedDestAddr(channel, rawDest)
@@ -207,6 +209,7 @@ final class DmaController extends Module {
             activeReg := false.B
             requestIssuedReg := false.B
             readPhaseReg := true.B
+            interTransferWaitReg := false.B
           }
         }
       }
@@ -292,7 +295,12 @@ final class DmaController extends Module {
       activeReg := false.B
       requestIssuedReg := false.B
       readPhaseReg := true.B
+      interTransferWaitReg := false.B
     }
+  }
+
+  when(interTransferWaitReg) {
+    interTransferWaitReg := false.B
   }
 
   when(!activeReg && !io.cpuBusBusy) {
@@ -322,6 +330,7 @@ final class DmaController extends Module {
       activeReg := true.B
       readPhaseReg := true.B
       requestIssuedReg := false.B
+      interTransferWaitReg := false.B
       channelReg := 1.U
       srcAddrReg := maskedSourceAddr(1.U, startSrcRegs(1))
       dstAddrReg := maskedDestAddr(1.U, startDstRegs(1))
@@ -341,6 +350,7 @@ final class DmaController extends Module {
       activeReg := true.B
       readPhaseReg := true.B
       requestIssuedReg := false.B
+      interTransferWaitReg := false.B
       channelReg := 2.U
       srcAddrReg := maskedSourceAddr(2.U, startSrcRegs(2))
       dstAddrReg := maskedDestAddr(2.U, startDstRegs(2))
@@ -361,14 +371,16 @@ final class DmaController extends Module {
     }
   }
 
-  when(activeReg && !requestIssuedReg) {
+  val busRequestEnable = activeReg && !requestIssuedReg && !interTransferWaitReg
+
+  when(busRequestEnable) {
     requestIssuedReg := true.B
     when(readPhaseReg) {
       firstCycleReg := false.B
     }
   }
 
-  when(activeReg && io.busResp.done) {
+  when(activeReg && (requestIssuedReg || busRequestEnable) && io.busResp.done) {
     requestIssuedReg := false.B
     when(readPhaseReg) {
       val validDmaRead = srcAddrReg >= "h2000000".U && !io.busResp.unread
@@ -396,6 +408,7 @@ final class DmaController extends Module {
       readPhaseReg := true.B
       when(nextRemaining === 0.U) {
         activeReg := false.B
+        interTransferWaitReg := false.B
         when(controlRegs(channelReg)(14)) {
           irqPulse := 1.U(16.W) << (channelReg + 8.U)
         }
@@ -410,6 +423,8 @@ final class DmaController extends Module {
         }.otherwise {
           controlRegs(channelReg) := controlRegs(channelReg) & "h7fff".U
         }
+      }.otherwise {
+        interTransferWaitReg := true.B
       }
     }
   }
@@ -419,7 +434,7 @@ final class DmaController extends Module {
   io.busReq.addr := alignedBusAddr
   io.busReq.writeData := readDataReg
   io.busReq.readNotWrite := readPhaseReg
-  io.busReq.enable := activeReg && !requestIssuedReg
+  io.busReq.enable := busRequestEnable
   io.busReq.access := accessReg
   io.busReq.byteEnable := AccessSize.byteEnable(alignedBusAddr(1, 0), accessReg)
   io.busReq.reset := false.B
@@ -442,7 +457,7 @@ final class DmaController extends Module {
   io.soon := waitArmedRegs.asUInt.orR
   io.irqFlags := irqPulse
   io.eepromCount := eepromCountReg
-  io.debug := Cat(channelReg, activeReg, readPhaseReg, remainingReg(11, 0), controlRegs(channelReg)(15, 0))
+  io.debug := Cat(channelReg, activeReg, readPhaseReg, interTransferWaitReg, remainingReg(10, 0), controlRegs(channelReg)(15, 0))
 }
 
 final class DmaControllerCheck extends Module {
