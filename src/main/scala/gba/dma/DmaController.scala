@@ -69,6 +69,14 @@ final class DmaController extends Module {
   val waitArmedRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
   val waitTicksRegs = RegInit(VecInit(Seq.fill(4)(0.U(2.W))))
   val startReadyRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
+  val pausedRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
+  val pausedSrcAddrRegs = RegInit(VecInit(Seq.fill(4)(0.U(28.W))))
+  val pausedDstAddrRegs = RegInit(VecInit(Seq.fill(4)(0.U(28.W))))
+  val pausedRemainingRegs = RegInit(VecInit(Seq.fill(4)(0.U(17.W))))
+  val pausedAccessRegs = RegInit(VecInit(Seq.fill(4)(AccessSize.halfword)))
+  val pausedSrcStepRegs = RegInit(VecInit(Seq.fill(4)(0.S(4.W))))
+  val pausedDstStepRegs = RegInit(VecInit(Seq.fill(4)(0.S(4.W))))
+  val pausedFirstCycleRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
   val irqPulse = WireDefault(0.U(16.W))
   val dmaInitPulse = WireDefault(false.B)
 
@@ -169,6 +177,22 @@ final class DmaController extends Module {
     startDmaFrom(channel, control, rawCount, startSrcRegs(channel), startDstRegs(channel), initPulse)
   }
 
+  def resumeDma(channel: UInt): Unit = {
+    activeReg := true.B
+    readPhaseReg := true.B
+    requestIssuedReg := false.B
+    interTransferWaitReg := false.B
+    channelReg := channel
+    srcAddrReg := pausedSrcAddrRegs(channel)
+    dstAddrReg := pausedDstAddrRegs(channel)
+    remainingReg := pausedRemainingRegs(channel)
+    accessReg := pausedAccessRegs(channel)
+    srcStepReg := pausedSrcStepRegs(channel)
+    dstStepReg := pausedDstStepRegs(channel)
+    firstCycleReg := pausedFirstCycleRegs(channel)
+    pausedRegs(channel) := false.B
+  }
+
   when(dmaWrite) {
     switch(Mux(dmaRegOffset < 4.U, 0.U, Mux(dmaRegOffset < 8.U, 1.U, 2.U))) {
       is(0.U) {
@@ -210,6 +234,9 @@ final class DmaController extends Module {
             requestIssuedReg := false.B
             readPhaseReg := true.B
             interTransferWaitReg := false.B
+          }
+          when(!nextControl(15)) {
+            pausedRegs(dmaChannel) := false.B
           }
         }
       }
@@ -291,6 +318,7 @@ final class DmaController extends Module {
     waitArmedRegs(3) := false.B
     waitTicksRegs(3) := 0.U
     startReadyRegs(3) := false.B
+    pausedRegs(3) := false.B
     when(activeReg && channelReg === 3.U) {
       activeReg := false.B
       requestIssuedReg := false.B
@@ -303,28 +331,35 @@ final class DmaController extends Module {
     interTransferWaitReg := false.B
   }
 
-  when(!activeReg && !io.cpuBusBusy) {
-    when(controlRegs(0)(15) && startReadyRegs(0) && startControlRegs(0)(13, 12) === 0.U) {
+  val channelRunning = Wire(Vec(4, Bool()))
+  for (i <- 0 until 4) {
+    channelRunning(i) := pausedRegs(i) || (activeReg && channelReg === i.U) || startReadyRegs(i)
+  }
+  val noLowerPendingRuntime0 = !(channelRunning(1) || channelRunning(2) || channelRunning(3))
+  val noLowerPendingRuntime1 = !(channelRunning(2) || channelRunning(3))
+  val noLowerPendingRuntime2 = !channelRunning(3)
+
+  val canStartFreshDma = !io.cpuBusBusy
+  when(!activeReg && !io.cpuReq.enable) {
+    when(pausedRegs(0)) {
+      resumeDma(0.U)
+    }.elsewhen(canStartFreshDma && controlRegs(0)(15) && startReadyRegs(0) && startControlRegs(0)(13, 12) === 0.U) {
       startReadyRegs(0) := false.B
-      startDma(0.U, startControlRegs(0), startCountRegs(0), noLowerPending0)
-    }.elsewhen(controlRegs(1)(15) && startReadyRegs(1) && startControlRegs(1)(13, 12) === 0.U) {
-      startReadyRegs(1) := false.B
-      startDma(1.U, startControlRegs(1), startCountRegs(1), noLowerPending1)
-    }.elsewhen(controlRegs(2)(15) && startReadyRegs(2) && startControlRegs(2)(13, 12) === 0.U) {
-      startReadyRegs(2) := false.B
-      startDma(2.U, startControlRegs(2), startCountRegs(2), noLowerPending2)
-    }.elsewhen(controlRegs(3)(15) && startReadyRegs(3) && startControlRegs(3)(13, 12) === 0.U) {
-      startReadyRegs(3) := false.B
-      startDma(3.U, startControlRegs(3), startCountRegs(3))
-    }.elsewhen(controlRegs(0)(15) && startReadyRegs(0) && startBlank(0)) {
+      startDma(0.U, startControlRegs(0), startCountRegs(0), noLowerPendingRuntime0)
+    }.elsewhen(canStartFreshDma && controlRegs(0)(15) && startReadyRegs(0) && startBlank(0)) {
       startReadyRegs(0) := false.B
       pendingBlankRegs(0) := false.B
-      startDma(0.U, startControlRegs(0), startCountRegs(0), noLowerPending0)
-    }.elsewhen(controlRegs(1)(15) && startReadyRegs(1) && startBlank(1)) {
+      startDma(0.U, startControlRegs(0), startCountRegs(0), noLowerPendingRuntime0)
+    }.elsewhen(pausedRegs(1)) {
+      resumeDma(1.U)
+    }.elsewhen(canStartFreshDma && controlRegs(1)(15) && startReadyRegs(1) && startControlRegs(1)(13, 12) === 0.U) {
+      startReadyRegs(1) := false.B
+      startDma(1.U, startControlRegs(1), startCountRegs(1), noLowerPendingRuntime1)
+    }.elsewhen(canStartFreshDma && controlRegs(1)(15) && startReadyRegs(1) && startBlank(1)) {
       startReadyRegs(1) := false.B
       pendingBlankRegs(1) := false.B
-      startDma(1.U, startControlRegs(1), startCountRegs(1), noLowerPending1)
-    }.elsewhen(controlRegs(1)(15) && startReadyRegs(1) && startControlRegs(1)(13, 12) === 3.U && startSound(0)) {
+      startDma(1.U, startControlRegs(1), startCountRegs(1), noLowerPendingRuntime1)
+    }.elsewhen(canStartFreshDma && controlRegs(1)(15) && startReadyRegs(1) && startControlRegs(1)(13, 12) === 3.U && startSound(0)) {
       startReadyRegs(1) := false.B
       pendingSoundReg := nextPendingSound & "b10".U
       activeReg := true.B
@@ -339,12 +374,17 @@ final class DmaController extends Module {
       srcStepReg := sourceStepFor(startControlRegs(1)(8, 7), true.B, maskedSourceAddr(1.U, startSrcRegs(1)))
       dstStepReg := 0.S
       firstCycleReg := true.B
-      dmaInitPulse := noLowerPending1
-    }.elsewhen(controlRegs(2)(15) && startReadyRegs(2) && startBlank(2)) {
+      dmaInitPulse := noLowerPendingRuntime1
+    }.elsewhen(pausedRegs(2)) {
+      resumeDma(2.U)
+    }.elsewhen(canStartFreshDma && controlRegs(2)(15) && startReadyRegs(2) && startControlRegs(2)(13, 12) === 0.U) {
+      startReadyRegs(2) := false.B
+      startDma(2.U, startControlRegs(2), startCountRegs(2), noLowerPendingRuntime2)
+    }.elsewhen(canStartFreshDma && controlRegs(2)(15) && startReadyRegs(2) && startBlank(2)) {
       startReadyRegs(2) := false.B
       pendingBlankRegs(2) := false.B
-      startDma(2.U, startControlRegs(2), startCountRegs(2), noLowerPending2)
-    }.elsewhen(controlRegs(2)(15) && startReadyRegs(2) && startControlRegs(2)(13, 12) === 3.U && startSound(1)) {
+      startDma(2.U, startControlRegs(2), startCountRegs(2), noLowerPendingRuntime2)
+    }.elsewhen(canStartFreshDma && controlRegs(2)(15) && startReadyRegs(2) && startControlRegs(2)(13, 12) === 3.U && startSound(1)) {
       startReadyRegs(2) := false.B
       pendingSoundReg := nextPendingSound & "b01".U
       activeReg := true.B
@@ -359,12 +399,17 @@ final class DmaController extends Module {
       srcStepReg := sourceStepFor(startControlRegs(2)(8, 7), true.B, maskedSourceAddr(2.U, startSrcRegs(2)))
       dstStepReg := 0.S
       firstCycleReg := true.B
-      dmaInitPulse := noLowerPending2
-    }.elsewhen(controlRegs(3)(15) && startReadyRegs(3) && startBlank(3)) {
+      dmaInitPulse := noLowerPendingRuntime2
+    }.elsewhen(pausedRegs(3)) {
+      resumeDma(3.U)
+    }.elsewhen(canStartFreshDma && controlRegs(3)(15) && startReadyRegs(3) && startControlRegs(3)(13, 12) === 0.U) {
+      startReadyRegs(3) := false.B
+      startDma(3.U, startControlRegs(3), startCountRegs(3))
+    }.elsewhen(canStartFreshDma && controlRegs(3)(15) && startReadyRegs(3) && startBlank(3)) {
       startReadyRegs(3) := false.B
       pendingBlankRegs(3) := false.B
       startDma(3.U, startControlRegs(3), startCountRegs(3))
-    }.elsewhen(controlRegs(3)(15) && startReadyRegs(3) && startControlRegs(3)(13, 12) === 3.U && startVideo) {
+    }.elsewhen(canStartFreshDma && controlRegs(3)(15) && startReadyRegs(3) && startControlRegs(3)(13, 12) === 3.U && startVideo) {
       startReadyRegs(3) := false.B
       pendingVideoReg := false.B
       startDma(3.U, startControlRegs(3), startCountRegs(3))
@@ -424,7 +469,17 @@ final class DmaController extends Module {
           controlRegs(channelReg) := controlRegs(channelReg) & "h7fff".U
         }
       }.otherwise {
-        interTransferWaitReg := true.B
+        activeReg := false.B
+        readPhaseReg := true.B
+        interTransferWaitReg := false.B
+        pausedRegs(channelReg) := true.B
+        pausedSrcAddrRegs(channelReg) := nextSrcAddr(27, 0)
+        pausedDstAddrRegs(channelReg) := nextDstAddr(27, 0)
+        pausedRemainingRegs(channelReg) := nextRemaining
+        pausedAccessRegs(channelReg) := accessReg
+        pausedSrcStepRegs(channelReg) := srcStepReg
+        pausedDstStepRegs(channelReg) := dstStepReg
+        pausedFirstCycleRegs(channelReg) := false.B
       }
     }
   }
@@ -453,7 +508,7 @@ final class DmaController extends Module {
   io.cpuResp.readData := WorkRamReadData.rotate(cpuReadWord, io.cpuReq.addr(1, 0), io.cpuReq.access)
   io.cpuResp.done := dmaCountControlHit
   io.cpuResp.unread := dmaWriteOnlyRead
-  io.active := activeReg
+  io.active := activeReg || pausedRegs.asUInt.orR
   io.soon := waitArmedRegs.asUInt.orR
   io.irqFlags := irqPulse
   io.eepromCount := eepromCountReg
