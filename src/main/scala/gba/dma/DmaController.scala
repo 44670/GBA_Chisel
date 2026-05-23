@@ -429,7 +429,7 @@ final class DmaController extends Module {
   io.dmaNewCycles := dmaReadCyclePulse || dmaWriteCyclePulse
   io.dmaFirstCycles := dmaReadCyclePulse && firstCycleReg
   io.dmaDwordCycles := dmaCyclePulse && accessReg === AccessSize.word
-  io.dmaToRom := dmaCyclePulse && srcAddrReg(27) === 0.U && dstAddrReg(27) === 1.U
+  io.dmaToRom := dmaReadCyclePulse && srcAddrReg(27) === 0.U && dstAddrReg(27) === 1.U
   io.dmaInitCycles := dmaInitPulse
   io.dmaCyclesAddrUp := Mux(dmaCyclePulse, Mux(dmaWriteCyclePulse, dstAddrReg(27, 24), srcAddrReg(27, 24)), 0.U)
   io.lastRead := lastDmaValueReg

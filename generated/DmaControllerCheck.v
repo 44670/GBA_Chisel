@@ -1266,7 +1266,7 @@ module DmaController(
   assign io_dmaNewCycles = dmaCyclePulse;
   assign io_dmaFirstCycles = dmaReadCyclePulse & firstCycleReg;
   assign io_dmaDwordCycles = dmaCyclePulse & _io_dmaDwordCycles_T;
-  assign io_dmaToRom = dmaCyclePulse & ~(srcAddrReg[27]) & dstAddrReg[27];
+  assign io_dmaToRom = dmaReadCyclePulse & ~(srcAddrReg[27]) & dstAddrReg[27];
   assign io_dmaInitCycles =
     _GEN
     & (_GEN_1

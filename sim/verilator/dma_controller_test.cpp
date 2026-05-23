@@ -565,7 +565,7 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("dma to rom write address", top.io_busReq_addr, 0x08000000);
   expectEq("dma to rom write data", top.io_busReq_writeData, 0x13579bdf);
-  expectEq("dma to rom write metadata flag", top.io_dmaToRom, 1);
+  expectEq("dma to rom write metadata flag is read-only pulse", top.io_dmaToRom, 0);
   expectEq("dma to rom write dword metadata pulse", top.io_dmaDwordCycles, 1);
   expectEq("dma to rom write destination region", top.io_dmaCyclesAddrUp, 8);
   tick(top);
