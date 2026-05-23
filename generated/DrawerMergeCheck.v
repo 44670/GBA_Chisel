@@ -4,20 +4,20 @@ module DrawerMerge(
   input         reset,
   input         io_bg_0_valid,
   input  [14:0] io_bg_0_color,
-  input  [1:0]  io_bg_0_priority,
   input         io_bg_0_semiTransparent,
   input         io_bg_1_valid,
   input  [14:0] io_bg_1_color,
-  input  [1:0]  io_bg_1_priority,
   input         io_bg_1_semiTransparent,
   input         io_bg_2_valid,
   input  [14:0] io_bg_2_color,
-  input  [1:0]  io_bg_2_priority,
   input         io_bg_2_semiTransparent,
   input         io_bg_3_valid,
   input  [14:0] io_bg_3_color,
-  input  [1:0]  io_bg_3_priority,
   input         io_bg_3_semiTransparent,
+  input  [1:0]  io_bgPriority_0,
+  input  [1:0]  io_bgPriority_1,
+  input  [1:0]  io_bgPriority_2,
+  input  [1:0]  io_bgPriority_3,
   input         io_obj_valid,
   input  [14:0] io_obj_color,
   input  [1:0]  io_obj_priority,
@@ -324,10 +324,10 @@ module DrawerMerge(
       bldcntReg <= io_bldcnt;
       bldalphaReg <= io_bldalpha;
       bldyReg <= io_bldy;
-      bgPriorityRegs_0 <= io_bg_0_priority;
-      bgPriorityRegs_1 <= io_bg_1_priority;
-      bgPriorityRegs_2 <= io_bg_2_priority;
-      bgPriorityRegs_3 <= io_bg_3_priority;
+      bgPriorityRegs_0 <= io_bgPriority_0;
+      bgPriorityRegs_1 <= io_bgPriority_1;
+      bgPriorityRegs_2 <= io_bgPriority_2;
+      bgPriorityRegs_3 <= io_bgPriority_3;
     end
   end // always @(posedge)
   assign io_outColor = finalColor;
@@ -358,6 +358,11 @@ module DrawerMergeCheck(
   input         io_bg3Valid,
   input  [14:0] io_bg3Color,
   input  [1:0]  io_bg3Priority,
+  input         io_bgPriorityOverrideValid,
+  input  [1:0]  io_bgPriorityOverride_0,
+  input  [1:0]  io_bgPriorityOverride_1,
+  input  [1:0]  io_bgPriorityOverride_2,
+  input  [1:0]  io_bgPriorityOverride_3,
   input         io_objValid,
   input  [14:0] io_objColor,
   input  [1:0]  io_objPriority,
@@ -387,20 +392,30 @@ module DrawerMergeCheck(
     .reset                   (reset),
     .io_bg_0_valid           (io_bgValid & io_bgLayer == 3'h0),
     .io_bg_0_color           (io_bgColor),
-    .io_bg_0_priority        (io_bgPriority),
     .io_bg_0_semiTransparent (io_bgSemiTransparent),
     .io_bg_1_valid           (io_bg1Valid | io_bgValid & io_bgLayer == 3'h1),
     .io_bg_1_color           (io_bg1Valid ? io_bg1Color : io_bgColor),
-    .io_bg_1_priority        (io_bg1Valid ? io_bg1Priority : io_bgPriority),
     .io_bg_1_semiTransparent (io_bgSemiTransparent),
     .io_bg_2_valid           (io_bg2Valid | io_bgValid & io_bgLayer == 3'h2),
     .io_bg_2_color           (io_bg2Valid ? io_bg2Color : io_bgColor),
-    .io_bg_2_priority        (io_bg2Valid ? io_bg2Priority : io_bgPriority),
     .io_bg_2_semiTransparent (io_bgSemiTransparent),
     .io_bg_3_valid           (io_bg3Valid | io_bgValid & io_bgLayer == 3'h3),
     .io_bg_3_color           (io_bg3Valid ? io_bg3Color : io_bgColor),
-    .io_bg_3_priority        (io_bg3Valid ? io_bg3Priority : io_bgPriority),
     .io_bg_3_semiTransparent (io_bgSemiTransparent),
+    .io_bgPriority_0
+      (io_bgPriorityOverrideValid ? io_bgPriorityOverride_0 : io_bgPriority),
+    .io_bgPriority_1
+      (io_bgPriorityOverrideValid
+         ? io_bgPriorityOverride_1
+         : io_bg1Valid ? io_bg1Priority : io_bgPriority),
+    .io_bgPriority_2
+      (io_bgPriorityOverrideValid
+         ? io_bgPriorityOverride_2
+         : io_bg2Valid ? io_bg2Priority : io_bgPriority),
+    .io_bgPriority_3
+      (io_bgPriorityOverrideValid
+         ? io_bgPriorityOverride_3
+         : io_bg3Valid ? io_bg3Priority : io_bgPriority),
     .io_obj_valid            (io_objValid),
     .io_obj_color            (io_objColor),
     .io_obj_priority         (io_objPriority),

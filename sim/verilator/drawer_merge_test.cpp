@@ -107,6 +107,11 @@ void setDefaults(VDrawerMergeCheck &top) {
   top.io_bg3Valid = 0;
   top.io_bg3Color = 0;
   top.io_bg3Priority = 0;
+  top.io_bgPriorityOverrideValid = 0;
+  top.io_bgPriorityOverride_0 = 0;
+  top.io_bgPriorityOverride_1 = 0;
+  top.io_bgPriorityOverride_2 = 0;
+  top.io_bgPriorityOverride_3 = 0;
   top.io_objValid = 0;
   top.io_objColor = 0;
   top.io_objPriority = 0;
@@ -224,6 +229,20 @@ int main(int argc, char **argv) {
   top.io_hblank = 0;
   top.eval();
   expectEq("bg priority holds outside hblank color", top.io_outColor, 0x001f);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x001f;
+  top.io_bgLayer = 0;
+  top.io_bgPriority = 3;
+  top.io_bg1Valid = 1;
+  top.io_bg1Color = 0x03e0;
+  top.io_bg1Priority = 0;
+  top.io_bgPriorityOverrideValid = 1;
+  top.io_bgPriorityOverride_0 = 0;
+  top.io_bgPriorityOverride_1 = 1;
+  evalLatched(top);
+  expectEq("hblank-latched bg register priority beats pixel priority", top.io_outColor, 0x001f);
 
   setDefaults(top);
   top.io_bgValid = 1;

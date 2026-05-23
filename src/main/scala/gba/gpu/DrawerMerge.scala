@@ -14,6 +14,7 @@ final class MergeLayerPixel extends Bundle {
 
 final class DrawerMergeIo extends Bundle {
   val bg = Input(Vec(4, new MergeLayerPixel))
+  val bgPriority = Input(Vec(4, UInt(2.W)))
   val obj = Input(new MergeLayerPixel)
   val backdrop = Input(UInt(15.W))
   val bldcnt = Input(UInt(16.W))
@@ -108,7 +109,7 @@ final class DrawerMerge extends Module {
     bldalphaReg := io.bldalpha
     bldyReg := io.bldy
     for (i <- 0 until 4) {
-      bgPriorityRegs(i) := io.bg(i).priority
+      bgPriorityRegs(i) := io.bgPriority(i)
     }
   }
 
@@ -189,6 +190,8 @@ final class DrawerMergeCheck extends Module {
     val bg3Valid = Input(Bool())
     val bg3Color = Input(UInt(15.W))
     val bg3Priority = Input(UInt(2.W))
+    val bgPriorityOverrideValid = Input(Bool())
+    val bgPriorityOverride = Input(Vec(4, UInt(2.W)))
     val objValid = Input(Bool())
     val objColor = Input(UInt(15.W))
     val objPriority = Input(UInt(2.W))
@@ -220,21 +223,25 @@ final class DrawerMergeCheck extends Module {
     merge.io.bg(i).layer := i.U
     merge.io.bg(i).priority := io.bgPriority
     merge.io.bg(i).semiTransparent := io.bgSemiTransparent
+    merge.io.bgPriority(i) := Mux(io.bgPriorityOverrideValid, io.bgPriorityOverride(i), merge.io.bg(i).priority)
   }
   when(io.bg1Valid) {
     merge.io.bg(1).valid := true.B
     merge.io.bg(1).color := io.bg1Color
     merge.io.bg(1).priority := io.bg1Priority
+    merge.io.bgPriority(1) := Mux(io.bgPriorityOverrideValid, io.bgPriorityOverride(1), io.bg1Priority)
   }
   when(io.bg2Valid) {
     merge.io.bg(2).valid := true.B
     merge.io.bg(2).color := io.bg2Color
     merge.io.bg(2).priority := io.bg2Priority
+    merge.io.bgPriority(2) := Mux(io.bgPriorityOverrideValid, io.bgPriorityOverride(2), io.bg2Priority)
   }
   when(io.bg3Valid) {
     merge.io.bg(3).valid := true.B
     merge.io.bg(3).color := io.bg3Color
     merge.io.bg(3).priority := io.bg3Priority
+    merge.io.bgPriority(3) := Mux(io.bgPriorityOverrideValid, io.bgPriorityOverride(3), io.bg3Priority)
   }
   merge.io.obj.valid := io.objValid
   merge.io.obj.color := io.objColor

@@ -12506,7 +12506,6 @@ module BitmapRenderer(
   output [15:0] io_pixel_addr,
   output [14:0] io_pixel_color15,
   output [2:0]  io_pixel_layer,
-  output [1:0]  io_pixel_priority,
   output        io_pixel_we
 );
 
@@ -12581,7 +12580,6 @@ module BitmapRenderer(
   reg         tileNibbleHigh;
   reg         tilePixelValid;
   reg  [14:0] tilePixelColor;
-  reg  [1:0]  tilePixelPriority;
   reg  [2:0]  tilePixelLayer;
   reg         tileBgAffine;
   wire        _bg3RegularEnabled_T = io_display_dispcnt[2:0] == 3'h0;
@@ -13020,7 +13018,6 @@ module BitmapRenderer(
       tileNibbleHigh <= 1'h0;
       tilePixelValid <= 1'h0;
       tilePixelColor <= 15'h0;
-      tilePixelPriority <= 2'h0;
       tilePixelLayer <= 3'h0;
       tileBgAffine <= 1'h0;
     end
@@ -13124,7 +13121,6 @@ module BitmapRenderer(
       else begin
         tilePixelColor <=
           tilePaletteHalf ? io_paletteScanReadData[30:16] : io_paletteScanReadData[14:0];
-        tilePixelPriority <= casez_tmp_0[1:0];
         tilePixelLayer <= {1'h0, tileBg};
       end
     end
@@ -13155,8 +13151,6 @@ module BitmapRenderer(
               ? (paletteHalfSelectReg ? paletteWordReg[30:16] : paletteWordReg[14:0])
               : directColorReg[14:0];
   assign io_pixel_layer = _GEN_16 ? 3'h2 : tilePixelLayer;
-  assign io_pixel_priority =
-    forcedBlankReg2 ? 2'h0 : tilePixelValid ? tilePixelPriority : io_display_bg2cnt[1:0];
   assign io_pixel_we =
     forcedBlankReg2
       ? forcedBlankReg2
@@ -13170,16 +13164,16 @@ module DrawerMerge(
   input         reset,
   input         io_bg_0_valid,
   input  [14:0] io_bg_0_color,
-  input  [1:0]  io_bg_0_priority,
   input         io_bg_1_valid,
   input  [14:0] io_bg_1_color,
-  input  [1:0]  io_bg_1_priority,
   input         io_bg_2_valid,
   input  [14:0] io_bg_2_color,
-  input  [1:0]  io_bg_2_priority,
   input         io_bg_3_valid,
   input  [14:0] io_bg_3_color,
-  input  [1:0]  io_bg_3_priority,
+  input  [1:0]  io_bgPriority_0,
+  input  [1:0]  io_bgPriority_1,
+  input  [1:0]  io_bgPriority_2,
+  input  [1:0]  io_bgPriority_3,
   input         io_obj_valid,
   input  [14:0] io_obj_color,
   input  [1:0]  io_obj_priority,
@@ -13476,10 +13470,10 @@ module DrawerMerge(
       bldcntReg <= io_bldcnt;
       bldalphaReg <= io_bldalpha;
       bldyReg <= io_bldy;
-      bgPriorityRegs_0 <= io_bg_0_priority;
-      bgPriorityRegs_1 <= io_bg_1_priority;
-      bgPriorityRegs_2 <= io_bg_2_priority;
-      bgPriorityRegs_3 <= io_bg_3_priority;
+      bgPriorityRegs_0 <= io_bgPriority_0;
+      bgPriorityRegs_1 <= io_bgPriority_1;
+      bgPriorityRegs_2 <= io_bgPriority_2;
+      bgPriorityRegs_3 <= io_bgPriority_3;
     end
   end // always @(posedge)
   assign io_outRgb18 =
@@ -14276,7 +14270,6 @@ module GbaTop(
   wire [15:0] _bitmapRenderer_io_pixel_addr;
   wire [14:0] _bitmapRenderer_io_pixel_color15;
   wire [2:0]  _bitmapRenderer_io_pixel_layer;
-  wire [1:0]  _bitmapRenderer_io_pixel_priority;
   wire        _bitmapRenderer_io_pixel_we;
   wire        _gpio_io_gpio_done;
   wire [3:0]  _gpio_io_gpio_din;
@@ -14450,7 +14443,6 @@ module GbaTop(
   reg  [15:0] bitmapPixelReg_addr;
   reg  [14:0] bitmapPixelReg_color15;
   reg  [2:0]  bitmapPixelReg_layer;
-  reg  [1:0]  bitmapPixelReg_priority;
   reg         bitmapPixelReg_we;
   reg  [15:0] objPixelWriteReg_addr;
   reg  [14:0] objPixelWriteReg_color15;
@@ -14483,7 +14475,6 @@ module GbaTop(
       bitmapPixelReg_addr <= 16'h0;
       bitmapPixelReg_color15 <= 15'h0;
       bitmapPixelReg_layer <= 3'h0;
-      bitmapPixelReg_priority <= 2'h0;
       bitmapPixelReg_we <= 1'h0;
       objPixelWriteReg_addr <= 16'h0;
       objPixelWriteReg_color15 <= 15'h0;
@@ -14527,7 +14518,6 @@ module GbaTop(
       bitmapPixelReg_addr <= _bitmapRenderer_io_pixel_addr;
       bitmapPixelReg_color15 <= _bitmapRenderer_io_pixel_color15;
       bitmapPixelReg_layer <= _bitmapRenderer_io_pixel_layer;
-      bitmapPixelReg_priority <= _bitmapRenderer_io_pixel_priority;
       bitmapPixelReg_we <= _bitmapRenderer_io_pixel_we;
       objPixelWriteReg_addr <= _objRenderer_io_pixel_addr;
       objPixelWriteReg_color15 <= _objRenderer_io_pixel_color15;
@@ -14865,7 +14855,6 @@ module GbaTop(
     .io_pixel_addr           (_bitmapRenderer_io_pixel_addr),
     .io_pixel_color15        (_bitmapRenderer_io_pixel_color15),
     .io_pixel_layer          (_bitmapRenderer_io_pixel_layer),
-    .io_pixel_priority       (_bitmapRenderer_io_pixel_priority),
     .io_pixel_we             (_bitmapRenderer_io_pixel_we)
   );
   DrawerMerge drawerMerge (
@@ -14873,16 +14862,16 @@ module GbaTop(
     .reset                  (reset),
     .io_bg_0_valid          (bitmapPixelReg_we & bitmapPixelReg_layer == 3'h0),
     .io_bg_0_color          (bitmapPixelReg_color15),
-    .io_bg_0_priority       (bitmapPixelReg_priority),
     .io_bg_1_valid          (bitmapPixelReg_we & bitmapPixelReg_layer == 3'h1),
     .io_bg_1_color          (bitmapPixelReg_color15),
-    .io_bg_1_priority       (bitmapPixelReg_priority),
     .io_bg_2_valid          (bitmapPixelReg_we & bitmapPixelReg_layer == 3'h2),
     .io_bg_2_color          (bitmapPixelReg_color15),
-    .io_bg_2_priority       (bitmapPixelReg_priority),
     .io_bg_3_valid          (bitmapPixelReg_we & bitmapPixelReg_layer == 3'h3),
     .io_bg_3_color          (bitmapPixelReg_color15),
-    .io_bg_3_priority       (bitmapPixelReg_priority),
+    .io_bgPriority_0        (_memoryMux_io_displayState_bg0cnt[1:0]),
+    .io_bgPriority_1        (_memoryMux_io_displayState_bg1cnt[1:0]),
+    .io_bgPriority_2        (_memoryMux_io_displayState_bg2cnt[1:0]),
+    .io_bgPriority_3        (_memoryMux_io_displayState_bg3cnt[1:0]),
     .io_obj_valid           (_objOverlay_ext_R0_data[18]),
     .io_obj_color           (_objOverlay_ext_R0_data[14:0]),
     .io_obj_priority        (_objOverlay_ext_R0_data[16:15]),
