@@ -169,8 +169,9 @@ final class ObjRenderer extends Module {
   val tileX = localX(6, 3)
   val tileY = localY(6, 3)
   val tileStep = Mux(color256, 2.U(11.W), 1.U(11.W))
+  val baseTileNumber = Mux(color256 && !oneDimMapping, Cat(tileNumber(9, 1), 0.U(1.W)), tileNumber)
   val linearTileOffset = (tileY * tilesPerRow + tileX) * tileStep
-  val tileIndex = tileNumber + Mux(oneDimMapping, linearTileOffset, tileY * 32.U(11.W) + tileX * tileStep)
+  val tileIndex = baseTileNumber + Mux(oneDimMapping, linearTileOffset, tileY * 32.U(11.W) + tileX * tileStep)
   val tileByteOffset4bpp = Cat(tileIndex, 0.U(5.W)) + Cat(0.U(6.W), localY(2, 0), 0.U(2.W)) + Cat(0.U(8.W), localX(2, 1))
   val tileByteOffset8bpp = Cat(tileIndex, 0.U(5.W)) + Cat(0.U(5.W), localY(2, 0), 0.U(3.W)) + Cat(0.U(8.W), localX(2, 0))
   val tileByteOffset = Mux(color256, tileByteOffset8bpp, tileByteOffset4bpp)

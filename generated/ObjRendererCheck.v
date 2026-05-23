@@ -88,7 +88,7 @@ module ObjRenderer(
       : ~(attr0[8]) & attr1[13] ? objHeight - 7'h1 - sourcePixelY : sourcePixelY;
   wire [10:0] tileStep = attr0[13] ? 11'h2 : 11'h1;
   wire [23:0] _GEN_3 =
-    {{9'h0, attr2[9:0]}
+    {{9'h0, attr0[13] & ~(io_display_dispcnt[6]) ? {attr2[9:1], 1'h0} : attr2[9:0]}
        + (io_display_dispcnt[6]
             ? {11'h0, {4'h0, localY[6:3]} * {4'h0, objWidth[6:3]} + {4'h0, localX[6:3]}}
               * {8'h0, tileStep}
