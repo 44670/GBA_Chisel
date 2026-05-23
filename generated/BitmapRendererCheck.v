@@ -43,7 +43,8 @@ module BitmapRenderer(
   output [2:0]  io_pixel_layer,
   output [1:0]  io_pixel_priority,
   output [17:0] io_pixel_data,
-  output        io_pixel_we
+  output        io_pixel_we,
+  output [31:0] io_debug
 );
 
   wire [7:0]  _mosaicHPeriod_T_2 = {4'h0, io_display_mosaic[3:0]} + 8'h1;
@@ -376,45 +377,38 @@ module BitmapRenderer(
         & $signed(_affineTileYRaw_T_4[27:8]) > -20'sh1
         & $signed(_affineTileXRaw_T_4[27:8]) < $signed(_GEN_2)
         & $signed(_affineTileYRaw_T_4[27:8]) < $signed(_GEN_2));
-  wire [14:0] _GEN_7 =
+  wire        _GEN_7 = ~_GEN_6 | fallbackRegularBgValid;
+  wire [14:0] _GEN_8 =
     {1'h0,
      tileAffineActive
        ? _affineMapByteAddr_T_7[15:2]
        : {casez_tmp_0[12:8], 9'h0} + {3'h0, casez_tmp_3}
          + {5'h0, _screenTileIndex_T_3[9:1]}};
   wire        _tileState_T = tileAffineActive & tileLastMapValid;
-  wire        _tileState_T_1 = tileLastMapAddr == _GEN_7;
-  wire        _GEN_8 = tileState == 4'h1;
+  wire        _tileState_T_1 = tileLastMapAddr == _GEN_8;
   wire        _tileState_T_4 = tileAffineActive & tileLastMapValid;
-  wire        _tileState_T_5 = tileLastMapAddr == _GEN_7;
-  wire        _GEN_9 = tileState == 4'h2;
-  wire        _GEN_10 = tileState == 4'h3;
-  wire        _GEN_11 = tileState == 4'h4;
-  wire        _GEN_12 = tileUseCachedMap | io_vramScanReadValid;
-  wire [14:0] _GEN_13 = {1'h0, {casez_tmp_0[3:2], 12'h0} + {1'h0, tileByteOffset[14:2]}};
-  wire        _tileState_T_8 = tileLastColorAddr == _GEN_13;
-  wire        _GEN_14 = tileState == 4'h5;
-  wire        _GEN_15 = tileState == 4'h6;
-  wire        _GEN_16 = tileState == 4'h7;
-  wire        _GEN_17 = tileUseCachedColor | io_vramScanReadValid;
+  wire        _tileState_T_5 = tileLastMapAddr == _GEN_8;
+  wire        _GEN_9 = tileUseCachedMap | io_vramScanReadValid;
+  wire [14:0] _GEN_10 = {1'h0, {casez_tmp_0[3:2], 12'h0} + {1'h0, tileByteOffset[14:2]}};
+  wire        _tileState_T_8 = tileLastColorAddr == _GEN_10;
+  wire        _GEN_11 = tileUseCachedColor | io_vramScanReadValid;
   wire        _nextPaletteIndex_T =
     (selectedBgFourBpp ? {4'h0, tileNibble} : casez_tmp_6) == 8'h0;
-  wire        _GEN_18 = _GEN_17 & _nextPaletteIndex_T;
-  wire        _GEN_19 = ~_GEN_18 | fallbackRegularBgValid;
-  wire        _GEN_20 = tileState == 4'hA;
-  wire        _GEN_21 = _GEN_20 & io_paletteScanReadValid;
-  wire        _GEN_22 = tileState == 4'h8 | tileState == 4'h9;
-  wire        _GEN_23 =
-    _GEN_8 | _GEN_9 | _GEN_10 | _GEN_11 | _GEN_14 | _GEN_15 | _GEN_16 | _GEN_22;
-  wire        _GEN_24 = _GEN_23 | ~_GEN_21;
+  wire        _GEN_12 = _GEN_11 & _nextPaletteIndex_T;
+  wire        _GEN_13 = ~_GEN_12 | fallbackRegularBgValid;
+  wire        _GEN_14 = tileState == 4'hA;
+  wire        _GEN_15 = _GEN_14 & io_paletteScanReadValid;
+  wire        _GEN_16 = tileState == 4'h8 | tileState == 4'h9;
+  wire        _GEN_17 = _GEN_16 | ~_GEN_15;
   reg  [14:0] casez_tmp_8;
-  wire [14:0] _GEN_25 = _GEN_24 ? tilePixelColor : tilePaletteColor;
+  wire [14:0] _GEN_18 = _GEN_7 ? tilePixelColor : 15'h0;
+  wire [14:0] _GEN_19 = _GEN_17 ? tilePixelColor : tilePaletteColor;
   always_comb begin
     casez (tileState)
       4'b0000:
-        casez_tmp_8 = regularMosaicRepeat ? tileMosaicRepeatColor : tilePixelColor;
+        casez_tmp_8 = regularMosaicRepeat ? tileMosaicRepeatColor : _GEN_18;
       4'b0001:
-        casez_tmp_8 = tilePixelColor;
+        casez_tmp_8 = _GEN_18;
       4'b0010:
         casez_tmp_8 = tilePixelColor;
       4'b0011:
@@ -426,33 +420,34 @@ module BitmapRenderer(
       4'b0110:
         casez_tmp_8 = tilePixelColor;
       4'b0111:
-        casez_tmp_8 = tilePixelColor;
+        casez_tmp_8 = _GEN_13 ? tilePixelColor : 15'h0;
       4'b1000:
         casez_tmp_8 = tilePixelColor;
       4'b1001:
         casez_tmp_8 = tilePixelColor;
       4'b1010:
-        casez_tmp_8 = _GEN_25;
+        casez_tmp_8 = _GEN_19;
       4'b1011:
-        casez_tmp_8 = _GEN_25;
+        casez_tmp_8 = _GEN_19;
       4'b1100:
-        casez_tmp_8 = _GEN_25;
+        casez_tmp_8 = _GEN_19;
       4'b1101:
-        casez_tmp_8 = _GEN_25;
+        casez_tmp_8 = _GEN_19;
       4'b1110:
-        casez_tmp_8 = _GEN_25;
+        casez_tmp_8 = _GEN_19;
       default:
-        casez_tmp_8 = _GEN_25;
+        casez_tmp_8 = _GEN_19;
     endcase
   end // always_comb
   reg  [1:0]  casez_tmp_9;
-  wire [1:0]  _GEN_26 = _GEN_24 ? tilePixelPriority : casez_tmp_0[1:0];
+  wire [1:0]  _GEN_20 = _GEN_7 ? tilePixelPriority : 2'h0;
+  wire [1:0]  _GEN_21 = _GEN_17 ? tilePixelPriority : casez_tmp_0[1:0];
   always_comb begin
     casez (tileState)
       4'b0000:
-        casez_tmp_9 = regularMosaicRepeat ? tileMosaicRepeatPriority : tilePixelPriority;
+        casez_tmp_9 = regularMosaicRepeat ? tileMosaicRepeatPriority : _GEN_20;
       4'b0001:
-        casez_tmp_9 = tilePixelPriority;
+        casez_tmp_9 = _GEN_20;
       4'b0010:
         casez_tmp_9 = tilePixelPriority;
       4'b0011:
@@ -464,34 +459,38 @@ module BitmapRenderer(
       4'b0110:
         casez_tmp_9 = tilePixelPriority;
       4'b0111:
-        casez_tmp_9 = tilePixelPriority;
+        casez_tmp_9 = _GEN_13 ? tilePixelPriority : 2'h0;
       4'b1000:
         casez_tmp_9 = tilePixelPriority;
       4'b1001:
         casez_tmp_9 = tilePixelPriority;
       4'b1010:
-        casez_tmp_9 = _GEN_26;
+        casez_tmp_9 = _GEN_21;
       4'b1011:
-        casez_tmp_9 = _GEN_26;
+        casez_tmp_9 = _GEN_21;
       4'b1100:
-        casez_tmp_9 = _GEN_26;
+        casez_tmp_9 = _GEN_21;
       4'b1101:
-        casez_tmp_9 = _GEN_26;
+        casez_tmp_9 = _GEN_21;
       4'b1110:
-        casez_tmp_9 = _GEN_26;
+        casez_tmp_9 = _GEN_21;
       default:
-        casez_tmp_9 = _GEN_26;
+        casez_tmp_9 = _GEN_21;
     endcase
   end // always_comb
-  wire [2:0]  _GEN_27 = {1'h0, tileBg};
+  wire [2:0]  _GEN_22 = {1'h0, tileBg};
   reg  [2:0]  casez_tmp_10;
-  wire [2:0]  _GEN_28 = _GEN_24 ? tilePixelLayer : _GEN_27;
+  wire [2:0]  _GEN_23 = _GEN_7 ? tilePixelLayer : 3'h7;
+  wire [2:0]  _GEN_24 = _GEN_17 ? tilePixelLayer : _GEN_22;
   always_comb begin
     casez (tileState)
       4'b0000:
-        casez_tmp_10 = regularMosaicRepeat ? tileMosaicRepeatLayer : tilePixelLayer;
+        casez_tmp_10 =
+          regularMosaicRepeat
+            ? (tileMosaicRepeatVisible ? tileMosaicRepeatLayer : 3'h7)
+            : _GEN_23;
       4'b0001:
-        casez_tmp_10 = tilePixelLayer;
+        casez_tmp_10 = _GEN_23;
       4'b0010:
         casez_tmp_10 = tilePixelLayer;
       4'b0011:
@@ -503,30 +502,29 @@ module BitmapRenderer(
       4'b0110:
         casez_tmp_10 = tilePixelLayer;
       4'b0111:
-        casez_tmp_10 = tilePixelLayer;
+        casez_tmp_10 = _GEN_13 ? tilePixelLayer : 3'h7;
       4'b1000:
         casez_tmp_10 = tilePixelLayer;
       4'b1001:
         casez_tmp_10 = tilePixelLayer;
       4'b1010:
-        casez_tmp_10 = _GEN_28;
+        casez_tmp_10 = _GEN_24;
       4'b1011:
-        casez_tmp_10 = _GEN_28;
+        casez_tmp_10 = _GEN_24;
       4'b1100:
-        casez_tmp_10 = _GEN_28;
+        casez_tmp_10 = _GEN_24;
       4'b1101:
-        casez_tmp_10 = _GEN_28;
+        casez_tmp_10 = _GEN_24;
       4'b1110:
-        casez_tmp_10 = _GEN_28;
+        casez_tmp_10 = _GEN_24;
       default:
-        casez_tmp_10 = _GEN_28;
+        casez_tmp_10 = _GEN_24;
     endcase
   end // always_comb
-  wire        _GEN_29 = _GEN_22 | ~_GEN_21;
   reg  [7:0]  casez_tmp_11;
-  wire        _GEN_30 = ~_GEN_6 | fallbackRegularBgValid | ~_GEN_5;
-  wire [7:0]  _GEN_31 =
-    _GEN_22 | ~(_GEN_20 & io_paletteScanReadValid & _GEN_5)
+  wire        _GEN_25 = ~_GEN_6 | fallbackRegularBgValid | ~_GEN_5;
+  wire [7:0]  _GEN_26 =
+    _GEN_16 | ~(_GEN_14 & io_paletteScanReadValid & _GEN_5)
       ? tileY
       : tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
   always_comb begin
@@ -535,9 +533,9 @@ module BitmapRenderer(
         casez_tmp_11 =
           regularMosaicRepeat
             ? (_GEN_5 ? (tileY == 8'h9F ? 8'h0 : tileY + 8'h1) : tileY)
-            : _GEN_30 ? tileY : tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
+            : _GEN_25 ? tileY : tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
       4'b0001:
-        casez_tmp_11 = _GEN_30 ? tileY : tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
+        casez_tmp_11 = _GEN_25 ? tileY : tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
       4'b0010:
         casez_tmp_11 = tileY;
       4'b0011:
@@ -550,7 +548,7 @@ module BitmapRenderer(
         casez_tmp_11 = tileY;
       4'b0111:
         casez_tmp_11 =
-          ~_GEN_18 | fallbackRegularBgValid | ~_GEN_5
+          ~_GEN_12 | fallbackRegularBgValid | ~_GEN_5
             ? tileY
             : tileY == 8'h9F ? 8'h0 : tileY + 8'h1;
       4'b1000:
@@ -558,31 +556,30 @@ module BitmapRenderer(
       4'b1001:
         casez_tmp_11 = tileY;
       4'b1010:
-        casez_tmp_11 = _GEN_31;
+        casez_tmp_11 = _GEN_26;
       4'b1011:
-        casez_tmp_11 = _GEN_31;
+        casez_tmp_11 = _GEN_26;
       4'b1100:
-        casez_tmp_11 = _GEN_31;
+        casez_tmp_11 = _GEN_26;
       4'b1101:
-        casez_tmp_11 = _GEN_31;
+        casez_tmp_11 = _GEN_26;
       4'b1110:
-        casez_tmp_11 = _GEN_31;
+        casez_tmp_11 = _GEN_26;
       default:
-        casez_tmp_11 = _GEN_31;
+        casez_tmp_11 = _GEN_26;
     endcase
   end // always_comb
   reg  [7:0]  casez_tmp_12;
-  wire        _GEN_32 = ~_GEN_6 | fallbackRegularBgValid;
-  wire [7:0]  _GEN_33 = _GEN_29 ? tileX : _GEN_5 ? 8'h0 : tileX + 8'h1;
+  wire [7:0]  _GEN_27 = _GEN_17 ? tileX : _GEN_5 ? 8'h0 : tileX + 8'h1;
   always_comb begin
     casez (tileState)
       4'b0000:
         casez_tmp_12 =
           regularMosaicRepeat
             ? (_GEN_5 ? 8'h0 : tileX + 8'h1)
-            : _GEN_32 ? tileX : _GEN_5 ? 8'h0 : tileX + 8'h1;
+            : _GEN_7 ? tileX : _GEN_5 ? 8'h0 : tileX + 8'h1;
       4'b0001:
-        casez_tmp_12 = _GEN_32 ? tileX : _GEN_5 ? 8'h0 : tileX + 8'h1;
+        casez_tmp_12 = _GEN_7 ? tileX : _GEN_5 ? 8'h0 : tileX + 8'h1;
       4'b0010:
         casez_tmp_12 = tileX;
       4'b0011:
@@ -594,27 +591,27 @@ module BitmapRenderer(
       4'b0110:
         casez_tmp_12 = tileX;
       4'b0111:
-        casez_tmp_12 = _GEN_19 ? tileX : _GEN_5 ? 8'h0 : tileX + 8'h1;
+        casez_tmp_12 = _GEN_13 ? tileX : _GEN_5 ? 8'h0 : tileX + 8'h1;
       4'b1000:
         casez_tmp_12 = tileX;
       4'b1001:
         casez_tmp_12 = tileX;
       4'b1010:
-        casez_tmp_12 = _GEN_33;
+        casez_tmp_12 = _GEN_27;
       4'b1011:
-        casez_tmp_12 = _GEN_33;
+        casez_tmp_12 = _GEN_27;
       4'b1100:
-        casez_tmp_12 = _GEN_33;
+        casez_tmp_12 = _GEN_27;
       4'b1101:
-        casez_tmp_12 = _GEN_33;
+        casez_tmp_12 = _GEN_27;
       4'b1110:
-        casez_tmp_12 = _GEN_33;
+        casez_tmp_12 = _GEN_27;
       default:
-        casez_tmp_12 = _GEN_33;
+        casez_tmp_12 = _GEN_27;
     endcase
   end // always_comb
   reg  [3:0]  casez_tmp_13;
-  wire [3:0]  _GEN_34 = _GEN_21 ? 4'h0 : tileState;
+  wire [3:0]  _GEN_28 = _GEN_15 ? 4'h0 : tileState;
   always_comb begin
     casez (tileState)
       4'b0000:
@@ -635,14 +632,14 @@ module BitmapRenderer(
         casez_tmp_13 = 4'h4;
       4'b0100:
         casez_tmp_13 =
-          _GEN_12 ? {2'h1, tileLastColorValid & _tileState_T_8, 1'h1} : tileState;
+          _GEN_9 ? {2'h1, tileLastColorValid & _tileState_T_8, 1'h1} : tileState;
       4'b0101:
         casez_tmp_13 = 4'h6;
       4'b0110:
         casez_tmp_13 = 4'h7;
       4'b0111:
         casez_tmp_13 =
-          _GEN_17
+          _GEN_11
             ? (_nextPaletteIndex_T ? {3'h0, fallbackRegularBgValid} : 4'h8)
             : tileState;
       4'b1000:
@@ -650,21 +647,21 @@ module BitmapRenderer(
       4'b1001:
         casez_tmp_13 = 4'hA;
       4'b1010:
-        casez_tmp_13 = _GEN_34;
+        casez_tmp_13 = _GEN_28;
       4'b1011:
-        casez_tmp_13 = _GEN_34;
+        casez_tmp_13 = _GEN_28;
       4'b1100:
-        casez_tmp_13 = _GEN_34;
+        casez_tmp_13 = _GEN_28;
       4'b1101:
-        casez_tmp_13 = _GEN_34;
+        casez_tmp_13 = _GEN_28;
       4'b1110:
-        casez_tmp_13 = _GEN_34;
+        casez_tmp_13 = _GEN_28;
       default:
-        casez_tmp_13 = _GEN_34;
+        casez_tmp_13 = _GEN_28;
     endcase
   end // always_comb
-  wire        _GEN_35 = forcedBlankReg2 | ~tilePixelValid;
-  wire        _GEN_36 = regularMosaicRepeat | _GEN_6;
+  wire        _GEN_29 = forcedBlankReg2 | ~tilePixelValid;
+  wire        _GEN_30 = regularMosaicRepeat | _GEN_6;
   wire [1:0]  fallbackRegularBg =
     fallbackBg3 & (~fallbackBg0 | _fallbackUseBg3_T_1)
     & (~fallbackBg1 | _fallbackUseBg3_T_5) & (~fallbackBg2 | _fallbackUseBg3_T_9)
@@ -677,30 +674,38 @@ module BitmapRenderer(
     fallbackRegularBg == 2'h2
       ? bg2AffineCandidate & ~bg2RegularEnabled
       : bg3AffineCandidate & ~bg3RegularEnabled;
-  wire        _GEN_37 = _GEN_6 & fallbackRegularBgValid;
-  wire        _GEN_38 = regularMosaicRepeat | ~_GEN_37;
+  wire        _GEN_31 = _GEN_6 & fallbackRegularBgValid;
+  wire        _GEN_32 = regularMosaicRepeat | ~_GEN_31;
   wire        visible = io_display_dot < 11'hF0 & io_display_vcount < 8'hA0;
-  wire        _GEN_39 = _GEN_11 & _GEN_12 & ~tileUseCachedMap & tileAffineActive;
-  wire        _GEN_40 = _GEN_9 | _GEN_10;
-  wire        _GEN_41 = _regularMosaicRepeat_T | _GEN_8 | _GEN_40;
-  wire        _GEN_42 = ~tileCanRun | _GEN_41;
-  wire        _GEN_43 = _GEN_11 & _GEN_12;
-  wire        _GEN_44 = _GEN_42 | ~_GEN_43;
-  wire        _GEN_45 = _GEN_16 & _GEN_17 & ~tileUseCachedColor;
-  wire        _GEN_46 = _GEN_14 | _GEN_15;
-  wire        _GEN_47 = _GEN_9 | _GEN_10 | _GEN_11 | _GEN_46;
-  wire        _GEN_48 = _GEN_8 | _GEN_47;
-  wire        _GEN_49 = _regularMosaicRepeat_T | _GEN_48;
-  wire        _GEN_50 = ~tileCanRun | _GEN_49;
-  wire        _GEN_51 = _GEN_16 & _GEN_17;
+  wire        _GEN_33 = _GEN_6 & ~fallbackRegularBgValid;
+  wire        _GEN_34 = tileState == 4'h1;
+  wire        _GEN_35 = tileState == 4'h2;
+  wire        _GEN_36 = tileState == 4'h3;
+  wire        _GEN_37 = tileState == 4'h4;
+  wire        _GEN_38 = _GEN_37 & _GEN_9 & ~tileUseCachedMap & tileAffineActive;
+  wire        _GEN_39 = _GEN_35 | _GEN_36;
+  wire        _GEN_40 = _regularMosaicRepeat_T | _GEN_34 | _GEN_39;
+  wire        _GEN_41 = ~tileCanRun | _GEN_40;
+  wire        _GEN_42 = _GEN_37 & _GEN_9;
+  wire        _GEN_43 = _GEN_41 | ~_GEN_42;
+  wire        _GEN_44 = tileState == 4'h5;
+  wire        _GEN_45 = tileState == 4'h6;
+  wire        _GEN_46 = tileState == 4'h7;
+  wire        _GEN_47 = _GEN_46 & _GEN_11 & ~tileUseCachedColor;
+  wire        _GEN_48 = _GEN_44 | _GEN_45;
+  wire        _GEN_49 = _GEN_35 | _GEN_36 | _GEN_37 | _GEN_48;
+  wire        _GEN_50 = _GEN_34 | _GEN_49;
+  wire        _GEN_51 = _regularMosaicRepeat_T | _GEN_50;
+  wire        _GEN_52 = ~tileCanRun | _GEN_51;
+  wire        _GEN_53 = _GEN_46 & _GEN_11;
   wire [7:0]  nextPaletteIndex =
     _nextPaletteIndex_T
       ? 8'h0
       : selectedBgFourBpp ? {tilePaletteBank, tileNibble} : casez_tmp_6;
-  wire        _GEN_52 = _GEN_50 | ~_GEN_51;
-  wire        _GEN_53 = _GEN_40 | ~_GEN_43;
-  wire        _GEN_54 =
-    _GEN_47 | ~(_GEN_16 & _GEN_17 & _nextPaletteIndex_T & fallbackRegularBgValid);
+  wire        _GEN_54 = _GEN_52 | ~_GEN_53;
+  wire        _GEN_55 = _GEN_39 | ~_GEN_42;
+  wire        _GEN_56 =
+    _GEN_49 | ~(_GEN_46 & _GEN_11 & _nextPaletteIndex_T & fallbackRegularBgValid);
   always @(posedge clock) begin
     if (reset) begin
       xReg <= 8'h0;
@@ -788,52 +793,52 @@ module BitmapRenderer(
       if (tileCanRun) begin
         tileState <= casez_tmp_13;
         if (_regularMosaicRepeat_T) begin
-          tileBg <= _GEN_38 ? topBg : fallbackRegularBg;
-          if (~_GEN_36) begin
-            tileVramAddr <= _GEN_7;
+          tileBg <= _GEN_32 ? topBg : fallbackRegularBg;
+          if (~_GEN_30) begin
+            tileVramAddr <= _GEN_8;
             tileUseCachedMap <= _tileState_T & _tileState_T_1;
           end
-          tileUseCachedColor <= _GEN_36 & tileUseCachedColor;
+          tileUseCachedColor <= _GEN_30 & tileUseCachedColor;
           if (regularMosaicRepeat)
             tileMosaicCount <= tileMosaicCount + 4'h1;
-          tileBgAffine <= _GEN_38 ? topBgAffine : fallbackBgAffine;
+          tileBgAffine <= _GEN_32 ? topBgAffine : fallbackBgAffine;
         end
         else begin
-          if (_GEN_8) begin
-            if (_GEN_37) begin
+          if (_GEN_34) begin
+            if (_GEN_31) begin
               tileBg <= fallbackRegularBg;
               tileBgAffine <= fallbackBgAffine;
             end
             if (~_GEN_6) begin
-              tileVramAddr <= _GEN_7;
+              tileVramAddr <= _GEN_8;
               tileUseCachedMap <= _tileState_T_4 & _tileState_T_5;
             end
             tileUseCachedColor <= _GEN_6 & tileUseCachedColor;
           end
           else begin
-            if (_GEN_54) begin
+            if (_GEN_56) begin
             end
             else
               tileBg <= fallbackRegularBg;
-            if (_GEN_53) begin
+            if (_GEN_55) begin
             end
             else
-              tileVramAddr <= _GEN_13;
-            tileUseCachedMap <= _GEN_53 & tileUseCachedMap;
-            if (~_GEN_40) begin
-              if (_GEN_11) begin
-                if (_GEN_12)
+              tileVramAddr <= _GEN_10;
+            tileUseCachedMap <= _GEN_55 & tileUseCachedMap;
+            if (~_GEN_39) begin
+              if (_GEN_37) begin
+                if (_GEN_9)
                   tileUseCachedColor <= tileLastColorValid & _tileState_T_8;
               end
               else
-                tileUseCachedColor <= (_GEN_46 | ~_GEN_51) & tileUseCachedColor;
+                tileUseCachedColor <= (_GEN_48 | ~_GEN_53) & tileUseCachedColor;
             end
-            if (_GEN_54) begin
+            if (_GEN_56) begin
             end
             else
               tileBgAffine <= fallbackBgAffine;
           end
-          if (_GEN_48 | (_GEN_16 ? _GEN_19 : _GEN_29)) begin
+          if (_GEN_50 | (_GEN_46 ? _GEN_13 : _GEN_17)) begin
           end
           else
             tileMosaicCount <= 4'h0;
@@ -854,57 +859,63 @@ module BitmapRenderer(
         tilePixelX <= tileX;
         tilePixelY <= tileY;
       end
-      if (_GEN_52) begin
+      if (_GEN_54) begin
       end
       else
         tilePaletteAddr <= {1'h0, nextPaletteIndex[7:1]};
-      if (_GEN_44) begin
+      if (_GEN_43) begin
       end
       else
         tilePaletteBank <= regularMapEntry[15:12];
-      if (_GEN_52) begin
+      if (_GEN_54) begin
       end
       else
         tilePaletteHalf <= nextPaletteIndex[0];
-      if (_GEN_44) begin
+      if (_GEN_43) begin
       end
       else begin
         tileByteLane <= tileByteOffset[1:0];
         tileNibbleHigh <= tileLocalX[0];
       end
-      if (_GEN_42 | ~_GEN_39) begin
+      if (_GEN_41 | ~_GEN_38) begin
       end
       else begin
         tileLastMapAddr <= tileVramAddr;
         tileLastMapData <= io_vramScanReadData;
       end
-      tileLastMapValid <= tileCanRun & (~_GEN_41 & _GEN_39 | tileLastMapValid);
-      if (_GEN_50 | ~_GEN_45) begin
+      tileLastMapValid <= tileCanRun & (~_GEN_40 & _GEN_38 | tileLastMapValid);
+      if (_GEN_52 | ~_GEN_47) begin
       end
       else begin
         tileLastColorAddr <= tileVramAddr;
         tileLastColorData <= io_vramScanReadData;
       end
-      tileLastColorValid <= tileCanRun & (~_GEN_49 & _GEN_45 | tileLastColorValid);
+      tileLastColorValid <= tileCanRun & (~_GEN_51 & _GEN_47 | tileLastColorValid);
       tileMosaicRepeatVisible <=
         tileCanRun
-        & (_GEN_49
+        & (_GEN_51
              ? tileMosaicRepeatVisible
-             : _GEN_16
-                 ? _GEN_19 & tileMosaicRepeatVisible
-                 : ~_GEN_22 & _GEN_21 | tileMosaicRepeatVisible);
-      if (~tileCanRun | _regularMosaicRepeat_T | _GEN_23 | ~_GEN_21) begin
+             : _GEN_46
+                 ? _GEN_13 & tileMosaicRepeatVisible
+                 : ~_GEN_16 & _GEN_15 | tileMosaicRepeatVisible);
+      if (~tileCanRun | _regularMosaicRepeat_T | _GEN_34 | _GEN_35 | _GEN_36 | _GEN_37
+          | _GEN_44 | _GEN_45 | _GEN_46 | _GEN_16 | ~_GEN_15) begin
       end
       else begin
         tileMosaicRepeatColor <= tilePaletteColor;
         tileMosaicRepeatPriority <= casez_tmp_0[1:0];
-        tileMosaicRepeatLayer <= _GEN_27;
+        tileMosaicRepeatLayer <= _GEN_22;
       end
       tilePixelValid <=
         tileCanRun
         & (_regularMosaicRepeat_T
-             ? regularMosaicRepeat & tileMosaicRepeatVisible
-             : ~_GEN_23 & _GEN_20 & io_paletteScanReadValid);
+             ? regularMosaicRepeat | _GEN_33
+             : _GEN_34
+                 ? _GEN_33
+                 : ~_GEN_49
+                   & (_GEN_46
+                        ? _GEN_12 & ~fallbackRegularBgValid
+                        : ~_GEN_16 & _GEN_14 & io_paletteScanReadValid));
     end
   end // always @(posedge)
   assign io_vramScanAddr =
@@ -916,8 +927,8 @@ module BitmapRenderer(
               ? mode4PageWord + _mode4ByteAddr_T_1[16:2]
               : mode3 ? _mode3ByteAddr_T_2[16:2] : 15'h0;
   assign io_paletteScanAddr = tileCanRun ? tilePaletteAddr : {1'h0, casez_tmp[7:1]};
-  assign io_pixel_x = _GEN_35 ? xReg2 : tilePixelX;
-  assign io_pixel_y = _GEN_35 ? yReg2 : tilePixelY;
+  assign io_pixel_x = _GEN_29 ? xReg2 : tilePixelX;
+  assign io_pixel_y = _GEN_29 ? yReg2 : tilePixelY;
   assign io_pixel_addr =
     forcedBlankReg2
       ? pixelIndexReg2[15:0]
@@ -926,7 +937,7 @@ module BitmapRenderer(
           : pixelIndexReg2[15:0];
   assign io_pixel_color15 =
     forcedBlankReg2 ? 15'h7FFF : tilePixelValid ? tilePixelColor : color15;
-  assign io_pixel_layer = _GEN_35 ? 3'h2 : tilePixelLayer;
+  assign io_pixel_layer = _GEN_29 ? 3'h2 : tilePixelLayer;
   assign io_pixel_priority =
     forcedBlankReg2 ? 2'h0 : tilePixelValid ? tilePixelPriority : io_display_bg2cnt[1:0];
   assign io_pixel_data =
@@ -951,6 +962,17 @@ module BitmapRenderer(
       : tilePixelValid
           ? tilePixelValid
           : activeReg2 & vramValidReg2 & (~_bitmapPixel_we_T_1 | paletteValidReg);
+  assign io_debug =
+    {3'h0,
+     tileY,
+     tileX,
+     tileState,
+     tileCanRun,
+     io_display_dispcnt[7],
+     io_display_dispcnt[2:0],
+     topBg,
+     topBgAffine,
+     tilePixelValid};
 endmodule
 
 module BitmapRendererCheck(
@@ -1018,7 +1040,8 @@ module BitmapRendererCheck(
   output        io_pixel_semiTransparent,
   output        io_pixel_objWindow,
   output [17:0] io_pixel_data,
-  output        io_pixel_we
+  output        io_pixel_we,
+  output [31:0] io_debug
 );
 
   BitmapRenderer renderer (
@@ -1065,7 +1088,8 @@ module BitmapRendererCheck(
     .io_pixel_layer          (io_pixel_layer),
     .io_pixel_priority       (io_pixel_priority),
     .io_pixel_data           (io_pixel_data),
-    .io_pixel_we             (io_pixel_we)
+    .io_pixel_we             (io_pixel_we),
+    .io_debug                (io_debug)
   );
   assign io_pixel_semiTransparent = 1'h0;
   assign io_pixel_objWindow = 1'h0;

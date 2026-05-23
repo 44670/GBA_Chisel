@@ -518,7 +518,9 @@ int main(int argc, char **argv) {
   top.io_vramScanReadData = 0x00000001; // tile 1, palette bank 0.
   waitUntil(top, "mode0 transparent tile address", [&] { return top.io_vramScanAddr == 8; });
   top.io_vramScanReadData = 0x00000000; // color index 0 is transparent.
-  expectNoPixelFor(top, "mode0 transparent index suppresses output", 40);
+  waitUntil(top, "mode0 transparent scan pixel", [&] { return top.io_pixel_we == 1; });
+  expectEq("mode0 transparent scan layer", top.io_pixel_layer, 7);
+  expectEq("mode0 transparent scan x", top.io_pixel_x, 0);
 
   initialize(top);
   top.io_display_dispcnt = (1u << 8) | (1u << 9);
@@ -820,7 +822,9 @@ int main(int argc, char **argv) {
   top.io_vramScanReadData = 0x00000002; // Tile 2.
   waitUntil(top, "mode1 bg0 8bpp transparent tile address", [&] { return top.io_vramScanAddr == 0x20; });
   top.io_vramScanReadData = 0x00000000; // 8bpp color index 0 is transparent.
-  expectNoPixelFor(top, "mode1 bg0 8bpp transparent index suppresses output", 40);
+  waitUntil(top, "mode1 bg0 8bpp transparent scan pixel", [&] { return top.io_pixel_we == 1; });
+  expectEq("mode1 bg0 8bpp transparent scan layer", top.io_pixel_layer, 7);
+  expectEq("mode1 bg0 8bpp transparent scan x", top.io_pixel_x, 0);
 
   initialize(top);
   top.io_display_dispcnt = (1u << 10) | 1u;
@@ -987,7 +991,9 @@ int main(int argc, char **argv) {
   top.io_paletteScanReadData = 0xffffffff;
   top.io_paletteScanReadValid = 1;
   top.eval();
-  expectNoPixelFor(top, "mode2 affine out-of-bounds suppresses output", 40);
+  waitUntil(top, "mode2 affine out-of-bounds scan pixel", [&] { return top.io_pixel_we == 1; });
+  expectEq("mode2 affine out-of-bounds scan layer", top.io_pixel_layer, 7);
+  expectEq("mode2 affine out-of-bounds scan x", top.io_pixel_x, 0);
 
   initialize(top);
   top.io_display_dispcnt = (1u << 10) | 2u;

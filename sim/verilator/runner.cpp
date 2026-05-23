@@ -406,6 +406,9 @@ int main(int argc, char **argv) {
   uint64_t lastPixelFrame = 0;
   uint64_t lastNonWhitePixelCycle = 0;
   uint64_t lastNonWhitePixelFrame = 0;
+  uint64_t bitmapDebugWriteCount = 0;
+  uint64_t lastBitmapDebugWriteCycle = 0;
+  uint64_t lastBitmapDebugWriteFrame = 0;
   uint64_t framesObserved = 0;
   uint64_t cyclesExecuted = 0;
   uint64_t simTime = 0;
@@ -429,7 +432,7 @@ int main(int argc, char **argv) {
   std::ofstream vblankLog;
   if (!opts.vblankLog.empty()) {
     vblankLog.open(opts.vblankLog);
-    vblankLog << "cycle,frame,display,pc,r1,r2,r3,r4,r7,r12,r13,r14,last_read\n";
+    vblankLog << "cycle,frame,display,bitmap,pc,r1,r2,r3,r4,r7,r12,r13,r14,last_read\n";
   }
 
   for (uint64_t cycle = 0; cycle < cycleLimit && !context.gotFinish(); ++cycle) {
@@ -443,7 +446,8 @@ int main(int argc, char **argv) {
       ++framesObserved;
       if (vblankLog) {
         vblankLog << cycle << "," << framesObserved << ",0x" << std::hex
-                  << top.io_debug_display << ",0x" << top.io_debug_cpu_pc
+                  << top.io_debug_display << ",0x" << top.io_debug_bitmap
+                  << ",0x" << top.io_debug_cpu_pc
                   << ",0x" << cpuReg(top, 1) << ",0x" << cpuReg(top, 2)
                   << ",0x" << cpuReg(top, 3) << ",0x" << cpuReg(top, 4)
                   << ",0x" << cpuReg(top, 7) << ",0x" << cpuReg(top, 12)
@@ -452,6 +456,12 @@ int main(int argc, char **argv) {
       }
     }
     prevVblank = vblank;
+
+    if ((top.io_debug_bitmap & 0x1) != 0) {
+      ++bitmapDebugWriteCount;
+      lastBitmapDebugWriteCycle = cycle;
+      lastBitmapDebugWriteFrame = framesObserved;
+    }
 
     if (top.io_pixel_out_we) {
       const auto x = static_cast<unsigned>(top.io_pixel_out_x);
@@ -597,12 +607,16 @@ int main(int argc, char **argv) {
         << "  \"last_pixel_frame\": " << lastPixelFrame << ",\n"
         << "  \"last_nonwhite_pixel_cycle\": " << lastNonWhitePixelCycle << ",\n"
         << "  \"last_nonwhite_pixel_frame\": " << lastNonWhitePixelFrame << ",\n"
+        << "  \"bitmap_debug_write_count\": " << bitmapDebugWriteCount << ",\n"
+        << "  \"last_bitmap_debug_write_cycle\": " << lastBitmapDebugWriteCycle << ",\n"
+        << "  \"last_bitmap_debug_write_frame\": " << lastBitmapDebugWriteFrame << ",\n"
         << "  \"rom_read_enable\": " << (top.io_rom_readEna ? "true" : "false") << ",\n"
         << "  \"rom_read_addr\": " << top.io_rom_readAddr << ",\n"
         << "  \"debug_irq\": " << top.io_debug_irq << ",\n"
         << "  \"debug_system\": " << top.io_debug_system << ",\n"
         << "  \"debug_dma\": " << top.io_debug_dma << ",\n"
         << "  \"debug_display\": " << top.io_debug_display << ",\n"
+        << "  \"debug_bitmap\": " << top.io_debug_bitmap << ",\n"
         << "  \"debug_obj\": " << top.io_debug_obj << ",\n"
         << "  \"debug_mem\": " << top.io_debug_mem << ",\n"
         << "  \"debug_cpu_pc\": " << top.io_debug_cpu_pc << ",\n"

@@ -30,6 +30,7 @@ final class BitmapRendererIo extends Bundle {
   val paletteScanReadData = Input(UInt(32.W))
   val paletteScanReadValid = Input(Bool())
   val pixel = Output(new PixelOut)
+  val debug = Output(UInt(32.W))
 }
 
 final class BitmapRenderer extends Module {
@@ -324,6 +325,13 @@ final class BitmapRenderer extends Module {
     }
   }
 
+  def emitTransparentTilePixel(): Unit = {
+    tilePixelColor := 0.U
+    tilePixelPriority := 0.U
+    tilePixelLayer := 7.U
+    tilePixelValid := true.B
+  }
+
   tilePixelValid := false.B
   when(!tileCanRun) {
     tileState := tileIdle
@@ -343,8 +351,8 @@ final class BitmapRenderer extends Module {
         when(regularMosaicRepeat) {
           tilePixelColor := tileMosaicRepeatColor
           tilePixelPriority := tileMosaicRepeatPriority
-          tilePixelLayer := tileMosaicRepeatLayer
-          tilePixelValid := tileMosaicRepeatVisible
+          tilePixelLayer := Mux(tileMosaicRepeatVisible, tileMosaicRepeatLayer, 7.U)
+          tilePixelValid := true.B
           tileMosaicCount := tileMosaicCount + 1.U
           advanceTilePixel()
         }.elsewhen(tileAffineActive && !affineInBounds) {
@@ -353,6 +361,7 @@ final class BitmapRenderer extends Module {
             tileBgAffine := fallbackBgAffine
             tileState := tileRetry
           }.otherwise {
+            emitTransparentTilePixel()
             advanceTilePixel()
           }
         }.otherwise {
@@ -368,6 +377,7 @@ final class BitmapRenderer extends Module {
             tileBg := fallbackRegularBg
             tileBgAffine := fallbackBgAffine
           }.otherwise {
+            emitTransparentTilePixel()
             advanceTilePixel()
             tileState := tileIdle
           }
@@ -428,6 +438,7 @@ final class BitmapRenderer extends Module {
             }.otherwise {
               tileMosaicCount := 0.U
               tileMosaicRepeatVisible := false.B
+              emitTransparentTilePixel()
               advanceTilePixel()
               tileState := tileIdle
             }
@@ -500,6 +511,17 @@ final class BitmapRenderer extends Module {
   io.vramScanAddr := Mux(tileCanRun, tileVramAddr, bitmapVramScanAddr)
   io.paletteScanAddr := Mux(tileCanRun, tilePaletteAddr, bitmapPaletteScanAddr)
   io.pixel := Mux(forcedBlankPixel.we, forcedBlankPixel, Mux(tilePixel.we, tilePixel, bitmapPixel))
+  io.debug := Cat(
+    tileY,
+    tileX,
+    tileState,
+    tileCanRun,
+    forcedBlank,
+    mode,
+    topBg,
+    topBgAffine,
+    tilePixel.we
+  )
 }
 
 final class BitmapRendererCheck extends Module {

@@ -101,6 +101,7 @@ final class GbaTopIo extends Bundle {
   val debug_system = Output(UInt(32.W))
   val debug_dma = Output(UInt(32.W))
   val debug_display = Output(UInt(32.W))
+  val debug_bitmap = Output(UInt(32.W))
   val debug_obj = Output(UInt(32.W))
   val debug_mem = Output(UInt(32.W))
   val debug_bus_addr = Output(UInt(28.W))
@@ -357,6 +358,7 @@ final class GbaTop extends Module {
   io.debug_system := Cat(memoryMux.io.irqEnable, memoryMux.io.irqFlags)
   io.debug_dma := dma.io.debug
   io.debug_display := memoryMux.io.displayDebug
+  io.debug_bitmap := bitmapRenderer.io.debug
   io.debug_obj := objRenderer.io.debug
   io.debug_mem := cpu.io.lastRead
   io.debug_bus_addr := memoryMux.io.req.addr
