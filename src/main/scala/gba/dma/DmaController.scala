@@ -350,27 +350,26 @@ final class DmaController extends Module {
   val noLowerPendingRuntime1 = !(channelRunning(2) || channelRunning(3))
   val noLowerPendingRuntime2 = !channelRunning(3)
 
-  val canStartFreshDma = !io.cpuBusBusy || pausedRegs.asUInt.orR
-  when(!activeReg && !io.cpuReq.enable) {
+  when(!activeReg && !io.cpuReq.enable && !io.cpuBusBusy) {
     when(pausedRegs(0)) {
       resumeDma(0.U)
-    }.elsewhen(canStartFreshDma && controlRegs(0)(15) && startReadyRegs(0) && startControlRegs(0)(13, 12) === 0.U) {
+    }.elsewhen(controlRegs(0)(15) && startReadyRegs(0) && startControlRegs(0)(13, 12) === 0.U) {
       startReadyRegs(0) := false.B
       startDma(0.U, startControlRegs(0), startCountRegs(0), noLowerPendingRuntime0)
-    }.elsewhen(canStartFreshDma && controlRegs(0)(15) && startReadyRegs(0) && startBlank(0)) {
+    }.elsewhen(controlRegs(0)(15) && startReadyRegs(0) && startBlank(0)) {
       startReadyRegs(0) := false.B
       pendingBlankRegs(0) := false.B
       startDma(0.U, startControlRegs(0), startCountRegs(0), noLowerPendingRuntime0)
     }.elsewhen(pausedRegs(1)) {
       resumeDma(1.U)
-    }.elsewhen(canStartFreshDma && controlRegs(1)(15) && startReadyRegs(1) && startControlRegs(1)(13, 12) === 0.U) {
+    }.elsewhen(controlRegs(1)(15) && startReadyRegs(1) && startControlRegs(1)(13, 12) === 0.U) {
       startReadyRegs(1) := false.B
       startDma(1.U, startControlRegs(1), startCountRegs(1), noLowerPendingRuntime1)
-    }.elsewhen(canStartFreshDma && controlRegs(1)(15) && startReadyRegs(1) && startBlank(1)) {
+    }.elsewhen(controlRegs(1)(15) && startReadyRegs(1) && startBlank(1)) {
       startReadyRegs(1) := false.B
       pendingBlankRegs(1) := false.B
       startDma(1.U, startControlRegs(1), startCountRegs(1), noLowerPendingRuntime1)
-    }.elsewhen(canStartFreshDma && controlRegs(1)(15) && startReadyRegs(1) && startControlRegs(1)(13, 12) === 3.U && startSound(0)) {
+    }.elsewhen(controlRegs(1)(15) && startReadyRegs(1) && startControlRegs(1)(13, 12) === 3.U && startSound(0)) {
       startReadyRegs(1) := false.B
       pendingSoundReg := nextPendingSound & "b10".U
       activeReg := true.B
@@ -388,14 +387,14 @@ final class DmaController extends Module {
       dmaInitPulse := noLowerPendingRuntime1
     }.elsewhen(pausedRegs(2)) {
       resumeDma(2.U)
-    }.elsewhen(canStartFreshDma && controlRegs(2)(15) && startReadyRegs(2) && startControlRegs(2)(13, 12) === 0.U) {
+    }.elsewhen(controlRegs(2)(15) && startReadyRegs(2) && startControlRegs(2)(13, 12) === 0.U) {
       startReadyRegs(2) := false.B
       startDma(2.U, startControlRegs(2), startCountRegs(2), noLowerPendingRuntime2)
-    }.elsewhen(canStartFreshDma && controlRegs(2)(15) && startReadyRegs(2) && startBlank(2)) {
+    }.elsewhen(controlRegs(2)(15) && startReadyRegs(2) && startBlank(2)) {
       startReadyRegs(2) := false.B
       pendingBlankRegs(2) := false.B
       startDma(2.U, startControlRegs(2), startCountRegs(2), noLowerPendingRuntime2)
-    }.elsewhen(canStartFreshDma && controlRegs(2)(15) && startReadyRegs(2) && startControlRegs(2)(13, 12) === 3.U && startSound(1)) {
+    }.elsewhen(controlRegs(2)(15) && startReadyRegs(2) && startControlRegs(2)(13, 12) === 3.U && startSound(1)) {
       startReadyRegs(2) := false.B
       pendingSoundReg := nextPendingSound & "b01".U
       activeReg := true.B
@@ -413,14 +412,14 @@ final class DmaController extends Module {
       dmaInitPulse := noLowerPendingRuntime2
     }.elsewhen(pausedRegs(3)) {
       resumeDma(3.U)
-    }.elsewhen(canStartFreshDma && controlRegs(3)(15) && startReadyRegs(3) && startControlRegs(3)(13, 12) === 0.U) {
+    }.elsewhen(controlRegs(3)(15) && startReadyRegs(3) && startControlRegs(3)(13, 12) === 0.U) {
       startReadyRegs(3) := false.B
       startDma(3.U, startControlRegs(3), startCountRegs(3))
-    }.elsewhen(canStartFreshDma && controlRegs(3)(15) && startReadyRegs(3) && startBlank(3)) {
+    }.elsewhen(controlRegs(3)(15) && startReadyRegs(3) && startBlank(3)) {
       startReadyRegs(3) := false.B
       pendingBlankRegs(3) := false.B
       startDma(3.U, startControlRegs(3), startCountRegs(3))
-    }.elsewhen(canStartFreshDma && controlRegs(3)(15) && startReadyRegs(3) && startControlRegs(3)(13, 12) === 3.U && startVideo) {
+    }.elsewhen(controlRegs(3)(15) && startReadyRegs(3) && startControlRegs(3)(13, 12) === 3.U && startVideo) {
       startReadyRegs(3) := false.B
       pendingVideoReg := false.B
       startDma(3.U, startControlRegs(3), startCountRegs(3))

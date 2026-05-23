@@ -780,10 +780,16 @@ int main(int argc, char **argv) {
   expectEq("interleaved priority pauses bus request", top.io_busReq_enable, 0);
   top.io_cpuBusBusy = 1;
   tick(top);
+  top.eval();
+  expectEq("interleaved priority waits while cpu bus busy", top.io_active, 1);
+  expectEq("interleaved priority releases bus while cpu busy", top.io_busActive, 0);
+  expectEq("interleaved priority holds request while cpu busy", top.io_busReq_enable, 0);
+  top.io_cpuBusBusy = 0;
+  tick(top);
   top.io_busResp_done = 1;
   top.io_busResp_readData = 0x11110000;
   top.eval();
-  expectEq("interleaved priority services ready dma0 despite paused dma busy", top.io_busReq_addr, 0x02007400);
+  expectEq("interleaved priority services ready dma0 after cpu release", top.io_busReq_addr, 0x02007400);
   tick(top);
   top.io_busResp_readData = 0;
   top.eval();
