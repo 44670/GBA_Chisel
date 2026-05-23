@@ -18,6 +18,8 @@ module BitmapRenderer(
   input  [15:0] io_display_bg2pc,
   input  [27:0] io_display_bg2x,
   input  [27:0] io_display_bg2y,
+  input  [27:0] io_display_bg2MosaicX,
+  input  [27:0] io_display_bg2MosaicY,
   input  [15:0] io_display_bg3cnt,
   input  [8:0]  io_display_bg3hofs,
   input  [8:0]  io_display_bg3vofs,
@@ -25,6 +27,8 @@ module BitmapRenderer(
   input  [15:0] io_display_bg3pc,
   input  [27:0] io_display_bg3x,
   input  [27:0] io_display_bg3y,
+  input  [27:0] io_display_bg3MosaicX,
+  input  [27:0] io_display_bg3MosaicY,
   input  [15:0] io_display_mosaic,
   output [14:0] io_vramScanAddr,
   input  [31:0] io_vramScanReadData,
@@ -46,15 +50,20 @@ module BitmapRenderer(
   wire        mode3 = io_display_dispcnt[2:0] == 3'h3;
   wire        mode4 = io_display_dispcnt[2:0] == 3'h4;
   wire        mode5 = io_display_dispcnt[2:0] == 3'h5;
+  wire        bitmapMosaicRef = io_display_bg2cnt[6] & (|(io_display_mosaic[7:0]));
   wire [24:0] _GEN =
     {17'h0,
      io_display_bg2cnt[6] & (|(io_display_mosaic[3:0]))
        ? io_display_dot[7:0] - io_display_dot[7:0] % _mosaicHPeriod_T_2
        : io_display_dot[7:0]};
   wire [24:0] _affineX_T_3 = {{9{io_display_bg2pa[15]}}, io_display_bg2pa} * _GEN;
-  wire [27:0] _affineX_T_4 = io_display_bg2x + {{3{_affineX_T_3[24]}}, _affineX_T_3};
+  wire [27:0] _affineX_T_4 =
+    (bitmapMosaicRef ? io_display_bg2MosaicX : io_display_bg2x)
+    + {{3{_affineX_T_3[24]}}, _affineX_T_3};
   wire [24:0] _affineY_T_3 = {{9{io_display_bg2pc[15]}}, io_display_bg2pc} * _GEN;
-  wire [27:0] _affineY_T_4 = io_display_bg2y + {{3{_affineY_T_3[24]}}, _affineY_T_3};
+  wire [27:0] _affineY_T_4 =
+    (bitmapMosaicRef ? io_display_bg2MosaicY : io_display_bg2y)
+    + {{3{_affineY_T_3[24]}}, _affineY_T_3};
   wire [16:0] _GEN_0 = {_affineX_T_4[23:8], 1'h0};
   wire [16:0] _mode3ByteAddr_T_2 = _affineY_T_4[24:8] * 17'h1E0 + _GEN_0;
   wire [16:0] _mode4ByteAddr_T_1 = _affineY_T_4[24:8] * 17'hF0 + _affineX_T_4[24:8];
@@ -229,18 +238,23 @@ module BitmapRenderer(
   end // always_comb
   wire [15:0] selectedAffinePa = (&currentBg) ? io_display_bg3pa : io_display_bg2pa;
   wire [15:0] selectedAffinePc = (&currentBg) ? io_display_bg3pc : io_display_bg2pc;
+  wire        tileMosaicRef = casez_tmp_0[6] & (|(io_display_mosaic[7:0]));
   wire [24:0] _GEN_1 =
     {17'h0,
      casez_tmp_0[6] & (|(io_display_mosaic[3:0])) ? tileX - _affineSourceX_T_3 : tileX};
   wire [24:0] _affineTileXRaw_T_3 =
     {{9{selectedAffinePa[15]}}, selectedAffinePa} * _GEN_1;
   wire [27:0] _affineTileXRaw_T_4 =
-    ((&currentBg) ? io_display_bg3x : io_display_bg2x)
+    (tileMosaicRef
+       ? ((&currentBg) ? io_display_bg3MosaicX : io_display_bg2MosaicX)
+       : (&currentBg) ? io_display_bg3x : io_display_bg2x)
     + {{3{_affineTileXRaw_T_3[24]}}, _affineTileXRaw_T_3};
   wire [24:0] _affineTileYRaw_T_3 =
     {{9{selectedAffinePc[15]}}, selectedAffinePc} * _GEN_1;
   wire [27:0] _affineTileYRaw_T_4 =
-    ((&currentBg) ? io_display_bg3y : io_display_bg2y)
+    (tileMosaicRef
+       ? ((&currentBg) ? io_display_bg3MosaicY : io_display_bg2MosaicY)
+       : (&currentBg) ? io_display_bg3y : io_display_bg2y)
     + {{3{_affineTileYRaw_T_3[24]}}, _affineTileYRaw_T_3};
   reg  [10:0] casez_tmp_4;
   always_comb begin
@@ -729,6 +743,8 @@ module BitmapRendererCheck(
   input  [15:0] io_display_bg2pd,
   input  [27:0] io_display_bg2x,
   input  [27:0] io_display_bg2y,
+  input  [27:0] io_display_bg2MosaicX,
+  input  [27:0] io_display_bg2MosaicY,
   input  [15:0] io_display_bg3cnt,
   input  [8:0]  io_display_bg3hofs,
   input  [8:0]  io_display_bg3vofs,
@@ -738,6 +754,8 @@ module BitmapRendererCheck(
   input  [15:0] io_display_bg3pd,
   input  [27:0] io_display_bg3x,
   input  [27:0] io_display_bg3y,
+  input  [27:0] io_display_bg3MosaicX,
+  input  [27:0] io_display_bg3MosaicY,
   input  [15:0] io_display_win0h,
   input  [15:0] io_display_win1h,
   input  [15:0] io_display_win0v,
@@ -785,6 +803,8 @@ module BitmapRendererCheck(
     .io_display_bg2pc        (io_display_bg2pc),
     .io_display_bg2x         (io_display_bg2x),
     .io_display_bg2y         (io_display_bg2y),
+    .io_display_bg2MosaicX   (io_display_bg2MosaicX),
+    .io_display_bg2MosaicY   (io_display_bg2MosaicY),
     .io_display_bg3cnt       (io_display_bg3cnt),
     .io_display_bg3hofs      (io_display_bg3hofs),
     .io_display_bg3vofs      (io_display_bg3vofs),
@@ -792,6 +812,8 @@ module BitmapRendererCheck(
     .io_display_bg3pc        (io_display_bg3pc),
     .io_display_bg3x         (io_display_bg3x),
     .io_display_bg3y         (io_display_bg3y),
+    .io_display_bg3MosaicX   (io_display_bg3MosaicX),
+    .io_display_bg3MosaicY   (io_display_bg3MosaicY),
     .io_display_mosaic       (io_display_mosaic),
     .io_vramScanAddr         (io_vramScanAddr),
     .io_vramScanReadData     (io_vramScanReadData),

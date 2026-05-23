@@ -44,6 +44,8 @@ final class DisplayState extends Bundle {
   val bg2pd = UInt(16.W)
   val bg2x = UInt(28.W)
   val bg2y = UInt(28.W)
+  val bg2MosaicX = UInt(28.W)
+  val bg2MosaicY = UInt(28.W)
   val bg3cnt = UInt(16.W)
   val bg3hofs = UInt(9.W)
   val bg3vofs = UInt(9.W)
@@ -53,6 +55,8 @@ final class DisplayState extends Bundle {
   val bg3pd = UInt(16.W)
   val bg3x = UInt(28.W)
   val bg3y = UInt(28.W)
+  val bg3MosaicX = UInt(28.W)
+  val bg3MosaicY = UInt(28.W)
   val win0h = UInt(16.W)
   val win1h = UInt(16.W)
   val win0v = UInt(16.W)
@@ -236,6 +240,11 @@ final class DisplayRegs extends Module {
   val bg2ActiveY = RegInit(0.U(28.W))
   val bg3ActiveX = RegInit(0.U(28.W))
   val bg3ActiveY = RegInit(0.U(28.W))
+  val bg2MosaicX = RegInit(0.U(28.W))
+  val bg2MosaicY = RegInit(0.U(28.W))
+  val bg3MosaicX = RegInit(0.U(28.W))
+  val bg3MosaicY = RegInit(0.U(28.W))
+  val bgMosaicVCount = RegInit(0.U(4.W))
   val bg2XReload = RegInit(false.B)
   val bg2YReload = RegInit(false.B)
   val bg3XReload = RegInit(false.B)
@@ -256,6 +265,12 @@ final class DisplayRegs extends Module {
   val wroteBg3RefX = wroteHalf(28) || wroteHalf(29)
   val wroteBg3RefY = wroteHalf(30) || wroteHalf(31)
   val bgMode = halfRegs(0)(2, 0)
+  val bg2Advances = bgMode =/= 0.U && halfRegs(0)(10)
+  val bg3Advances = bgMode === 2.U && halfRegs(0)(11)
+  val bg2NextX = Mux(bg2Advances, addAffineRef(bg2ActiveX, halfRegs(17)), bg2ActiveX)
+  val bg2NextY = Mux(bg2Advances, addAffineRef(bg2ActiveY, halfRegs(19)), bg2ActiveY)
+  val bg3NextX = Mux(bg3Advances, addAffineRef(bg3ActiveX, halfRegs(25)), bg3ActiveX)
+  val bg3NextY = Mux(bg3Advances, addAffineRef(bg3ActiveY, halfRegs(27)), bg3ActiveY)
 
   when(wroteBg2RefX) { bg2XReload := true.B }
   when(wroteBg2RefY) { bg2YReload := true.B }
@@ -264,27 +279,45 @@ final class DisplayRegs extends Module {
 
   when(refpointUpdateReg || (lineTriggerReg && bg2XReload)) {
     bg2ActiveX := bg2RefXReg
+    bg2MosaicX := bg2RefXReg
     bg2XReload := false.B
-  }.elsewhen(visibleHblankEnterReg && bgMode =/= 0.U && halfRegs(0)(10)) {
-    bg2ActiveX := addAffineRef(bg2ActiveX, halfRegs(17))
+  }.elsewhen(visibleHblankEnterReg && bg2Advances) {
+    bg2ActiveX := bg2NextX
   }
   when(refpointUpdateReg || (lineTriggerReg && bg2YReload)) {
     bg2ActiveY := bg2RefYReg
+    bg2MosaicY := bg2RefYReg
     bg2YReload := false.B
-  }.elsewhen(visibleHblankEnterReg && bgMode =/= 0.U && halfRegs(0)(10)) {
-    bg2ActiveY := addAffineRef(bg2ActiveY, halfRegs(19))
+  }.elsewhen(visibleHblankEnterReg && bg2Advances) {
+    bg2ActiveY := bg2NextY
   }
   when(refpointUpdateReg || (lineTriggerReg && bg3XReload)) {
     bg3ActiveX := bg3RefXReg
+    bg3MosaicX := bg3RefXReg
     bg3XReload := false.B
-  }.elsewhen(visibleHblankEnterReg && bgMode === 2.U && halfRegs(0)(11)) {
-    bg3ActiveX := addAffineRef(bg3ActiveX, halfRegs(25))
+  }.elsewhen(visibleHblankEnterReg && bg3Advances) {
+    bg3ActiveX := bg3NextX
   }
   when(refpointUpdateReg || (lineTriggerReg && bg3YReload)) {
     bg3ActiveY := bg3RefYReg
+    bg3MosaicY := bg3RefYReg
     bg3YReload := false.B
-  }.elsewhen(visibleHblankEnterReg && bgMode === 2.U && halfRegs(0)(11)) {
-    bg3ActiveY := addAffineRef(bg3ActiveY, halfRegs(27))
+  }.elsewhen(visibleHblankEnterReg && bg3Advances) {
+    bg3ActiveY := bg3NextY
+  }
+
+  when(refpointUpdateReg) {
+    bgMosaicVCount := 0.U
+  }.elsewhen(visibleHblankEnterReg) {
+    when(bgMosaicVCount >= halfRegs(38)(7, 4)) {
+      bgMosaicVCount := 0.U
+      bg2MosaicX := bg2NextX
+      bg2MosaicY := bg2NextY
+      bg3MosaicX := bg3NextX
+      bg3MosaicY := bg3NextY
+    }.otherwise {
+      bgMosaicVCount := bgMosaicVCount + 1.U
+    }
   }
 
   val dispstat = Cat(vcountSetting, 0.U(2.W), halfRegs(2)(5, 3), vcounterReg, hblankReg, vblankReg)
@@ -330,6 +363,8 @@ final class DisplayRegs extends Module {
   io.state.bg2pd := halfRegs(19)
   io.state.bg2x := bg2ActiveX
   io.state.bg2y := bg2ActiveY
+  io.state.bg2MosaicX := bg2MosaicX
+  io.state.bg2MosaicY := bg2MosaicY
   io.state.bg3cnt := halfRegs(7)
   io.state.bg3hofs := halfRegs(14)(8, 0)
   io.state.bg3vofs := halfRegs(15)(8, 0)
@@ -339,6 +374,8 @@ final class DisplayRegs extends Module {
   io.state.bg3pd := halfRegs(27)
   io.state.bg3x := bg3ActiveX
   io.state.bg3y := bg3ActiveY
+  io.state.bg3MosaicX := bg3MosaicX
+  io.state.bg3MosaicY := bg3MosaicY
   io.state.win0h := halfRegs(32)
   io.state.win1h := halfRegs(33)
   io.state.win0v := halfRegs(34)

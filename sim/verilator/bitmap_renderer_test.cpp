@@ -40,6 +40,8 @@ void initialize(VBitmapRendererCheck &top) {
   top.io_display_bg2pd = 0x0100;
   top.io_display_bg2x = 0;
   top.io_display_bg2y = 0;
+  top.io_display_bg2MosaicX = 0;
+  top.io_display_bg2MosaicY = 0;
   top.io_display_bg3cnt = 0;
   top.io_display_bg3hofs = 0;
   top.io_display_bg3vofs = 0;
@@ -49,6 +51,8 @@ void initialize(VBitmapRendererCheck &top) {
   top.io_display_bg3pd = 0x0100;
   top.io_display_bg3x = 0;
   top.io_display_bg3y = 0;
+  top.io_display_bg3MosaicX = 0;
+  top.io_display_bg3MosaicY = 0;
   top.io_display_bldcnt = 0;
   top.io_display_bldalpha = 0;
   top.io_display_bldy = 0;
@@ -305,7 +309,7 @@ int main(int argc, char **argv) {
   top.io_display_mosaic = (1u << 4) | 1u;
   top.io_display_vcount = 3;
   top.io_display_dot = 3;
-  top.io_display_bg2y = 2u << 8; // Active mosaic ref for the 2-line block covering line 3.
+  top.io_display_bg2MosaicY = 2u << 8; // Active mosaic ref for the 2-line block covering line 3.
   top.io_vramScanReadData = 0x7c00001f;
   top.io_vramScanReadValid = 1;
   top.eval();

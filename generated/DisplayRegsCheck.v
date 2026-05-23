@@ -39,6 +39,8 @@ module DisplayRegs(
   output [15:0] io_state_bg2pd,
   output [27:0] io_state_bg2x,
   output [27:0] io_state_bg2y,
+  output [27:0] io_state_bg2MosaicX,
+  output [27:0] io_state_bg2MosaicY,
   output [15:0] io_state_bg3cnt,
   output [8:0]  io_state_bg3hofs,
   output [8:0]  io_state_bg3vofs,
@@ -48,6 +50,8 @@ module DisplayRegs(
   output [15:0] io_state_bg3pd,
   output [27:0] io_state_bg3x,
   output [27:0] io_state_bg3y,
+  output [27:0] io_state_bg3MosaicX,
+  output [27:0] io_state_bg3MosaicY,
   output [15:0] io_state_win0h,
   output [15:0] io_state_win1h,
   output [15:0] io_state_win0v,
@@ -239,6 +243,11 @@ module DisplayRegs(
   reg  [27:0] bg2ActiveY;
   reg  [27:0] bg3ActiveX;
   reg  [27:0] bg3ActiveY;
+  reg  [27:0] bg2MosaicX;
+  reg  [27:0] bg2MosaicY;
+  reg  [27:0] bg3MosaicX;
+  reg  [27:0] bg3MosaicY;
+  reg  [3:0]  bgMosaicVCount;
   reg         bg2XReload;
   reg         bg2YReload;
   reg         bg3XReload;
@@ -587,12 +596,23 @@ module DisplayRegs(
   wire        _wroteBg2RefY_T_6 = io_req_addr[7:2] == 6'hB;
   wire        _wroteBg3RefX_T_6 = io_req_addr[7:2] == 6'hE;
   wire        _wroteBg3RefY_T_6 = io_req_addr[7:2] == 6'hF;
+  wire [27:0] bg2RefXReg = {halfRegs_21[11:0], halfRegs_20};
+  wire [27:0] bg2RefYReg = {halfRegs_23[11:0], halfRegs_22};
+  wire [27:0] bg3RefXReg = {halfRegs_29[11:0], halfRegs_28};
+  wire [27:0] bg3RefYReg = {halfRegs_31[11:0], halfRegs_30};
+  wire        bg2Advances = (|(halfRegs_0[2:0])) & halfRegs_0[10];
+  wire        bg3Advances = halfRegs_0[2:0] == 3'h2 & halfRegs_0[11];
+  wire [27:0] _bg2NextX_T_2 = bg2ActiveX + {{12{halfRegs_17[15]}}, halfRegs_17};
+  wire [27:0] _bg2NextY_T_2 = bg2ActiveY + {{12{halfRegs_19[15]}}, halfRegs_19};
+  wire [27:0] _bg3NextX_T_2 = bg3ActiveX + {{12{halfRegs_25[15]}}, halfRegs_25};
+  wire [27:0] _bg3NextY_T_2 = bg3ActiveY + {{12{halfRegs_27[15]}}, halfRegs_27};
   wire        _GEN_11 = refpointUpdateReg | lineTriggerReg & bg2XReload;
-  wire        _GEN_12 = visibleHblankEnterReg & (|(halfRegs_0[2:0])) & halfRegs_0[10];
+  wire        _GEN_12 = visibleHblankEnterReg & bg2Advances;
   wire        _GEN_13 = refpointUpdateReg | lineTriggerReg & bg2YReload;
   wire        _GEN_14 = refpointUpdateReg | lineTriggerReg & bg3XReload;
-  wire        _GEN_15 = visibleHblankEnterReg & halfRegs_0[2:0] == 3'h2 & halfRegs_0[11];
+  wire        _GEN_15 = visibleHblankEnterReg & bg3Advances;
   wire        _GEN_16 = refpointUpdateReg | lineTriggerReg & bg3YReload;
+  wire        _GEN_17 = bgMosaicVCount >= halfRegs_38[7:4];
   always @(posedge clock) begin
     if (reset) begin
       halfRegs_0 <= 16'h80;
@@ -659,6 +679,11 @@ module DisplayRegs(
       bg2ActiveY <= 28'h0;
       bg3ActiveX <= 28'h0;
       bg3ActiveY <= 28'h0;
+      bg2MosaicX <= 28'h0;
+      bg2MosaicY <= 28'h0;
+      bg3MosaicX <= 28'h0;
+      bg3MosaicY <= 28'h0;
+      bgMosaicVCount <= 4'h0;
       bg2XReload <= 1'h0;
       bg2YReload <= 1'h0;
       bg3XReload <= 1'h0;
@@ -883,21 +908,41 @@ module DisplayRegs(
       visibleHblankEnterReg <= _GEN_7 & _GEN;
       refpointUpdateReg <= _GEN_9;
       if (_GEN_11)
-        bg2ActiveX <= {halfRegs_21[11:0], halfRegs_20};
+        bg2ActiveX <= bg2RefXReg;
       else if (_GEN_12)
-        bg2ActiveX <= bg2ActiveX + {{12{halfRegs_17[15]}}, halfRegs_17};
+        bg2ActiveX <= _bg2NextX_T_2;
       if (_GEN_13)
-        bg2ActiveY <= {halfRegs_23[11:0], halfRegs_22};
+        bg2ActiveY <= bg2RefYReg;
       else if (_GEN_12)
-        bg2ActiveY <= bg2ActiveY + {{12{halfRegs_19[15]}}, halfRegs_19};
+        bg2ActiveY <= _bg2NextY_T_2;
       if (_GEN_14)
-        bg3ActiveX <= {halfRegs_29[11:0], halfRegs_28};
+        bg3ActiveX <= bg3RefXReg;
       else if (_GEN_15)
-        bg3ActiveX <= bg3ActiveX + {{12{halfRegs_25[15]}}, halfRegs_25};
+        bg3ActiveX <= _bg3NextX_T_2;
       if (_GEN_16)
-        bg3ActiveY <= {halfRegs_31[11:0], halfRegs_30};
+        bg3ActiveY <= bg3RefYReg;
       else if (_GEN_15)
-        bg3ActiveY <= bg3ActiveY + {{12{halfRegs_27[15]}}, halfRegs_27};
+        bg3ActiveY <= _bg3NextY_T_2;
+      if (refpointUpdateReg | ~(visibleHblankEnterReg & _GEN_17)) begin
+        if (_GEN_11)
+          bg2MosaicX <= bg2RefXReg;
+        if (_GEN_13)
+          bg2MosaicY <= bg2RefYReg;
+        if (_GEN_14)
+          bg3MosaicX <= bg3RefXReg;
+        if (_GEN_16)
+          bg3MosaicY <= bg3RefYReg;
+      end
+      else begin
+        bg2MosaicX <= bg2Advances ? _bg2NextX_T_2 : bg2ActiveX;
+        bg2MosaicY <= bg2Advances ? _bg2NextY_T_2 : bg2ActiveY;
+        bg3MosaicX <= bg3Advances ? _bg3NextX_T_2 : bg3ActiveX;
+        bg3MosaicY <= bg3Advances ? _bg3NextY_T_2 : bg3ActiveY;
+      end
+      if (refpointUpdateReg)
+        bgMosaicVCount <= 4'h0;
+      else if (visibleHblankEnterReg)
+        bgMosaicVCount <= _GEN_17 ? 4'h0 : bgMosaicVCount + 4'h1;
       bg2XReload <=
         ~_GEN_11
         & (write & _wroteBg2RefX_T_6 & (io_req_byteEnable[0] | io_req_byteEnable[1])
@@ -955,6 +1000,8 @@ module DisplayRegs(
   assign io_state_bg2pd = halfRegs_19;
   assign io_state_bg2x = bg2ActiveX;
   assign io_state_bg2y = bg2ActiveY;
+  assign io_state_bg2MosaicX = bg2MosaicX;
+  assign io_state_bg2MosaicY = bg2MosaicY;
   assign io_state_bg3cnt = halfRegs_7;
   assign io_state_bg3hofs = halfRegs_14[8:0];
   assign io_state_bg3vofs = halfRegs_15[8:0];
@@ -964,6 +1011,8 @@ module DisplayRegs(
   assign io_state_bg3pd = halfRegs_27;
   assign io_state_bg3x = bg3ActiveX;
   assign io_state_bg3y = bg3ActiveY;
+  assign io_state_bg3MosaicX = bg3MosaicX;
+  assign io_state_bg3MosaicY = bg3MosaicY;
   assign io_state_win0h = halfRegs_32;
   assign io_state_win1h = halfRegs_33;
   assign io_state_win0v = halfRegs_34;
@@ -1017,6 +1066,8 @@ module DisplayRegsCheck(
   output [15:0] io_state_bg2pd,
   output [27:0] io_state_bg2x,
   output [27:0] io_state_bg2y,
+  output [27:0] io_state_bg2MosaicX,
+  output [27:0] io_state_bg2MosaicY,
   output [15:0] io_state_bg3cnt,
   output [8:0]  io_state_bg3hofs,
   output [8:0]  io_state_bg3vofs,
@@ -1026,6 +1077,8 @@ module DisplayRegsCheck(
   output [15:0] io_state_bg3pd,
   output [27:0] io_state_bg3x,
   output [27:0] io_state_bg3y,
+  output [27:0] io_state_bg3MosaicX,
+  output [27:0] io_state_bg3MosaicY,
   output [15:0] io_state_win0h,
   output [15:0] io_state_win1h,
   output [15:0] io_state_win0v,
@@ -1078,6 +1131,8 @@ module DisplayRegsCheck(
     .io_state_bg2pd         (io_state_bg2pd),
     .io_state_bg2x          (io_state_bg2x),
     .io_state_bg2y          (io_state_bg2y),
+    .io_state_bg2MosaicX    (io_state_bg2MosaicX),
+    .io_state_bg2MosaicY    (io_state_bg2MosaicY),
     .io_state_bg3cnt        (io_state_bg3cnt),
     .io_state_bg3hofs       (io_state_bg3hofs),
     .io_state_bg3vofs       (io_state_bg3vofs),
@@ -1087,6 +1142,8 @@ module DisplayRegsCheck(
     .io_state_bg3pd         (io_state_bg3pd),
     .io_state_bg3x          (io_state_bg3x),
     .io_state_bg3y          (io_state_bg3y),
+    .io_state_bg3MosaicX    (io_state_bg3MosaicX),
+    .io_state_bg3MosaicY    (io_state_bg3MosaicY),
     .io_state_win0h         (io_state_win0h),
     .io_state_win1h         (io_state_win1h),
     .io_state_win0v         (io_state_win0v),

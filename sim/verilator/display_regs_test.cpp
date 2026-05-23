@@ -405,6 +405,7 @@ int main(int argc, char **argv) {
   write(top, 0x04000024, 0x00030000, 2, 0xf);
   write(top, 0x04000030, 0xfffe0000, 2, 0xf);
   write(top, 0x04000034, 0xfffd0000, 2, 0xf);
+  write(top, 0x0400004c, 0x00000010, 1, 0x3);
   write(top, 0x04000028, 0x00001000, 2, 0xf);
   write(top, 0x0400002c, 0x00002000, 2, 0xf);
   write(top, 0x04000038, 0x00003000, 2, 0xf);
@@ -414,17 +415,25 @@ int main(int argc, char **argv) {
   expectEq("bg2y affine reload before hblank advance", top.io_state_bg2y, 0x00002000);
   expectEq("bg3x affine reload before hblank advance", top.io_state_bg3x, 0x00003000);
   expectEq("bg3y affine reload before hblank advance", top.io_state_bg3y, 0x00004000);
+  expectEq("bg2x mosaic ref reloads with active ref", top.io_state_bg2MosaicX, 0x00001000);
+  expectEq("bg2y mosaic ref reloads with active ref", top.io_state_bg2MosaicY, 0x00002000);
   advanceCycles(top, 1008);
   idleTick(top);
   expectEq("bg2x advances by PB on visible hblank", top.io_state_bg2x, 0x00001002);
   expectEq("bg2y advances by PD on visible hblank", top.io_state_bg2y, 0x00002003);
   expectEq("bg3x advances by PB on visible hblank", top.io_state_bg3x, 0x00002ffe);
   expectEq("bg3y advances by PD on visible hblank", top.io_state_bg3y, 0x00003ffd);
+  expectEq("bg2x mosaic ref updates at vertical mosaic boundary", top.io_state_bg2MosaicX, 0x00001002);
+  expectEq("bg2y mosaic ref updates at vertical mosaic boundary", top.io_state_bg2MosaicY, 0x00002003);
+  advanceOneLine(top);
+  expectEq("bg2x mosaic ref holds across repeat line", top.io_state_bg2MosaicX, 0x00001002);
+  expectEq("bg2y mosaic ref holds across repeat line", top.io_state_bg2MosaicY, 0x00002003);
   write(top, 0x04000028, 0x00005000, 2, 0xf);
-  expectEq("bg2x rewrite does not change active ref mid-line", top.io_state_bg2x, 0x00001002);
+  expectEq("bg2x rewrite does not change active ref mid-line", top.io_state_bg2x, 0x00001004);
   advanceCycles(top, 224);
   idleTick(top);
   expectEq("bg2x rewrite reloads at next line trigger", top.io_state_bg2x, 0x00005000);
+  expectEq("bg2x rewrite reloads mosaic ref at next line trigger", top.io_state_bg2MosaicX, 0x00005000);
 
   write(top, 0x04000004, 0x00000538, 1, 0x3);
 
