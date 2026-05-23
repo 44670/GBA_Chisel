@@ -304,7 +304,7 @@ final class MemoryMux extends Module {
   psgCycleDivider.io.newCycles := io.timerNewCycles
   psgCycleDivider.io.newCyclesValid := io.timerNewCyclesValid
   val psgNewCyclesValid = psgCycleDivider.io.tick
-  val soundGbOn = soundRegs.io.masterEnable && !io.coreReset
+  val soundGbOn = RegNext(soundRegs.io.masterEnable && !io.coreReset, false.B)
   soundCh1.io.gbOn := soundGbOn
   soundCh1.io.coreReset := io.coreReset
   soundCh1.io.newCyclesValid := psgNewCyclesValid

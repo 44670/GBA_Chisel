@@ -1181,6 +1181,29 @@ int main(int argc, char **argv) {
   writeRam(top, 0x04000060, 0xc0000000, 2);
   writeRam(top, 0x04000064, 0x0000c7ff, 1);
   writeRam(top, 0x04000064, 0x0000c7ff, 1);
+  tick(top);
+  expectEq("registered gbsound_on ch1 starts", readRam(top, 0x04000084, 1), 0x0081);
+  waitIdle(top);
+  evalWrite(top, 0x04000084, 0x00000000, 1);
+  tick(top);
+  evalRead(top, 0x04000084, 1);
+  expectEq("registered gbsound_on master gate clears status immediately", top.io_resp_readData, 0x0000);
+  evalWrite(top, 0x04000084, 0x00000080, 1);
+  tick(top);
+  evalRead(top, 0x04000084, 1);
+  expectEq("registered gbsound_on one-cycle disable preserves channel before delayed clear", top.io_resp_readData, 0x0081);
+  top.io_req_enable = 0;
+  tick(top);
+  evalRead(top, 0x04000084, 1);
+  expectEq("registered gbsound_on delayed low clears channel", top.io_resp_readData, 0x0080);
+  top.io_req_enable = 0;
+
+  initialize(top);
+  writeRam(top, 0x04000084, 0x00000080, 1);
+  writeRam(top, 0x04000080, 0x00021177, 2);
+  writeRam(top, 0x04000060, 0xc0000000, 2);
+  writeRam(top, 0x04000064, 0x0000c7ff, 1);
+  writeRam(top, 0x04000064, 0x0000c7ff, 1);
   settleAudioMixer(top);
   expectEq("continuous psg square starts low", top.io_audioLeft, 0xfac0);
   for (int i = 0; i < 120; ++i) {

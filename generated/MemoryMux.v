@@ -5561,7 +5561,7 @@ module MemoryMux(
     & ~flashEraseStart;
   reg  [2:0]  bg2EnableDelayReg;
   reg  [2:0]  bg3EnableDelayReg;
-  wire        soundGbOn = _soundRegs_io_masterEnable & ~io_coreReset;
+  reg         soundGbOn;
   wire [31:0] romReadWord =
     romAfterPak ? {io_req_addr[16:2], 1'h1, io_req_addr[16:2], 1'h0} : io_rom_data;
   reg  [7:0]  casez_tmp;
@@ -5816,6 +5816,7 @@ module MemoryMux(
       flashEraseRemaining <= 18'h0;
       bg2EnableDelayReg <= 3'h0;
       bg3EnableDelayReg <= 3'h0;
+      soundGbOn <= 1'h0;
       soundMix1Left <= 16'h0;
       soundMix1Right <= 16'h0;
       soundMix2Left <= 16'h0;
@@ -6062,6 +6063,7 @@ module MemoryMux(
         _displayRegs_io_state_dispcnt[10] ? {bg2EnableDelayReg[1:0], 1'h1} : 3'h0;
       bg3EnableDelayReg <=
         _displayRegs_io_state_dispcnt[11] ? {bg3EnableDelayReg[1:0], 1'h1} : 3'h0;
+      soundGbOn <= _soundRegs_io_masterEnable & ~io_coreReset;
       soundMix1Left <=
         _soundCh1_io_soundOn & _soundRegs_io_psgCh1EnableLeft
           ? _soundCh1_io_soundOut
