@@ -142,8 +142,7 @@ final class ObjRenderer extends Module {
   val rawX = attr1(8, 0)
   val tileNumber = attr2(9, 0)
   val paletteBank = attr2(15, 12)
-  val normalSemiOrWindow = objMode === 0.U || objMode === 1.U || objMode === 2.U
-  val supportedObj = enabled && normalSemiOrWindow && shape =/= 3.U && ((!affine && !disabled) || affine)
+  val supportedObj = enabled && shape =/= 3.U && ((!affine && !disabled) || affine)
   val affineDouble = affine && attr0(9)
   val fieldWidth = Mux(affineDouble, Cat(objWidth, 0.U(1.W)), Cat(0.U(1.W), objWidth))
   val fieldHeight = Mux(affineDouble, Cat(objHeight, 0.U(1.W)), Cat(0.U(1.W), objHeight))

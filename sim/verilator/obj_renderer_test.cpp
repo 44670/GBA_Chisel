@@ -243,18 +243,17 @@ int main(int argc, char **argv) {
   top.io_vramScanReadValid = 1;
   top.io_paletteScanReadValid = 1;
   tick(top);
-  for (int i = 0; i < 384; ++i) {
-    top.io_oamScanReadData = (top.io_oamScanAddr & 1) == 0 ? ((0x0007u << 16) | 0x0c05u) : 0x2003u;
-    top.io_vramScanReadData = 0x00000005u;
-    top.io_paletteScanReadData = 0x7c00001fu;
-    top.eval();
-    if (top.io_pixel_we) {
-      std::cerr << "prohibited-mode object emitted pixel at cycle " << i << "\n";
-      ++failures;
-      break;
-    }
-    tick(top);
-  }
+  top.io_oamScanReadData = (0x0007u << 16) | 0x0c05u; // OBJ mode 3 follows the VHDL normal-OBJ data path.
+  waitUntil(top, "mode3 object attr2 address", [&] { return top.io_oamScanAddr == 1; });
+  top.io_oamScanReadData = 0x2003u;
+  waitUntil(top, "mode3 object tile address", [&] { return top.io_vramScanAddr == 0x4018; });
+  top.io_vramScanReadData = 0x00000005u;
+  waitUntil(top, "mode3 object palette address", [&] { return top.io_paletteScanAddr == 0x92; });
+  top.io_paletteScanReadData = 0x7c00001fu;
+  waitUntil(top, "mode3 object pixel we", [&] { return top.io_pixel_we == 1; });
+  expectEq("mode3 object is not semi-transparent", top.io_pixel_semiTransparent, 0);
+  expectEq("mode3 object is not obj-window", top.io_pixel_objWindow, 0);
+  expectEq("mode3 object color", top.io_pixel_color15, 0x7c00);
 
   initialize(top);
   top.io_display_dispcnt = (1u << 12) | (1u << 6) | 3u; // Bitmap mode 3 reserves low OBJ tile VRAM.
