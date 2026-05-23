@@ -231,6 +231,29 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_gbOn = 1;
+  writeWaveRam0(top, 0x000000ff);
+  top.io_soundLength = 255;
+  top.io_soundLengthWritten = 1;
+  tick(top);
+  top.io_soundLengthWritten = 0;
+  top.io_lengthEnable = 0;
+  trigger(top);
+  tick(top);
+  expectEq("wave length latch test starts", top.io_soundOn, 1);
+  top.io_lengthEnable = 1;
+  pulseCpuCycles(top, 16384);
+  tick(top);
+  expectEq("wave length flag write alone is not latched", top.io_soundOn, 1);
+  top.io_sampleRate = 2047;
+  top.io_sampleRateWritten = 1;
+  tick(top);
+  top.io_sampleRateWritten = 0;
+  pulseCpuCycles(top, 16384);
+  tick(top);
+  expectEq("wave sample-rate write without trigger latches length flag", top.io_soundOn, 0);
+
+  initialize(top);
+  top.io_gbOn = 1;
   writeWaveRam0(top, 0xffffffff);
   setWaveBank(top, 1);
   writeWaveRam0(top, 0x00000000);
