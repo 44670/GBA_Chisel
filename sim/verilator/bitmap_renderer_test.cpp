@@ -795,6 +795,34 @@ int main(int argc, char **argv) {
   expectEq("mode1 bg2 priority pixel data", top.io_pixel_data, expandRgb15(0x03e0));
 
   initialize(top);
+  top.io_display_dispcnt = (1u << 8) | (1u << 10) | 1u;
+  top.io_display_bg0cnt = 3u | (2u << 8); // BG0 regular is lower priority fallback.
+  top.io_display_bg2cnt = 0u | (2u << 2) | (4u << 8); // BG2 affine is top but transparent.
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  auto driveMode1AffineTransparentFallback = [&] {
+    if (top.io_vramScanAddr == 0x800) {
+      top.io_vramScanReadData = 0x00000006; // BG2 affine tile 6.
+    } else if (top.io_vramScanAddr == 0x2060) {
+      top.io_vramScanReadData = 0x00000000; // BG2 transparent palette index 0.
+    } else if (top.io_vramScanAddr == 0x400) {
+      top.io_vramScanReadData = 0x00000001; // BG0 regular tile 1.
+    } else if (top.io_vramScanAddr == 8) {
+      top.io_vramScanReadData = 0x00000003; // BG0 visible palette index 3.
+    } else {
+      top.io_vramScanReadData = 0;
+    }
+    top.io_paletteScanReadData = 0x03e0001f;
+  };
+  waitUntilDriven(top, "mode1 affine transparent regular fallback pixel", driveMode1AffineTransparentFallback, [&] {
+    return top.io_pixel_we == 1;
+  });
+  expectEq("mode1 affine regular fallback priority", top.io_pixel_priority, 3);
+  expectEq("mode1 affine regular fallback layer", top.io_pixel_layer, 0);
+  expectEq("mode1 affine regular fallback data", top.io_pixel_data, expandRgb15(0x03e0));
+
+  initialize(top);
   top.io_display_dispcnt = (1u << 10) | 2u;
   top.io_display_bg2cnt = (2u << 2) | (4u << 8); // BG2 affine: char block 2, screen block 4, 128x128.
   top.io_vramScanReadData = 0;
