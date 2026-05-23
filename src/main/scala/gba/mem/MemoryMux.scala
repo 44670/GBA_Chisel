@@ -48,6 +48,7 @@ final class MemoryMuxIo extends Bundle {
   val rom = new RomReadBus
   val saveMemory = new SaveMemoryBus
   val cartFlash1m = Input(Bool())
+  val cartSaveEnable = Input(Bool())
   val cartMaxAddr = Input(UInt(25.W))
   val dmaEepromCount = Input(UInt(17.W))
   val cartGpioEnable = Input(Bool())
@@ -130,7 +131,9 @@ final class MemoryMux extends Module {
   val saveAddrLow = io.req.addr(1, 0) | io.busLowBits
   val saveAddr = Cat(io.req.addr(27, 2), saveAddrLow)
   val saveAddr16 = saveAddr(15, 0)
-  val isTiltRegionRead = isRead && io.tiltEnable && isSram
+  val saveReadEnabled = isRead && isSram && io.cartSaveEnable
+  val saveReadDisabled = isRead && isSram && !io.cartSaveEnable
+  val isTiltRegionRead = saveReadEnabled && io.tiltEnable
   val isTiltRead = isTiltRegionRead && (
     saveAddr === "he008200".U(28.W) || saveAddr === "he008300".U(28.W) ||
       saveAddr === "he008400".U(28.W) || saveAddr === "he008500".U(28.W)
@@ -201,13 +204,13 @@ final class MemoryMux extends Module {
   val saveWriteF0 = dontTouch(WireDefault(saveWriteByte === "hf0".U))
   val firstFlashDetect = saveWrite && !flashSramDecided && region === "hE".U && saveAddr5555
   val flashMode = flashNotSram || firstFlashDetect
-  val flashAutoselectRead = isRead && isSram && flashMode && flashReadState === flashAutoselect
-  val flashEraseCompleteRead = isRead && isSram && flashMode && flashReadState === flashEraseComplete
+  val flashAutoselectRead = saveReadEnabled && flashMode && flashReadState === flashAutoselect
+  val flashEraseCompleteRead = saveReadEnabled && flashMode && flashReadState === flashEraseComplete
   val flashProgramWrite = saveWrite && flashMode && flashState === flashProgram
   val flashEraseStart = saveWrite && flashMode && flashState === flashCmd5 && (saveWrite30 || saveWrite10)
   val flashEraseDone = flashEraseActive && io.saveMemory.done && flashEraseRemaining === 1.U
   val flashImmediateWrite = saveWrite && flashMode && !flashProgramWrite && !flashEraseStart && !flashEraseActive
-  val saveMemAccess = flashEraseActive || (io.req.enable && isSram && !isTiltRegionRead &&
+  val saveMemAccess = flashEraseActive || (io.req.enable && isSram && !saveReadDisabled && !isTiltRegionRead &&
     !flashAutoselectRead && !flashEraseCompleteRead && !flashImmediateWrite && !flashEraseStart)
   val openBusReg = RegInit(0.U(32.W))
   val pendingOpenBusUpdateReg = RegInit(false.B)
@@ -498,7 +501,7 @@ final class MemoryMux extends Module {
   val displayOpenBus = isDisplayIo && displayRegs.io.resp.unread
   val soundOpenBus = isSoundIo && soundRegs.io.resp.unread
   val systemOpenBus = isIo && !isDisplayIo && !isSoundIo && !isTimerIo && !isKeypadIo && !isSerialIo && systemRegs.io.resp.unread
-  val openBusResponse = isUnmapped || isReservedIo || displayOpenBus || soundOpenBus || (isSerialIo && serialBlock.io.resp.unread) || systemOpenBus
+  val openBusResponse = isUnmapped || saveReadDisabled || isReservedIo || displayOpenBus || soundOpenBus || (isSerialIo && serialBlock.io.resp.unread) || systemOpenBus
   io.resp.readData := Mux(openBusResponse, openBusReg, mappedReadData)
   io.resp.done := Mux(
     isBios,
@@ -515,9 +518,13 @@ final class MemoryMux extends Module {
         Mux(
         isSram,
         Mux(
+          saveReadDisabled,
+          io.req.enable,
+          Mux(
           isTiltRegionRead || flashAutoselectRead || flashEraseCompleteRead || flashImmediateWrite || flashEraseDone,
           true.B,
           saveMemAccess && io.saveMemory.done && !flashEraseActive
+          )
         ),
         Mux(
           isReservedIo,

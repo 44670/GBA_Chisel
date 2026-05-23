@@ -65,6 +65,7 @@ final class GbaTopIo extends Bundle {
   val gbaOn = Input(Bool())
 
   val cartFlash1m = Input(Bool())
+  val cartSaveEnable = Input(Bool())
   val cartMaxAddr = Input(UInt(25.W))
 
   val rom = new RomReadPort
@@ -224,6 +225,7 @@ final class GbaTop extends Module {
   memoryMux.io.rom.secondDword := romCache.io.readFull(63, 32)
   memoryMux.io.rom.done := romCache.io.readDone
   memoryMux.io.cartFlash1m := io.cartFlash1m
+  memoryMux.io.cartSaveEnable := io.cartSaveEnable
   memoryMux.io.cartMaxAddr := io.cartMaxAddr
   memoryMux.io.dmaEepromCount := dma.io.eepromCount
   memoryMux.io.cartGpioEnable := io.cartGpioEnable

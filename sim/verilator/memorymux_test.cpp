@@ -40,6 +40,7 @@ void initialize(VMemoryMux &top) {
   top.io_saveMemory_writeData = 0;
   top.io_saveMemory_done = 1;
   top.io_cartFlash1m = 0;
+  top.io_cartSaveEnable = 1;
   top.io_cartMaxAddr = 0;
   top.io_dmaEepromCount = 0;
   top.io_cartGpioEnable = 0;
@@ -704,6 +705,23 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("sram write done", top.io_resp_done, 1);
   expectEq("sram write flag", top.io_saveSram, 1);
+
+  VMemoryMux saveDisabledTop{&context};
+  initialize(saveDisabledTop);
+  saveDisabledTop.io_cartSaveEnable = 0;
+  saveDisabledTop.io_saveMemory_writeData = 0x0000005a;
+  evalRead(saveDisabledTop, 0x0e001234, 0);
+  expectEq("disabled save read bypasses save memory", saveDisabledTop.io_saveMemory_enable, 0);
+  expectEq("disabled save read completes", saveDisabledTop.io_resp_done, 1);
+  expectEq("disabled save read unread", saveDisabledTop.io_resp_unread, 1);
+  expectEq("disabled save read returns open bus", saveDisabledTop.io_resp_readData, 0);
+  evalRead(saveDisabledTop, 0x0f001234, 2);
+  expectEq("disabled save mirror read bypasses save memory", saveDisabledTop.io_saveMemory_enable, 0);
+  expectEq("disabled save mirror read unread", saveDisabledTop.io_resp_unread, 1);
+  evalWrite(saveDisabledTop, 0x0e001234, 0x000000a7, 0);
+  expectEq("disabled save still allows reference-style write enable", saveDisabledTop.io_saveMemory_enable, 1);
+  expectEq("disabled save write address", saveDisabledTop.io_saveMemory_addr, 0x1234);
+  expectEq("disabled save write direction", saveDisabledTop.io_saveMemory_readNotWrite, 0);
 
   VMemoryMux sramLowBitsWriteTop{&context};
   initialize(sramLowBitsWriteTop);

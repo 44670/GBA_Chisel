@@ -5146,6 +5146,7 @@ module MemoryMux(
   output        io_saveMemory_enable,
   input         io_saveMemory_done,
   input         io_cartFlash1m,
+  input         io_cartSaveEnable,
   input  [24:0] io_cartMaxAddr,
   input  [16:0] io_dmaEepromCount,
   input         io_cartGpioEnable,
@@ -5436,7 +5437,10 @@ module MemoryMux(
   wire [1:0]  saveAddrLow = io_req_addr[1:0] | io_busLowBits;
   wire [27:0] saveAddr = {io_req_addr[27:2], saveAddrLow};
   wire [15:0] saveAddr16 = {io_req_addr[15:2], saveAddrLow};
-  wire        isTiltRegionRead = isRead & io_tiltEnable & isSram;
+  wire        _saveReadDisabled_T = isRead & isSram;
+  wire        saveReadEnabled = _saveReadDisabled_T & io_cartSaveEnable;
+  wire        saveReadDisabled = _saveReadDisabled_T & ~io_cartSaveEnable;
+  wire        isTiltRegionRead = saveReadEnabled & io_tiltEnable;
   wire        _romRead_T = isRead & isGamePakRom;
   wire        romAfterPak =
     _romRead_T & ~isGpio & (|io_cartMaxAddr)
@@ -5485,11 +5489,9 @@ module MemoryMux(
   wire        firstFlashDetect =
     saveWrite & ~flashSramDecided & _firstFlashDetect_T_2 & saveAddr5555;
   wire        flashMode = flashNotSram | firstFlashDetect;
-  wire        _flashEraseCompleteRead_T = isRead & isSram;
-  wire        flashAutoselectRead =
-    _flashEraseCompleteRead_T & flashMode & flashReadState == 4'h3;
-  wire        flashEraseCompleteRead =
-    _flashEraseCompleteRead_T & flashMode & flashReadState == 4'h7;
+  wire        _flashEraseCompleteRead_T = saveReadEnabled & flashMode;
+  wire        flashAutoselectRead = _flashEraseCompleteRead_T & flashReadState == 4'h3;
+  wire        flashEraseCompleteRead = _flashEraseCompleteRead_T & flashReadState == 4'h7;
   wire        _flashImmediateWrite_T = saveWrite & flashMode;
   wire        _flashProgramWrite_T_1 = flashState == 4'h8;
   wire        flashProgramWrite = _flashImmediateWrite_T & _flashProgramWrite_T_1;
@@ -5501,8 +5503,9 @@ module MemoryMux(
   wire        flashImmediateWrite =
     _flashImmediateWrite_T & ~flashProgramWrite & ~flashEraseStart & ~flashEraseActive;
   wire        saveMemAccess =
-    flashEraseActive | _saveMemAccess_T & ~isTiltRegionRead & ~flashAutoselectRead
-    & ~flashEraseCompleteRead & ~flashImmediateWrite & ~flashEraseStart;
+    flashEraseActive | _saveMemAccess_T & ~saveReadDisabled & ~isTiltRegionRead
+    & ~flashAutoselectRead & ~flashEraseCompleteRead & ~flashImmediateWrite
+    & ~flashEraseStart;
   reg  [31:0] openBusReg;
   reg         pendingOpenBusUpdateReg;
   reg  [2:0]  bg2EnableDelayReg;
@@ -5635,10 +5638,10 @@ module MemoryMux(
   wire        openBusResponse =
     io_req_enable & ~isBios & ~isGamePakRom & io_req_addr[27:24] != 4'h4
     & io_req_addr[27:24] != 4'h5 & io_req_addr[27:24] != 4'h6 & io_req_addr[27:24] != 4'h7
-    & ~isWorkRam & io_req_addr[27:24] != 4'hD & ~isSram | isReservedIo | isDisplayIo
-    & _displayRegs_io_resp_unread | isSoundIo & _soundRegs_io_resp_unread | isSerialIo
-    & _serialBlock_io_resp_unread | isIo & ~isDisplayIo & ~isSoundIo & ~isTimerIo
-    & ~isKeypadIo & ~isSerialIo & _systemRegs_io_resp_unread;
+    & ~isWorkRam & io_req_addr[27:24] != 4'hD & ~isSram | saveReadDisabled | isReservedIo
+    | isDisplayIo & _displayRegs_io_resp_unread | isSoundIo & _soundRegs_io_resp_unread
+    | isSerialIo & _serialBlock_io_resp_unread | isIo & ~isDisplayIo & ~isSoundIo
+    & ~isTimerIo & ~isKeypadIo & ~isSerialIo & _systemRegs_io_resp_unread;
   wire        io_resp_done_0 =
     isBios
       ? _bios_io_resp_done
@@ -5649,9 +5652,12 @@ module MemoryMux(
               : isEeprom
                   ? eepromDone
                   : isSram
-                      ? isTiltRegionRead | flashAutoselectRead | flashEraseCompleteRead
-                        | flashImmediateWrite | _flashEraseDone_T & _flashEraseDone_T_1
-                        | saveMemAccess & io_saveMemory_done & ~flashEraseActive
+                      ? (saveReadDisabled
+                           ? io_req_enable
+                           : isTiltRegionRead | flashAutoselectRead
+                             | flashEraseCompleteRead | flashImmediateWrite
+                             | _flashEraseDone_T & _flashEraseDone_T_1 | saveMemAccess
+                             & io_saveMemory_done & ~flashEraseActive)
                       : isReservedIo
                           ? io_req_enable
                           : isIo

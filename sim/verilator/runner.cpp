@@ -287,6 +287,7 @@ void initializeInputs(VGbaTop &top) {
   top.io_resetN = 0;
   top.io_gbaOn = 0;
   top.io_cartFlash1m = 0;
+  top.io_cartSaveEnable = 1;
   top.io_cartMaxAddr = 0;
   top.io_rom_readDone = 0;
   top.io_rom_readData = 0;
