@@ -307,13 +307,21 @@ int main(int argc, char **argv) {
 
   write(top, 0x04000008, 0x22221111, 2, 0xf);
   expectEq("bg0cnt state", top.io_state_bg0cnt, 0x1111);
-  expectEq("bg1cnt state", top.io_state_bg1cnt, 0x2222);
+  expectEq("bg1cnt state masks unused bit13", top.io_state_bg1cnt, 0x0222);
+  expectEq("bg0cnt readback masks unused bit13", read(top, 0x04000008, 1), 0x1111);
+  expectEq("bg1cnt readback masks unused bit13", read(top, 0x0400000a, 1), 0x0222);
+  write(top, 0x04000008, 0x00002000, 1, 0x3);
+  expectEq("bg0cnt halfword write masks unused bit13", top.io_state_bg0cnt, 0x0000);
   write(top, 0x04000008, 0x00000034, 0, 0x1);
-  expectEq("bg0cnt low byte write", top.io_state_bg0cnt, 0x1134);
+  expectEq("bg0cnt low byte write", top.io_state_bg0cnt, 0x0034);
+  write(top, 0x04000009, 0x00000020, 0, 0x2);
+  expectEq("bg0cnt high byte write masks unused bit13", top.io_state_bg0cnt, 0x0034);
   write(top, 0x04000009, 0x00000012, 0, 0x2);
   expectEq("bg0cnt high byte write", top.io_state_bg0cnt, 0x1234);
   write(top, 0x0400000a, 0x00000078, 0, 0x4);
-  expectEq("bg1cnt low byte write", top.io_state_bg1cnt, 0x2278);
+  expectEq("bg1cnt low byte write keeps bit13 masked", top.io_state_bg1cnt, 0x0278);
+  write(top, 0x0400000b, 0x00000020, 0, 0x8);
+  expectEq("bg1cnt high byte write masks unused bit13", top.io_state_bg1cnt, 0x0078);
   write(top, 0x0400000b, 0x00000056, 0, 0x8);
   expectEq("bg1cnt high byte write", top.io_state_bg1cnt, 0x5678);
   write(top, 0x0400000c, 0x44443333, 2, 0xf);

@@ -709,10 +709,10 @@ module DisplayRegs(
       if (write & io_req_addr[7:2] == 6'h2) begin
         halfRegs_4 <=
           {io_req_byteEnable[1] ? casez_tmp_5[15:8] : halfRegs_4[15:8],
-           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_4[7:0]};
+           io_req_byteEnable[0] ? casez_tmp_5[7:0] : halfRegs_4[7:0]} & 16'hDFFF;
         halfRegs_5 <=
           {io_req_byteEnable[3] ? casez_tmp_5[31:24] : halfRegs_5[15:8],
-           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_5[7:0]};
+           io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_5[7:0]} & 16'hDFFF;
       end
       if (write & io_req_addr[7:2] == 6'h3) begin
         halfRegs_6 <=

@@ -216,6 +216,8 @@ final class DisplayRegs extends Module {
       val merged = Cat(highByte, lowByte)
       if (i == 2) {
         halfRegs(i) := Cat(merged(15, 8), 0.U(2.W), merged(5, 3), vcounterReg, hblankReg, vblankReg)
+      } else if (i == 4 || i == 5) {
+        halfRegs(i) := merged & "hdfff".U
       } else if (i == 21 || i == 23 || i == 29 || i == 31) {
         halfRegs(i) := merged & "h0fff".U
       } else if (i == 36 || i == 37) {
