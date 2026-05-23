@@ -403,6 +403,21 @@ int main(int argc, char **argv) {
   evalRead(top, 0x08000002, 1);
   expectEq("half lane 1 zero extended", top.io_resp_readData, 0x00004433);
   expectEq("half lane 1 rom addr", top.io_rom_addr, 0);
+  evalRead(top, 0x08000001, 1);
+  expectEq("odd halfword rom rotates like reference", top.io_resp_readData, 0x11000022);
+  expectEq("odd halfword rom addr", top.io_rom_addr, 0);
+  evalRead(top, 0x08000001, 2);
+  expectEq("unaligned word rom rotate 1", top.io_resp_readData, 0x11443322);
+  evalRead(top, 0x08000002, 2);
+  expectEq("unaligned word rom rotate 2", top.io_resp_readData, 0x22114433);
+  evalRead(top, 0x08000003, 2);
+  expectEq("unaligned word rom rotate 3", top.io_resp_readData, 0x33221144);
+  tick(top);
+  top.io_req_enable = 0;
+  tick(top);
+  evalRead(top, 0x01000000, 2);
+  expectEq("unread after unaligned rom latches rotated data", top.io_resp_readData, 0x33221144);
+  expectEq("unread after unaligned rom flag", top.io_resp_unread, 1);
 
   evalRead(top, 0x0C000004, 2);
   expectEq("waitstate 2 rom enable", top.io_rom_enable, 1);
@@ -433,6 +448,14 @@ int main(int argc, char **argv) {
   expectEq("after pak read done", top.io_resp_done, 1);
   evalRead(top, 0x08000012, 1);
   expectEq("after pak halfword lane", top.io_resp_readData, 0x00000009);
+  evalRead(top, 0x08000011, 1);
+  expectEq("after pak odd halfword rotates like reference", top.io_resp_readData, 0x08000000);
+  evalRead(top, 0x08000011, 2);
+  expectEq("after pak unaligned word rotate 1", top.io_resp_readData, 0x08000900);
+  evalRead(top, 0x08000012, 2);
+  expectEq("after pak unaligned word rotate 2", top.io_resp_readData, 0x00080009);
+  evalRead(top, 0x08000013, 2);
+  expectEq("after pak unaligned word rotate 3", top.io_resp_readData, 0x09000800);
   evalRead(top, 0x08000010, 0);
   expectEq("after pak byte lane 0", top.io_resp_readData, 0x00000008);
   evalRead(top, 0x08000011, 0);

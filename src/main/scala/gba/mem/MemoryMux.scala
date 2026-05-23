@@ -414,25 +414,9 @@ final class MemoryMux extends Module {
   io.saveFlash := flashProgramWrite || flashEraseActive
 
   val byteLane = io.req.addr(1, 0)
-  val halfLane = io.req.addr(1)
   val afterPakData = Cat(io.req.addr(16, 2), 1.U(1.W), io.req.addr(16, 2), 0.U(1.W))
   val romReadWord = Mux(romAfterPak, afterPakData, io.rom.data)
-  val selectedByte = MuxLookup(byteLane, romReadWord(7, 0))(
-    Seq(
-      0.U -> romReadWord(7, 0),
-      1.U -> romReadWord(15, 8),
-      2.U -> romReadWord(23, 16),
-      3.U -> romReadWord(31, 24)
-    )
-  )
-  val selectedHalf = Mux(halfLane, romReadWord(31, 16), romReadWord(15, 0))
-  val readData = MuxLookup(io.req.access, romReadWord)(
-    Seq(
-      AccessSize.byte -> Cat(0.U(24.W), selectedByte),
-      AccessSize.halfword -> Cat(0.U(16.W), selectedHalf),
-      AccessSize.word -> romReadWord
-    )
-  )
+  val readData = WorkRamReadData.rotate(romReadWord, byteLane, io.req.access)
   val saveReadByte = io.saveMemory.writeData(7, 0)
   val flashManufacturerId = Mux(io.cartFlash1m, "h62".U(8.W), "h32".U(8.W))
   val flashDeviceId = Mux(io.cartFlash1m, "h13".U(8.W), "h1b".U(8.W))

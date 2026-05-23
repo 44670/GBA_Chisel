@@ -10416,18 +10416,44 @@ module MemoryMux(
   end // always_comb
   reg  [31:0] casez_tmp_0;
   always_comb begin
-    casez (io_req_access)
+    casez (io_req_addr[1:0])
       2'b00:
-        casez_tmp_0 = {24'h0, casez_tmp};
+        casez_tmp_0 = {16'h0, romReadWord[15:0]};
       2'b01:
-        casez_tmp_0 = {16'h0, io_req_addr[1] ? romReadWord[31:16] : romReadWord[15:0]};
+        casez_tmp_0 = {romReadWord[7:0], 16'h0, romReadWord[15:8]};
       2'b10:
-        casez_tmp_0 = romReadWord;
+        casez_tmp_0 = {16'h0, romReadWord[31:16]};
       default:
-        casez_tmp_0 = romReadWord;
+        casez_tmp_0 = {romReadWord[23:16], 16'h0, romReadWord[31:24]};
     endcase
   end // always_comb
   reg  [31:0] casez_tmp_1;
+  always_comb begin
+    casez (io_req_addr[1:0])
+      2'b00:
+        casez_tmp_1 = romReadWord;
+      2'b01:
+        casez_tmp_1 = {romReadWord[7:0], romReadWord[31:8]};
+      2'b10:
+        casez_tmp_1 = {romReadWord[15:0], romReadWord[31:16]};
+      default:
+        casez_tmp_1 = {romReadWord[23:0], romReadWord[31:24]};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_2;
+  always_comb begin
+    casez (io_req_access)
+      2'b00:
+        casez_tmp_2 = {24'h0, casez_tmp};
+      2'b01:
+        casez_tmp_2 = casez_tmp_0;
+      2'b10:
+        casez_tmp_2 = casez_tmp_1;
+      default:
+        casez_tmp_2 = casez_tmp_1;
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_3;
   wire [7:0]  selectedSaveReadByte =
     flashEraseCompleteRead
       ? 8'hFF
@@ -10439,13 +10465,13 @@ module MemoryMux(
   always_comb begin
     casez (io_req_access)
       2'b00:
-        casez_tmp_1 = {24'h0, selectedSaveReadByte};
+        casez_tmp_3 = {24'h0, selectedSaveReadByte};
       2'b01:
-        casez_tmp_1 = {16'h0, {2{selectedSaveReadByte}}};
+        casez_tmp_3 = {16'h0, {2{selectedSaveReadByte}}};
       2'b10:
-        casez_tmp_1 = {4{selectedSaveReadByte}};
+        casez_tmp_3 = {4{selectedSaveReadByte}};
       default:
-        casez_tmp_1 = {4{io_saveMemory_writeData[7:0]}};
+        casez_tmp_3 = {4{io_saveMemory_writeData[7:0]}};
     endcase
   end // always_comb
   wire [11:0] _tiltX_T_1 = {{4{io_analogTiltX[7]}}, io_analogTiltX} + 12'h3A0;
@@ -10456,7 +10482,7 @@ module MemoryMux(
       : isGpio
           ? {28'h0, io_gpio_din}
           : isGamePakRom
-              ? casez_tmp_0
+              ? casez_tmp_2
               : isEeprom
                   ? (_eepromReadResponse_T_2
                        ? (io_req_addr[1]
@@ -10474,7 +10500,7 @@ module MemoryMux(
                                         : io_req_addr == 28'hE008200
                                             ? {24'h0, _tiltX_T_1[7:0]}
                                             : 32'h0)
-                           : casez_tmp_1)
+                           : casez_tmp_3)
                       : isIo
                           ? (isDisplayIo
                                ? _displayRegs_io_resp_readData
@@ -10570,7 +10596,7 @@ module MemoryMux(
   reg  [15:0] soundMix7Right;
   reg  [15:0] soundMix8Left;
   reg  [15:0] soundMix8Right;
-  reg  [15:0] casez_tmp_2;
+  reg  [15:0] casez_tmp_4;
   wire [15:0] _soundMix5Left_adjusted_T_1 = soundMix14Left + 16'h3;
   wire [15:0] _soundMix5Left_adjusted_T_5 = soundMix14Left + 16'h1;
   wire        _soundMix5Left_adjusted_T_4 = $signed(soundMix14Left) < 16'sh0;
@@ -10585,16 +10611,16 @@ module MemoryMux(
   always_comb begin
     casez (_soundRegs_io_psgMixVolume)
       2'b00:
-        casez_tmp_2 = {{2{soundMix5Left_adjusted[13]}}, soundMix5Left_adjusted};
+        casez_tmp_4 = {{2{soundMix5Left_adjusted[13]}}, soundMix5Left_adjusted};
       2'b01:
-        casez_tmp_2 = {soundMix5Left_adjusted_1[14], soundMix5Left_adjusted_1};
+        casez_tmp_4 = {soundMix5Left_adjusted_1[14], soundMix5Left_adjusted_1};
       2'b10:
-        casez_tmp_2 = soundMix14Left;
+        casez_tmp_4 = soundMix14Left;
       default:
-        casez_tmp_2 = 16'h0;
+        casez_tmp_4 = 16'h0;
     endcase
   end // always_comb
-  reg  [15:0] casez_tmp_3;
+  reg  [15:0] casez_tmp_5;
   wire [15:0] _soundMix5Right_adjusted_T_1 = soundMix14Right + 16'h3;
   wire [15:0] _soundMix5Right_adjusted_T_5 = soundMix14Right + 16'h1;
   wire        _soundMix5Right_adjusted_T_4 = $signed(soundMix14Right) < 16'sh0;
@@ -10609,13 +10635,13 @@ module MemoryMux(
   always_comb begin
     casez (_soundRegs_io_psgMixVolume)
       2'b00:
-        casez_tmp_3 = {{2{soundMix5Right_adjusted[13]}}, soundMix5Right_adjusted};
+        casez_tmp_5 = {{2{soundMix5Right_adjusted[13]}}, soundMix5Right_adjusted};
       2'b01:
-        casez_tmp_3 = {soundMix5Right_adjusted_1[14], soundMix5Right_adjusted_1};
+        casez_tmp_5 = {soundMix5Right_adjusted_1[14], soundMix5Right_adjusted_1};
       2'b10:
-        casez_tmp_3 = soundMix14Right;
+        casez_tmp_5 = soundMix14Right;
       default:
-        casez_tmp_3 = 16'h0;
+        casez_tmp_5 = 16'h0;
     endcase
   end // always_comb
   wire        _GEN = eepromBits == 7'h3;
@@ -10960,8 +10986,8 @@ module MemoryMux(
           : soundMix3Right;
       soundMix14Left <= soundMix4Left * {13'h0, _soundRegs_io_psgVolumeLeft};
       soundMix14Right <= soundMix4Right * {13'h0, _soundRegs_io_psgVolumeRight};
-      soundMix5Left <= casez_tmp_2;
-      soundMix5Right <= casez_tmp_3;
+      soundMix5Left <= casez_tmp_4;
+      soundMix5Right <= casez_tmp_5;
       soundMix6Left <=
         _soundDmaA_io_soundOn
           ? soundMix5Left - _soundDmaA_io_soundOutLeft
