@@ -172,7 +172,7 @@ int main(int argc, char **argv) {
   for (int i = 0; i < 3; ++i) {
     tick(top);
   }
-  expectEq("wave output enable clears sound on", top.io_soundOn, 0);
+  expectEq("wave output enable keeps channel status on", top.io_soundOn, 1);
   expectEq("wave output enable mutes output", soundOut(top), 0);
 
   top.io_channelEnable = 1;

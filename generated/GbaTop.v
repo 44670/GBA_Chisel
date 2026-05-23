@@ -8860,7 +8860,6 @@ module SoundWaveChannel(
   reg  [7:0]  soundCyclesFreq;
   reg  [16:0] soundCyclesLength;
   reg  [15:0] soundOutReg;
-  reg         soundOnReg;
   reg  [3:0]  casez_tmp;
   always_comb begin
     casez (wavetablePtr)
@@ -9037,7 +9036,6 @@ module SoundWaveChannel(
       soundCyclesFreq <= 8'h0;
       soundCyclesLength <= 17'h0;
       soundOutReg <= 16'h0;
-      soundOnReg <= 1'h0;
     end
     else begin
       if (io_waveRam0Written & bankPlay) begin
@@ -9217,12 +9215,10 @@ module SoundWaveChannel(
       end
       else
         soundOutReg <= {{10{_soundOutReg_T[5]}}, _soundOutReg_T};
-      soundOnReg <=
-        ~_GEN_5 & channelOn & (io_newCyclesValid ? soundOnReg : channelOutputOn);
     end
   end // always @(posedge)
   assign io_soundOut = soundOutReg;
-  assign io_soundOn = soundOnReg;
+  assign io_soundOn = channelOn;
 endmodule
 
 module SoundNoiseChannel(
