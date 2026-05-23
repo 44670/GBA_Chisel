@@ -972,7 +972,8 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000b8, 0x94000001);
   top.io_cpuBusBusy = 1;
   triggerVblank(top);
-  expectEq("vblank dma waits while cpu bus busy", top.io_active, 0);
+  expectEq("vblank dma asserts dma_on while cpu bus busy", top.io_active, 1);
+  expectEq("vblank dma does not own bus while cpu busy", top.io_busActive, 0);
   expectEq("vblank dma bus request held while cpu busy", top.io_busReq_enable, 0);
   top.io_cpuBusBusy = 0;
   tick(top);
@@ -1066,7 +1067,8 @@ int main(int argc, char **argv) {
   writeReg(top, 0x040000c4, 0xb6000000);
   top.io_cpuBusBusy = 1;
   triggerSoundDma(top, 1);
-  expectEq("sound dma request waits while cpu busy", top.io_active, 0);
+  expectEq("sound dma request asserts dma_on while cpu busy", top.io_active, 1);
+  expectEq("sound dma does not own bus while cpu busy", top.io_busActive, 0);
   expectEq("sound dma request held while cpu busy", top.io_busReq_enable, 0);
   top.io_cpuBusBusy = 0;
   tick(top);
@@ -1152,7 +1154,8 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_videoDmaStart = 0;
   advanceDmaWaitToInit(top);
-  expectEq("video dma3 pending start waits while cpu busy", top.io_active, 0);
+  expectEq("video dma3 pending start asserts dma_on while cpu busy", top.io_active, 1);
+  expectEq("video dma3 does not own bus while cpu busy", top.io_busActive, 0);
   writeReg(top, 0x040000de, 0x00000000);
   top.io_cpuBusBusy = 0;
   writeReg(top, 0x040000dc, 0xb4000001);

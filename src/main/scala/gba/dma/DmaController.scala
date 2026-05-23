@@ -23,6 +23,7 @@ final class DmaControllerIo extends Bundle {
   val busReq = Output(new ProcBusRequest)
   val busResp = Input(new ProcBusResponse)
   val active = Output(Bool())
+  val busActive = Output(Bool())
   val soon = Output(Bool())
   val irqFlags = Output(UInt(16.W))
   val eepromCount = Output(UInt(17.W))
@@ -288,7 +289,8 @@ final class DmaController extends Module {
   val noLowerPending2 = !channelStartRequest(3)
 
   for (i <- 0 until 4) {
-    val startTrigger = channelStartRequest(i) && !waitArmedRegs(i) && !startReadyRegs(i)
+    val channelInFlight = pausedRegs(i) || (activeReg && channelReg === i.U)
+    val startTrigger = channelStartRequest(i) && !waitArmedRegs(i) && !startReadyRegs(i) && !channelInFlight
     when(startTrigger) {
       waitArmedRegs(i) := true.B
       waitTicksRegs(i) := 3.U
@@ -517,7 +519,8 @@ final class DmaController extends Module {
   io.cpuResp.readData := WorkRamReadData.rotate(cpuReadWord, io.cpuReq.addr(1, 0), io.cpuReq.access)
   io.cpuResp.done := dmaCountControlHit
   io.cpuResp.unread := dmaWriteOnlyRead
-  io.active := activeReg || pausedRegs.asUInt.orR
+  io.active := activeReg || pausedRegs.asUInt.orR || startReadyRegs.asUInt.orR
+  io.busActive := activeReg || pausedRegs.asUInt.orR
   io.soon := waitArmedRegs.asUInt.orR
   io.irqFlags := irqPulse
   io.eepromCount := eepromCountReg

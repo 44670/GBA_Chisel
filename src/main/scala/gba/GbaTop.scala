@@ -155,7 +155,7 @@ final class GbaTop extends Module {
   cpu.io.debugIn.timer3 := memoryMux.io.timerDebug3
 
   dma.io.cpuReq := cpu.io.busReq
-  dma.io.cpuBusBusy := cpu.io.busBusy
+  dma.io.cpuBusBusy := cpu.io.busReq.enable
   dma.io.cpuNewCycles := cpu.io.newCycles
   dma.io.cpuNewCyclesValid := cpu.io.newCyclesValid
   dma.io.soundDmaReq := memoryMux.io.soundDmaReq
@@ -179,16 +179,16 @@ final class GbaTop extends Module {
   val debugMuxReq = Mux(debugActiveReg, debugReqReg, debugReq)
   val debugMaskedResp = WireDefault(0.U.asTypeOf(new ProcBusResponse))
 
-  busHold.io.in := Mux(dma.io.active, dma.io.busReq, cpu.io.busReq)
+  busHold.io.in := Mux(dma.io.busActive, dma.io.busReq, cpu.io.busReq)
   busHold.io.respIn := Mux(debugSelected, debugMaskedResp, memoryMux.io.resp)
   busHold.io.clear := coreReset
   memoryMux.io.req := Mux(debugSelected, debugMuxReq, busHold.io.out)
   memoryMux.io.coreReset := coreReset
   memoryMux.io.pcInBios := cpu.io.pcInBios
-  memoryMux.io.busLowBits := Mux(debugSelected || dma.io.active, 0.U, cpu.io.busLowBits)
+  memoryMux.io.busLowBits := Mux(debugSelected || dma.io.busActive, 0.U, cpu.io.busLowBits)
   memoryMux.io.lastRead := cpu.io.lastRead
   memoryMux.io.lastReadDma := dma.io.lastRead
-  memoryMux.io.lastAccessDma := dma.io.active && !debugSelected
+  memoryMux.io.lastAccessDma := dma.io.busActive && !debugSelected
   memoryMux.io.keypad := io.keypad
   memoryMux.io.timerNewCycles := cpu.io.newCycles
   memoryMux.io.timerNewCyclesValid := cpu.io.newCyclesValid
@@ -214,8 +214,8 @@ final class GbaTop extends Module {
   gpio.io.gbaOn := io.gbaOn
   val cpuVisibleResp = Mux(dma.io.cpuResp.done, dma.io.cpuResp, busHold.io.respOut)
   cpu.io.busResp.readData := cpuVisibleResp.readData
-  cpu.io.busResp.done := cpuVisibleResp.done && !dma.io.active
-  cpu.io.busResp.unread := cpuVisibleResp.unread && !dma.io.active
+  cpu.io.busResp.done := cpuVisibleResp.done && !dma.io.busActive
+  cpu.io.busResp.unread := cpuVisibleResp.unread && !dma.io.busActive
 
   romCache.io.gbOn := !coreReset
   romCache.io.readEnable := memoryMux.io.rom.enable
