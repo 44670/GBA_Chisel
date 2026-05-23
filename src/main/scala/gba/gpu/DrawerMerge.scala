@@ -190,9 +190,10 @@ final class DrawerMerge extends Module {
   val pixelYPipe = RegInit(VecInit(Seq.fill(4)(0.U(8.W))))
   val pixelAddrPipe = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
 
+  val finalPixelColor = Mux(io.forcedBlank, "h7fff".U(15.W), finalColor)
   val finalRgb18 = Mux(io.forcedBlank, "h3ffff".U(18.W), rgb15ToRgb18(finalColor))
   pixelValidPipe(0) := io.enable
-  pixelColorPipe(0) := finalColor
+  pixelColorPipe(0) := finalPixelColor
   pixelRgbPipe(0) := finalRgb18
   pixelLayerPipe(0) := topLayer.layer
   pixelXPipe(0) := io.x

@@ -397,7 +397,7 @@ module DrawerMerge(
       pixelValidPipe_1 <= pixelValidPipe_0;
       pixelValidPipe_2 <= pixelValidPipe_1;
       pixelValidPipe_3 <= pixelValidPipe_2;
-      pixelColorPipe_0 <= finalColor;
+      pixelColorPipe_0 <= io_forcedBlank ? 15'h7FFF : finalColor;
       pixelColorPipe_1 <= pixelColorPipe_0;
       pixelColorPipe_2 <= pixelColorPipe_1;
       pixelColorPipe_3 <= pixelColorPipe_2;

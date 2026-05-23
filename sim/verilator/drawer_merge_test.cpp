@@ -823,6 +823,7 @@ int main(int argc, char **argv) {
   for (int i = 0; i < 3; ++i) {
     tick(top);
   }
+  expectEq("pipeline forced blank color is white", top.io_pixelColor, 0x7fff);
   expectEq("pipeline forced blank rgb is white", top.io_pixelRgb18, 0x3ffff);
   expectEq("pipeline forced blank preserves address", top.io_pixelAddr, 5 + 6 * 240);
 
