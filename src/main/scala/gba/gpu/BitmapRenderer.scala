@@ -219,7 +219,7 @@ final class BitmapRenderer extends Module {
   val selectedAffinePd = Mux(currentBg === 3.U, io.display.bg3pd, io.display.bg2pd)
   val selectedAffineMosaicX = Mux(currentBg === 3.U, io.display.bg3MosaicX, io.display.bg2MosaicX)
   val selectedAffineMosaicY = Mux(currentBg === 3.U, io.display.bg3MosaicY, io.display.bg2MosaicY)
-  val tileMosaicRef = tileMosaic && io.display.mosaic(7, 0) =/= 0.U
+  val tileMosaicRef = tileMosaic && io.display.mosaic(3, 0) =/= 0.U
   val affineBaseX = Mux(tileMosaicRef, selectedAffineMosaicX, selectedAffineX)
   val affineBaseY = Mux(tileMosaicRef, selectedAffineMosaicY, selectedAffineY)
   val affineSourceX = Mux(tileMosaic && io.display.mosaic(3, 0) =/= 0.U, tileX - (tileX % mosaicHPeriod), tileX)

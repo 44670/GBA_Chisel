@@ -238,7 +238,7 @@ module BitmapRenderer(
   end // always_comb
   wire [15:0] selectedAffinePa = (&currentBg) ? io_display_bg3pa : io_display_bg2pa;
   wire [15:0] selectedAffinePc = (&currentBg) ? io_display_bg3pc : io_display_bg2pc;
-  wire        tileMosaicRef = casez_tmp_0[6] & (|(io_display_mosaic[7:0]));
+  wire        tileMosaicRef = casez_tmp_0[6] & (|(io_display_mosaic[3:0]));
   wire [24:0] _GEN_1 =
     {17'h0,
      casez_tmp_0[6] & (|(io_display_mosaic[3:0])) ? tileX - _affineSourceX_T_3 : tileX};

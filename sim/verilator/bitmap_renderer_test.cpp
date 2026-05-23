@@ -1019,23 +1019,25 @@ int main(int argc, char **argv) {
   top.io_display_dispcnt = (1u << 10) | 2u;
   top.io_display_bg2cnt = (1u << 6) | (2u << 2) | (4u << 8); // BG2 affine mosaic, char block 2, screen block 4.
   top.io_display_mosaic = 1u << 4;
+  top.io_display_bg2y = 1u << 8;
+  top.io_display_bg2MosaicY = 0;
   top.io_vramScanReadValid = 1;
   top.io_paletteScanReadValid = 1;
   top.eval();
   auto driveMode2VerticalMosaic = [&] {
     if (top.io_vramScanAddr == 0x800) {
       top.io_vramScanReadData = 0x00000006; // Tile 6 in affine byte map lane 0.
-    } else if (top.io_vramScanAddr == 0x2060) {
-      top.io_vramScanReadData = 0x00000005; // Source y0 is palette index 5; y1 would read another word without mosaic.
+    } else if (top.io_vramScanAddr == 0x2062) {
+      top.io_vramScanReadData = 0x00000005; // VHDL mode2 does not use mosaic ref when only vertical mosaic is enabled.
     } else {
       top.io_vramScanReadData = 0;
     }
     top.io_paletteScanReadData = 0x7c00001f;
   };
-  waitUntilDrivenFor(top, "mode2 vertical mosaic pixel y1", driveMode2VerticalMosaic, [&] {
-    return top.io_pixel_we == 1 && top.io_pixel_x == 0 && top.io_pixel_y == 1;
+  waitUntilDrivenFor(top, "mode2 vertical-only mosaic pixel y0", driveMode2VerticalMosaic, [&] {
+    return top.io_pixel_we == 1 && top.io_pixel_x == 0 && top.io_pixel_y == 0;
   }, 4096);
-  expectEq("mode2 vertical mosaic pixel y1 data", top.io_pixel_data, expandRgb15(0x7c00));
+  expectEq("mode2 vertical-only mosaic keeps active ref data", top.io_pixel_data, expandRgb15(0x7c00));
 
   initialize(top);
   top.io_display_dispcnt = (1u << 11) | 2u;
