@@ -21,6 +21,7 @@ final class DrawerMergeIo extends Bundle {
   val bldcnt = Input(UInt(16.W))
   val bldalpha = Input(UInt(16.W))
   val bldy = Input(UInt(5.W))
+  val hblank = Input(Bool())
   val x = Input(UInt(8.W))
   val y = Input(UInt(8.W))
   val dispcnt = Input(UInt(16.W))
@@ -46,20 +47,44 @@ final class DrawerMerge extends Module {
   private def bgWindowEnable(enables: UInt, layer: UInt): Bool =
     MuxLookup(layer, false.B)(Seq(0.U -> enables(0), 1.U -> enables(1), 2.U -> enables(2), 3.U -> enables(3)))
 
-  val win0On = io.dispcnt(13)
-  val win1On = io.dispcnt(14)
-  val anyWindow = win0On || win1On || io.dispcnt(15)
+  val dispcntReg = RegInit(0.U(16.W))
+  val win0hReg = RegInit(0.U(16.W))
+  val win1hReg = RegInit(0.U(16.W))
+  val win0vReg = RegInit(0.U(16.W))
+  val win1vReg = RegInit(0.U(16.W))
+  val wininReg = RegInit(0.U(16.W))
+  val winoutReg = RegInit(0.U(16.W))
+  val bldcntReg = RegInit(0.U(16.W))
+  val bldalphaReg = RegInit(0.U(16.W))
+  val bldyReg = RegInit(0.U(5.W))
+
+  when(io.hblank) {
+    dispcntReg := io.dispcnt
+    win0hReg := io.win0h
+    win1hReg := io.win1h
+    win0vReg := io.win0v
+    win1vReg := io.win1v
+    wininReg := io.winin
+    winoutReg := io.winout
+    bldcntReg := io.bldcnt
+    bldalphaReg := io.bldalpha
+    bldyReg := io.bldy
+  }
+
+  val win0On = dispcntReg(13)
+  val win1On = dispcntReg(14)
+  val anyWindow = win0On || win1On || dispcntReg(15)
   val inWin0 =
     win0On &&
-      inWindow(io.x, io.win0h(15, 8), io.win0h(7, 0)) &&
-      inWindow(io.y, io.win0v(15, 8), io.win0v(7, 0))
+      inWindow(io.x, win0hReg(15, 8), win0hReg(7, 0)) &&
+      inWindow(io.y, win0vReg(15, 8), win0vReg(7, 0))
   val inWin1 =
     win1On &&
-      inWindow(io.x, io.win1h(15, 8), io.win1h(7, 0)) &&
-      inWindow(io.y, io.win1v(15, 8), io.win1v(7, 0))
+      inWindow(io.x, win1hReg(15, 8), win1hReg(7, 0)) &&
+      inWindow(io.y, win1vReg(15, 8), win1vReg(7, 0))
   val windowEnables = Mux(
     anyWindow,
-    Mux(inWin0, io.winin(5, 0), Mux(inWin1, io.winin(13, 8), Mux(io.objWindow, io.winout(13, 8), io.winout(5, 0)))),
+    Mux(inWin0, wininReg(5, 0), Mux(inWin1, wininReg(13, 8), Mux(io.objWindow, winoutReg(13, 8), winoutReg(5, 0)))),
     "h3f".U
   )
   val specialEffectsEnabled = windowEnables(5)
@@ -68,8 +93,8 @@ final class DrawerMerge extends Module {
 
   val objWins = objVisible && (!bgVisible || io.obj.priority <= io.bg.priority)
   val bgWins = bgVisible && !objWins
-  val backdropFirstTarget = io.bldcnt(5) && specialEffectsEnabled
-  val backdropSecondTarget = io.bldcnt(13)
+  val backdropFirstTarget = bldcntReg(5) && specialEffectsEnabled
+  val backdropSecondTarget = bldcntReg(13)
 
   val topColor = Mux(objWins, io.obj.color, Mux(bgWins, io.bg.color, io.backdrop))
   val topFirstTarget = specialEffectsEnabled && Mux(objWins, io.obj.firstTarget, Mux(bgWins, io.bg.firstTarget, backdropFirstTarget))
@@ -87,9 +112,9 @@ final class DrawerMerge extends Module {
     Mux(bgWins, Mux(objSecondCandidate, io.obj.secondTarget, backdropSecondTarget), false.B)
   )
 
-  val mode = io.bldcnt(7, 6)
-  val alphaColor = ColorEffects.alphaBlend(topColor, secondColor, io.bldalpha)
-  val brightnessColor = ColorEffects.applyBrightness(topColor, io.bldcnt, io.bldy, topFirstTarget)
+  val mode = bldcntReg(7, 6)
+  val alphaColor = ColorEffects.alphaBlend(topColor, secondColor, bldalphaReg)
+  val brightnessColor = ColorEffects.applyBrightness(topColor, bldcntReg, bldyReg, topFirstTarget)
   val semiTransparentObjAlpha = objWins && io.obj.semiTransparent && secondTarget
   val finalColor = Mux(semiTransparentObjAlpha || (topFirstTarget && secondTarget && mode === 1.U), alphaColor, brightnessColor)
 
@@ -117,6 +142,7 @@ final class DrawerMergeCheck extends Module {
     val bldcnt = Input(UInt(16.W))
     val bldalpha = Input(UInt(16.W))
     val bldy = Input(UInt(5.W))
+    val hblank = Input(Bool())
     val x = Input(UInt(8.W))
     val y = Input(UInt(8.W))
     val dispcnt = Input(UInt(16.W))
@@ -151,6 +177,7 @@ final class DrawerMergeCheck extends Module {
   merge.io.bldcnt := io.bldcnt
   merge.io.bldalpha := io.bldalpha
   merge.io.bldy := io.bldy
+  merge.io.hblank := io.hblank
   merge.io.x := io.x
   merge.io.y := io.y
   merge.io.dispcnt := io.dispcnt

@@ -9,6 +9,22 @@ namespace {
 
 int failures = 0;
 
+void tick(VDrawerMergeCheck &top) {
+  top.clock = 0;
+  top.eval();
+  top.clock = 1;
+  top.eval();
+  top.clock = 0;
+  top.eval();
+}
+
+void evalLatched(VDrawerMergeCheck &top) {
+  top.io_hblank = 1;
+  tick(top);
+  top.io_hblank = 0;
+  top.eval();
+}
+
 void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
   if (actual != expected) {
     std::cerr << name << ": expected 0x" << std::hex << expected
@@ -78,6 +94,7 @@ void setDefaults(VDrawerMergeCheck &top) {
   top.io_bldcnt = 0;
   top.io_bldalpha = 0;
   top.io_bldy = 0;
+  top.io_hblank = 1;
   top.io_x = 0;
   top.io_y = 0;
   top.io_dispcnt = 0;
@@ -96,12 +113,16 @@ int main(int argc, char **argv) {
   VerilatedContext context;
   context.commandArgs(argc, argv);
   VDrawerMergeCheck top{&context};
+  top.clock = 0;
+  top.reset = 1;
+  tick(top);
+  top.reset = 0;
 
   setDefaults(top);
   top.io_bgValid = 1;
   top.io_bgColor = 0x03e0;
   top.io_bgPriority = 2;
-  top.eval();
+  evalLatched(top);
   expectEq("bg-only layer", top.io_outLayer, 0);
   expectEq("bg-only color", top.io_outColor, 0x03e0);
   expectEq("bg-only rgb18 expansion", top.io_outRgb18, rgb18Ref(0x03e0));
@@ -113,7 +134,7 @@ int main(int argc, char **argv) {
   top.io_objValid = 1;
   top.io_objColor = 0x7c00;
   top.io_objPriority = 1;
-  top.eval();
+  evalLatched(top);
   expectEq("obj lower priority number wins layer", top.io_outLayer, 1);
   expectEq("obj lower priority number wins color", top.io_outColor, 0x7c00);
 
@@ -124,7 +145,7 @@ int main(int argc, char **argv) {
   top.io_objValid = 1;
   top.io_objColor = 0x7c00;
   top.io_objPriority = 3;
-  top.eval();
+  evalLatched(top);
   expectEq("bg lower priority number wins layer", top.io_outLayer, 0);
   expectEq("bg lower priority number wins color", top.io_outColor, 0x03e0);
 
@@ -135,12 +156,12 @@ int main(int argc, char **argv) {
   top.io_objValid = 1;
   top.io_objColor = 0x7c00;
   top.io_objPriority = 1;
-  top.eval();
+  evalLatched(top);
   expectEq("obj wins equal priority", top.io_outLayer, 1);
   expectEq("obj wins equal priority color", top.io_outColor, 0x7c00);
 
   setDefaults(top);
-  top.eval();
+  evalLatched(top);
   expectEq("backdrop fallback layer", top.io_outLayer, 2);
   expectEq("backdrop fallback color", top.io_outColor, 0x001f);
 
@@ -148,14 +169,14 @@ int main(int argc, char **argv) {
   top.io_backdrop = 0x4210;
   top.io_bldcnt = 0x00a0;
   top.io_bldy = 8;
-  top.eval();
+  evalLatched(top);
   expectEq("backdrop brightness first target", top.io_outColor, brightenRef(0x4210, 8));
 
   setDefaults(top);
   top.io_backdrop = 0x4210;
   top.io_bldcnt = 0x00e0;
   top.io_bldy = 8;
-  top.eval();
+  evalLatched(top);
   expectEq("backdrop darkness first target", top.io_outColor, darkenRef(0x4210, 8));
 
   setDefaults(top);
@@ -169,7 +190,7 @@ int main(int argc, char **argv) {
   top.io_objFirstTarget = 1;
   top.io_bldcnt = 0x0040;
   top.io_bldalpha = 0x0808;
-  top.eval();
+  evalLatched(top);
   expectEq("alpha blend selected", top.io_outColor, blendRef(0x7c00, 0x001f, 0x0808));
 
   setDefaults(top);
@@ -183,7 +204,7 @@ int main(int argc, char **argv) {
   top.io_objFirstTarget = 1;
   top.io_bldcnt = 0x0040;
   top.io_bldalpha = 0x1f1f;
-  top.eval();
+  evalLatched(top);
   expectEq("alpha blend clamps coefficients", top.io_outColor, blendRef(0x0008, 0x0100, 0x1f1f));
 
   setDefaults(top);
@@ -198,7 +219,7 @@ int main(int argc, char **argv) {
   top.io_backdrop = 0x001f;
   top.io_bldcnt = 0x2040;
   top.io_bldalpha = 0x0808;
-  top.eval();
+  evalLatched(top);
   expectEq("alpha stops at non-target obj", top.io_outColor, 0x03e0);
 
   setDefaults(top);
@@ -212,7 +233,7 @@ int main(int argc, char **argv) {
   top.io_objSemiTransparent = 1;
   top.io_bldcnt = 0;
   top.io_bldalpha = 0x0808;
-  top.eval();
+  evalLatched(top);
   expectEq("semi-transparent obj forces alpha", top.io_outColor, blendRef(0x7c00, 0x001f, 0x0808));
 
   setDefaults(top);
@@ -227,7 +248,7 @@ int main(int argc, char **argv) {
   top.io_backdrop = 0x001f;
   top.io_bldcnt = 0x2000;
   top.io_bldalpha = 0x0808;
-  top.eval();
+  evalLatched(top);
   expectEq("semi-transparent obj stops at non-target bg", top.io_outColor, 0x7c00);
 
   setDefaults(top);
@@ -238,14 +259,14 @@ int main(int argc, char **argv) {
   top.io_backdrop = 0x001f;
   top.io_bldcnt = 0x2000;
   top.io_bldalpha = 0x0808;
-  top.eval();
+  evalLatched(top);
   expectEq("semi-transparent obj blends with backdrop second target", top.io_outColor, blendRef(0x7c00, 0x001f, 0x0808));
 
   setDefaults(top);
   top.io_backdrop = 0x001f;
   top.io_bldcnt = 0x2040 | 0x0020;
   top.io_bldalpha = 0x0808;
-  top.eval();
+  evalLatched(top);
   expectEq("backdrop first target has no second layer", top.io_outColor, 0x001f);
 
   setDefaults(top);
@@ -256,7 +277,7 @@ int main(int argc, char **argv) {
   top.io_backdrop = 0x001f;
   top.io_bldcnt = 0x2040;
   top.io_bldalpha = 0x0808;
-  top.eval();
+  evalLatched(top);
   expectEq("bg alpha blends with backdrop second target", top.io_outColor, blendRef(0x03e0, 0x001f, 0x0808));
 
   setDefaults(top);
@@ -266,7 +287,7 @@ int main(int argc, char **argv) {
   top.io_bgFirstTarget = 1;
   top.io_bldcnt = 0x0080;
   top.io_bldy = 16;
-  top.eval();
+  evalLatched(top);
   expectEq("brightness selected", top.io_outColor, brightenRef(0x4210, 16));
 
   setDefaults(top);
@@ -276,7 +297,7 @@ int main(int argc, char **argv) {
   top.io_bgFirstTarget = 1;
   top.io_bldcnt = 0x00c0;
   top.io_bldy = 8;
-  top.eval();
+  evalLatched(top);
   expectEq("darkness selected", top.io_outColor, darkenRef(0x4210, 8));
 
   setDefaults(top);
@@ -290,7 +311,7 @@ int main(int argc, char **argv) {
   top.io_winin = 0x003d;
   top.io_x = 4;
   top.io_y = 4;
-  top.eval();
+  evalLatched(top);
   expectEq("win0 disables selected bg layer", top.io_outLayer, 2);
   expectEq("win0 disabled bg falls to backdrop", top.io_outColor, 0x001f);
 
@@ -304,7 +325,7 @@ int main(int argc, char **argv) {
   top.io_winin = 0x002f;
   top.io_x = 4;
   top.io_y = 4;
-  top.eval();
+  evalLatched(top);
   expectEq("win0 disables obj layer", top.io_outLayer, 2);
   expectEq("win0 disabled obj falls to backdrop", top.io_outColor, 0x001f);
 
@@ -322,7 +343,7 @@ int main(int argc, char **argv) {
   top.io_winin = 0x002f;
   top.io_x = 4;
   top.io_y = 4;
-  top.eval();
+  evalLatched(top);
   expectEq("win0 masked obj reveals bg layer", top.io_outLayer, 0);
   expectEq("win0 masked obj reveals bg color", top.io_outColor, 0x03e0);
 
@@ -340,7 +361,7 @@ int main(int argc, char **argv) {
   top.io_winin = 0x003e;
   top.io_x = 4;
   top.io_y = 4;
-  top.eval();
+  evalLatched(top);
   expectEq("win0 masked bg reveals obj layer", top.io_outLayer, 1);
   expectEq("win0 masked bg reveals obj color", top.io_outColor, 0x7c00);
 
@@ -355,7 +376,7 @@ int main(int argc, char **argv) {
   top.io_winin = 0x3d00;
   top.io_x = 252;
   top.io_y = 4;
-  top.eval();
+  evalLatched(top);
   expectEq("win1 wrapped window disables selected bg layer", top.io_outLayer, 2);
   expectEq("win1 wrapped disabled bg falls to backdrop", top.io_outColor, 0x001f);
 
@@ -371,7 +392,7 @@ int main(int argc, char **argv) {
   top.io_objWindow = 1;
   top.io_x = 20;
   top.io_y = 4;
-  top.eval();
+  evalLatched(top);
   expectEq("obj window mask selected when another window is enabled", top.io_outLayer, 2);
   expectEq("obj window mask selected without obj-window display bit", top.io_outColor, 0x001f);
 
@@ -388,7 +409,7 @@ int main(int argc, char **argv) {
   top.io_objWindow = 1;
   top.io_x = 4;
   top.io_y = 4;
-  top.eval();
+  evalLatched(top);
   expectEq("win0 takes priority over obj window layer", top.io_outLayer, 0);
   expectEq("win0 takes priority over obj window color", top.io_outColor, 0x03e0);
 
@@ -405,7 +426,7 @@ int main(int argc, char **argv) {
   top.io_winout = 0x000f;
   top.io_x = 20;
   top.io_y = 4;
-  top.eval();
+  evalLatched(top);
   expectEq("winout disables special effects", top.io_outColor, 0x4210);
 
   setDefaults(top);
@@ -422,7 +443,7 @@ int main(int argc, char **argv) {
   top.io_winin = 0x0001;
   top.io_x = 4;
   top.io_y = 4;
-  top.eval();
+  evalLatched(top);
   expectEq("win0 disables special effects", top.io_outColor, 0x4210);
 
   setDefaults(top);
@@ -441,7 +462,7 @@ int main(int argc, char **argv) {
   top.io_winout = 0x001f;
   top.io_x = 20;
   top.io_y = 4;
-  top.eval();
+  evalLatched(top);
   expectEq("winout keeps semi-transparent obj alpha when effects bit is clear", top.io_outColor, blendRef(0x7c00, 0x001f, 0x0808));
 
   setDefaults(top);
@@ -452,7 +473,7 @@ int main(int argc, char **argv) {
   top.io_dispcnt = 1u << 15;
   top.io_winout = 0x3000;
   top.io_objWindow = 1;
-  top.eval();
+  evalLatched(top);
   expectEq("obj window uses obj-window enables", top.io_outLayer, 2);
   expectEq("obj window disables bg layer", top.io_outColor, 0x001f);
 
@@ -463,7 +484,7 @@ int main(int argc, char **argv) {
   top.io_dispcnt = 1u << 15;
   top.io_winout = 0x1000;
   top.io_objWindow = 1;
-  top.eval();
+  evalLatched(top);
   expectEq("obj window enables obj layer", top.io_outLayer, 1);
   expectEq("obj window obj color", top.io_outColor, 0x7c00);
 
@@ -479,12 +500,12 @@ int main(int argc, char **argv) {
   top.io_winout = 0x003f;
   top.io_x = 235;
   top.io_y = 4;
-  top.eval();
+  evalLatched(top);
   expectEq("wrapped win0 disables bg at high x", top.io_outLayer, 2);
   expectEq("wrapped win0 high x backdrop", top.io_outColor, 0x001f);
 
   top.io_x = 20;
-  top.eval();
+  evalLatched(top);
   expectEq("wrapped win0 outside uses winout layer", top.io_outLayer, 0);
   expectEq("wrapped win0 outside uses winout color", top.io_outColor, 0x03e0);
 
@@ -501,13 +522,13 @@ int main(int argc, char **argv) {
   top.io_winin = 0x3f3e;
   top.io_x = 4;
   top.io_y = 4;
-  top.eval();
+  evalLatched(top);
   expectEq("win0 has priority over overlapping win1 layer", top.io_outLayer, 2);
   expectEq("win0 has priority over overlapping win1 color", top.io_outColor, 0x001f);
 
   top.io_x = 12;
   top.io_y = 4;
-  top.eval();
+  evalLatched(top);
   expectEq("win1 applies outside win0 layer", top.io_outLayer, 0);
   expectEq("win1 applies outside win0 color", top.io_outColor, 0x03e0);
 
@@ -525,7 +546,7 @@ int main(int argc, char **argv) {
   top.io_winin = 0x0100;
   top.io_x = 4;
   top.io_y = 4;
-  top.eval();
+  evalLatched(top);
   expectEq("win1 disables special effects", top.io_outColor, 0x4210);
 
   setDefaults(top);
@@ -539,12 +560,18 @@ int main(int argc, char **argv) {
   top.io_dispcnt = 1u << 15;
   top.io_winout = 0x0100;
   top.io_objWindow = 1;
-  top.eval();
+  evalLatched(top);
   expectEq("obj window disables special effects", top.io_outColor, 0x4210);
 
   top.io_winout = 0x2100;
-  top.eval();
+  evalLatched(top);
   expectEq("obj window enables special effects", top.io_outColor, brightenRef(0x4210, 16));
+
+  top.io_bldcnt = 0;
+  top.io_bldy = 0;
+  top.io_hblank = 0;
+  top.eval();
+  expectEq("blend controls hold outside hblank", top.io_outColor, brightenRef(0x4210, 16));
 
   if (failures != 0) {
     std::cerr << failures << " drawer merge checks failed\n";

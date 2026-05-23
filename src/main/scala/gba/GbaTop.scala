@@ -326,6 +326,7 @@ final class GbaTop extends Module {
   drawerMerge.io.bldcnt := memoryMux.io.displayState.bldcnt
   drawerMerge.io.bldalpha := memoryMux.io.displayState.bldalpha
   drawerMerge.io.bldy := memoryMux.io.displayState.bldy
+  drawerMerge.io.hblank := memoryMux.io.displayState.hblank
   drawerMerge.io.x := bitmapPixelReg.x
   drawerMerge.io.y := bitmapPixelReg.y
   drawerMerge.io.dispcnt := memoryMux.io.displayState.dispcnt
