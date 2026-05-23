@@ -1122,7 +1122,7 @@ final class GbaCpu extends Module {
   )
   io.busReq.reset := io.coreReset
 
-  io.busLowBits := pc(1, 0)
+  io.busLowBits := Mux(state === sBlock, blockAddrReg(1, 0), Mux(memoryState, memAddrReg(1, 0), pc(1, 0)))
   io.done := io.busResp.done
   io.busIdle := state === sIdle
   io.busBusy := requestState && !haltReg && io.gbaOn && !io.coreReset

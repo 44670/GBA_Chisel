@@ -1182,9 +1182,9 @@ module GbaCpu(
                   ? {1'h0, io_busResp_readData[5:3]}
                   : executeInstruction[19:16];
   wire [4:0]   regs_io_readIndexA = {1'h0, _regs_io_readIndexA_T_22};
-  wire         _io_busReq_byteEnable_T = state == 3'h4;
+  wire         _io_busLowBits_T = state == 3'h4;
   wire [3:0]   _regs_io_readIndexB_T_19 =
-    _io_busReq_byteEnable_T
+    _io_busLowBits_T
       ? blockRegIndexReg
       : thumbHighRegister
           ? io_busResp_readData[6:3]
@@ -1527,7 +1527,7 @@ module GbaCpu(
   wire         _GEN_38 = memWritebackReg & _GEN_37;
   wire         _GEN_39 = memLoadReg & memWritebackReg & _GEN_37;
   wire         _GEN_40 = state == 3'h3;
-  wire         _GEN_41 = _io_busReq_byteEnable_T & io_busResp_done & blockLoadReg;
+  wire         _GEN_41 = _io_busLowBits_T & io_busResp_done & blockLoadReg;
   wire         _GEN_42 = _requestState_T_1 | _GEN_40;
   wire         _GEN_43 = ~blockLoadReg | (&blockRegIndexReg);
   wire [30:0]  _currentMask_T = 31'h1 << blockRegIndexReg;
@@ -1816,7 +1816,7 @@ module GbaCpu(
     endcase
   end // always_comb
   wire         memoryState = state == 3'h2 | (&state);
-  wire         requestState_1 = state == 3'h1 | memoryState | _io_busReq_byteEnable_T;
+  wire         requestState_1 = state == 3'h1 | memoryState | _io_busLowBits_T;
   wire         io_busReq_enable_0 =
     requestState_1 & ~requestIssuedReg & ~io_dmaOn & ~haltReg & io_gbaOn & ~io_coreReset;
   wire [1:0]   fetchAccess = thumbReg ? 2'h1 : 2'h2;
@@ -2106,7 +2106,7 @@ module GbaCpu(
   wire         _GEN_64 = _GEN_6 | haltReg & io_irqWake;
   wire         _GEN_65 = haltReg & ~io_dmaOn & ~io_settle & io_doStep;
   wire         requestState =
-    _requestState_T | _requestState_T_1 | (&state) | _io_busReq_byteEnable_T;
+    _requestState_T | _requestState_T_1 | (&state) | _io_busLowBits_T;
   wire         irqUnmasked = io_irqPending & ~irqDisableReg;
   wire         _GEN_66 = ~irqTriggerReg & ~(|irqDelayReg) & (|state);
   wire         _GEN_67 = (|irqDelayReg) & io_busResp_done & ~io_dmaOn & ~io_settle;
@@ -2163,17 +2163,16 @@ module GbaCpu(
   wire         _GEN_97 = armBlockTransfer | armDataProcessing | ~armSingleDataTransfer;
   wire         _GEN_98 = ~conditionPass | _GEN_83;
   wire         _GEN_99 = io_busResp_done & swapPendingReg;
-  wire         _GEN_100 = _io_busReq_byteEnable_T & io_busResp_done;
+  wire         _GEN_100 = _io_busLowBits_T & io_busResp_done;
   wire         _GEN_101 =
     _GEN_42
-    | ~(_io_busReq_byteEnable_T & io_busResp_done & blockLoadReg & (&blockRegIndexReg)
+    | ~(_io_busLowBits_T & io_busResp_done & blockLoadReg & (&blockRegIndexReg)
         & blockRestoreStatusReg);
   wire         _GEN_102 =
-    _io_busReq_byteEnable_T & io_busResp_done & _GEN_44 & _GEN_45 & blockLoadReg;
-  wire         _GEN_103 =
-    _GEN_42 | ~(_io_busReq_byteEnable_T & io_busResp_done & _GEN_44);
+    _io_busLowBits_T & io_busResp_done & _GEN_44 & _GEN_45 & blockLoadReg;
+  wire         _GEN_103 = _GEN_42 | ~(_io_busLowBits_T & io_busResp_done & _GEN_44);
   wire         _GEN_104 = _GEN_42 | ~_GEN_100;
-  wire         _GEN_105 = _GEN_40 | _io_busReq_byteEnable_T | _GEN_47 | _GEN_48;
+  wire         _GEN_105 = _GEN_40 | _io_busLowBits_T | _GEN_47 | _GEN_48;
   wire [2:0]   _GEN_106 = _GEN_68 ? 3'h0 : irqDelayReg - 3'h1;
   wire         _GEN_107 = _GEN_42 | ~_GEN_100 | _GEN_44;
   wire [15:0]  regList_1 = (|(io_busResp_readData[7:0])) ? rawRegList_1 : 16'h8000;
@@ -2589,7 +2588,7 @@ module GbaCpu(
               pc <= {loadedData[31:2], 2'h0};
           end
           else if (_GEN_40
-                   | ~(_io_busReq_byteEnable_T & io_busResp_done & blockLoadReg
+                   | ~(_io_busLowBits_T & io_busResp_done & blockLoadReg
                        & (&blockRegIndexReg))) begin
           end
           else
@@ -3390,7 +3389,7 @@ module GbaCpu(
                                       ? executeInstruction[3:0]
                                       : 4'h0}),
     .io_readIndexD      ({1'h0, armLongMultiply ? executeInstruction[15:12] : 4'h0}),
-    .io_readUserBank    (_io_busReq_byteEnable_T & blockUserBankReg),
+    .io_readUserBank    (_io_busLowBits_T & blockUserBankReg),
     .io_readDataA       (_regs_io_readDataA),
     .io_readDataB       (_regs_io_readDataB),
     .io_readDataC       (_regs_io_readDataC),
@@ -3442,7 +3441,7 @@ module GbaCpu(
                 ? io_busResp_done & (memLoadReg ? ~(&memLoadRdReg) : _GEN_38)
                 : _GEN_40
                     ? _GEN_37
-                    : _io_busReq_byteEnable_T
+                    : _io_busLowBits_T
                         ? io_busResp_done
                           & (_GEN_46
                                ? ~blockLoadReg | ~(&blockRegIndexReg)
@@ -3469,9 +3468,9 @@ module GbaCpu(
          : cpsrBeforeInstruction)
   );
   assign io_busReq_addr =
-    _io_busReq_byteEnable_T ? blockAddrReg : memoryState ? memAddrReg : pc[27:0];
+    _io_busLowBits_T ? blockAddrReg : memoryState ? memAddrReg : pc[27:0];
   assign io_busReq_writeData =
-    _io_busReq_byteEnable_T
+    _io_busLowBits_T
       ? ((&blockRegIndexReg)
            ? pc + _GEN
            : ~blockLoadReg & ~blockFirstAccessReg & blockRegIndexReg == blockBaseIndexReg
@@ -3479,12 +3478,12 @@ module GbaCpu(
                : _regs_io_readDataB)
       : memoryState ? memWriteDataReg : 32'h0;
   assign io_busReq_readNotWrite =
-    _io_busReq_byteEnable_T ? blockLoadReg : ~memoryState | ~memWriteReg;
+    _io_busLowBits_T ? blockLoadReg : ~memoryState | ~memWriteReg;
   assign io_busReq_enable = io_busReq_enable_0;
   assign io_busReq_access =
-    _io_busReq_byteEnable_T ? 2'h2 : memoryState ? memAccessReg : fetchAccess;
+    _io_busLowBits_T ? 2'h2 : memoryState ? memAccessReg : fetchAccess;
   assign io_busReq_byteEnable =
-    _io_busReq_byteEnable_T
+    _io_busLowBits_T
       ? 4'hF
       : memoryState
           ? (memAccessReg == 2'h2
@@ -3494,7 +3493,8 @@ module GbaCpu(
                    : (|memAccessReg) ? 4'hF : io_busReq_byteEnable_byteMask_1[3:0])
           : casez_tmp_9[3:0];
   assign io_busReq_reset = io_coreReset;
-  assign io_busLowBits = pc[1:0];
+  assign io_busLowBits =
+    _io_busLowBits_T ? blockAddrReg[1:0] : memoryState ? memAddrReg[1:0] : pc[1:0];
   assign io_done = io_busResp_done;
   assign io_busIdle = ~(|state);
   assign io_busBusy = requestState_1 & ~haltReg & io_gbaOn & ~io_coreReset;
@@ -3528,4 +3528,3 @@ module GbaCpu(
      zeroReg,
      haltReg};
 endmodule
-

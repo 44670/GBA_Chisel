@@ -33,6 +33,7 @@ void initialize(VMemoryMux &top) {
   top.io_req_reset = 0;
   top.io_coreReset = 0;
   top.io_pcInBios = 1;
+  top.io_busLowBits = 0;
   top.io_rom_data = kRomData;
   top.io_rom_secondDword = 0x88776655;
   top.io_rom_done = 1;
@@ -646,6 +647,16 @@ int main(int argc, char **argv) {
   expectEq("sram word read addr", top.io_saveMemory_addr, 0x1234);
   expectEq("sram word read direction", top.io_saveMemory_readNotWrite, 1);
   expectEq("sram word read repeats byte", top.io_resp_readData, 0x5a5a5a5a);
+  top.io_busLowBits = 1;
+  evalRead(top, 0x0e001234, 0);
+  expectEq("sram read address ORs bus low bits", top.io_saveMemory_addr, 0x1235);
+  top.io_busLowBits = 2;
+  evalRead(top, 0x0e001234, 0);
+  expectEq("sram read address ORs high bus low bit", top.io_saveMemory_addr, 0x1236);
+  top.io_busLowBits = 3;
+  evalRead(top, 0x0e001234, 0);
+  expectEq("sram read address ORs both bus low bits", top.io_saveMemory_addr, 0x1237);
+  top.io_busLowBits = 0;
   top.io_req_addr = 0x0e001236;
   top.io_req_writeData = 0;
   top.io_req_readNotWrite = 1;
@@ -694,6 +705,14 @@ int main(int argc, char **argv) {
   expectEq("sram write done", top.io_resp_done, 1);
   expectEq("sram write flag", top.io_saveSram, 1);
 
+  VMemoryMux sramLowBitsWriteTop{&context};
+  initialize(sramLowBitsWriteTop);
+  sramLowBitsWriteTop.io_busLowBits = 3;
+  evalWrite(sramLowBitsWriteTop, 0x0e001230, 0x000000c6, 0);
+  expectEq("sram write address ORs bus low bits", sramLowBitsWriteTop.io_saveMemory_addr, 0x1233);
+  expectEq("sram write data with bus low bits", sramLowBitsWriteTop.io_saveMemory_readData, 0xc6);
+  sramLowBitsWriteTop.io_busLowBits = 0;
+
   VMemoryMux flashTop{&context};
   initialize(flashTop);
   writeRam(flashTop, 0x0e005555, 0x000000aa, 0);
@@ -703,6 +722,10 @@ int main(int argc, char **argv) {
   expectEq("flash autoselect manufacturer id", flashTop.io_resp_readData, 0x32);
   evalRead(flashTop, 0x0e000001, 0);
   expectEq("flash autoselect device id", flashTop.io_resp_readData, 0x1b);
+  flashTop.io_busLowBits = 1;
+  evalRead(flashTop, 0x0e000000, 0);
+  expectEq("flash autoselect address ORs bus low bits", flashTop.io_resp_readData, 0x1b);
+  flashTop.io_busLowBits = 0;
   evalRead(flashTop, 0x0e000002, 0);
   expectEq("flash autoselect unknown id offset", flashTop.io_resp_readData, 0);
   evalRead(flashTop, 0x0e000000, 1);
@@ -811,6 +834,16 @@ int main(int argc, char **argv) {
   flashBankTop.eval();
   expectEq("flash banked program addr", flashBankTop.io_saveMemory_addr, 0x10004);
   expectEq("flash banked program data", flashBankTop.io_saveMemory_readData, 0x88);
+
+  VMemoryMux flashLowBitsProgramTop{&context};
+  initialize(flashLowBitsProgramTop);
+  writeRam(flashLowBitsProgramTop, 0x0e005555, 0x000000aa, 0);
+  writeRam(flashLowBitsProgramTop, 0x0e002aaa, 0x00000055, 0);
+  writeRam(flashLowBitsProgramTop, 0x0e005555, 0x000000a0, 0);
+  flashLowBitsProgramTop.io_busLowBits = 3;
+  evalWrite(flashLowBitsProgramTop, 0x0e001230, 0x00000091, 0);
+  expectEq("flash program address ORs bus low bits", flashLowBitsProgramTop.io_saveMemory_addr, 0x1233);
+  expectEq("flash program data with bus low bits", flashLowBitsProgramTop.io_saveMemory_readData, 0x91);
 
   VMemoryMux flash512BankIgnoredTop{&context};
   initialize(flash512BankIgnoredTop);

@@ -5130,6 +5130,7 @@ module MemoryMux(
   input         io_req_reset,
   input         io_coreReset,
   input         io_pcInBios,
+  input  [1:0]  io_busLowBits,
   output [31:0] io_resp_readData,
   output        io_resp_done,
   output        io_resp_unread,
@@ -5432,6 +5433,9 @@ module MemoryMux(
   wire        isGpio =
     io_cartGpioEnable & _isGpio_T & io_req_addr > 28'h80000C3 & io_req_addr < 28'h80000C9;
   wire        isRead = io_req_enable & io_req_readNotWrite;
+  wire [1:0]  saveAddrLow = io_req_addr[1:0] | io_busLowBits;
+  wire [27:0] saveAddr = {io_req_addr[27:2], saveAddrLow};
+  wire [15:0] saveAddr16 = {io_req_addr[15:2], saveAddrLow};
   wire        isTiltRegionRead = isRead & io_tiltEnable & isSram;
   wire        _romRead_T = isRead & isGamePakRom;
   wire        romAfterPak =
@@ -5466,9 +5470,9 @@ module MemoryMux(
   reg         flashEraseActive;
   reg  [16:0] flashEraseAddr;
   reg  [17:0] flashEraseRemaining;
-  wire        saveAddr5555 = io_req_addr[15:0] == 16'h5555;
-  wire        saveAddr2aaa = io_req_addr[15:0] == 16'h2AAA;
-  wire        saveAddr0000 = io_req_addr[15:0] == 16'h0;
+  wire        saveAddr5555 = saveAddr16 == 16'h5555;
+  wire        saveAddr2aaa = saveAddr16 == 16'h2AAA;
+  wire        saveAddr0000 = saveAddr16 == 16'h0;
   wire        saveWriteAa = io_req_writeData[7:0] == 8'hAA;
   wire        saveWrite55 = io_req_writeData[7:0] == 8'h55;
   wire        saveWrite90 = io_req_writeData[7:0] == 8'h90;
@@ -5561,13 +5565,14 @@ module MemoryMux(
     endcase
   end // always_comb
   reg  [31:0] casez_tmp_3;
+  wire [7:0]  _flashAutoselectByte_T = {io_req_addr[7:2], saveAddrLow};
   wire [7:0]  selectedSaveReadByte =
     flashEraseCompleteRead
       ? 8'hFF
       : flashAutoselectRead
-          ? (io_req_addr[7:0] == 8'h1
+          ? (_flashAutoselectByte_T == 8'h1
                ? {4'h1, ~io_cartFlash1m, 3'h3}
-               : io_req_addr[7:0] == 8'h0 ? (io_cartFlash1m ? 8'h62 : 8'h32) : 8'h0)
+               : _flashAutoselectByte_T == 8'h0 ? (io_cartFlash1m ? 8'h62 : 8'h32) : 8'h0)
           : io_saveMemory_writeData[7:0];
   always_comb begin
     casez (io_req_access)
@@ -5598,13 +5603,13 @@ module MemoryMux(
                        : {31'h0, ~_eepromReadResponse_T})
                   : isSram
                       ? (isTiltRegionRead
-                           ? (io_req_addr == 28'hE008500
+                           ? (saveAddr == 28'hE008500
                                 ? {28'h0, _tiltY_T_1[11:8]}
-                                : io_req_addr == 28'hE008400
+                                : saveAddr == 28'hE008400
                                     ? {24'h0, _tiltY_T_1[7:0]}
-                                    : io_req_addr == 28'hE008300
+                                    : saveAddr == 28'hE008300
                                         ? {28'h8, _tiltX_T_1[11:8]}
-                                        : io_req_addr == 28'hE008200
+                                        : saveAddr == 28'hE008200
                                             ? {24'h0, _tiltX_T_1[7:0]}
                                             : 32'h0)
                            : casez_tmp_3)
@@ -6598,7 +6603,7 @@ module MemoryMux(
       ? {13'h0, eepromAddress, eepromByte}
       : flashEraseActive
           ? {9'h0, flashEraseAddr}
-          : {flashMode ? {9'h0, flashBank} : 10'h0, io_req_addr[15:0]};
+          : {flashMode ? {9'h0, flashBank} : 10'h0, io_req_addr[15:2], saveAddrLow};
   assign io_saveMemory_readNotWrite =
     eepromSaveAccess ? eepromReadData : io_req_readNotWrite & ~flashEraseActive;
   assign io_saveMemory_enable = saveMemAccess | eepromSaveAccess;

@@ -793,6 +793,7 @@ module GbaCpu(
   input         io_busResp_done,
   input  [14:0] io_waitCntValue,
   input         io_waitCntUpdate,
+  output [1:0]  io_busLowBits,
   input         io_settle,
   input         io_dmaOn,
   output        io_busBusy,
@@ -1168,9 +1169,9 @@ module GbaCpu(
                   ? {1'h0, io_busResp_readData[5:3]}
                   : executeInstruction[19:16];
   wire [4:0]   regs_io_readIndexA = {1'h0, _regs_io_readIndexA_T_22};
-  wire         _io_busReq_byteEnable_T = state == 3'h4;
+  wire         _io_busLowBits_T = state == 3'h4;
   wire [3:0]   _regs_io_readIndexB_T_19 =
-    _io_busReq_byteEnable_T
+    _io_busLowBits_T
       ? blockRegIndexReg
       : thumbHighRegister
           ? io_busResp_readData[6:3]
@@ -1801,7 +1802,7 @@ module GbaCpu(
     endcase
   end // always_comb
   wire         memoryState = state == 3'h2 | (&state);
-  wire         requestState_1 = state == 3'h1 | memoryState | _io_busReq_byteEnable_T;
+  wire         requestState_1 = state == 3'h1 | memoryState | _io_busLowBits_T;
   wire         io_busReq_enable_0 =
     requestState_1 & ~requestIssuedReg & ~io_dmaOn & ~haltReg & io_gbaOn & ~io_coreReset;
   wire [1:0]   fetchAccess = thumbReg ? 2'h1 : 2'h2;
@@ -2091,7 +2092,7 @@ module GbaCpu(
   wire         _GEN_63 = _GEN_6 | haltReg & io_irqWake;
   wire         _GEN_64 = haltReg & ~io_dmaOn & ~io_settle;
   wire         requestState =
-    _requestState_T | _requestState_T_1 | (&state) | _io_busReq_byteEnable_T;
+    _requestState_T | _requestState_T_1 | (&state) | _io_busLowBits_T;
   wire         irqUnmasked = io_irqPending & ~irqDisableReg;
   wire         _GEN_65 = ~irqTriggerReg & ~(|irqDelayReg) & (|state);
   wire         _GEN_66 = (|irqDelayReg) & io_busResp_done & ~io_dmaOn & ~io_settle;
@@ -2146,17 +2147,16 @@ module GbaCpu(
   wire         _GEN_94 = armBlockTransfer | armDataProcessing | ~armSingleDataTransfer;
   wire         _GEN_95 = ~conditionPass | _GEN_81;
   wire         _GEN_96 = io_busResp_done & swapPendingReg;
-  wire         _GEN_97 = _io_busReq_byteEnable_T & io_busResp_done;
+  wire         _GEN_97 = _io_busLowBits_T & io_busResp_done;
   wire         _GEN_98 =
     _GEN_41
-    | ~(_io_busReq_byteEnable_T & io_busResp_done & blockLoadReg & (&blockRegIndexReg)
+    | ~(_io_busLowBits_T & io_busResp_done & blockLoadReg & (&blockRegIndexReg)
         & blockRestoreStatusReg);
   wire         _GEN_99 =
-    _io_busReq_byteEnable_T & io_busResp_done & _GEN_43 & _GEN_44 & blockLoadReg;
-  wire         _GEN_100 =
-    _GEN_41 | ~(_io_busReq_byteEnable_T & io_busResp_done & _GEN_43);
+    _io_busLowBits_T & io_busResp_done & _GEN_43 & _GEN_44 & blockLoadReg;
+  wire         _GEN_100 = _GEN_41 | ~(_io_busLowBits_T & io_busResp_done & _GEN_43);
   wire         _GEN_101 = _GEN_41 | ~_GEN_97;
-  wire         _GEN_102 = _GEN_40 | _io_busReq_byteEnable_T | _GEN_46 | _GEN_47;
+  wire         _GEN_102 = _GEN_40 | _io_busLowBits_T | _GEN_46 | _GEN_47;
   wire [2:0]   _GEN_103 = _GEN_67 ? 3'h0 : irqDelayReg - 3'h1;
   wire         _GEN_104 = _GEN_41 | ~_GEN_97 | _GEN_43;
   wire [15:0]  regList_1 = (|(io_busResp_readData[7:0])) ? rawRegList_1 : 16'h8000;
@@ -2571,7 +2571,7 @@ module GbaCpu(
               pc <= {loadedData[31:2], 2'h0};
           end
           else if (_GEN_40
-                   | ~(_io_busReq_byteEnable_T & io_busResp_done & blockLoadReg
+                   | ~(_io_busLowBits_T & io_busResp_done & blockLoadReg
                        & (&blockRegIndexReg))) begin
           end
           else
@@ -3353,7 +3353,7 @@ module GbaCpu(
                                       ? executeInstruction[3:0]
                                       : 4'h0}),
     .io_readIndexD      ({1'h0, armLongMultiply ? executeInstruction[15:12] : 4'h0}),
-    .io_readUserBank    (_io_busReq_byteEnable_T & blockUserBankReg),
+    .io_readUserBank    (_io_busLowBits_T & blockUserBankReg),
     .io_readDataA       (_regs_io_readDataA),
     .io_readDataB       (_regs_io_readDataB),
     .io_readDataC       (_regs_io_readDataC),
@@ -3405,7 +3405,7 @@ module GbaCpu(
                 ? io_busResp_done & (memLoadReg ? ~(&memLoadRdReg) : _GEN_38)
                 : _GEN_40
                     ? _GEN_37
-                    : _io_busReq_byteEnable_T
+                    : _io_busLowBits_T
                         ? io_busResp_done
                           & (_GEN_45
                                ? ~blockLoadReg | ~(&blockRegIndexReg)
@@ -3415,9 +3415,8 @@ module GbaCpu(
     .io_writeIndex      (_GEN_54 ? 5'h0 : casez_tmp_6),
     .io_writeData       (_GEN_54 ? 32'h0 : casez_tmp_7),
     .io_writeUserBank
-      (~_GEN_6 & _GEN_7 & ~(~(|state) | _requestState_T | _GEN_41)
-       & _io_busReq_byteEnable_T & io_busResp_done & blockLoadReg & ~(&blockRegIndexReg)
-       & blockUserBankReg),
+      (~_GEN_6 & _GEN_7 & ~(~(|state) | _requestState_T | _GEN_41) & _io_busLowBits_T
+       & io_busResp_done & blockLoadReg & ~(&blockRegIndexReg) & blockUserBankReg),
     .io_spsrWriteEnable
       (~_GEN_6 & _GEN_7 & (|state) & _GEN_9
        & (takeIrq
@@ -3433,9 +3432,9 @@ module GbaCpu(
          : cpsrBeforeInstruction)
   );
   assign io_busReq_addr =
-    _io_busReq_byteEnable_T ? blockAddrReg : memoryState ? memAddrReg : pc[27:0];
+    _io_busLowBits_T ? blockAddrReg : memoryState ? memAddrReg : pc[27:0];
   assign io_busReq_writeData =
-    _io_busReq_byteEnable_T
+    _io_busLowBits_T
       ? ((&blockRegIndexReg)
            ? pc + _GEN
            : ~blockLoadReg & ~blockFirstAccessReg & blockRegIndexReg == blockBaseIndexReg
@@ -3443,12 +3442,12 @@ module GbaCpu(
                : _regs_io_readDataB)
       : memoryState ? memWriteDataReg : 32'h0;
   assign io_busReq_readNotWrite =
-    _io_busReq_byteEnable_T ? blockLoadReg : ~memoryState | ~memWriteReg;
+    _io_busLowBits_T ? blockLoadReg : ~memoryState | ~memWriteReg;
   assign io_busReq_enable = io_busReq_enable_0;
   assign io_busReq_access =
-    _io_busReq_byteEnable_T ? 2'h2 : memoryState ? memAccessReg : fetchAccess;
+    _io_busLowBits_T ? 2'h2 : memoryState ? memAccessReg : fetchAccess;
   assign io_busReq_byteEnable =
-    _io_busReq_byteEnable_T
+    _io_busLowBits_T
       ? 4'hF
       : memoryState
           ? (memAccessReg == 2'h2
@@ -3458,6 +3457,8 @@ module GbaCpu(
                    : (|memAccessReg) ? 4'hF : io_busReq_byteEnable_byteMask_1[3:0])
           : casez_tmp_9[3:0];
   assign io_busReq_reset = io_coreReset;
+  assign io_busLowBits =
+    _io_busLowBits_T ? blockAddrReg[1:0] : memoryState ? memAddrReg[1:0] : pc[1:0];
   assign io_busBusy = requestState_1 & ~haltReg & io_gbaOn & ~io_coreReset;
   assign io_pcInBios = pc[27:14] == 14'h0;
   assign io_lastRead = lastReadReg;
@@ -10038,6 +10039,7 @@ module MemoryMux(
   input  [3:0]  io_req_byteEnable,
   input         io_coreReset,
   input         io_pcInBios,
+  input  [1:0]  io_busLowBits,
   output [31:0] io_resp_readData,
   output        io_resp_done,
   output        io_resp_unread,
@@ -10325,6 +10327,9 @@ module MemoryMux(
   wire        isGpio =
     io_cartGpioEnable & _isGpio_T & io_req_addr > 28'h80000C3 & io_req_addr < 28'h80000C9;
   wire        isRead = io_req_enable & io_req_readNotWrite;
+  wire [1:0]  saveAddrLow = io_req_addr[1:0] | io_busLowBits;
+  wire [27:0] saveAddr = {io_req_addr[27:2], saveAddrLow};
+  wire [15:0] saveAddr16 = {io_req_addr[15:2], saveAddrLow};
   wire        isTiltRegionRead = isRead & io_tiltEnable & isSram;
   wire        _romRead_T = isRead & isGamePakRom;
   wire        romAfterPak =
@@ -10359,9 +10364,9 @@ module MemoryMux(
   reg         flashEraseActive;
   reg  [16:0] flashEraseAddr;
   reg  [17:0] flashEraseRemaining;
-  wire        saveAddr5555 = io_req_addr[15:0] == 16'h5555;
-  wire        saveAddr2aaa = io_req_addr[15:0] == 16'h2AAA;
-  wire        saveAddr0000 = io_req_addr[15:0] == 16'h0;
+  wire        saveAddr5555 = saveAddr16 == 16'h5555;
+  wire        saveAddr2aaa = saveAddr16 == 16'h2AAA;
+  wire        saveAddr0000 = saveAddr16 == 16'h0;
   wire        saveWriteAa = io_req_writeData[7:0] == 8'hAA;
   wire        saveWrite55 = io_req_writeData[7:0] == 8'h55;
   wire        saveWrite90 = io_req_writeData[7:0] == 8'h90;
@@ -10454,13 +10459,14 @@ module MemoryMux(
     endcase
   end // always_comb
   reg  [31:0] casez_tmp_3;
+  wire [7:0]  _flashAutoselectByte_T = {io_req_addr[7:2], saveAddrLow};
   wire [7:0]  selectedSaveReadByte =
     flashEraseCompleteRead
       ? 8'hFF
       : flashAutoselectRead
-          ? (io_req_addr[7:0] == 8'h1
+          ? (_flashAutoselectByte_T == 8'h1
                ? {4'h1, ~io_cartFlash1m, 3'h3}
-               : io_req_addr[7:0] == 8'h0 ? (io_cartFlash1m ? 8'h62 : 8'h32) : 8'h0)
+               : _flashAutoselectByte_T == 8'h0 ? (io_cartFlash1m ? 8'h62 : 8'h32) : 8'h0)
           : io_saveMemory_writeData[7:0];
   always_comb begin
     casez (io_req_access)
@@ -10491,13 +10497,13 @@ module MemoryMux(
                        : {31'h0, ~_eepromReadResponse_T})
                   : isSram
                       ? (isTiltRegionRead
-                           ? (io_req_addr == 28'hE008500
+                           ? (saveAddr == 28'hE008500
                                 ? {28'h0, _tiltY_T_1[11:8]}
-                                : io_req_addr == 28'hE008400
+                                : saveAddr == 28'hE008400
                                     ? {24'h0, _tiltY_T_1[7:0]}
-                                    : io_req_addr == 28'hE008300
+                                    : saveAddr == 28'hE008300
                                         ? {28'h8, _tiltX_T_1[11:8]}
-                                        : io_req_addr == 28'hE008200
+                                        : saveAddr == 28'hE008200
                                             ? {24'h0, _tiltX_T_1[7:0]}
                                             : 32'h0)
                            : casez_tmp_3)
@@ -11480,7 +11486,7 @@ module MemoryMux(
       ? {13'h0, eepromAddress, eepromByte}
       : flashEraseActive
           ? {9'h0, flashEraseAddr}
-          : {flashMode ? {9'h0, flashBank} : 10'h0, io_req_addr[15:0]};
+          : {flashMode ? {9'h0, flashBank} : 10'h0, io_req_addr[15:2], saveAddrLow};
   assign io_saveMemory_readNotWrite =
     eepromSaveAccess ? eepromReadData : io_req_readNotWrite & ~flashEraseActive;
   assign io_saveMemory_enable = saveMemAccess | eepromSaveAccess;
@@ -14299,6 +14305,7 @@ module GbaTop(
   wire [1:0]  _cpu_io_busReq_access;
   wire [3:0]  _cpu_io_busReq_byteEnable;
   wire        _cpu_io_busReq_reset;
+  wire [1:0]  _cpu_io_busLowBits;
   wire        _cpu_io_busBusy;
   wire        _cpu_io_pcInBios;
   wire [7:0]  _cpu_io_newCycles;
@@ -14465,6 +14472,7 @@ module GbaTop(
        & ~_dma_io_active),
     .io_waitCntValue          (_memoryMux_io_waitCnt),
     .io_waitCntUpdate         (_memoryMux_io_waitCntUpdate),
+    .io_busLowBits            (_cpu_io_busLowBits),
     .io_settle                (_dma_io_soon & _cpu_io_newCyclesValid),
     .io_dmaOn                 (_dma_io_active),
     .io_busBusy               (_cpu_io_busBusy),
@@ -14580,6 +14588,8 @@ module GbaTop(
     .io_req_byteEnable             (memoryMux_io_req_byteEnable),
     .io_coreReset                  (coreReset),
     .io_pcInBios                   (_cpu_io_pcInBios),
+    .io_busLowBits
+      (debugSelected | _dma_io_active ? 2'h0 : _cpu_io_busLowBits),
     .io_resp_readData              (_memoryMux_io_resp_readData),
     .io_resp_done                  (_memoryMux_io_resp_done),
     .io_resp_unread                (_memoryMux_io_resp_unread),
