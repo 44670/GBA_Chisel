@@ -243,6 +243,35 @@ int main(int argc, char **argv) {
   top.io_vramScanReadValid = 1;
   top.io_paletteScanReadValid = 1;
   tick(top);
+  bool sawFinalOamAddr = false;
+  bool wrappedAfterFinalOamAddr = false;
+  for (int i = 0; i < 1100; ++i) {
+    top.io_oamScanReadData = (top.io_oamScanAddr & 1) == 0 ? ((0x0007u << 16) | 0x0205u) : 0x2003u;
+    top.io_vramScanReadData = 0x00000005u;
+    top.io_paletteScanReadData = 0x7c00001fu;
+    top.eval();
+    if (top.io_oamScanAddr == 255) {
+      sawFinalOamAddr = true;
+    } else if (sawFinalOamAddr && top.io_oamScanAddr == 0) {
+      wrappedAfterFinalOamAddr = true;
+      break;
+    }
+    tick(top);
+  }
+  expectEq("object scan reaches final OAM address", sawFinalOamAddr ? 1 : 0, 1);
+  expectEq("object scan stops after final OAM address", wrappedAfterFinalOamAddr ? 1 : 0, 0);
+  top.io_display_hblankTrigger = 1;
+  tick(top);
+  top.io_display_hblankTrigger = 0;
+  waitUntil(top, "object scan restarts after hblank", [&] { return top.io_oamScanAddr == 0; });
+  expectEq("object scan restart address after hblank", top.io_oamScanAddr, 0);
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  tick(top);
   top.io_oamScanReadData = (0x0007u << 16) | 0x0c05u; // OBJ mode 3 follows the VHDL normal-OBJ data path.
   waitUntil(top, "mode3 object attr2 address", [&] { return top.io_oamScanAddr == 1; });
   top.io_oamScanReadData = 0x2003u;

@@ -98,6 +98,7 @@ final class ObjRenderer extends Module {
 
   val state = RegInit(idle)
   val objIndex = RegInit(0.U(7.W))
+  val scanDone = RegInit(false.B)
   val pixelX = RegInit(0.U(7.W))
   val pixelY = RegInit(0.U(7.W))
   val attr0 = RegInit(0.U(16.W))
@@ -199,8 +200,7 @@ final class ObjRenderer extends Module {
       pixelX := 0.U
       when(pixelY === fieldHeight - 1.U) {
         pixelY := 0.U
-        objIndex := objIndex + 1.U
-        state := idle
+        finishObject()
       }.otherwise {
         pixelY := pixelY + 1.U
         state := pixelSetup
@@ -211,11 +211,21 @@ final class ObjRenderer extends Module {
     }
   }
 
+  def finishObject(): Unit = {
+    when(objIndex === 127.U) {
+      scanDone := true.B
+    }.otherwise {
+      objIndex := objIndex + 1.U
+    }
+    state := idle
+  }
+
   objPixelValid := false.B
   objPixelWindow := false.B
   when(!enabled || io.display.hblankTrigger) {
     state := idle
     objIndex := 0.U
+    scanDone := false.B
     pixelX := 0.U
     pixelY := 0.U
     mosaicHCount := 15.U
@@ -225,8 +235,10 @@ final class ObjRenderer extends Module {
   }.otherwise {
     switch(state) {
       is(idle) {
-        objOamAddr := Cat(objIndex, 0.U(1.W))
-        state := oam0Req
+        when(!scanDone) {
+          objOamAddr := Cat(objIndex, 0.U(1.W))
+          state := oam0Req
+        }
       }
       is(oam0Req) {
         state := oam0Wait0
@@ -257,15 +269,14 @@ final class ObjRenderer extends Module {
           pixelY := 0.U
           when(supportedObj) {
             supportedCount := supportedCount + 1.U
-          }
-          when(supportedObj && affine) {
-            objOamAddr := affineMatrixBase + 1.U
-            state := affinePaReq
+            when(affine) {
+              objOamAddr := affineMatrixBase + 1.U
+              state := affinePaReq
+            }.otherwise {
+              state := pixelSetup
+            }
           }.otherwise {
-            state := Mux(supportedObj, pixelSetup, idle)
-          }
-          when(!supportedObj) {
-            objIndex := objIndex + 1.U
+            finishObject()
           }
         }
       }
