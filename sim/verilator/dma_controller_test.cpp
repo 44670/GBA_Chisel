@@ -760,11 +760,12 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("interleaved priority pauses dma1 after first beat", top.io_active, 1);
   expectEq("interleaved priority pauses bus request", top.io_busReq_enable, 0);
+  top.io_cpuBusBusy = 1;
   tick(top);
   top.io_busResp_done = 1;
   top.io_busResp_readData = 0x11110000;
   top.eval();
-  expectEq("interleaved priority services dma0 before dma1 resumes", top.io_busReq_addr, 0x02007400);
+  expectEq("interleaved priority services ready dma0 despite paused dma busy", top.io_busReq_addr, 0x02007400);
   tick(top);
   top.io_busResp_readData = 0;
   top.eval();
@@ -784,6 +785,7 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 0;
   top.eval();
   expectEq("interleaved priority completes both channels", top.io_active, 0);
+  top.io_cpuBusBusy = 0;
 
   initialize(top);
   writeReg(top, 0x040000b0, 0x02001000);

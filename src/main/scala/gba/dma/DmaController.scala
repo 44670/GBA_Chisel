@@ -339,7 +339,7 @@ final class DmaController extends Module {
   val noLowerPendingRuntime1 = !(channelRunning(2) || channelRunning(3))
   val noLowerPendingRuntime2 = !channelRunning(3)
 
-  val canStartFreshDma = !io.cpuBusBusy
+  val canStartFreshDma = !io.cpuBusBusy || pausedRegs.asUInt.orR
   when(!activeReg && !io.cpuReq.enable) {
     when(pausedRegs(0)) {
       resumeDma(0.U)
