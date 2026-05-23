@@ -1550,8 +1550,7 @@ module DmaController(
       startReadyRegs_2,
       startReadyRegs_1,
       startReadyRegs_0};
-  assign io_busActive =
-    |{activeReg, pausedRegs_3, pausedRegs_2, pausedRegs_1, pausedRegs_0};
+  assign io_busActive = activeReg;
   assign io_soon = |{waitArmedRegs_3, waitArmedRegs_2, waitArmedRegs_1, waitArmedRegs_0};
   assign io_irqFlags =
     ~_GEN_20 | readPhaseReg | ~(_GEN_21 & casez_tmp_17[14]) ? 16'h0 : _irqPulse_T_2[15:0];

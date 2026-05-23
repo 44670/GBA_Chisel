@@ -520,7 +520,7 @@ final class DmaController extends Module {
   io.cpuResp.done := dmaCountControlHit
   io.cpuResp.unread := dmaWriteOnlyRead
   io.active := activeReg || pausedRegs.asUInt.orR || startReadyRegs.asUInt.orR
-  io.busActive := activeReg || pausedRegs.asUInt.orR
+  io.busActive := activeReg
   io.soon := waitArmedRegs.asUInt.orR
   io.irqFlags := irqPulse
   io.eepromCount := eepromCountReg

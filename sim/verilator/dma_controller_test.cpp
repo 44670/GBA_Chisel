@@ -237,6 +237,7 @@ void expectInterTransferWait(VDmaControllerCheck &top,
                              const std::string &name) {
   top.eval();
   expectEq(name + " stays active", top.io_active, 1);
+  expectEq(name + " releases bus ownership", top.io_busActive, 0);
   expectEq(name + " holds bus request", top.io_busReq_enable, 0);
   expectEq(name + " metadata idle", top.io_dmaNewCycles, 0);
   expectEq(name + " first-cycle idle", top.io_dmaFirstCycles, 0);
