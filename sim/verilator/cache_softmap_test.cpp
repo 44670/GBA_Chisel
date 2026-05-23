@@ -73,6 +73,8 @@ int main(int argc, char **argv) {
   top.io_memReadData = 0x01020304;
   top.io_memReadData2 = 0x05060708;
   tick(top);
+  expectEq("softmap fill waits for cache hit cycle", top.io_readDone, 0);
+  tick(top);
   expectEq("softmap fill returns selected upper word", top.io_readData, 0x05060708);
   tick(top);
   top.io_memReadDone = 0;

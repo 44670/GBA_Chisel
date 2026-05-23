@@ -91,7 +91,7 @@ final class Cache(entries: Int = 16, softmapBase: Int = 0) extends Module {
         dataMem(indexReg) := fillLineData
         tagMem(indexReg) := tagReg
         validMem(indexReg) := true.B
-        state := idle
+        state := readOut
       }
     }
   }
@@ -99,7 +99,7 @@ final class Cache(entries: Int = 16, softmapBase: Int = 0) extends Module {
   val readLine = Mux(state === fillLine, fillLineData, cachedLine)
   io.readFull := readLine
   io.readData := Mux(selectUpperReg, readLine(63, 32), readLine(31, 0))
-  io.readDone := (state === readOut && hit) || state === fillLine
+  io.readDone := state === readOut && hit
   io.memReadEna := state === readOut && !hit
   io.memReadAddr := softmapBase.U(25.W) + Cat(readAddrReg(24, 1), 0.U(1.W))
 }

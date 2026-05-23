@@ -159,7 +159,7 @@ module Cache(
       3'b011:
         casez_tmp_1 = io_memReadDone ? 3'h4 : state;
       3'b100:
-        casez_tmp_1 = 3'h0;
+        casez_tmp_1 = 3'h2;
       3'b101:
         casez_tmp_1 = state;
       3'b110:
@@ -168,7 +168,6 @@ module Cache(
         casez_tmp_1 = state;
     endcase
   end // always_comb
-  wire        _io_readDone_T_2 = state == 3'h4;
   reg  [63:0] casez_tmp_2;
   always_comb begin
     casez (indexReg)
@@ -206,7 +205,7 @@ module Cache(
         casez_tmp_2 = dataMem_15;
     endcase
   end // always_comb
-  wire [63:0] readLine = _io_readDone_T_2 ? fillLineData : casez_tmp_2;
+  wire [63:0] readLine = state == 3'h4 ? fillLineData : casez_tmp_2;
   wire        _io_memReadEna_T = state == 3'h2;
   wire        _GEN = state == 3'h1;
   wire        _GEN_0 = state == 3'h0;
@@ -503,7 +502,7 @@ module Cache(
     end
   end // always @(posedge)
   assign io_readData = selectUpperReg ? readLine[63:32] : readLine[31:0];
-  assign io_readDone = _io_memReadEna_T & hit | _io_readDone_T_2;
+  assign io_readDone = _io_memReadEna_T & hit;
   assign io_readFull = readLine;
   assign io_memReadEna = _io_memReadEna_T & ~hit;
   assign io_memReadAddr = {readAddrReg[24:1], 1'h0};

@@ -54,6 +54,8 @@ void fillMiss(VCacheCheck &top, uint32_t first, uint32_t second) {
   top.io_memReadData = first;
   top.io_memReadData2 = second;
   tick(top);
+  expectEq("filled miss waits for cache hit cycle", top.io_readDone, 0);
+  tick(top);
   expectEq("filled miss returns done", top.io_readDone, 1);
   tick(top);
   top.io_memReadDone = 0;
@@ -69,6 +71,8 @@ void fillDelayedMiss(VCacheCheck &top, uint32_t first, uint32_t second, uint32_t
   top.io_memReadDone = 1;
   top.io_memReadData = first;
   top.io_memReadData2 = second;
+  tick(top);
+  expectEq("delayed miss waits for cache hit cycle", top.io_readDone, 0);
   tick(top);
   expectEq("delayed miss returns done", top.io_readDone, 1);
   expectEq("delayed miss returns selected word", top.io_readData, selected);
