@@ -5,7 +5,6 @@ module ObjRenderer(
   input  [15:0] io_display_dispcnt,
   input         io_display_hblankTrigger,
   input  [15:0] io_display_mosaic,
-  input  [15:0] io_display_bldcnt,
   output [7:0]  io_oamScanAddr,
   input  [31:0] io_oamScanReadData,
   input         io_oamScanReadValid,
@@ -20,8 +19,6 @@ module ObjRenderer(
   output [15:0] io_pixel_addr,
   output [14:0] io_pixel_color15,
   output [1:0]  io_pixel_priority,
-  output        io_pixel_firstTarget,
-  output        io_pixel_secondTarget,
   output        io_pixel_semiTransparent,
   output        io_pixel_objWindow,
   output [17:0] io_pixel_data,
@@ -528,8 +525,6 @@ module ObjRenderer(
   assign io_pixel_addr = {8'h0, objPixelY} * 16'hF0 + {8'h0, objPixelX};
   assign io_pixel_color15 = objPixelColor;
   assign io_pixel_priority = attr2[11:10];
-  assign io_pixel_firstTarget = io_display_bldcnt[4] | attr0[11:10] == 2'h1;
-  assign io_pixel_secondTarget = io_display_bldcnt[12];
   assign io_pixel_semiTransparent = attr0[11:10] == 2'h1;
   assign io_pixel_objWindow = objPixelWindow;
   assign io_pixel_data =
@@ -604,8 +599,6 @@ module ObjRendererCheck(
   output [14:0] io_pixel_color15,
   output [2:0]  io_pixel_layer,
   output [1:0]  io_pixel_priority,
-  output        io_pixel_firstTarget,
-  output        io_pixel_secondTarget,
   output        io_pixel_semiTransparent,
   output        io_pixel_objWindow,
   output [17:0] io_pixel_data,
@@ -619,7 +612,6 @@ module ObjRendererCheck(
     .io_display_dispcnt       (io_display_dispcnt),
     .io_display_hblankTrigger (io_display_hblankTrigger),
     .io_display_mosaic        (io_display_mosaic),
-    .io_display_bldcnt        (io_display_bldcnt),
     .io_oamScanAddr           (io_oamScanAddr),
     .io_oamScanReadData       (io_oamScanReadData),
     .io_oamScanReadValid      (io_oamScanReadValid),
@@ -634,8 +626,6 @@ module ObjRendererCheck(
     .io_pixel_addr            (io_pixel_addr),
     .io_pixel_color15         (io_pixel_color15),
     .io_pixel_priority        (io_pixel_priority),
-    .io_pixel_firstTarget     (io_pixel_firstTarget),
-    .io_pixel_secondTarget    (io_pixel_secondTarget),
     .io_pixel_semiTransparent (io_pixel_semiTransparent),
     .io_pixel_objWindow       (io_pixel_objWindow),
     .io_pixel_data            (io_pixel_data),

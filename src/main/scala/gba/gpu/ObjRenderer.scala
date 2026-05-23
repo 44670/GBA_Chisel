@@ -380,8 +380,6 @@ final class ObjRenderer extends Module {
   io.pixel.color15 := objPixelColor
   io.pixel.layer := 4.U
   io.pixel.priority := attr2(11, 10)
-  io.pixel.firstTarget := io.display.bldcnt(4) || attr0(11, 10) === 1.U
-  io.pixel.secondTarget := io.display.bldcnt(12)
   io.pixel.semiTransparent := attr0(11, 10) === 1.U
   io.pixel.objWindow := objPixelWindow
   io.pixel.data := rgb15ToRgb18(objPixelColor)

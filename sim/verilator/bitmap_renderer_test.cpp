@@ -311,7 +311,6 @@ int main(int argc, char **argv) {
   top.eval();
   tick(top);
   expectEq("mode3 raw color before merge", top.io_pixel_color15, 0x0000);
-  expectEq("mode3 first target metadata", top.io_pixel_firstTarget, 1);
   expectEq("mode3 raw pixel data", top.io_pixel_data, expandRgb15(0x0000));
 
   top.io_display_dispcnt = (1u << 8);
@@ -513,7 +512,6 @@ int main(int argc, char **argv) {
   top.io_paletteScanReadData = 0x00007fff;
   waitUntil(top, "mode0 darken pixel we", [&] { return top.io_pixel_we == 1 && top.io_pixel_color15 == 0x7fff; });
   expectEq("mode0 raw color before merge", top.io_pixel_color15, 0x7fff);
-  expectEq("mode0 first target metadata", top.io_pixel_firstTarget, 1);
   expectEq("mode0 raw pixel data", top.io_pixel_data, expandRgb15(0x7fff));
   top.io_display_bldcnt = 0;
   top.io_display_bldy = 0;

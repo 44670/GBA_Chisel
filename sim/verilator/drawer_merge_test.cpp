@@ -18,7 +18,6 @@ constexpr uint16_t bldBgSecond(unsigned layer) {
 }
 
 constexpr uint16_t bldObjFirst = 1u << 4;
-constexpr uint16_t bldObjSecond = 1u << 12;
 constexpr uint16_t bldBackdropFirst = 1u << 5;
 constexpr uint16_t bldBackdropSecond = 1u << 13;
 constexpr uint16_t bldModeAlpha = 1u << 6;
@@ -97,14 +96,10 @@ void setDefaults(VDrawerMergeCheck &top) {
   top.io_bgColor = 0;
   top.io_bgLayer = 0;
   top.io_bgPriority = 0;
-  top.io_bgFirstTarget = 0;
-  top.io_bgSecondTarget = 0;
   top.io_bgSemiTransparent = 0;
   top.io_objValid = 0;
   top.io_objColor = 0;
   top.io_objPriority = 0;
-  top.io_objFirstTarget = 0;
-  top.io_objSecondTarget = 0;
   top.io_objSemiTransparent = 0;
   top.io_backdrop = 0x001f;
   top.io_bldcnt = 0;
@@ -199,11 +194,9 @@ int main(int argc, char **argv) {
   top.io_bgValid = 1;
   top.io_bgColor = 0x001f;
   top.io_bgPriority = 2;
-  top.io_bgSecondTarget = 1;
   top.io_objValid = 1;
   top.io_objColor = 0x7c00;
   top.io_objPriority = 0;
-  top.io_objFirstTarget = 1;
   top.io_bldcnt = bldModeAlpha | bldObjFirst | bldBgSecond(0);
   top.io_bldalpha = 0x0808;
   evalLatched(top);
@@ -213,11 +206,9 @@ int main(int argc, char **argv) {
   top.io_bgValid = 1;
   top.io_bgColor = 0x0100;
   top.io_bgPriority = 2;
-  top.io_bgSecondTarget = 1;
   top.io_objValid = 1;
   top.io_objColor = 0x0008;
   top.io_objPriority = 0;
-  top.io_objFirstTarget = 1;
   top.io_bldcnt = bldModeAlpha | bldObjFirst | bldBgSecond(0);
   top.io_bldalpha = 0x1f1f;
   evalLatched(top);
@@ -227,11 +218,9 @@ int main(int argc, char **argv) {
   top.io_bgValid = 1;
   top.io_bgColor = 0x03e0;
   top.io_bgPriority = 0;
-  top.io_bgFirstTarget = 1;
   top.io_objValid = 1;
   top.io_objColor = 0x7c00;
   top.io_objPriority = 1;
-  top.io_objSecondTarget = 0;
   top.io_backdrop = 0x001f;
   top.io_bldcnt = bldModeAlpha | bldBgFirst(0) | bldBackdropSecond;
   top.io_bldalpha = 0x0808;
@@ -242,7 +231,6 @@ int main(int argc, char **argv) {
   top.io_bgValid = 1;
   top.io_bgColor = 0x001f;
   top.io_bgPriority = 2;
-  top.io_bgSecondTarget = 1;
   top.io_objValid = 1;
   top.io_objColor = 0x7c00;
   top.io_objPriority = 0;
@@ -256,7 +244,6 @@ int main(int argc, char **argv) {
   top.io_bgValid = 1;
   top.io_bgColor = 0x03e0;
   top.io_bgPriority = 2;
-  top.io_bgSecondTarget = 0;
   top.io_objValid = 1;
   top.io_objColor = 0x7c00;
   top.io_objPriority = 0;
@@ -289,7 +276,6 @@ int main(int argc, char **argv) {
   top.io_bgValid = 1;
   top.io_bgColor = 0x03e0;
   top.io_bgPriority = 0;
-  top.io_bgFirstTarget = 1;
   top.io_backdrop = 0x001f;
   top.io_bldcnt = bldModeAlpha | bldBgFirst(0) | bldBackdropSecond;
   top.io_bldalpha = 0x0808;
@@ -300,7 +286,6 @@ int main(int argc, char **argv) {
   top.io_bgValid = 1;
   top.io_bgColor = 0x4210;
   top.io_bgPriority = 0;
-  top.io_bgFirstTarget = 1;
   top.io_bldcnt = bldModeBright | bldBgFirst(0);
   top.io_bldy = 16;
   evalLatched(top);
@@ -310,7 +295,6 @@ int main(int argc, char **argv) {
   top.io_bgValid = 1;
   top.io_bgColor = 0x4210;
   top.io_bgPriority = 0;
-  top.io_bgFirstTarget = 1;
   top.io_bldcnt = bldModeDark | bldBgFirst(0);
   top.io_bldy = 8;
   evalLatched(top);
@@ -433,7 +417,6 @@ int main(int argc, char **argv) {
   top.io_bgValid = 1;
   top.io_bgColor = 0x4210;
   top.io_bgPriority = 0;
-  top.io_bgFirstTarget = 1;
   top.io_bldcnt = bldModeBright | bldBgFirst(0);
   top.io_bldy = 16;
   top.io_dispcnt = 1u << 13;
@@ -450,7 +433,6 @@ int main(int argc, char **argv) {
   top.io_bgColor = 0x4210;
   top.io_bgLayer = 0;
   top.io_bgPriority = 0;
-  top.io_bgFirstTarget = 1;
   top.io_bldcnt = bldModeBright | bldBgFirst(0);
   top.io_bldy = 16;
   top.io_dispcnt = 1u << 13;
@@ -466,7 +448,6 @@ int main(int argc, char **argv) {
   top.io_bgValid = 1;
   top.io_bgColor = 0x001f;
   top.io_bgPriority = 2;
-  top.io_bgSecondTarget = 1;
   top.io_objValid = 1;
   top.io_objColor = 0x7c00;
   top.io_objPriority = 0;
@@ -554,7 +535,6 @@ int main(int argc, char **argv) {
   top.io_bgColor = 0x4210;
   top.io_bgLayer = 0;
   top.io_bgPriority = 0;
-  top.io_bgFirstTarget = 1;
   top.io_bldcnt = bldModeBright | bldBgFirst(0);
   top.io_bldy = 16;
   top.io_dispcnt = 1u << 14;
@@ -571,7 +551,6 @@ int main(int argc, char **argv) {
   top.io_bgColor = 0x4210;
   top.io_bgLayer = 0;
   top.io_bgPriority = 0;
-  top.io_bgFirstTarget = 1;
   top.io_bldcnt = bldModeBright | bldBgFirst(0);
   top.io_bldy = 16;
   top.io_dispcnt = 1u << 15;
@@ -586,13 +565,9 @@ int main(int argc, char **argv) {
 
   top.io_bldcnt = 0;
   top.io_bldy = 0;
-  top.io_bgFirstTarget = 0;
-  top.io_bgSecondTarget = 0;
-  top.io_objFirstTarget = 0;
-  top.io_objSecondTarget = 0;
   top.io_hblank = 0;
   top.eval();
-  expectEq("blend target controls ignore live inputs outside hblank", top.io_outColor, brightenRef(0x4210, 16));
+  expectEq("blend target controls hold outside hblank", top.io_outColor, brightenRef(0x4210, 16));
 
   if (failures != 0) {
     std::cerr << failures << " drawer merge checks failed\n";

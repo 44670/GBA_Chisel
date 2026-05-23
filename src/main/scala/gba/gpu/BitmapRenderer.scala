@@ -15,8 +15,6 @@ final class PixelOut extends Bundle {
   val color15 = UInt(15.W)
   val layer = UInt(3.W)
   val priority = UInt(2.W)
-  val firstTarget = Bool()
-  val secondTarget = Bool()
   val semiTransparent = Bool()
   val objWindow = Bool()
   val data = UInt(18.W)
@@ -143,8 +141,6 @@ final class BitmapRenderer extends Module {
   val tilePixelColor = RegInit(0.U(15.W))
   val tilePixelPriority = RegInit(0.U(2.W))
   val tilePixelLayer = RegInit(0.U(3.W))
-  val tilePixelFirstTarget = RegInit(false.B)
-  val tilePixelSecondTarget = RegInit(false.B)
   val tileBgAffine = RegInit(false.B)
 
   val regularBgMode = mode === 0.U || mode === 1.U
@@ -173,10 +169,6 @@ final class BitmapRenderer extends Module {
     MuxLookup(index, io.display.bg0hofs)(Seq(1.U -> io.display.bg1hofs, 2.U -> io.display.bg2hofs, 3.U -> io.display.bg3hofs))
   def regularBgVofs(index: UInt): UInt =
     MuxLookup(index, io.display.bg0vofs)(Seq(1.U -> io.display.bg1vofs, 2.U -> io.display.bg2vofs, 3.U -> io.display.bg3vofs))
-  def regularBgFirstTarget(index: UInt): Bool =
-    MuxLookup(index, io.display.bldcnt(0))(Seq(1.U -> io.display.bldcnt(1), 2.U -> io.display.bldcnt(2), 3.U -> io.display.bldcnt(3)))
-  def regularBgSecondTarget(index: UInt): Bool =
-    MuxLookup(index, io.display.bldcnt(8))(Seq(1.U -> io.display.bldcnt(9), 2.U -> io.display.bldcnt(10), 3.U -> io.display.bldcnt(11)))
   def regularBgPriority(index: UInt): UInt = regularBgCnt(index)(1, 0)
   val bg2AffineCandidate = (mode === 2.U || mode === 1.U) && io.display.dispcnt(10)
   val bg3AffineCandidate = mode === 2.U && io.display.dispcnt(11)
@@ -192,18 +184,6 @@ final class BitmapRenderer extends Module {
   val topBgAffine = bg2AffineEnabled || bg3AffineEnabled
   val currentBg = Mux(tileState === tileIdle, topBg, tileBg)
   val currentBgAffine = Mux(tileState === tileIdle, topBgAffine, tileBgAffine)
-  val selectedBgFirstTarget =
-    Mux(
-      currentBg === 2.U,
-      io.display.bldcnt(2),
-      Mux(currentBg === 3.U, io.display.bldcnt(3), regularBgFirstTarget(currentBg))
-    )
-  val selectedBgSecondTarget =
-    Mux(
-      currentBg === 2.U,
-      io.display.bldcnt(10),
-      Mux(currentBg === 3.U, io.display.bldcnt(11), regularBgSecondTarget(currentBg))
-    )
   val selectedBgCnt = regularBgCnt(currentBg)
   val tileMosaic = selectedBgCnt(6)
   val selectedBgHofs =
@@ -417,8 +397,6 @@ final class BitmapRenderer extends Module {
           tilePixelColor := tilePaletteColor
           tilePixelPriority := selectedBgCnt(1, 0)
           tilePixelLayer := tileBg
-          tilePixelFirstTarget := selectedBgFirstTarget
-          tilePixelSecondTarget := selectedBgSecondTarget
           tilePixelValid := true.B
           advanceTilePixel()
           tileState := tileIdle
@@ -435,8 +413,6 @@ final class BitmapRenderer extends Module {
   tilePixel.color15 := tilePixelColor
   tilePixel.layer := tilePixelLayer
   tilePixel.priority := tilePixelPriority
-  tilePixel.firstTarget := tilePixelFirstTarget
-  tilePixel.secondTarget := tilePixelSecondTarget
   tilePixel.semiTransparent := false.B
   tilePixel.objWindow := false.B
   tilePixel.data := rgb15ToRgb18(tilePixelColor)
@@ -449,8 +425,6 @@ final class BitmapRenderer extends Module {
   bitmapPixel.color15 := color15
   bitmapPixel.layer := 2.U
   bitmapPixel.priority := io.display.bg2cnt(1, 0)
-  bitmapPixel.firstTarget := io.display.bldcnt(2)
-  bitmapPixel.secondTarget := io.display.bldcnt(10)
   bitmapPixel.semiTransparent := false.B
   bitmapPixel.objWindow := false.B
   bitmapPixel.data := rgb15ToRgb18(color15)
@@ -463,8 +437,6 @@ final class BitmapRenderer extends Module {
   forcedBlankPixel.color15 := "h7fff".U
   forcedBlankPixel.layer := 2.U
   forcedBlankPixel.priority := 0.U
-  forcedBlankPixel.firstTarget := false.B
-  forcedBlankPixel.secondTarget := false.B
   forcedBlankPixel.semiTransparent := false.B
   forcedBlankPixel.objWindow := false.B
   forcedBlankPixel.data := rgb15ToRgb18("h7fff".U)

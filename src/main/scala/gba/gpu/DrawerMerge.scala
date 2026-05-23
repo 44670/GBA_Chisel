@@ -9,8 +9,6 @@ final class MergeLayerPixel extends Bundle {
   val color = UInt(15.W)
   val layer = UInt(3.W)
   val priority = UInt(2.W)
-  val firstTarget = Bool()
-  val secondTarget = Bool()
   val semiTransparent = Bool()
 }
 
@@ -142,14 +140,10 @@ final class DrawerMergeCheck extends Module {
     val bgColor = Input(UInt(15.W))
     val bgLayer = Input(UInt(3.W))
     val bgPriority = Input(UInt(2.W))
-    val bgFirstTarget = Input(Bool())
-    val bgSecondTarget = Input(Bool())
     val bgSemiTransparent = Input(Bool())
     val objValid = Input(Bool())
     val objColor = Input(UInt(15.W))
     val objPriority = Input(UInt(2.W))
-    val objFirstTarget = Input(Bool())
-    val objSecondTarget = Input(Bool())
     val objSemiTransparent = Input(Bool())
     val backdrop = Input(UInt(15.W))
     val bldcnt = Input(UInt(16.W))
@@ -176,15 +170,11 @@ final class DrawerMergeCheck extends Module {
   merge.io.bg.color := io.bgColor
   merge.io.bg.layer := io.bgLayer
   merge.io.bg.priority := io.bgPriority
-  merge.io.bg.firstTarget := io.bgFirstTarget
-  merge.io.bg.secondTarget := io.bgSecondTarget
   merge.io.bg.semiTransparent := io.bgSemiTransparent
   merge.io.obj.valid := io.objValid
   merge.io.obj.color := io.objColor
   merge.io.obj.layer := 4.U
   merge.io.obj.priority := io.objPriority
-  merge.io.obj.firstTarget := io.objFirstTarget
-  merge.io.obj.secondTarget := io.objSecondTarget
   merge.io.obj.semiTransparent := io.objSemiTransparent
   merge.io.backdrop := io.backdrop
   merge.io.bldcnt := io.bldcnt

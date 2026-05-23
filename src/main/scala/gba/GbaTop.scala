@@ -264,7 +264,7 @@ final class GbaTop extends Module {
   io.debugBus.readData := debugReadDataReg
 
   val overlayWords = 240 * 160
-  val objOverlay = SyncReadMem(overlayWords, UInt(21.W))
+  val objOverlay = SyncReadMem(overlayWords, UInt(19.W))
   val objWindowOverlay = SyncReadMem(overlayWords, Bool())
   val overlayClearAddr = RegInit(0.U(16.W))
   val overlayClearing = RegInit(true.B)
@@ -275,8 +275,8 @@ final class GbaTop extends Module {
   val objOverlayReadData = objOverlay.read(objRenderer.io.pixel.addr, objRenderer.io.pixel.we && !overlayClearing)
   val bitmapPixelReg = RegNext(bitmapRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
   val objPixelWriteReg = RegNext(objRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
-  val objOverlayReadDataReg = RegNext(objOverlayReadData, 0.U(21.W))
-  val objOverlayOccupied = objOverlayReadDataReg(20)
+  val objOverlayReadDataReg = RegNext(objOverlayReadData, 0.U(19.W))
+  val objOverlayOccupied = objOverlayReadDataReg(18)
   val objOverlayPriority = objOverlayReadDataReg(16, 15)
   val objWindowShouldWrite = objPixelWriteReg.we && objPixelWriteReg.objWindow
   val objOverlayShouldWrite = objPixelWriteReg.we && !objPixelWriteReg.objWindow && (!objOverlayOccupied || objPixelWriteReg.priority < objOverlayPriority)
@@ -300,8 +300,6 @@ final class GbaTop extends Module {
       Cat(
         1.U(1.W),
         objPixelWriteReg.semiTransparent,
-        objPixelWriteReg.firstTarget,
-        objPixelWriteReg.secondTarget,
         objPixelWriteReg.priority,
         objPixelWriteReg.color15
       )
@@ -312,16 +310,12 @@ final class GbaTop extends Module {
   drawerMerge.io.bg.color := bitmapPixelReg.color15
   drawerMerge.io.bg.layer := bitmapPixelReg.layer
   drawerMerge.io.bg.priority := bitmapPixelReg.priority
-  drawerMerge.io.bg.firstTarget := bitmapPixelReg.firstTarget
-  drawerMerge.io.bg.secondTarget := bitmapPixelReg.secondTarget
   drawerMerge.io.bg.semiTransparent := false.B
-  drawerMerge.io.obj.valid := overlayReadData(20)
+  drawerMerge.io.obj.valid := overlayReadData(18)
   drawerMerge.io.obj.color := overlayReadData(14, 0)
   drawerMerge.io.obj.layer := 4.U
   drawerMerge.io.obj.priority := overlayReadData(16, 15)
-  drawerMerge.io.obj.firstTarget := overlayReadData(18)
-  drawerMerge.io.obj.secondTarget := overlayReadData(17)
-  drawerMerge.io.obj.semiTransparent := overlayReadData(19)
+  drawerMerge.io.obj.semiTransparent := overlayReadData(17)
   drawerMerge.io.backdrop := memoryMux.io.paletteBackdropColor
   drawerMerge.io.bldcnt := memoryMux.io.displayState.bldcnt
   drawerMerge.io.bldalpha := memoryMux.io.displayState.bldalpha
