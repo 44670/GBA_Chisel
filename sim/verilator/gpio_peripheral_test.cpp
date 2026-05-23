@@ -199,6 +199,18 @@ int main(int argc, char **argv) {
 
   initialize(top);
   writeGpio(top, 2, 1);
+  writeGpio(top, 1, 0x7);
+  top.io_solarIn = 7;
+  writeGpio(top, 0, 0x2);
+  for (int i = 0; i < 0x43; ++i) {
+    writeGpio(top, 0, 0x1);
+  }
+  expectEq("solar reset precedence setup below threshold", readGpio(top, 0), 0x1);
+  writeGpio(top, 0, 0x3);
+  expectEq("solar reset beats simultaneous increment", readGpio(top, 0), 0x3);
+
+  initialize(top);
+  writeGpio(top, 2, 1);
   writeGpio(top, 1, 0xb);
   writeGpio(top, 0, 0x1);
   for (int i = 0; i < 4; ++i) {
