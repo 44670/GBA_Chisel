@@ -94,6 +94,7 @@ final class DrawerMerge extends Module {
   val bldcntReg = RegInit(0.U(16.W))
   val bldalphaReg = RegInit(0.U(16.W))
   val bldyReg = RegInit(0.U(5.W))
+  val bgPriorityRegs = RegInit(VecInit(Seq.fill(4)(0.U(2.W))))
 
   when(io.hblank) {
     dispcntReg := io.dispcnt
@@ -106,6 +107,9 @@ final class DrawerMerge extends Module {
     bldcntReg := io.bldcnt
     bldalphaReg := io.bldalpha
     bldyReg := io.bldy
+    for (i <- 0 until 4) {
+      bgPriorityRegs(i) := io.bg(i).priority
+    }
   }
 
   val win0On = dispcntReg(13)
@@ -131,6 +135,7 @@ final class DrawerMerge extends Module {
     bgCandidates(i) := io.bg(i)
     bgCandidates(i).valid := io.bg(i).valid && bgWindowEnable(windowEnables, i.U) && dispcntReg(8 + i)
     bgCandidates(i).layer := i.U
+    bgCandidates(i).priority := bgPriorityRegs(i)
   }
   val objCandidate = Wire(new MergeLayerPixel)
   objCandidate := io.obj

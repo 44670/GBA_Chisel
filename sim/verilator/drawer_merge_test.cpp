@@ -218,6 +218,21 @@ int main(int argc, char **argv) {
   top.io_bg1Valid = 1;
   top.io_bg1Color = 0x03e0;
   top.io_bg1Priority = 1;
+  evalLatched(top);
+  top.io_bgPriority = 3;
+  top.io_bg1Priority = 0;
+  top.io_hblank = 0;
+  top.eval();
+  expectEq("bg priority holds outside hblank color", top.io_outColor, 0x001f);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x001f;
+  top.io_bgLayer = 0;
+  top.io_bgPriority = 0;
+  top.io_bg1Valid = 1;
+  top.io_bg1Color = 0x03e0;
+  top.io_bg1Priority = 1;
   top.io_objValid = 1;
   top.io_objColor = 0x7c00;
   top.io_objPriority = 1;

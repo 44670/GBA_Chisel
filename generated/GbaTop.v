@@ -13206,6 +13206,10 @@ module DrawerMerge(
   reg  [15:0] bldcntReg;
   reg  [15:0] bldalphaReg;
   reg  [4:0]  bldyReg;
+  reg  [1:0]  bgPriorityRegs_0;
+  reg  [1:0]  bgPriorityRegs_1;
+  reg  [1:0]  bgPriorityRegs_2;
+  reg  [1:0]  bgPriorityRegs_3;
   wire        _inWin0_T_6 = io_x >= win0hReg[15:8];
   wire        _inWin0_T_7 = io_x < win0hReg[7:0];
   wire        _inWin0_T_17 = io_y >= win0vReg[15:8];
@@ -13240,28 +13244,28 @@ module DrawerMerge(
   wire        bgCandidates_3_valid = io_bg_3_valid & windowEnables[3] & dispcntReg[11];
   wire        objCandidate_valid = io_obj_valid & windowEnables[4] & dispcntReg[12];
   wire        topLayer_take =
-    bgCandidates_1_valid & (~bgCandidates_0_valid | io_bg_1_priority < io_bg_0_priority);
+    bgCandidates_1_valid & (~bgCandidates_0_valid | bgPriorityRegs_1 < bgPriorityRegs_0);
   wire        topLayer_next_valid =
     topLayer_take ? bgCandidates_1_valid : bgCandidates_0_valid;
   wire [1:0]  topLayer_next_priority =
-    topLayer_take ? io_bg_1_priority : io_bg_0_priority;
+    topLayer_take ? bgPriorityRegs_1 : bgPriorityRegs_0;
   wire        topLayer_take_1 =
     bgCandidates_2_valid
-    & (~topLayer_next_valid | io_bg_2_priority < topLayer_next_priority);
+    & (~topLayer_next_valid | bgPriorityRegs_2 < topLayer_next_priority);
   wire        topLayer_next_1_valid =
     topLayer_take_1 ? bgCandidates_2_valid : topLayer_next_valid;
   wire [1:0]  topLayer_next_1_priority =
-    topLayer_take_1 ? io_bg_2_priority : topLayer_next_priority;
+    topLayer_take_1 ? bgPriorityRegs_2 : topLayer_next_priority;
   wire        topLayer_take_2 =
     bgCandidates_3_valid
-    & (~topLayer_next_1_valid | io_bg_3_priority < topLayer_next_1_priority);
+    & (~topLayer_next_1_valid | bgPriorityRegs_3 < topLayer_next_1_priority);
   wire        topLayer_next_2_valid =
     topLayer_take_2 ? bgCandidates_3_valid : topLayer_next_1_valid;
   wire        _topLayer_T_3 =
     objCandidate_valid
     & (~topLayer_next_2_valid
        | io_obj_priority <= (topLayer_take_2
-                               ? io_bg_3_priority
+                               ? bgPriorityRegs_3
                                : topLayer_next_1_priority));
   wire        topLayer_valid = ~_topLayer_T_3 | objCandidate_valid;
   wire [2:0]  topLayer_layer =
@@ -13282,28 +13286,28 @@ module DrawerMerge(
   wire        _io_outLayer_T = topLayer_layer == 3'h4;
   wire        secondLayer_take =
     secondCandidates_1_valid
-    & (~secondCandidates_0_valid | io_bg_1_priority < io_bg_0_priority);
+    & (~secondCandidates_0_valid | bgPriorityRegs_1 < bgPriorityRegs_0);
   wire        secondLayer_next_valid =
     secondLayer_take ? secondCandidates_1_valid : secondCandidates_0_valid;
   wire [1:0]  secondLayer_next_priority =
-    secondLayer_take ? io_bg_1_priority : io_bg_0_priority;
+    secondLayer_take ? bgPriorityRegs_1 : bgPriorityRegs_0;
   wire        secondLayer_take_1 =
     secondCandidates_2_valid
-    & (~secondLayer_next_valid | io_bg_2_priority < secondLayer_next_priority);
+    & (~secondLayer_next_valid | bgPriorityRegs_2 < secondLayer_next_priority);
   wire        secondLayer_next_1_valid =
     secondLayer_take_1 ? secondCandidates_2_valid : secondLayer_next_valid;
   wire [1:0]  secondLayer_next_1_priority =
-    secondLayer_take_1 ? io_bg_2_priority : secondLayer_next_priority;
+    secondLayer_take_1 ? bgPriorityRegs_2 : secondLayer_next_priority;
   wire        secondLayer_take_2 =
     secondCandidates_3_valid
-    & (~secondLayer_next_1_valid | io_bg_3_priority < secondLayer_next_1_priority);
+    & (~secondLayer_next_1_valid | bgPriorityRegs_3 < secondLayer_next_1_priority);
   wire        secondLayer_next_2_valid =
     secondLayer_take_2 ? secondCandidates_3_valid : secondLayer_next_1_valid;
   wire        _secondLayer_T_3 =
     ~(topLayer_valid & _io_outLayer_T) & objCandidate_valid
     & (~secondLayer_next_2_valid
        | io_obj_priority <= (secondLayer_take_2
-                               ? io_bg_3_priority
+                               ? bgPriorityRegs_3
                                : secondLayer_next_1_priority));
   wire [2:0]  secondLayer_layer =
     _secondLayer_T_3
@@ -13450,6 +13454,10 @@ module DrawerMerge(
       bldcntReg <= 16'h0;
       bldalphaReg <= 16'h0;
       bldyReg <= 5'h0;
+      bgPriorityRegs_0 <= 2'h0;
+      bgPriorityRegs_1 <= 2'h0;
+      bgPriorityRegs_2 <= 2'h0;
+      bgPriorityRegs_3 <= 2'h0;
     end
     else if (io_hblank) begin
       dispcntReg <= io_dispcnt;
@@ -13462,6 +13470,10 @@ module DrawerMerge(
       bldcntReg <= io_bldcnt;
       bldalphaReg <= io_bldalpha;
       bldyReg <= io_bldy;
+      bgPriorityRegs_0 <= io_bg_0_priority;
+      bgPriorityRegs_1 <= io_bg_1_priority;
+      bgPriorityRegs_2 <= io_bg_2_priority;
+      bgPriorityRegs_3 <= io_bg_3_priority;
     end
   end // always @(posedge)
   assign io_outRgb18 =
