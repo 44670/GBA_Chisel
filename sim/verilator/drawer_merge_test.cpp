@@ -44,7 +44,7 @@ void evalLatched(VDrawerMergeCheck &top) {
 void drainPipeline(VDrawerMergeCheck &top) {
   top.io_enable = 0;
   top.io_hblank = 0;
-  for (int i = 0; i < 4; ++i) {
+  for (int i = 0; i < 5; ++i) {
     tick(top);
   }
   top.eval();
@@ -794,6 +794,8 @@ int main(int argc, char **argv) {
   for (int i = 0; i < 3; ++i) {
     tick(top);
   }
+  expectEq("pipeline write enable remains low before VHDL latency", top.io_pixelWe, 0);
+  tick(top);
   expectEq("pipeline write enable after merge latency", top.io_pixelWe, 1);
   expectEq("pipeline x after merge latency", top.io_pixelX, 12);
   expectEq("pipeline y after merge latency", top.io_pixelY, 34);
@@ -823,6 +825,8 @@ int main(int argc, char **argv) {
   for (int i = 0; i < 3; ++i) {
     tick(top);
   }
+  expectEq("forced blank pipeline waits full merge latency", top.io_pixelWe, 0);
+  tick(top);
   expectEq("pipeline forced blank color is white", top.io_pixelColor, 0x7fff);
   expectEq("pipeline forced blank rgb is white", top.io_pixelRgb18, 0x3ffff);
   expectEq("pipeline forced blank preserves address", top.io_pixelAddr, 5 + 6 * 240);

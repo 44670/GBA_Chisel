@@ -307,30 +307,37 @@ module DrawerMerge(
   reg         pixelValidPipe_1;
   reg         pixelValidPipe_2;
   reg         pixelValidPipe_3;
+  reg         pixelValidPipe_4;
   reg  [14:0] pixelColorPipe_0;
   reg  [14:0] pixelColorPipe_1;
   reg  [14:0] pixelColorPipe_2;
   reg  [14:0] pixelColorPipe_3;
+  reg  [14:0] pixelColorPipe_4;
   reg  [17:0] pixelRgbPipe_0;
   reg  [17:0] pixelRgbPipe_1;
   reg  [17:0] pixelRgbPipe_2;
   reg  [17:0] pixelRgbPipe_3;
+  reg  [17:0] pixelRgbPipe_4;
   reg  [2:0]  pixelLayerPipe_0;
   reg  [2:0]  pixelLayerPipe_1;
   reg  [2:0]  pixelLayerPipe_2;
   reg  [2:0]  pixelLayerPipe_3;
+  reg  [2:0]  pixelLayerPipe_4;
   reg  [7:0]  pixelXPipe_0;
   reg  [7:0]  pixelXPipe_1;
   reg  [7:0]  pixelXPipe_2;
   reg  [7:0]  pixelXPipe_3;
+  reg  [7:0]  pixelXPipe_4;
   reg  [7:0]  pixelYPipe_0;
   reg  [7:0]  pixelYPipe_1;
   reg  [7:0]  pixelYPipe_2;
   reg  [7:0]  pixelYPipe_3;
+  reg  [7:0]  pixelYPipe_4;
   reg  [15:0] pixelAddrPipe_0;
   reg  [15:0] pixelAddrPipe_1;
   reg  [15:0] pixelAddrPipe_2;
   reg  [15:0] pixelAddrPipe_3;
+  reg  [15:0] pixelAddrPipe_4;
   always @(posedge clock) begin
     if (reset) begin
       dispcntReg <= 16'h0;
@@ -351,30 +358,37 @@ module DrawerMerge(
       pixelValidPipe_1 <= 1'h0;
       pixelValidPipe_2 <= 1'h0;
       pixelValidPipe_3 <= 1'h0;
+      pixelValidPipe_4 <= 1'h0;
       pixelColorPipe_0 <= 15'h0;
       pixelColorPipe_1 <= 15'h0;
       pixelColorPipe_2 <= 15'h0;
       pixelColorPipe_3 <= 15'h0;
+      pixelColorPipe_4 <= 15'h0;
       pixelRgbPipe_0 <= 18'h0;
       pixelRgbPipe_1 <= 18'h0;
       pixelRgbPipe_2 <= 18'h0;
       pixelRgbPipe_3 <= 18'h0;
+      pixelRgbPipe_4 <= 18'h0;
       pixelLayerPipe_0 <= 3'h0;
       pixelLayerPipe_1 <= 3'h0;
       pixelLayerPipe_2 <= 3'h0;
       pixelLayerPipe_3 <= 3'h0;
+      pixelLayerPipe_4 <= 3'h0;
       pixelXPipe_0 <= 8'h0;
       pixelXPipe_1 <= 8'h0;
       pixelXPipe_2 <= 8'h0;
       pixelXPipe_3 <= 8'h0;
+      pixelXPipe_4 <= 8'h0;
       pixelYPipe_0 <= 8'h0;
       pixelYPipe_1 <= 8'h0;
       pixelYPipe_2 <= 8'h0;
       pixelYPipe_3 <= 8'h0;
+      pixelYPipe_4 <= 8'h0;
       pixelAddrPipe_0 <= 16'h0;
       pixelAddrPipe_1 <= 16'h0;
       pixelAddrPipe_2 <= 16'h0;
       pixelAddrPipe_3 <= 16'h0;
+      pixelAddrPipe_4 <= 16'h0;
     end
     else begin
       if (io_hblank) begin
@@ -397,10 +411,12 @@ module DrawerMerge(
       pixelValidPipe_1 <= pixelValidPipe_0;
       pixelValidPipe_2 <= pixelValidPipe_1;
       pixelValidPipe_3 <= pixelValidPipe_2;
+      pixelValidPipe_4 <= pixelValidPipe_3;
       pixelColorPipe_0 <= io_forcedBlank ? 15'h7FFF : finalColor;
       pixelColorPipe_1 <= pixelColorPipe_0;
       pixelColorPipe_2 <= pixelColorPipe_1;
       pixelColorPipe_3 <= pixelColorPipe_2;
+      pixelColorPipe_4 <= pixelColorPipe_3;
       pixelRgbPipe_0 <=
         io_forcedBlank
           ? 18'h3FFFF
@@ -413,22 +429,27 @@ module DrawerMerge(
       pixelRgbPipe_1 <= pixelRgbPipe_0;
       pixelRgbPipe_2 <= pixelRgbPipe_1;
       pixelRgbPipe_3 <= pixelRgbPipe_2;
+      pixelRgbPipe_4 <= pixelRgbPipe_3;
       pixelLayerPipe_0 <= io_outLayer_0;
       pixelLayerPipe_1 <= pixelLayerPipe_0;
       pixelLayerPipe_2 <= pixelLayerPipe_1;
       pixelLayerPipe_3 <= pixelLayerPipe_2;
+      pixelLayerPipe_4 <= pixelLayerPipe_3;
       pixelXPipe_0 <= io_x;
       pixelXPipe_1 <= pixelXPipe_0;
       pixelXPipe_2 <= pixelXPipe_1;
       pixelXPipe_3 <= pixelXPipe_2;
+      pixelXPipe_4 <= pixelXPipe_3;
       pixelYPipe_0 <= io_y;
       pixelYPipe_1 <= pixelYPipe_0;
       pixelYPipe_2 <= pixelYPipe_1;
       pixelYPipe_3 <= pixelYPipe_2;
+      pixelYPipe_4 <= pixelYPipe_3;
       pixelAddrPipe_0 <= io_addr;
       pixelAddrPipe_1 <= pixelAddrPipe_0;
       pixelAddrPipe_2 <= pixelAddrPipe_1;
       pixelAddrPipe_3 <= pixelAddrPipe_2;
+      pixelAddrPipe_4 <= pixelAddrPipe_3;
     end
   end // always @(posedge)
   assign io_outColor = finalColor;
@@ -440,13 +461,13 @@ module DrawerMerge(
      finalColor[4:0],
      finalColor[4]};
   assign io_outLayer = io_outLayer_0;
-  assign io_pixelColor = pixelColorPipe_3;
-  assign io_pixelRgb18 = pixelRgbPipe_3;
-  assign io_pixelLayer = pixelLayerPipe_3;
-  assign io_pixelX = pixelXPipe_3;
-  assign io_pixelY = pixelYPipe_3;
-  assign io_pixelAddr = pixelAddrPipe_3;
-  assign io_pixelWe = pixelValidPipe_3;
+  assign io_pixelColor = pixelColorPipe_4;
+  assign io_pixelRgb18 = pixelRgbPipe_4;
+  assign io_pixelLayer = pixelLayerPipe_4;
+  assign io_pixelX = pixelXPipe_4;
+  assign io_pixelY = pixelYPipe_4;
+  assign io_pixelAddr = pixelAddrPipe_4;
+  assign io_pixelWe = pixelValidPipe_4;
 endmodule
 
 module DrawerMergeCheck(

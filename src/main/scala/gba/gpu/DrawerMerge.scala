@@ -182,13 +182,14 @@ final class DrawerMerge extends Module {
   io.outRgb18 := rgb15ToRgb18(finalColor)
   io.outLayer := topLayer.layer
 
-  val pixelValidPipe = RegInit(VecInit(Seq.fill(4)(false.B)))
-  val pixelColorPipe = RegInit(VecInit(Seq.fill(4)(0.U(15.W))))
-  val pixelRgbPipe = RegInit(VecInit(Seq.fill(4)(0.U(18.W))))
-  val pixelLayerPipe = RegInit(VecInit(Seq.fill(4)(0.U(3.W))))
-  val pixelXPipe = RegInit(VecInit(Seq.fill(4)(0.U(8.W))))
-  val pixelYPipe = RegInit(VecInit(Seq.fill(4)(0.U(8.W))))
-  val pixelAddrPipe = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
+  val mergeLatency = 5
+  val pixelValidPipe = RegInit(VecInit(Seq.fill(mergeLatency)(false.B)))
+  val pixelColorPipe = RegInit(VecInit(Seq.fill(mergeLatency)(0.U(15.W))))
+  val pixelRgbPipe = RegInit(VecInit(Seq.fill(mergeLatency)(0.U(18.W))))
+  val pixelLayerPipe = RegInit(VecInit(Seq.fill(mergeLatency)(0.U(3.W))))
+  val pixelXPipe = RegInit(VecInit(Seq.fill(mergeLatency)(0.U(8.W))))
+  val pixelYPipe = RegInit(VecInit(Seq.fill(mergeLatency)(0.U(8.W))))
+  val pixelAddrPipe = RegInit(VecInit(Seq.fill(mergeLatency)(0.U(16.W))))
 
   val finalPixelColor = Mux(io.forcedBlank, "h7fff".U(15.W), finalColor)
   val finalRgb18 = Mux(io.forcedBlank, "h3ffff".U(18.W), rgb15ToRgb18(finalColor))
@@ -199,7 +200,7 @@ final class DrawerMerge extends Module {
   pixelXPipe(0) := io.x
   pixelYPipe(0) := io.y
   pixelAddrPipe(0) := io.addr
-  for (i <- 1 until 4) {
+  for (i <- 1 until mergeLatency) {
     pixelValidPipe(i) := pixelValidPipe(i - 1)
     pixelColorPipe(i) := pixelColorPipe(i - 1)
     pixelRgbPipe(i) := pixelRgbPipe(i - 1)
@@ -209,13 +210,13 @@ final class DrawerMerge extends Module {
     pixelAddrPipe(i) := pixelAddrPipe(i - 1)
   }
 
-  io.pixelColor := pixelColorPipe(3)
-  io.pixelRgb18 := pixelRgbPipe(3)
-  io.pixelLayer := pixelLayerPipe(3)
-  io.pixelX := pixelXPipe(3)
-  io.pixelY := pixelYPipe(3)
-  io.pixelAddr := pixelAddrPipe(3)
-  io.pixelWe := pixelValidPipe(3)
+  io.pixelColor := pixelColorPipe(mergeLatency - 1)
+  io.pixelRgb18 := pixelRgbPipe(mergeLatency - 1)
+  io.pixelLayer := pixelLayerPipe(mergeLatency - 1)
+  io.pixelX := pixelXPipe(mergeLatency - 1)
+  io.pixelY := pixelYPipe(mergeLatency - 1)
+  io.pixelAddr := pixelAddrPipe(mergeLatency - 1)
+  io.pixelWe := pixelValidPipe(mergeLatency - 1)
 }
 
 final class DrawerMergeCheck extends Module {
