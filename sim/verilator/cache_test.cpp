@@ -122,18 +122,18 @@ int main(int argc, char **argv) {
 
   request(top, 0x00000031);
   expectEq("alias miss waits before memory read pulse", top.io_memReadEna, 0);
-  expectEq("alias miss memory address", top.io_memReadAddr, 0x00000030);
+  expectEq("alias miss memory address", top.io_memReadAddr, 0x00000031);
   fillMiss(top, 0xaabbccdd, 0xeeff0011);
 
   request(top, 0x00000031);
-  expectEq("upper-filled line hit data", top.io_readData, 0xeeff0011);
-  expectEq("upper-filled line lower pair", static_cast<uint32_t>(top.io_readFull), 0xaabbccdd);
-  expectEq("upper-filled line upper pair", static_cast<uint32_t>(top.io_readFull >> 32), 0xeeff0011);
+  expectEq("upper-filled line hit data", top.io_readData, 0xaabbccdd);
+  expectEq("upper-filled line lower pair", static_cast<uint32_t>(top.io_readFull), 0xeeff0011);
+  expectEq("upper-filled line upper pair", static_cast<uint32_t>(top.io_readFull >> 32), 0xaabbccdd);
   tick(top);
 
   request(top, 0x00000030);
   expectEq("odd miss preserves even neighbor", top.io_readDone, 1);
-  expectEq("odd miss even neighbor hit data", top.io_readData, 0xaabbccdd);
+  expectEq("odd miss even neighbor hit data", top.io_readData, 0xeeff0011);
   tick(top);
 
   top.io_gbOn = 0;
@@ -145,10 +145,10 @@ int main(int argc, char **argv) {
   drainClear(top);
   request(top, 0x00000031);
   expectEq("gb off invalidates cache after request lookup", top.io_memReadEna, 0);
-  fillDelayedMiss(top, 0x13572468, 0x24681357, 0x24681357);
+  fillDelayedMiss(top, 0x13572468, 0x24681357, 0x13572468);
   request(top, 0x00000031);
   expectEq("delayed-filled upper hit done", top.io_readDone, 1);
-  expectEq("delayed-filled upper hit data", top.io_readData, 0x24681357);
+  expectEq("delayed-filled upper hit data", top.io_readData, 0x13572468);
 
   if (failures != 0) {
     std::cerr << failures << " cache checks failed\n";

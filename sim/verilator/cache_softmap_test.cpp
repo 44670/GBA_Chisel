@@ -69,7 +69,7 @@ int main(int argc, char **argv) {
   expectEq("softmap miss waits before memory read pulse", top.io_memReadEna, 0);
   tick(top);
   expectEq("softmap miss asserts memory read", top.io_memReadEna, 1);
-  expectEq("softmap miss aligns containing line", top.io_memReadAddr, 0x00100122);
+  expectEq("softmap miss requests selected dword", top.io_memReadAddr, 0x00100123);
 
   top.io_memReadDone = 1;
   top.io_memReadData = 0x01020304;
@@ -77,7 +77,7 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("softmap fill waits for cache hit cycle", top.io_readDone, 0);
   tick(top);
-  expectEq("softmap fill returns selected upper word", top.io_readData, 0x05060708);
+  expectEq("softmap fill returns selected upper word", top.io_readData, 0x01020304);
   tick(top);
   top.io_memReadDone = 0;
   top.io_memReadData = 0;
@@ -86,7 +86,7 @@ int main(int argc, char **argv) {
 
   request(top, 0x00000122);
   expectEq("softmap lower neighbor hits without refill", top.io_memReadEna, 0);
-  expectEq("softmap lower neighbor data", top.io_readData, 0x01020304);
+  expectEq("softmap lower neighbor data", top.io_readData, 0x05060708);
 
   if (failures != 0) {
     std::cerr << failures << " cache softmap checks failed\n";

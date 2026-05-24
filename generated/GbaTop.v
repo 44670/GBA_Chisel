@@ -12612,7 +12612,8 @@ module Cache(
   reg  [31:0] firstWordReg;
   reg  [31:0] secondWordReg;
   reg         memReadEnaReg;
-  wire [63:0] fillLineData = {secondWordReg, firstWordReg};
+  wire [63:0] fillLineData =
+    selectUpperReg ? {firstWordReg, secondWordReg} : {secondWordReg, firstWordReg};
   reg  [19:0] casez_tmp;
   always_comb begin
     casez (indexReg)
@@ -13039,7 +13040,7 @@ module Cache(
   assign io_readDone = state == 3'h2 & hit;
   assign io_readFull = readLine;
   assign io_memReadEna = memReadEnaReg;
-  assign io_memReadAddr = {readAddrReg[24:1], 1'h0};
+  assign io_memReadAddr = readAddrReg;
 endmodule
 
 module GpioPeripheral(

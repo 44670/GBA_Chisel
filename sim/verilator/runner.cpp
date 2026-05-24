@@ -216,8 +216,9 @@ void driveRomPort(VGbaTop &top, const std::vector<uint8_t> &rom) {
   }
 
   const uint32_t addr = static_cast<uint32_t>(top.io_rom_readAddr);
+  const uint32_t pairedAddr = (addr & 4u) ? addr - 4u : addr + 4u;
   top.io_rom_readData = readLe32(rom, addr);
-  top.io_rom_secondDword = readLe32(rom, addr + 4);
+  top.io_rom_secondDword = readLe32(rom, pairedAddr);
   top.io_rom_readDone = 1;
 }
 
