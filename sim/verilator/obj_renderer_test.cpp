@@ -409,16 +409,24 @@ int main(int argc, char **argv) {
   auto driveObjVerticalMosaic = [&] {
     top.io_oamScanReadData =
         top.io_oamScanAddr == 0 ? ((0x0007u << 16) | 0x1005u) : 0x2003u; // Mosaic 8x8 OBJ at x=7,y=5.
-    top.io_vramScanReadData = top.io_vramScanAddr == 0x4018 ? 0x00000005u : 0u;
+    top.io_vramScanReadData = (top.io_vramScanAddr == 0x4018 || top.io_vramScanAddr == 0x4019) ? 0x00000005u : 0u;
     top.io_paletteScanReadData = 0x7c00001fu;
   };
-  waitUntilDriven(top, "vertical mosaic object pixel y5", driveObjVerticalMosaic, [&] {
-    return top.io_pixel_we == 1 && top.io_pixel_x == 7 && top.io_pixel_y == 5;
-  });
-  expectEq("vertical mosaic object pixel y5 data", top.io_pixel_data, expandRgb15(0x7c00));
-  waitUntilDriven(top, "vertical mosaic object pixel y6", driveObjVerticalMosaic, [&] {
-    return top.io_pixel_we == 1 && top.io_pixel_x == 7 && top.io_pixel_y == 6;
-  });
+  bool sawVerticalMosaicY5 = false;
+  bool sawVerticalMosaicY6 = false;
+  for (int i = 0; i < 256 && !sawVerticalMosaicY6; ++i) {
+    driveObjVerticalMosaic();
+    top.eval();
+    if (top.io_pixel_we == 1 && top.io_pixel_x == 7 && top.io_pixel_y == 5) {
+      sawVerticalMosaicY5 = true;
+    }
+    if (top.io_pixel_we == 1 && top.io_pixel_x == 7 && top.io_pixel_y == 6) {
+      sawVerticalMosaicY6 = true;
+    }
+    tick(top);
+  }
+  expectEq("vertical mosaic suppresses screen-line y5", sawVerticalMosaicY5 ? 1 : 0, 0);
+  expectEq("vertical mosaic object pixel y6 observed", sawVerticalMosaicY6 ? 1 : 0, 1);
   expectEq("vertical mosaic object pixel y6 data", top.io_pixel_data, expandRgb15(0x7c00));
 
   initialize(top);
@@ -575,16 +583,24 @@ int main(int argc, char **argv) {
         top.io_oamScanReadData = 0;
         break;
     }
-    top.io_vramScanReadData = top.io_vramScanAddr == 0x4018 ? 0x00000005u : 0u;
+    top.io_vramScanReadData = (top.io_vramScanAddr == 0x4018 || top.io_vramScanAddr == 0x4019) ? 0x00000005u : 0u;
     top.io_paletteScanReadData = 0x7c00001fu;
   };
-  waitUntilDriven(top, "affine vertical mosaic object pixel y5", driveAffineVerticalMosaicObj, [&] {
-    return top.io_pixel_we == 1 && top.io_pixel_x == 7 && top.io_pixel_y == 5;
-  });
-  expectEq("affine vertical mosaic object pixel y5 data", top.io_pixel_data, expandRgb15(0x7c00));
-  waitUntilDriven(top, "affine vertical mosaic object pixel y6", driveAffineVerticalMosaicObj, [&] {
-    return top.io_pixel_we == 1 && top.io_pixel_x == 7 && top.io_pixel_y == 6;
-  });
+  bool sawAffineVerticalMosaicY5 = false;
+  bool sawAffineVerticalMosaicY6 = false;
+  for (int i = 0; i < 256 && !sawAffineVerticalMosaicY6; ++i) {
+    driveAffineVerticalMosaicObj();
+    top.eval();
+    if (top.io_pixel_we == 1 && top.io_pixel_x == 7 && top.io_pixel_y == 5) {
+      sawAffineVerticalMosaicY5 = true;
+    }
+    if (top.io_pixel_we == 1 && top.io_pixel_x == 7 && top.io_pixel_y == 6) {
+      sawAffineVerticalMosaicY6 = true;
+    }
+    tick(top);
+  }
+  expectEq("affine vertical mosaic suppresses screen-line y5", sawAffineVerticalMosaicY5 ? 1 : 0, 0);
+  expectEq("affine vertical mosaic object pixel y6 observed", sawAffineVerticalMosaicY6 ? 1 : 0, 1);
   expectEq("affine vertical mosaic object pixel y6 data", top.io_pixel_data, expandRgb15(0x7c00));
 
   initialize(top);

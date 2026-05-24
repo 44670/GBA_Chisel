@@ -148,11 +148,24 @@ final class ObjRenderer extends Module {
   val affineDouble = affine && attr0(9)
   val fieldWidth = Mux(affineDouble, Cat(objWidth, 0.U(1.W)), Cat(0.U(1.W), objWidth))
   val fieldHeight = Mux(affineDouble, Cat(objHeight, 0.U(1.W)), Cat(0.U(1.W), objHeight))
+  val screenXFull = rawX + pixelX
+  val screenYFull = rawY + pixelY
+  val screenXWrapped = screenXFull(8, 0)
+  val screenYWrapped = screenYFull(7, 0)
 
   val objMosaic = attr0(12)
   val mosaicVPeriod = Cat(0.U(4.W), io.display.mosaic(15, 12)) + 1.U
   val sourcePixelX = pixelX
-  val sourcePixelY = Mux(objMosaic && io.display.mosaic(15, 12) =/= 0.U, pixelY - (pixelY % mosaicVPeriod), pixelY)
+  val fieldHeightWide = Cat(0.U(1.W), fieldHeight)
+  val rawYWide = Cat(0.U(1.W), rawY)
+  val objTopWrapThreshold = 256.U(9.W) - fieldHeightWide
+  val objTopSigned = Mux(rawYWide > objTopWrapThreshold, rawYWide.asSInt - 256.S(10.W), rawYWide.asSInt)
+  val screenMosaicBaseY = screenYWrapped - (screenYWrapped % mosaicVPeriod)
+  val mosaicSourceY = Cat(0.U(1.W), screenMosaicBaseY).asSInt - objTopSigned
+  val verticalMosaicActive = objMosaic && io.display.mosaic(15, 12) =/= 0.U
+  val verticalMosaicSourceValid =
+    !verticalMosaicActive || (mosaicSourceY >= 0.S && mosaicSourceY < fieldHeightWide.asSInt)
+  val sourcePixelY = Mux(verticalMosaicActive, mosaicSourceY.asUInt(6, 0), pixelY)
   val affineRelX = sourcePixelX.zext - (fieldWidth >> 1).zext
   val affineRelY = sourcePixelY.zext - (fieldHeight >> 1).zext
   val affineSourceXRaw =
@@ -162,10 +175,6 @@ final class ObjRenderer extends Module {
   val affineInBounds =
     affineSourceXRaw >= 0.S && affineSourceYRaw >= 0.S &&
       affineSourceXRaw < objWidth.zext && affineSourceYRaw < objHeight.zext
-  val screenXFull = rawX + pixelX
-  val screenYFull = rawY + pixelY
-  val screenXWrapped = screenXFull(8, 0)
-  val screenYWrapped = screenYFull(7, 0)
   val pixelVisible = screenXWrapped < 240.U && screenYWrapped < 160.U
   val localX = Mux(affine, affineSourceXRaw.asUInt(6, 0), Mux(hFlip, objWidth - 1.U - sourcePixelX, sourcePixelX))
   val localY = Mux(affine, affineSourceYRaw.asUInt(6, 0), Mux(vFlip, objHeight - 1.U - sourcePixelY, sourcePixelY))
@@ -335,7 +344,7 @@ final class ObjRenderer extends Module {
         }
       }
       is(pixelSetup) {
-        when(pixelVisible && (!affine || affineInBounds)) {
+        when(pixelVisible && verticalMosaicSourceValid && (!affine || affineInBounds)) {
           visibleCount := visibleCount + 1.U
           objPixelX := screenXWrapped(7, 0)
           objPixelY := screenYWrapped
