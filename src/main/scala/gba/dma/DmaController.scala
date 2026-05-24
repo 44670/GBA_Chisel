@@ -54,6 +54,8 @@ final class DmaController extends Module {
   val readPhaseReg = RegInit(true.B)
   val requestIssuedReg = RegInit(false.B)
   val channelReg = RegInit(0.U(2.W))
+  val dmaIdleReg = RegInit(true.B)
+  val dmaSwitchReg = RegInit(0.U(2.W))
   val srcAddrReg = RegInit(0.U(28.W))
   val dstAddrReg = RegInit(0.U(28.W))
   val remainingReg = RegInit(0.U(17.W))
@@ -356,91 +358,134 @@ final class DmaController extends Module {
     interTransferWaitReg := false.B
   }
 
-  val channelRunning = Wire(Vec(4, Bool()))
+  val channelDmaOn = Wire(Vec(4, Bool()))
   for (i <- 0 until 4) {
-    channelRunning(i) := pausedRegs(i) || (activeReg && channelReg === i.U) || startReadyRegs(i)
+    channelDmaOn(i) := pausedRegs(i) || (activeReg && channelReg === i.U) || startReadyRegs(i)
   }
-  val noLowerPendingRuntime0 = !(channelRunning(1) || channelRunning(2) || channelRunning(3))
-  val noLowerPendingRuntime1 = !(channelRunning(2) || channelRunning(3))
-  val noLowerPendingRuntime2 = !channelRunning(3)
+  val noLowerPendingRuntime0 = !(channelDmaOn(1) || channelDmaOn(2) || channelDmaOn(3))
+  val noLowerPendingRuntime1 = !(channelDmaOn(2) || channelDmaOn(3))
+  val noLowerPendingRuntime2 = !channelDmaOn(3)
+  val busRequestEnable = activeReg && !requestIssuedReg && !interTransferWaitReg
+  val completedWriteResponse = activeReg && (requestIssuedReg || busRequestEnable) && io.busResp.done && !readPhaseReg
+  val pendingSwitch = WireDefault(0.U(2.W))
+  when(channelDmaOn(0)) {
+    pendingSwitch := 0.U
+  }.elsewhen(channelDmaOn(1)) {
+    pendingSwitch := 1.U
+  }.elsewhen(channelDmaOn(2)) {
+    pendingSwitch := 2.U
+  }.elsewhen(channelDmaOn(3)) {
+    pendingSwitch := 3.U
+  }
+  val selectedChannelDmaOn = MuxLookup(dmaSwitchReg, channelDmaOn(3))(
+    Seq(0.U -> channelDmaOn(0), 1.U -> channelDmaOn(1), 2.U -> channelDmaOn(2), 3.U -> channelDmaOn(3))
+  )
+  val selectedSwitch = Mux(dmaIdleReg, pendingSwitch, dmaSwitchReg)
+  val selectedSwitchDmaOn = MuxLookup(selectedSwitch, channelDmaOn(3))(
+    Seq(0.U -> channelDmaOn(0), 1.U -> channelDmaOn(1), 2.U -> channelDmaOn(2), 3.U -> channelDmaOn(3))
+  )
 
-  when(!activeReg && !io.cpuReq.enable && !io.cpuBusBusy) {
-    when(pausedRegs(0)) {
-      resumeDma(0.U)
-    }.elsewhen(controlRegs(0)(15) && startReadyRegs(0) && startControlRegs(0)(13, 12) === 0.U) {
-      startReadyRegs(0) := false.B
-      startDma(0.U, startControlRegs(0), startCountRegs(0), noLowerPendingRuntime0)
-    }.elsewhen(controlRegs(0)(15) && startReadyRegs(0) && startBlank(0)) {
-      startReadyRegs(0) := false.B
-      pendingBlankRegs(0) := false.B
-      startDma(0.U, startControlRegs(0), startCountRegs(0), noLowerPendingRuntime0)
-    }.elsewhen(pausedRegs(1)) {
-      resumeDma(1.U)
-    }.elsewhen(controlRegs(1)(15) && startReadyRegs(1) && startControlRegs(1)(13, 12) === 0.U) {
-      startReadyRegs(1) := false.B
-      startDma(1.U, startControlRegs(1), startCountRegs(1), noLowerPendingRuntime1)
-    }.elsewhen(controlRegs(1)(15) && startReadyRegs(1) && startBlank(1)) {
-      startReadyRegs(1) := false.B
-      pendingBlankRegs(1) := false.B
-      startDma(1.U, startControlRegs(1), startCountRegs(1), noLowerPendingRuntime1)
-    }.elsewhen(controlRegs(1)(15) && startReadyRegs(1) && startControlRegs(1)(13, 12) === 3.U && startSound(0)) {
-      startReadyRegs(1) := false.B
-      pendingSoundReg := nextPendingSound & "b10".U
-      activeReg := true.B
-      readPhaseReg := true.B
-      requestIssuedReg := false.B
-      interTransferWaitReg := false.B
-      channelReg := 1.U
-      srcAddrReg := maskedSourceAddr(1.U, startSrcRegs(1))
-      dstAddrReg := maskedDestAddr(1.U, startDstRegs(1))
-      remainingReg := 4.U
-      accessReg := AccessSize.word
-      srcStepReg := sourceStepFor(startControlRegs(1)(8, 7), true.B, maskedSourceAddr(1.U, startSrcRegs(1)))
-      dstStepReg := 0.S
-      firstCycleReg := true.B
-      dmaInitPulse := noLowerPendingRuntime1
-    }.elsewhen(pausedRegs(2)) {
-      resumeDma(2.U)
-    }.elsewhen(controlRegs(2)(15) && startReadyRegs(2) && startControlRegs(2)(13, 12) === 0.U) {
-      startReadyRegs(2) := false.B
-      startDma(2.U, startControlRegs(2), startCountRegs(2), noLowerPendingRuntime2)
-    }.elsewhen(controlRegs(2)(15) && startReadyRegs(2) && startBlank(2)) {
-      startReadyRegs(2) := false.B
-      pendingBlankRegs(2) := false.B
-      startDma(2.U, startControlRegs(2), startCountRegs(2), noLowerPendingRuntime2)
-    }.elsewhen(controlRegs(2)(15) && startReadyRegs(2) && startControlRegs(2)(13, 12) === 3.U && startSound(1)) {
-      startReadyRegs(2) := false.B
-      pendingSoundReg := nextPendingSound & "b01".U
-      activeReg := true.B
-      readPhaseReg := true.B
-      requestIssuedReg := false.B
-      interTransferWaitReg := false.B
-      channelReg := 2.U
-      srcAddrReg := maskedSourceAddr(2.U, startSrcRegs(2))
-      dstAddrReg := maskedDestAddr(2.U, startDstRegs(2))
-      remainingReg := 4.U
-      accessReg := AccessSize.word
-      srcStepReg := sourceStepFor(startControlRegs(2)(8, 7), true.B, maskedSourceAddr(2.U, startSrcRegs(2)))
-      dstStepReg := 0.S
-      firstCycleReg := true.B
-      dmaInitPulse := noLowerPendingRuntime2
-    }.elsewhen(pausedRegs(3)) {
-      resumeDma(3.U)
-    }.elsewhen(controlRegs(3)(15) && startReadyRegs(3) && startControlRegs(3)(13, 12) === 0.U) {
-      startReadyRegs(3) := false.B
-      startDma(3.U, startControlRegs(3), startCountRegs(3))
-    }.elsewhen(controlRegs(3)(15) && startReadyRegs(3) && startBlank(3)) {
-      startReadyRegs(3) := false.B
-      pendingBlankRegs(3) := false.B
-      startDma(3.U, startControlRegs(3), startCountRegs(3))
-    }.elsewhen(controlRegs(3)(15) && startReadyRegs(3) && startControlRegs(3)(13, 12) === 3.U && startVideo) {
-      startReadyRegs(3) := false.B
-      pendingVideoReg := false.B
-      startDma(3.U, startControlRegs(3), startCountRegs(3))
+  when(io.cpuReq.reset) {
+    dmaIdleReg := true.B
+    dmaSwitchReg := 0.U
+  }.elsewhen(dmaIdleReg) {
+    when(channelDmaOn.asUInt.orR) {
+      dmaSwitchReg := pendingSwitch
+      dmaIdleReg := false.B
+    }
+  }.elsewhen(completedWriteResponse || !selectedChannelDmaOn) {
+    dmaIdleReg := true.B
+  }
+
+  val selectedAllow = selectedSwitchDmaOn && !io.cpuReq.enable && !io.cpuBusBusy
+  when(selectedAllow && !activeReg) {
+    switch(selectedSwitch) {
+      is(0.U) {
+        when(pausedRegs(0)) {
+          resumeDma(0.U)
+        }.elsewhen(controlRegs(0)(15) && startReadyRegs(0) && startControlRegs(0)(13, 12) === 0.U) {
+          startReadyRegs(0) := false.B
+          startDma(0.U, startControlRegs(0), startCountRegs(0), noLowerPendingRuntime0)
+        }.elsewhen(controlRegs(0)(15) && startReadyRegs(0) && startBlank(0)) {
+          startReadyRegs(0) := false.B
+          pendingBlankRegs(0) := false.B
+          startDma(0.U, startControlRegs(0), startCountRegs(0), noLowerPendingRuntime0)
+        }
+      }
+      is(1.U) {
+        when(pausedRegs(1)) {
+          resumeDma(1.U)
+        }.elsewhen(controlRegs(1)(15) && startReadyRegs(1) && startControlRegs(1)(13, 12) === 0.U) {
+          startReadyRegs(1) := false.B
+          startDma(1.U, startControlRegs(1), startCountRegs(1), noLowerPendingRuntime1)
+        }.elsewhen(controlRegs(1)(15) && startReadyRegs(1) && startBlank(1)) {
+          startReadyRegs(1) := false.B
+          pendingBlankRegs(1) := false.B
+          startDma(1.U, startControlRegs(1), startCountRegs(1), noLowerPendingRuntime1)
+        }.elsewhen(controlRegs(1)(15) && startReadyRegs(1) && startControlRegs(1)(13, 12) === 3.U && startSound(0)) {
+          startReadyRegs(1) := false.B
+          pendingSoundReg := nextPendingSound & "b10".U
+          activeReg := true.B
+          readPhaseReg := true.B
+          requestIssuedReg := false.B
+          interTransferWaitReg := false.B
+          channelReg := 1.U
+          srcAddrReg := maskedSourceAddr(1.U, startSrcRegs(1))
+          dstAddrReg := maskedDestAddr(1.U, startDstRegs(1))
+          remainingReg := 4.U
+          accessReg := AccessSize.word
+          srcStepReg := sourceStepFor(startControlRegs(1)(8, 7), true.B, maskedSourceAddr(1.U, startSrcRegs(1)))
+          dstStepReg := 0.S
+          firstCycleReg := true.B
+          dmaInitPulse := noLowerPendingRuntime1
+        }
+      }
+      is(2.U) {
+        when(pausedRegs(2)) {
+          resumeDma(2.U)
+        }.elsewhen(controlRegs(2)(15) && startReadyRegs(2) && startControlRegs(2)(13, 12) === 0.U) {
+          startReadyRegs(2) := false.B
+          startDma(2.U, startControlRegs(2), startCountRegs(2), noLowerPendingRuntime2)
+        }.elsewhen(controlRegs(2)(15) && startReadyRegs(2) && startBlank(2)) {
+          startReadyRegs(2) := false.B
+          pendingBlankRegs(2) := false.B
+          startDma(2.U, startControlRegs(2), startCountRegs(2), noLowerPendingRuntime2)
+        }.elsewhen(controlRegs(2)(15) && startReadyRegs(2) && startControlRegs(2)(13, 12) === 3.U && startSound(1)) {
+          startReadyRegs(2) := false.B
+          pendingSoundReg := nextPendingSound & "b01".U
+          activeReg := true.B
+          readPhaseReg := true.B
+          requestIssuedReg := false.B
+          interTransferWaitReg := false.B
+          channelReg := 2.U
+          srcAddrReg := maskedSourceAddr(2.U, startSrcRegs(2))
+          dstAddrReg := maskedDestAddr(2.U, startDstRegs(2))
+          remainingReg := 4.U
+          accessReg := AccessSize.word
+          srcStepReg := sourceStepFor(startControlRegs(2)(8, 7), true.B, maskedSourceAddr(2.U, startSrcRegs(2)))
+          dstStepReg := 0.S
+          firstCycleReg := true.B
+          dmaInitPulse := noLowerPendingRuntime2
+        }
+      }
+      is(3.U) {
+        when(pausedRegs(3)) {
+          resumeDma(3.U)
+        }.elsewhen(controlRegs(3)(15) && startReadyRegs(3) && startControlRegs(3)(13, 12) === 0.U) {
+          startReadyRegs(3) := false.B
+          startDma(3.U, startControlRegs(3), startCountRegs(3))
+        }.elsewhen(controlRegs(3)(15) && startReadyRegs(3) && startBlank(3)) {
+          startReadyRegs(3) := false.B
+          pendingBlankRegs(3) := false.B
+          startDma(3.U, startControlRegs(3), startCountRegs(3))
+        }.elsewhen(controlRegs(3)(15) && startReadyRegs(3) && startControlRegs(3)(13, 12) === 3.U && startVideo) {
+          startReadyRegs(3) := false.B
+          pendingVideoReg := false.B
+          startDma(3.U, startControlRegs(3), startCountRegs(3))
+        }
+      }
     }
   }
-
-  val busRequestEnable = activeReg && !requestIssuedReg && !interTransferWaitReg
 
   when(busRequestEnable) {
     requestIssuedReg := true.B
@@ -532,12 +577,24 @@ final class DmaController extends Module {
   io.cpuResp.readData := WorkRamReadData.rotate(cpuReadWord, io.cpuReq.addr(1, 0), io.cpuReq.access)
   io.cpuResp.done := dmaCountControlHit
   io.cpuResp.unread := dmaWriteOnlyRead
-  io.active := activeReg || pausedRegs.asUInt.orR || startReadyRegs.asUInt.orR
+  io.active := channelDmaOn.asUInt.orR
   io.busActive := activeReg
   io.soon := waitArmedRegs.asUInt.orR
   io.irqFlags := irqPulse
   io.eepromCount := eepromCountReg
-  io.debug := Cat(channelReg, activeReg, readPhaseReg, interTransferWaitReg, remainingReg(10, 0), controlRegs(channelReg)(15, 0))
+  val debugBits = Wire(Vec(32, Bool()))
+  for (i <- 0 until 32) {
+    debugBits(i) := false.B
+  }
+  debugBits(0) := dmaIdleReg
+  debugBits(1) := dmaSwitchReg(0)
+  debugBits(2) := dmaSwitchReg(1)
+  for (i <- 0 until 4) {
+    debugBits(3 + i) := channelDmaOn(i)
+    debugBits(8 + i) := !dmaIdleReg && !io.cpuReq.enable && !io.cpuBusBusy && dmaSwitchReg === i.U
+    debugBits(12 + i) := !pausedRegs(i) && !(activeReg && channelReg === i.U)
+  }
+  io.debug := debugBits.asUInt
 }
 
 final class DmaControllerCheck extends Module {

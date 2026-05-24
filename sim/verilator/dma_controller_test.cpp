@@ -26,6 +26,12 @@ void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
   }
 }
 
+uint32_t dmaDebug(uint32_t idle, uint32_t dmaSwitch, uint32_t dmaOn,
+                  uint32_t allowOn, uint32_t isIdle) {
+  return (idle & 1u) | ((dmaSwitch & 0x3u) << 1) | ((dmaOn & 0xfu) << 3) |
+         ((allowOn & 0xfu) << 8) | ((isIdle & 0xfu) << 12);
+}
+
 void initialize(VDmaControllerCheck &top) {
   top.clock = 0;
   top.reset = 1;
@@ -757,6 +763,41 @@ int main(int argc, char **argv) {
   expectEq("pending priority dma0 read address", top.io_busReq_addr, 0x02007000);
 
   initialize(top);
+  writeReg(top, 0x040000bc, 0x02011000);
+  writeReg(top, 0x040000c0, 0x03011000);
+  writeReg(top, 0x040000c4, 0x84000001);
+  top.io_cpuBusBusy = 1;
+  advanceImmediateDmaToActive(top);
+  expectEq("arbiter lock dma1 pending while cpu busy", top.io_active, 1);
+  expectEq("arbiter lock dma1 does not own bus while cpu busy", top.io_busActive, 0);
+  expectEq("arbiter lock dma1 debug switch", top.io_debug,
+           dmaDebug(0, 1, 0x2, 0x0, 0xf));
+  writeReg(top, 0x040000b0, 0x02010000);
+  writeReg(top, 0x040000b4, 0x03010000);
+  writeReg(top, 0x040000b8, 0x84000001);
+  advanceImmediateDmaToActive(top);
+  expectEq("arbiter lock keeps dma1 selected with later dma0 pending", top.io_debug,
+           dmaDebug(0, 1, 0x3, 0x0, 0xf));
+  top.io_cpuBusBusy = 0;
+  tick(top);
+  top.eval();
+  expectEq("arbiter lock does not preempt selected dma1", top.io_busReq_addr, 0x02011000);
+  expectEq("arbiter lock allows only dma1", top.io_debug,
+           dmaDebug(0, 1, 0x3, 0x2, 0xd));
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0x11110000;
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("arbiter lock writes selected dma1", top.io_busReq_addr, 0x03011000);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  tick(top);
+  top.eval();
+  expectEq("arbiter reselects pending dma0 after dma1 write", top.io_busReq_addr, 0x02010000);
+
+  initialize(top);
   writeReg(top, 0x040000b0, 0x02007400);
   writeReg(top, 0x040000b4, 0x03007400);
   writeReg(top, 0x040000b8, 0x94000001);
@@ -1025,11 +1066,15 @@ int main(int argc, char **argv) {
   expectEq("vblank dma asserts dma_on while cpu bus busy", top.io_active, 1);
   expectEq("vblank dma does not own bus while cpu busy", top.io_busActive, 0);
   expectEq("vblank dma bus request held while cpu busy", top.io_busReq_enable, 0);
+  expectEq("vblank dma debug locks channel0 while cpu busy", top.io_debug,
+           dmaDebug(0, 0, 0x1, 0x0, 0xf));
   top.io_cpuBusBusy = 0;
   tick(top);
   top.eval();
   expectEq("vblank dma starts after cpu bus releases", top.io_active, 1);
   expectEq("vblank dma pending read address", top.io_busReq_addr, 0x0200c000);
+  expectEq("vblank dma debug allows channel0 after cpu release", top.io_debug,
+           dmaDebug(0, 0, 0x1, 0x1, 0xe));
   top.io_busResp_done = 1;
   top.io_busResp_readData = 0xc0decafe;
   tick(top);
