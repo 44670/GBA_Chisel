@@ -15386,30 +15386,18 @@ module GbaTop(
   reg         debugReqReg_reset;
   reg         debugActiveReg;
   reg  [31:0] debugReadDataReg;
-  wire        debugStart = io_debugBus_written & ~debugActiveReg;
-  wire        debugSelected = debugActiveReg | debugStart;
   wire [27:0] memoryMux_io_req_addr =
-    debugSelected
-      ? (debugActiveReg ? debugReqReg_addr : io_debugBus_addr)
-      : _busHold_io_out_addr;
+    debugActiveReg ? debugReqReg_addr : _busHold_io_out_addr;
   wire [31:0] memoryMux_io_req_writeData =
-    debugSelected
-      ? (debugActiveReg ? debugReqReg_writeData : io_debugBus_writeData)
-      : _busHold_io_out_writeData;
+    debugActiveReg ? debugReqReg_writeData : _busHold_io_out_writeData;
   wire        memoryMux_io_req_readNotWrite =
-    debugSelected
-      ? (debugActiveReg ? debugReqReg_readNotWrite : io_debugBus_readNotWrite)
-      : _busHold_io_out_readNotWrite;
+    debugActiveReg ? debugReqReg_readNotWrite : _busHold_io_out_readNotWrite;
   wire        memoryMux_io_req_enable =
-    debugSelected ? ~debugActiveReg | debugReqReg_enable : _busHold_io_out_enable;
+    debugActiveReg ? debugReqReg_enable : _busHold_io_out_enable;
   wire [1:0]  memoryMux_io_req_access =
-    debugSelected
-      ? (debugActiveReg ? debugReqReg_access : io_debugBus_access)
-      : _busHold_io_out_access;
+    debugActiveReg ? debugReqReg_access : _busHold_io_out_access;
   wire [3:0]  memoryMux_io_req_byteEnable =
-    debugSelected
-      ? (debugActiveReg ? debugReqReg_byteEnable : casez_tmp[3:0])
-      : _busHold_io_out_byteEnable;
+    debugActiveReg ? debugReqReg_byteEnable : _busHold_io_out_byteEnable;
   reg  [15:0] overlayClearAddr;
   reg         overlayClearing;
   reg         displayVblankPrev;
@@ -15429,7 +15417,8 @@ module GbaTop(
   reg  [18:0] objOverlayReadDataReg;
   wire        objWindowShouldWrite = objPixelWriteReg_we & objPixelWriteReg_objWindow;
   wire        _GEN = ~displayVblankEnter & overlayClearing;
-  wire        _GEN_0 = debugSelected & _memoryMux_io_resp_done;
+  wire        debugStart = io_debugBus_written & ~debugActiveReg;
+  wire        _GEN_0 = debugActiveReg & _memoryMux_io_resp_done;
   wire        _GEN_1 = coreReset | _GEN_0;
   wire        _GEN_2 = _GEN_1 | ~debugStart;
   wire        _GEN_3 = overlayClearAddr == 16'h95FF;
@@ -15629,9 +15618,9 @@ module GbaTop(
     .io_out_access       (_busHold_io_out_access),
     .io_out_byteEnable   (_busHold_io_out_byteEnable),
     .io_out_reset        (_busHold_io_out_reset),
-    .io_respIn_readData  (debugSelected ? 32'h0 : _memoryMux_io_resp_readData),
-    .io_respIn_done      (~debugSelected & _memoryMux_io_resp_done),
-    .io_respIn_unread    (~debugSelected & _memoryMux_io_resp_unread),
+    .io_respIn_readData  (debugActiveReg ? 32'h0 : _memoryMux_io_resp_readData),
+    .io_respIn_done      (~debugActiveReg & _memoryMux_io_resp_done),
+    .io_respIn_unread    (~debugActiveReg & _memoryMux_io_resp_unread),
     .io_respOut_readData (_busHold_io_respOut_readData),
     .io_respOut_done     (_busHold_io_respOut_done),
     .io_respOut_unread   (_busHold_io_respOut_unread),
@@ -15647,14 +15636,14 @@ module GbaTop(
     .io_req_access                 (memoryMux_io_req_access),
     .io_req_byteEnable             (memoryMux_io_req_byteEnable),
     .io_req_reset
-      (debugSelected ? debugActiveReg & debugReqReg_reset : _busHold_io_out_reset),
+      (debugActiveReg ? debugReqReg_reset : _busHold_io_out_reset),
     .io_coreReset                  (coreReset),
     .io_pcInBios                   (_cpu_io_pcInBios),
     .io_busLowBits
-      (debugSelected | _dma_io_busActive ? 2'h0 : _cpu_io_busLowBits),
+      (debugActiveReg | _dma_io_busActive ? 2'h0 : _cpu_io_busLowBits),
     .io_lastRead                   (_cpu_io_lastRead),
     .io_lastReadDma                (_dma_io_lastRead),
-    .io_lastAccessDma              (_dma_io_busActive & ~debugSelected),
+    .io_lastAccessDma              (_dma_io_busActive & ~debugActiveReg),
     .io_resp_readData              (_memoryMux_io_resp_readData),
     .io_resp_done                  (_memoryMux_io_resp_done),
     .io_resp_unread                (_memoryMux_io_resp_unread),

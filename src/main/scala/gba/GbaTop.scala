@@ -178,8 +178,8 @@ final class GbaTop extends Module {
   val debugActiveReg = RegInit(false.B)
   val debugReadDataReg = RegInit(0.U(32.W))
   val debugStart = io.debugBus.written && !debugActiveReg
-  val debugSelected = debugActiveReg || debugStart
-  val debugMuxReq = Mux(debugActiveReg, debugReqReg, debugReq)
+  val debugSelected = debugActiveReg
+  val debugMuxReq = debugReqReg
   val debugMaskedResp = WireDefault(0.U.asTypeOf(new ProcBusResponse))
 
   busHold.io.in := Mux(dma.io.busActive, dma.io.busReq, cpu.io.busReq)
@@ -263,7 +263,7 @@ final class GbaTop extends Module {
   when(coreReset) {
     debugActiveReg := false.B
     debugReadDataReg := 0.U
-  }.elsewhen(debugSelected && memoryMux.io.resp.done) {
+  }.elsewhen(debugActiveReg && memoryMux.io.resp.done) {
     debugActiveReg := false.B
     debugReadDataReg := memoryMux.io.resp.readData
   }.elsewhen(debugStart) {

@@ -71,6 +71,11 @@ void initialize(VGbaTop &top) {
   top.io_debugBus_writeData = 0;
   top.io_debugBus_written = 0;
   tick(top);
+  top.io_biosWrite_addr = 0;
+  top.io_biosWrite_data = 0xeafffffe;  // ARM B .; keep the CPU from disturbing test RAM.
+  top.io_biosWrite_write = 1;
+  tick(top);
+  top.io_biosWrite_write = 0;
   top.reset = 0;
   top.io_resetN = 1;
   top.io_gbaOn = 1;
@@ -86,7 +91,7 @@ uint32_t debugAccess(VGbaTop &top, uint32_t addr, bool read, uint8_t access,
   top.io_debugBus_written = 1;
   tick(top);
   top.io_debugBus_written = 0;
-  for (int i = 0; i < 12; ++i) {
+  for (int i = 0; i < 32; ++i) {
     tick(top);
   }
   return top.io_debugBus_readData;
@@ -94,16 +99,69 @@ uint32_t debugAccess(VGbaTop &top, uint32_t addr, bool read, uint8_t access,
 
 bool waitForPixelData(VGbaTop &top, uint32_t expected, uint32_t *x,
                       uint32_t *y) {
+  bool sawPixel = false;
+  uint32_t firstX = 0;
+  uint32_t firstY = 0;
+  uint32_t firstData = 0;
+  uint32_t firstDisplay = 0;
+  uint32_t firstBitmap = 0;
+  bool sawNonzeroPixel = false;
+  uint32_t nonzeroX = 0;
+  uint32_t nonzeroY = 0;
+  uint32_t nonzeroData = 0;
+  uint32_t nonzeroDisplay = 0;
+  uint32_t nonzeroBitmap = 0;
+  uint32_t pixelCount = 0;
+  uint32_t lastDisplay = 0;
+  uint32_t lastBitmap = 0;
   for (int i = 0; i < 900000; ++i) {
     tick(top);
+    lastDisplay = top.io_debug_display;
+    lastBitmap = top.io_debug_bitmap;
     if (top.io_pixel_out_we && top.io_pixel_out_data == expected) {
       *x = top.io_pixel_out_x;
       *y = top.io_pixel_out_y;
       return true;
     }
+    if (top.io_pixel_out_we) {
+      ++pixelCount;
+    }
+    if (top.io_pixel_out_we && !sawPixel) {
+      sawPixel = true;
+      firstX = top.io_pixel_out_x;
+      firstY = top.io_pixel_out_y;
+      firstData = top.io_pixel_out_data;
+      firstDisplay = top.io_debug_display;
+      firstBitmap = top.io_debug_bitmap;
+    }
+    if (top.io_pixel_out_we && top.io_pixel_out_data != 0 && !sawNonzeroPixel) {
+      sawNonzeroPixel = true;
+      nonzeroX = top.io_pixel_out_x;
+      nonzeroY = top.io_pixel_out_y;
+      nonzeroData = top.io_pixel_out_data;
+      nonzeroDisplay = top.io_debug_display;
+      nonzeroBitmap = top.io_debug_bitmap;
+    }
   }
   std::cerr << "timed out waiting for pixel data 0x" << std::hex << expected
-            << std::dec << "\n";
+            << std::dec;
+  if (sawPixel) {
+    std::cerr << "; first pixel x=" << firstX << " y=" << firstY << " data=0x"
+              << std::hex << firstData << " display=0x" << firstDisplay
+              << " bitmap=0x" << firstBitmap << std::dec
+              << " pixel_count=" << pixelCount;
+    if (sawNonzeroPixel) {
+      std::cerr << " first_nonzero x=" << nonzeroX << " y=" << nonzeroY
+                << " data=0x" << std::hex << nonzeroData << " display=0x"
+                << nonzeroDisplay << " bitmap=0x" << nonzeroBitmap
+                << std::dec;
+    }
+  } else {
+    std::cerr << "; no pixel_out_we observed";
+  }
+  std::cerr << " last_display=0x" << std::hex << lastDisplay
+            << " last_bitmap=0x" << lastBitmap << std::dec;
+  std::cerr << "\n";
   ++failures;
   return false;
 }
@@ -132,6 +190,8 @@ int main(int argc, char **argv) {
   debugAccess(top, 0x06000000, false, 2, 0x001f001f);
   expectEq("debug vram word readback", debugAccess(top, 0x06000000, true, 2, 0),
            0x001f001f);
+  debugAccess(top, 0x04000020, false, 1, 0x00000000);
+  debugAccess(top, 0x04000026, false, 1, 0x00000000);
   debugAccess(top, 0x04000000, false, 1, 0x00000403);
   expectEq("debug display register write", debugAccess(top, 0x04000000, true, 1, 0),
            0x00000403);
