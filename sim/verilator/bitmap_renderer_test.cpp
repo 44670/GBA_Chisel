@@ -834,6 +834,56 @@ int main(int argc, char **argv) {
   expectEq("mode0 equal-priority fallback layer", top.io_pixel_layer, 1);
   expectEq("mode0 equal-priority fallback data", top.io_pixel_data, expandRgb15(0x03e0));
 
+  initialize(top);
+  top.io_display_dispcnt = (1u << 8) | (1u << 9) | (1u << 10);
+  top.io_display_bg0cnt = 0u | (2u << 8); // BG0 priority 0, screen block 2.
+  top.io_display_bg1cnt = 1u | (3u << 8); // BG1 priority 1, screen block 3.
+  top.io_display_bg2cnt = 2u | (4u << 8); // BG2 priority 2, screen block 4.
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  auto driveMode0MultiBgLayers = [&] {
+    switch (top.io_vramScanAddr) {
+      case 0x400:
+        top.io_vramScanReadData = 0x00000001; // BG0 tile 1.
+        break;
+      case 0x600:
+        top.io_vramScanReadData = 0x00000002; // BG1 tile 2.
+        break;
+      case 0x800:
+        top.io_vramScanReadData = 0x00000003; // BG2 tile 3.
+        break;
+      case 8:
+        top.io_vramScanReadData = 0x00000001; // BG0 palette index 1.
+        break;
+      case 16:
+        top.io_vramScanReadData = 0x00000002; // BG1 palette index 2.
+        break;
+      case 24:
+        top.io_vramScanReadData = 0x00000003; // BG2 palette index 3.
+        break;
+      default:
+        top.io_vramScanReadData = 0;
+        break;
+    }
+    top.io_paletteScanReadData = top.io_paletteScanAddr == 0 ? 0x001f0000 : 0x7c0003e0;
+  };
+  waitUntilDrivenFor(top, "mode0 emits all merge-visible BG layers", driveMode0MultiBgLayers, [&] {
+    return top.io_pixel_we == 1 && top.io_pixel_x == 0;
+  }, 4096);
+  expectEq("mode0 multi-bg primary layer", top.io_pixel_layer, 0);
+  expectEq("mode0 multi-bg primary color", top.io_pixel_data, expandRgb15(0x001f));
+  expectEq("mode0 bg0 merge lane valid", top.io_bgPixels_0_we, 1);
+  expectEq("mode0 bg0 merge lane color", top.io_bgPixels_0_color15, 0x001f);
+  expectEq("mode0 bg0 merge lane priority", top.io_bgPixels_0_priority, 0);
+  expectEq("mode0 bg1 merge lane valid", top.io_bgPixels_1_we, 1);
+  expectEq("mode0 bg1 merge lane color", top.io_bgPixels_1_color15, 0x03e0);
+  expectEq("mode0 bg1 merge lane priority", top.io_bgPixels_1_priority, 1);
+  expectEq("mode0 bg2 merge lane valid", top.io_bgPixels_2_we, 1);
+  expectEq("mode0 bg2 merge lane color", top.io_bgPixels_2_color15, 0x7c00);
+  expectEq("mode0 bg2 merge lane priority", top.io_bgPixels_2_priority, 2);
+  expectEq("mode0 bg3 merge lane invalid", top.io_bgPixels_3_we, 0);
+
   top.io_display_dispcnt = 0;
   top.eval();
   tick(top);

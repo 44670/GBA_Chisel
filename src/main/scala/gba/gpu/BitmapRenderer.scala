@@ -29,6 +29,7 @@ final class BitmapRendererIo extends Bundle {
   val paletteScanAddr = Output(UInt(8.W))
   val paletteScanReadData = Input(UInt(32.W))
   val paletteScanReadValid = Input(Bool())
+  val bgPixels = Output(Vec(4, new PixelOut))
   val pixel = Output(new PixelOut)
   val debug = Output(UInt(32.W))
 }
@@ -193,10 +194,14 @@ final class BitmapRenderer extends Module {
   val tileMosaicRepeatPriority = RegInit(0.U(2.W))
   val tileMosaicRepeatLayer = RegInit(0.U(3.W))
   val tilePixelValid = RegInit(false.B)
-  val tilePixelColor = RegInit(0.U(15.W))
-  val tilePixelPriority = RegInit(0.U(2.W))
-  val tilePixelLayer = RegInit(0.U(3.W))
   val tileBgAffine = RegInit(false.B)
+  val tileFoundValid = RegInit(VecInit(Seq.fill(4)(false.B)))
+  val tileFoundColor = RegInit(VecInit(Seq.fill(4)(0.U(15.W))))
+  val tileFoundPriority = RegInit(VecInit(Seq.fill(4)(0.U(2.W))))
+  val tileBgOutValid = RegInit(VecInit(Seq.fill(4)(false.B)))
+  val tileBgOutColor = RegInit(VecInit(Seq.fill(4)(0.U(15.W))))
+  val tileBgOutPriority = RegInit(VecInit(Seq.fill(4)(0.U(2.W))))
+  val tileTransparentOut = RegInit(false.B)
 
   val regularBgMode = mode === 0.U || mode === 1.U
   val bg0Enabled = io.display.dispcnt(8)
@@ -369,14 +374,64 @@ final class BitmapRenderer extends Module {
     }
   }
 
-  def emitTransparentTilePixel(): Unit = {
-    tilePixelColor := 0.U
-    tilePixelPriority := 0.U
-    tilePixelLayer := 7.U
+  def clearFoundLayers(): Unit = {
+    for (i <- 0 until 4) {
+      tileFoundValid(i) := false.B
+      tileFoundColor(i) := 0.U
+      tileFoundPriority(i) := 0.U
+    }
+  }
+
+  def emitFoundLayers(includeCurrent: Bool, currentColor: UInt, currentPriority: UInt, currentLayer: UInt): Unit = {
+    for (i <- 0 until 4) {
+      val isCurrent = includeCurrent && currentLayer === i.U
+      tileBgOutValid(i) := tileFoundValid(i) || isCurrent
+      tileBgOutColor(i) := Mux(isCurrent, currentColor, tileFoundColor(i))
+      tileBgOutPriority(i) := Mux(isCurrent, currentPriority, tileFoundPriority(i))
+    }
+    tileTransparentOut := false.B
     tilePixelValid := true.B
+    clearFoundLayers()
+  }
+
+  def emitTransparentTilePixel(): Unit = {
+    for (i <- 0 until 4) {
+      tileBgOutValid(i) := false.B
+      tileBgOutColor(i) := 0.U
+      tileBgOutPriority(i) := 0.U
+    }
+    tileTransparentOut := true.B
+    tilePixelValid := true.B
+    clearFoundLayers()
+  }
+
+  def continueFallbackOrEmit(includeCurrent: Bool, currentColor: UInt, currentPriority: UInt, currentLayer: UInt): Unit = {
+    when(includeCurrent) {
+      tileFoundValid(currentLayer(1, 0)) := true.B
+      tileFoundColor(currentLayer(1, 0)) := currentColor
+      tileFoundPriority(currentLayer(1, 0)) := currentPriority
+    }
+    when(fallbackRegularBgValid) {
+      tileBg := fallbackRegularBg
+      tileBgAffine := fallbackBgAffine
+      tileState := tileRetry
+    }.otherwise {
+      val anyFound = tileFoundValid.asUInt.orR || includeCurrent
+      when(anyFound) {
+        emitFoundLayers(includeCurrent, currentColor, currentPriority, currentLayer)
+      }.otherwise {
+        emitTransparentTilePixel()
+      }
+      advanceTilePixel()
+      tileState := tileIdle
+    }
   }
 
   tilePixelValid := false.B
+  tileTransparentOut := false.B
+  for (i <- 0 until 4) {
+    tileBgOutValid(i) := false.B
+  }
   when(!tileCanRun) {
     tileState := tileIdle
     tileX := 0.U
@@ -385,6 +440,7 @@ final class BitmapRenderer extends Module {
     tileLastColorValid := false.B
     tileMosaicCount := 15.U
     tileMosaicRepeatVisible := false.B
+    clearFoundLayers()
   }.otherwise {
     switch(tileState) {
       is(tileIdle) {
@@ -392,6 +448,7 @@ final class BitmapRenderer extends Module {
         tileBgAffine := topBgAffine
         tilePixelX := tileX
         tilePixelY := tileY
+        clearFoundLayers()
         when(tileAffineActive && !affineInBounds) {
           when(fallbackRegularBgValid) {
             tileBg := fallbackRegularBg
@@ -410,14 +467,7 @@ final class BitmapRenderer extends Module {
       }
       is(tileRetry) {
         when(tileAffineActive && !affineInBounds) {
-          when(fallbackRegularBgValid) {
-            tileBg := fallbackRegularBg
-            tileBgAffine := fallbackBgAffine
-          }.otherwise {
-            emitTransparentTilePixel()
-            advanceTilePixel()
-            tileState := tileIdle
-          }
+          continueFallbackOrEmit(false.B, 0.U, 0.U, currentBg)
         }.otherwise {
           tileVramAddr := mapWordAddr
           tileUseCachedMap := tileAffineActive && tileLastMapValid && tileLastMapAddr === mapWordAddr
@@ -468,25 +518,16 @@ final class BitmapRenderer extends Module {
           tilePaletteHalf := nextPaletteIndex(0)
           tilePaletteAddr := nextPaletteIndex(7, 1)
           when(tileMosaicOutputRepeat) {
-            tilePixelColor := tileMosaicRepeatColor
-            tilePixelPriority := tileMosaicRepeatPriority
-            tilePixelLayer := Mux(tileMosaicRepeatVisible, tileMosaicRepeatLayer, 7.U)
-            tilePixelValid := true.B
             tileMosaicCount := tileMosaicCount + 1.U
-            advanceTilePixel()
-            tileState := tileIdle
-          }.elsewhen(nextColorIndex === 0.U) {
-            when(fallbackRegularBgValid) {
-              tileBg := fallbackRegularBg
-              tileBgAffine := fallbackBgAffine
-              tileState := tileRetry
+            when(tileMosaicRepeatVisible) {
+              continueFallbackOrEmit(true.B, tileMosaicRepeatColor, tileMosaicRepeatPriority, tileMosaicRepeatLayer)
             }.otherwise {
-              tileMosaicCount := 0.U
-              tileMosaicRepeatVisible := false.B
-              emitTransparentTilePixel()
-              advanceTilePixel()
-              tileState := tileIdle
+              continueFallbackOrEmit(false.B, 0.U, 0.U, currentBg)
             }
+          }.elsewhen(nextColorIndex === 0.U) {
+            tileMosaicCount := 0.U
+            tileMosaicRepeatVisible := false.B
+            continueFallbackOrEmit(false.B, 0.U, 0.U, currentBg)
           }.otherwise {
             tileState := tilePaletteReq
           }
@@ -500,20 +541,28 @@ final class BitmapRenderer extends Module {
       }
       is(tilePaletteWait1) {
         when(io.paletteScanReadValid) {
-          tilePixelColor := tilePaletteColor
-          tilePixelPriority := selectedBgCnt(1, 0)
-          tilePixelLayer := tileBg
-          tilePixelValid := true.B
           tileMosaicCount := 0.U
           tileMosaicRepeatVisible := true.B
           tileMosaicRepeatColor := tilePaletteColor
           tileMosaicRepeatPriority := selectedBgCnt(1, 0)
           tileMosaicRepeatLayer := tileBg
-          advanceTilePixel()
-          tileState := tileIdle
+          continueFallbackOrEmit(true.B, tilePaletteColor, selectedBgCnt(1, 0), tileBg)
         }
       }
     }
+  }
+
+  val anyTileBgOut = tileBgOutValid.asUInt.orR
+  var tileTopLayer = 0.U(3.W)
+  var tileTopColor = 0.U(15.W)
+  var tileTopPriority = 0.U(2.W)
+  var tileTopValid = false.B
+  for (i <- 0 until 4) {
+    val take = tileBgOutValid(i) && (!tileTopValid || tileBgOutPriority(i) < tileTopPriority)
+    tileTopLayer = Mux(take, i.U, tileTopLayer)
+    tileTopColor = Mux(take, tileBgOutColor(i), tileTopColor)
+    tileTopPriority = Mux(take, tileBgOutPriority(i), tileTopPriority)
+    tileTopValid = tileTopValid || tileBgOutValid(i)
   }
 
   val tilePixelAddr = tilePixelY * 240.U(16.W) + tilePixelX
@@ -521,12 +570,12 @@ final class BitmapRenderer extends Module {
   tilePixel.x := tilePixelX
   tilePixel.y := tilePixelY
   tilePixel.addr := tilePixelAddr
-  tilePixel.color15 := tilePixelColor
-  tilePixel.layer := tilePixelLayer
-  tilePixel.priority := tilePixelPriority
+  tilePixel.color15 := Mux(anyTileBgOut, tileTopColor, 0.U)
+  tilePixel.layer := Mux(anyTileBgOut, tileTopLayer, 7.U)
+  tilePixel.priority := Mux(anyTileBgOut, tileTopPriority, 0.U)
   tilePixel.semiTransparent := false.B
   tilePixel.objWindow := false.B
-  tilePixel.data := rgb15ToRgb18(tilePixelColor)
+  tilePixel.data := rgb15ToRgb18(Mux(anyTileBgOut, tileTopColor, 0.U))
   tilePixel.we := tilePixelValid
 
   val bitmapPixel = Wire(new PixelOut)
@@ -568,6 +617,30 @@ final class BitmapRenderer extends Module {
 
   io.vramScanAddr := Mux(tileCanRun, tileVramAddr, bitmapVramScanAddr)
   io.paletteScanAddr := Mux(tileCanRun, tilePaletteAddr, bitmapPaletteScanAddr)
+  for (i <- 0 until 4) {
+    io.bgPixels(i).x := tilePixelX
+    io.bgPixels(i).y := tilePixelY
+    io.bgPixels(i).addr := tilePixelAddr
+    io.bgPixels(i).color15 := tileBgOutColor(i)
+    io.bgPixels(i).layer := i.U
+    io.bgPixels(i).priority := tileBgOutPriority(i)
+    io.bgPixels(i).semiTransparent := false.B
+    io.bgPixels(i).objWindow := false.B
+    io.bgPixels(i).data := rgb15ToRgb18(tileBgOutColor(i))
+    io.bgPixels(i).we := tileBgOutValid(i)
+  }
+  when(bitmapPixel.we) {
+    io.bgPixels(2).x := bitmapPixel.x
+    io.bgPixels(2).y := bitmapPixel.y
+    io.bgPixels(2).addr := bitmapPixel.addr
+    io.bgPixels(2).color15 := bitmapPixel.color15
+    io.bgPixels(2).layer := 2.U
+    io.bgPixels(2).priority := bitmapPixel.priority
+    io.bgPixels(2).semiTransparent := false.B
+    io.bgPixels(2).objWindow := false.B
+    io.bgPixels(2).data := bitmapPixel.data
+    io.bgPixels(2).we := true.B
+  }
   io.pixel := Mux(
     forcedBlankPixel.we,
     forcedBlankPixel,
@@ -582,7 +655,8 @@ final class BitmapRenderer extends Module {
     mode,
     topBg,
     topBgAffine,
-    tilePixel.we
+    tilePixel.we,
+    tileBgOutValid.asUInt
   )
 }
 

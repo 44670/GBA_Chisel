@@ -297,6 +297,7 @@ final class GbaTop extends Module {
   val objWindowReadData = objWindowOverlay.read(bitmapRenderer.io.pixel.addr, bitmapRenderer.io.pixel.we && !overlayClearing)
   val objOverlayReadData = objOverlay.read(objRenderer.io.pixel.addr, objRenderer.io.pixel.we && !overlayClearing)
   val bitmapPixelReg = RegNext(bitmapRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
+  val bgPixelRegs = RegNext(bitmapRenderer.io.bgPixels, VecInit(Seq.fill(4)(0.U.asTypeOf(new PixelOut))))
   val objPixelWriteReg = RegNext(objRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
   val objOverlayOccupied = objOverlayReadData(18)
   val objOverlayPriority = objOverlayReadData(16, 15)
@@ -329,10 +330,10 @@ final class GbaTop extends Module {
   }
 
   for (i <- 0 until 4) {
-    drawerMerge.io.bg(i).valid := bitmapPixelReg.we && bitmapPixelReg.layer === i.U
-    drawerMerge.io.bg(i).color := bitmapPixelReg.color15
+    drawerMerge.io.bg(i).valid := bgPixelRegs(i).we
+    drawerMerge.io.bg(i).color := bgPixelRegs(i).color15
     drawerMerge.io.bg(i).layer := i.U
-    drawerMerge.io.bg(i).priority := bitmapPixelReg.priority
+    drawerMerge.io.bg(i).priority := bgPixelRegs(i).priority
     drawerMerge.io.bg(i).semiTransparent := false.B
   }
   drawerMerge.io.bgPriority(0) := memoryMux.io.displayState.bg0cnt(1, 0)
@@ -348,7 +349,7 @@ final class GbaTop extends Module {
   drawerMerge.io.bldcnt := memoryMux.io.displayState.bldcnt
   drawerMerge.io.bldalpha := memoryMux.io.displayState.bldalpha
   drawerMerge.io.bldy := memoryMux.io.displayState.bldy
-  drawerMerge.io.hblank := memoryMux.io.displayState.hblank
+  drawerMerge.io.hblank := RegNext(memoryMux.io.displayState.hblankTrigger, false.B)
   drawerMerge.io.enable := bitmapPixelReg.we && !overlayClearing
   drawerMerge.io.x := bitmapPixelReg.x
   drawerMerge.io.y := bitmapPixelReg.y
