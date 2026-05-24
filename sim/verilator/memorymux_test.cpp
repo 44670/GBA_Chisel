@@ -1245,7 +1245,7 @@ int main(int argc, char **argv) {
   evalWrite(top, 0x04000084, 0x00000000, 1);
   tick(top);
   evalRead(top, 0x04000084, 1);
-  expectEq("registered gbsound_on master gate clears status immediately", top.io_resp_readData, 0x0000);
+  expectEq("soundcnt_x master clear keeps registered channel status", top.io_resp_readData, 0x0001);
   evalWrite(top, 0x04000084, 0x00000080, 1);
   tick(top);
   evalRead(top, 0x04000084, 1);

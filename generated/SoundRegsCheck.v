@@ -270,10 +270,10 @@ module SoundRegs(
       ? {24'h0,
          regs_9[7],
          3'h0,
-         regs_9[7] & io_ch4SoundOn & (regs_8[11] | regs_8[15]),
-         regs_9[7] & io_ch3SoundOn & (regs_8[10] | regs_8[14]),
-         regs_9[7] & io_ch2SoundOn & (regs_8[9] | regs_8[13]),
-         regs_9[7] & io_ch1SoundOn & (regs_8[8] | regs_8[12])}
+         io_ch4SoundOn & (regs_8[11] | regs_8[15]),
+         io_ch3SoundOn & (regs_8[10] | regs_8[14]),
+         io_ch2SoundOn & (regs_8[9] | regs_8[13]),
+         io_ch1SoundOn & (regs_8[8] | regs_8[12])}
       : casez_tmp_1
         & (_io_fifoBWriteEnable_T | _io_fifoAWriteEnable_T | _readMask_T_22
              ? 32'h0

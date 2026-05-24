@@ -510,7 +510,7 @@ int main(int argc, char **argv) {
   write(top, 0x04000080, 0x00005500, 1, 0x3);
   expectEq("soundcnt_x live channel status readback", read(top, 0x04000084, 1), 0x0085);
   write(top, 0x04000084, 0x00000000, 1, 0x3);
-  expectEq("soundcnt_x master disabled clears routed status", read(top, 0x04000084, 1), 0x0000);
+  expectEq("soundcnt_x status is not register-block master gated", read(top, 0x04000084, 1), 0x0005);
   expectEq("soundcnt_x master disabled output", top.io_masterEnable, 0);
   write(top, 0x04000084, 0x00000080, 0, 0x1);
   expectEq("soundcnt_x master byte write restores routed status", read(top, 0x04000084, 1), 0x0085);
