@@ -98,6 +98,16 @@ int main(int argc, char **argv) {
   expectEq("debug halfword read lane", debugAccess(top, 0x02000002, true, 1, 0),
            0x00001122);
 
+  debugAccess(top, 0x05000000, false, 2, 0x03e0001f);
+  expectEq("debug palette word readback", debugAccess(top, 0x05000000, true, 2, 0),
+           0x03e0001f);
+  debugAccess(top, 0x06000000, false, 2, 0x7c00001f);
+  expectEq("debug vram word readback", debugAccess(top, 0x06000000, true, 2, 0),
+           0x7c00001f);
+  debugAccess(top, 0x04000000, false, 1, 0x00000403);
+  expectEq("debug display register write", debugAccess(top, 0x04000000, true, 1, 0),
+           0x00000403);
+
   if (failures != 0) {
     std::cerr << failures << " GbaTop debug bus checks failed\n";
     return 1;
