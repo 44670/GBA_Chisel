@@ -1596,10 +1596,6 @@ module GbaCpu(
   wire         _memoryState_T = state == 3'h2;
   wire         requestStateForCycles =
     _requestState_T | _memoryState_T | (&state) | _io_busLowBits_T;
-  wire         completedCpuBeat =
-    requestStateForCycles
-    & (requestStateForCycles & ~requestIssuedReg & ~io_dmaOn & ~haltReg & io_gbaOn
-       & ~io_coreReset | requestIssuedReg) & io_busResp_done & io_gbaOn & ~io_coreReset;
   wire         memoryStateForCycles = _memoryState_T | (&state);
   wire [3:0]   cpuCycleAddress =
     _io_busLowBits_T
@@ -1769,6 +1765,11 @@ module GbaCpu(
               ? {casez_tmp_5[6:0], 1'h0} + casez_tmp_6 + 8'h3
               : {casez_tmp_7[6:0], 1'h0} + casez_tmp_8 + 8'h3)
          : 8'h0);
+  wire         completedCpuBeatForExport =
+    requestStateForCycles
+    & (requestStateForCycles & ~requestIssuedReg & ~io_dmaOn & ~haltReg & io_gbaOn
+       & ~io_coreReset | requestIssuedReg) & io_busResp_done & io_gbaOn & ~io_coreReset
+    & ~(_requestState_T & armLongMultiply & conditionPass);
   reg  [7:0]   casez_tmp_13;
   always_comb begin
     casez (io_dmaCycles_addrUp)
@@ -1931,9 +1932,9 @@ module GbaCpu(
           ? 8'h6
           : internalCycleValidReg
               ? internalCycleReg
-              : completedCpuBeat ? _completedCpuCycleCount_T_5 : 8'h0;
+              : completedCpuBeatForExport ? _completedCpuCycleCount_T_5 : 8'h0;
   wire         exportedCycleValid =
-    dmaCycleValid | haltCycleReg | internalCycleValidReg | completedCpuBeat;
+    dmaCycleValid | haltCycleReg | internalCycleValidReg | completedCpuBeatForExport;
   wire         _GEN_6 = io_coreReset | ~io_gbaOn;
   wire         _GEN_7 = ~haltReg & ~io_newHalt;
   wire         takeIrq = irqTriggerReg & ~irqDisableReg;

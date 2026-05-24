@@ -467,6 +467,8 @@ final class GbaCpu extends Module {
   )
   val completedCpuCycleCount =
     (cpuCycleBase + cpuCycleWait + instructionCycleExtra + Mux(jumpRefillValid, jumpRefillCycles, 0.U))(7, 0)
+  val deferCompletedCycleBeatToInternal = state === sFetch && armLongMultiply && conditionPass
+  val completedCpuBeatForExport = completedCpuBeat && !deferCompletedCycleBeatToInternal
   val dmaCycleRegion = io.dmaCycles.addrUp
   val dmaFirstCycles = Mux(
     io.dmaCycles.dwordCycles,
@@ -483,9 +485,9 @@ final class GbaCpu extends Module {
   val exportedCycleCount = Mux(
     dmaCycleValid,
     dmaCycleCount,
-    Mux(haltCycleReg, 6.U, Mux(internalCycleValidReg, internalCycleReg, Mux(completedCpuBeat, completedCpuCycleCount, 0.U)))
+    Mux(haltCycleReg, 6.U, Mux(internalCycleValidReg, internalCycleReg, Mux(completedCpuBeatForExport, completedCpuCycleCount, 0.U)))
   )
-  val exportedCycleValid = dmaCycleValid || haltCycleReg || internalCycleValidReg || completedCpuBeat
+  val exportedCycleValid = dmaCycleValid || haltCycleReg || internalCycleValidReg || completedCpuBeatForExport
 
   traceValidReg := false.B
   jumpReg := false.B
