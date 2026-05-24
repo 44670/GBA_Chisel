@@ -201,6 +201,16 @@ void settleAudioMixer(VMemoryMux &top) {
   }
 }
 
+void triggerSquareCh1ForMixer(VMemoryMux &top, uint32_t soundCnt) {
+  writeRam(top, 0x04000084, 0x00000080, 1);
+  writeRam(top, 0x04000080, soundCnt, 2);
+  writeRam(top, 0x04000060, 0xc0000000, 2);
+  writeRam(top, 0x04000064, 0x0000c7ff, 1);
+  writeRam(top, 0x04000064, 0x0000c7ff, 1);
+  tick(top);
+  settleAudioMixer(top);
+}
+
 void expectAudioEventually(VMemoryMux &top, const std::string &name, uint32_t expectedLeft, uint32_t expectedRight) {
   for (int i = 0; i < 16; ++i) {
     top.eval();
@@ -1276,6 +1286,26 @@ int main(int argc, char **argv) {
   expectEq("continuous psg cycles advance square", top.io_audioLeft, 0x0540);
 
   initialize(top);
+  triggerSquareCh1ForMixer(top, 0x00001177);
+  expectEq("psg mix volume quarter left", top.io_audioLeft, 0xfeb0);
+  expectEq("psg mix volume quarter right", top.io_audioRight, 0xfeb0);
+
+  initialize(top);
+  triggerSquareCh1ForMixer(top, 0x00011177);
+  expectEq("psg mix volume half left", top.io_audioLeft, 0xfd60);
+  expectEq("psg mix volume half right", top.io_audioRight, 0xfd60);
+
+  initialize(top);
+  triggerSquareCh1ForMixer(top, 0x00031177);
+  expectEq("psg prohibited mix volume mutes left", top.io_audioLeft, 0);
+  expectEq("psg prohibited mix volume mutes right", top.io_audioRight, 0);
+
+  initialize(top);
+  triggerSquareCh1ForMixer(top, 0x00021135);
+  expectEq("psg left master volume scales independently", top.io_audioLeft, 0xfdc0);
+  expectEq("psg right master volume scales independently", top.io_audioRight, 0xfc40);
+
+  initialize(top);
   evalRead(top, 0x04000100, 1);
   expectEq("timer register read waits before VHDL IO delay", top.io_resp_done, 0);
   for (int i = 0; i < 7; ++i) {
@@ -1311,6 +1341,20 @@ int main(int argc, char **argv) {
     tick(top);
   }
   expectAudioEventually(top, "dma a subtracts before final output scaling", 0xffe0, 0xffe0);
+
+  initialize(top);
+  writeRam(top, 0x04000084, 0x00000080, 1);
+  writeRam(top, 0x04000080, 0xb0000000, 2);
+  writeRam(top, 0x040000a4, 0x00000001, 2);
+  writeRam(top, 0x04000100, 0x0000ffff, 1);
+  writeRam(top, 0x04000102, 0x00000080, 1);
+  for (int i = 0; i < 6; ++i) {
+    advanceTimer(top, 1);
+    tick(top);
+    tick(top);
+    tick(top);
+  }
+  expectAudioEventually(top, "dma b subtracts before final output scaling", 0xffe0, 0xffe0);
 
   initialize(top);
   writeRam(top, 0x04000120, 0x11223344, 2);
