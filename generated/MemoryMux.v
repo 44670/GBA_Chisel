@@ -2204,7 +2204,7 @@ module DisplayRegs(
     gpuState == 2'h1 | (&gpuState) ? cycleCounter[10:0] + 11'h3F0 : cycleCounter[10:0];
   assign io_state_hblank = hblankReg;
   assign io_state_vblank = vblankReg;
-  assign io_state_hblankTrigger = hblankEnterReg;
+  assign io_state_hblankTrigger = visibleHblankEnterReg;
   assign io_state_videoDmaStart = videoDmaStartReg;
   assign io_state_videoDmaStop = videoDmaStopReg;
   assign io_state_bg0cnt = halfRegs_4;

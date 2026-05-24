@@ -7803,7 +7803,7 @@ module DisplayRegs(
     gpuState == 2'h1 | (&gpuState) ? cycleCounter[10:0] + 11'h3F0 : cycleCounter[10:0];
   assign io_state_hblank = hblankReg;
   assign io_state_vblank = vblankReg;
-  assign io_state_hblankTrigger = hblankEnterReg;
+  assign io_state_hblankTrigger = visibleHblankEnterReg;
   assign io_state_videoDmaStart = videoDmaStartReg;
   assign io_state_videoDmaStop = videoDmaStopReg;
   assign io_state_bg0cnt = halfRegs_4;
@@ -16122,7 +16122,7 @@ module GbaTop(
     .io_cpuResp_readData    (_dma_io_cpuResp_readData),
     .io_cpuResp_done        (_dma_io_cpuResp_done),
     .io_soundDmaReq         (_memoryMux_io_soundDmaReq),
-    .io_displayHblank       (_memoryMux_io_displayState_hblank),
+    .io_displayHblank       (_memoryMux_io_displayState_hblankTrigger),
     .io_displayVblank       (_memoryMux_io_displayState_vblank),
     .io_videoDmaStart       (_memoryMux_io_displayState_videoDmaStart),
     .io_videoDmaStop        (_memoryMux_io_displayState_videoDmaStop),

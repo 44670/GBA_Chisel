@@ -351,7 +351,7 @@ final class DisplayRegs extends Module {
   io.state.dot := Mux(gpuState === hblank || gpuState === vblankHblank, (1008.U + cycleCounter)(10, 0), cycleCounter(10, 0))
   io.state.hblank := hblankReg
   io.state.vblank := vblankReg
-  io.state.hblankTrigger := hblankEnterReg
+  io.state.hblankTrigger := visibleHblankEnterReg
   io.state.videoDmaStart := videoDmaStartReg
   io.state.videoDmaStop := videoDmaStopReg
   io.state.bg0cnt := halfRegs(4)

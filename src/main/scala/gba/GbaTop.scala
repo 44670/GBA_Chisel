@@ -162,7 +162,7 @@ final class GbaTop extends Module {
   dma.io.cpuNewCycles := effectiveNewCycles
   dma.io.cpuNewCyclesValid := effectiveNewCyclesValid
   dma.io.soundDmaReq := memoryMux.io.soundDmaReq
-  dma.io.displayHblank := memoryMux.io.displayState.hblank
+  dma.io.displayHblank := memoryMux.io.displayState.hblankTrigger
   dma.io.displayVblank := memoryMux.io.displayState.vblank
   dma.io.videoDmaStart := memoryMux.io.displayState.videoDmaStart
   dma.io.videoDmaStop := memoryMux.io.displayState.videoDmaStop
