@@ -147,6 +147,32 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_display_hblank = 1;
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  for (int i = 0; i < 80; ++i) {
+    top.io_oamScanReadData = top.io_oamScanAddr == 0 ? ((0x0007u << 16) | 0x0005u) : 0x2003u;
+    top.io_vramScanReadData = 0x00000005u;
+    top.io_paletteScanReadData = 0x7c00001fu;
+    top.eval();
+    if (top.io_oamScanAddr != 0 || top.io_pixel_we) {
+      std::cerr << "held hblank allowed object scan at cycle " << i
+                << " addr=" << top.io_oamScanAddr
+                << " pixel_we=" << static_cast<int>(top.io_pixel_we) << "\n";
+      ++failures;
+      break;
+    }
+    tick(top);
+  }
+  top.io_display_hblank = 0;
+  tick(top);
+  top.io_oamScanReadData = (0x0007u << 16) | 0x0005u;
+  waitUntil(top, "held hblank release restarts object scan", [&] { return top.io_oamScanAddr == 1; });
+  expectEq("held hblank release attr2 address", top.io_oamScanAddr, 1);
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6);
   top.io_oamScanReadValid = 1;
   top.io_vramScanReadValid = 1;
   top.io_paletteScanReadValid = 1;

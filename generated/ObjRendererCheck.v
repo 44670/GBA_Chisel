@@ -3,6 +3,7 @@ module ObjRenderer(
   input         clock,
   input         reset,
   input  [15:0] io_display_dispcnt,
+  input         io_display_hblank,
   input         io_display_hblankTrigger,
   input  [15:0] io_display_mosaic,
   output [7:0]  io_oamScanAddr,
@@ -277,7 +278,7 @@ module ObjRenderer(
   wire [7:0]  nextPaletteIndex = attr0[13] ? casez_tmp : {attr2[15:12], tileNibble};
   wire [14:0] paletteColor =
     objPaletteHalf ? io_paletteScanReadData[30:16] : io_paletteScanReadData[14:0];
-  wire        _GEN_13 = ~enabled | io_display_hblankTrigger;
+  wire        _GEN_13 = ~enabled | io_display_hblank | io_display_hblankTrigger;
   wire        _GEN_14 = state == 5'h0;
   wire        _GEN_15 = state == 5'h1;
   wire        _GEN_16 = state == 5'h2;
@@ -712,6 +713,7 @@ module ObjRendererCheck(
     .clock                    (clock),
     .reset                    (reset),
     .io_display_dispcnt       (io_display_dispcnt),
+    .io_display_hblank        (io_display_hblank),
     .io_display_hblankTrigger (io_display_hblankTrigger),
     .io_display_mosaic        (io_display_mosaic),
     .io_oamScanAddr           (io_oamScanAddr),
