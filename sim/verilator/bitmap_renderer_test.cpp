@@ -158,6 +158,19 @@ int main(int argc, char **argv) {
   expectEq("mode3 pixel data", top.io_pixel_data, expandRgb15(0x03e0));
 
   initialize(top);
+  top.io_display_dispcnt = (1u << 10) | (1u << 4) | 3u;
+  top.io_display_vcount = 1;
+  top.io_display_dot = 2;
+  top.io_display_bg2y = 1u << 8;
+  top.io_vramScanReadData = 0x7c1f03e0;
+  top.io_vramScanReadValid = 1;
+  top.eval();
+  expectEq("mode3 ignores second-frame bit vram address", top.io_vramScanAddr, 121);
+  tick(top);
+  tick(top);
+  expectEq("mode3 ignores second-frame bit pixel data", top.io_pixel_data, expandRgb15(0x03e0));
+
+  initialize(top);
   top.io_display_dispcnt = (1u << 10) | 3u;
   top.io_display_vcount = 0;
   bool mode3CacheFirstPixelSeen = false;
@@ -263,6 +276,31 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("mode4 palette zero pixel we", top.io_pixel_we, 1);
   expectEq("mode4 palette zero pixel data", top.io_pixel_data, expandRgb15(0x001f));
+  expectEq("mode4 palette zero remains visible BG2 layer", top.io_pixel_layer, 2);
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 4u;
+  top.io_display_vcount = 0;
+  bool mode4CacheFirstPixelSeen = false;
+  bool mode4CacheSecondPixelSeen = false;
+  for (int cycle = 0; cycle < 16 && !mode4CacheSecondPixelSeen; ++cycle) {
+    top.io_display_dot = cycle;
+    top.io_vramScanReadData = 0x00000201;
+    top.io_vramScanReadValid = cycle == 0 ? 1 : 0;
+    top.io_paletteScanReadData = top.io_paletteScanAddr == 1 ? 0x00007c00 : 0x03e0001f;
+    top.io_paletteScanReadValid = 1;
+    tick(top);
+    if (top.io_pixel_we && top.io_pixel_x == 0) {
+      mode4CacheFirstPixelSeen = true;
+      expectEq("mode4 cached byte0 data", top.io_pixel_data, expandRgb15(0x03e0));
+    }
+    if (top.io_pixel_we && top.io_pixel_x == 1) {
+      mode4CacheSecondPixelSeen = true;
+      expectEq("mode4 cached byte1 without vram valid", top.io_pixel_data, expandRgb15(0x7c00));
+    }
+  }
+  expectEq("mode4 cached first pixel observed", mode4CacheFirstPixelSeen, true);
+  expectEq("mode4 cached second pixel observed", mode4CacheSecondPixelSeen, true);
 
   initialize(top);
   top.io_display_dispcnt = (1u << 10) | 4u;
@@ -323,6 +361,28 @@ int main(int argc, char **argv) {
   expectEq("mode5 high-half pixel we", top.io_pixel_we, 1);
   expectEq("mode5 high-half pixel x", top.io_pixel_x, 1);
   expectEq("mode5 high-half pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 5u;
+  top.io_display_vcount = 0;
+  bool mode5CacheFirstPixelSeen = false;
+  bool mode5CacheSecondPixelSeen = false;
+  for (int cycle = 0; cycle < 16 && !mode5CacheSecondPixelSeen; ++cycle) {
+    top.io_display_dot = cycle;
+    top.io_vramScanReadData = 0x7c00001f;
+    top.io_vramScanReadValid = cycle == 0 ? 1 : 0;
+    tick(top);
+    if (top.io_pixel_we && top.io_pixel_x == 0) {
+      mode5CacheFirstPixelSeen = true;
+      expectEq("mode5 cached low half data", top.io_pixel_data, expandRgb15(0x001f));
+    }
+    if (top.io_pixel_we && top.io_pixel_x == 1) {
+      mode5CacheSecondPixelSeen = true;
+      expectEq("mode5 cached high half without vram valid", top.io_pixel_data, expandRgb15(0x7c00));
+    }
+  }
+  expectEq("mode5 cached first pixel observed", mode5CacheFirstPixelSeen, true);
+  expectEq("mode5 cached second pixel observed", mode5CacheSecondPixelSeen, true);
 
   top.io_display_dispcnt = (1u << 10) | (1u << 4) | 5u;
   top.io_display_vcount = 10;
