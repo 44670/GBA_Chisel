@@ -32,6 +32,7 @@ The following gates are useful evidence, but they do not prove full completion:
 
 ```sh
 scripts/check_manifest.py
+scripts/manifest_summary.py
 scripts/check_verilog_dialect.py
 make -C sim/verilator test-focused
 make -C sim/verilator test-goodboy
