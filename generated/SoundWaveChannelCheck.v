@@ -200,13 +200,13 @@ module SoundWaveChannel(
   wire [8:0]  _waveVolShifted_T = {{3{waveVol[5]}}, waveVol} * 9'h3;
   wire [9:0]  _waveVolShifted_T_1 =
     $unsigned($signed($signed({_waveVolShifted_T[8], _waveVolShifted_T}) / 10'sh4));
-  wire        _GEN_0 = io_coreReset | ~channelOn | io_newCyclesValid;
-  wire [5:0]  _soundOutReg_T = channelOutputOn ? waveVolShifted : 6'h0;
+  wire        _GEN_0 = io_coreReset | ~channelOn;
   wire        _GEN_1 = ~io_gbOn | io_coreReset;
   wire        _GEN_2 = io_coreReset | ~io_sampleRateWritten;
   wire        _GEN_3 = io_sampleRateWritten & io_initial;
-  wire        _GEN_4 = freqCount >= freqCheck;
-  wire        _GEN_5 = (|lengthLeft) & lengthOn;
+  wire        _GEN_4 = (|lengthLeft) & lengthOn;
+  wire        _GEN_5 = freqCount >= freqCheck;
+  wire [5:0]  _soundOutReg_T = channelOutputOn ? waveVolShifted : 6'h0;
   always @(posedge clock) begin
     if (reset) begin
       waveRam_0_0 <= 4'h0;
@@ -375,11 +375,10 @@ module SoundWaveChannel(
         io_gbOn
         & (io_coreReset
              ? bankPlay
-             : ~channelOn | io_newCyclesValid
-               | ~(_GEN_4 & (&wavetablePtr) & io_waveRamDimension
-                   & ~io_waveRamBankWritten)
-                 ? (io_waveRamBankWritten ? io_waveRamBank : bankPlay)
-                 : ~bankPlay);
+             : channelOn & _GEN_5 & (&wavetablePtr) & io_waveRamDimension
+               & ~io_waveRamBankWritten
+                 ? ~bankPlay
+                 : io_waveRamBankWritten ? io_waveRamBank : bankPlay);
       channelOutputOn <=
         io_gbOn
         & (io_coreReset | ~io_channelEnableWritten ? channelOutputOn : io_channelEnable);
@@ -387,27 +386,27 @@ module SoundWaveChannel(
         if (io_coreReset) begin
         end
         else begin
-          if (~channelOn | io_newCyclesValid | ~_GEN_4) begin
-            if (_GEN_3)
-              wavetablePtr <= 5'h0;
-          end
-          else
+          if (channelOn & _GEN_5)
             wavetablePtr <= wavetablePtr + 5'h1;
+          else if (_GEN_3)
+            wavetablePtr <= 5'h0;
           if (~channelOn | io_newCyclesValid
-              | ~((|(soundCyclesLength[16:14])) & _GEN_5)) begin
+              | ~((|(soundCyclesLength[16:14])) & _GEN_4)) begin
             if (io_soundLengthWritten)
               lengthLeft <= 9'h100 - {1'h0, io_soundLength};
           end
           else
             lengthLeft <= lengthLeft - 9'h1;
-          if (~channelOn | io_newCyclesValid) begin
-            if (_GEN_3)
-              freqCount <= 12'h0;
+          if (channelOn) begin
+            if (_GEN_5)
+              freqCount <= freqCount - freqCheck;
+            else if (io_newCyclesValid | ~(|(soundCyclesFreq[7:1]))) begin
+              if (_GEN_3)
+                freqCount <= 12'h0;
+            end
+            else
+              freqCount <= freqCount + 12'h1;
           end
-          else if (_GEN_4)
-            freqCount <= freqCount - freqCheck;
-          else if (|(soundCyclesFreq[7:1]))
-            freqCount <= freqCount + 12'h1;
           else if (_GEN_3)
             freqCount <= 12'h0;
         end
@@ -429,19 +428,18 @@ module SoundWaveChannel(
           freqDivider <= {1'h0, io_sampleRate};
         if (_GEN_0) begin
         end
-        else
-          freqCheck <= 12'h800 - freqDivider;
-        if (io_coreReset | ~channelOn) begin
-        end
-        else if (io_newCyclesValid) begin
-          soundCyclesFreq <= soundCyclesFreq + 8'h1;
-          soundCyclesLength <= soundCyclesLength + 17'h1;
-        end
         else begin
-          if (|(soundCyclesFreq[7:1]))
-            soundCyclesFreq <= soundCyclesFreq - 8'h2;
-          if (|(soundCyclesLength[16:14]))
-            soundCyclesLength <= soundCyclesLength - 17'h4000;
+          freqCheck <= 12'h800 - freqDivider;
+          if (io_newCyclesValid) begin
+            soundCyclesFreq <= soundCyclesFreq + 8'h1;
+            soundCyclesLength <= soundCyclesLength + 17'h1;
+          end
+          else begin
+            if (|(soundCyclesFreq[7:1]))
+              soundCyclesFreq <= soundCyclesFreq - 8'h2;
+            if (|(soundCyclesLength[16:14]))
+              soundCyclesLength <= soundCyclesLength - 17'h4000;
+          end
         end
       end
       else begin
@@ -460,14 +458,10 @@ module SoundWaveChannel(
       channelOn <=
         ~_GEN_1
         & (~channelOn | io_newCyclesValid
-           | ~((|(soundCyclesLength[16:14])) & _GEN_5 & lengthLeft == 9'h1))
+           | ~((|(soundCyclesLength[16:14])) & _GEN_4 & lengthLeft == 9'h1))
         & (_GEN_3 | channelOn);
-      if (_GEN_1 | ~channelOn)
-        soundOutReg <= 16'h0;
-      else if (io_newCyclesValid) begin
-      end
-      else
-        soundOutReg <= {{10{_soundOutReg_T[5]}}, _soundOutReg_T};
+      soundOutReg <=
+        _GEN_1 | ~channelOn ? 16'h0 : {{10{_soundOutReg_T[5]}}, _soundOutReg_T};
       soundOnReg <= ~_GEN_1 & channelOn & channelOutputOn;
     end
   end // always @(posedge)

@@ -188,6 +188,34 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("gb off clears wave sound on", top.io_soundOn, 0);
   expectEq("gb off clears wave output", soundOut(top), 0);
+  top.io_gbOn = 1;
+  trigger(top);
+  for (int i = 0; i < 6; ++i) {
+    tick(top);
+  }
+  expectEq("gb off preserves wave ram contents", soundOut(top), 14);
+
+  initialize(top);
+  top.io_gbOn = 1;
+  writeWaveRam0(top, 0xffffffff);
+  trigger(top);
+  expectEq("wave valid-threshold test starts at sample zero", debugWavePtr(top), 0);
+  top.io_newCyclesValid = 1;
+  tick(top);
+  top.io_newCyclesValid = 0;
+  expectEq("wave threshold check runs during valid cycle", debugWavePtr(top), 1);
+  for (int i = 0; i < 5; ++i) {
+    tick(top);
+  }
+  expectEq("wave valid-output test reaches full volume", soundOut(top), 14);
+  top.io_forceVolume = 1;
+  top.io_newCyclesValid = 1;
+  for (int i = 0; i < 3; ++i) {
+    tick(top);
+  }
+  top.io_newCyclesValid = 0;
+  expectEq("wave output pipeline updates during valid cycles", soundOut(top), 10);
+  top.io_forceVolume = 0;
 
   initialize(top);
   top.io_gbOn = 1;
@@ -268,6 +296,32 @@ int main(int argc, char **argv) {
     tick(top);
   }
   expectEq("wave dimension flips playback bank", soundOut(top), -16);
+
+  initialize(top);
+  top.io_gbOn = 1;
+  writeWaveRam0(top, 0xffffffff);
+  setWaveBank(top, 1);
+  writeWaveRam0(top, 0x00000000);
+  top.io_waveRamDimension = 1;
+  trigger(top);
+  int guard = 0;
+  while (debugWavePtr(top) != 31 && guard < 200) {
+    pulseCpuCycle(top);
+    ++guard;
+  }
+  expectEq("wave bank-write suppression reaches last sample", debugWavePtr(top), 31);
+  top.io_waveRamBank = 1;
+  top.io_waveRamBankWritten = 1;
+  guard = 0;
+  while (debugWavePtr(top) == 31 && guard < 20) {
+    pulseCpuCycle(top);
+    ++guard;
+  }
+  top.io_waveRamBankWritten = 0;
+  for (int i = 0; i < 6; ++i) {
+    tick(top);
+  }
+  expectEq("wave explicit bank write suppresses dimension flip", soundOut(top), 14);
 
   if (failures != 0) {
     std::cerr << failures << " sound wave checks failed\n";

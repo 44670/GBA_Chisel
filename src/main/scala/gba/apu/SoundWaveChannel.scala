@@ -133,15 +133,6 @@ final class SoundWaveChannel extends Module {
           soundCyclesFreq := soundCyclesFreq - 2.U
         }
 
-        freqCheck := 2048.U - freqDivider
-        when(freqCount >= freqCheck) {
-          freqCount := freqCount - freqCheck
-          wavetablePtr := wavetablePtr + 1.U
-          when(wavetablePtr === 31.U && io.waveRamDimension && !io.waveRamBankWritten) {
-            bankPlay := !bankPlay
-          }
-        }
-
         when(soundCyclesLength >= 16384.U) {
           soundCyclesLength := soundCyclesLength - 16384.U
           when(lengthLeft > 0.U && lengthOn) {
@@ -151,24 +142,33 @@ final class SoundWaveChannel extends Module {
             }
           }
         }
+      }
 
-        val rawSample = waveRam(bankPlay)(wavetablePtr)
-        waveVol := ((rawSample.zext - 8.S) << 1).asSInt
-        waveVolShifted := Mux(
-          io.forceVolume,
-          ((waveVol * 3.S) / 4.S).asSInt,
-          MuxLookup(volumeShift, 0.S(6.W))(
-            Seq(
-              0.U -> 0.S(6.W),
-              1.U -> waveVol,
-              2.U -> (waveVol / 2.S).asSInt,
-              3.U -> (waveVol / 4.S).asSInt
-            )
+      freqCheck := 2048.U - freqDivider
+      when(freqCount >= freqCheck) {
+        freqCount := freqCount - freqCheck
+        wavetablePtr := wavetablePtr + 1.U
+        when(wavetablePtr === 31.U && io.waveRamDimension && !io.waveRamBankWritten) {
+          bankPlay := !bankPlay
+        }
+      }
+
+      val rawSample = waveRam(bankPlay)(wavetablePtr)
+      waveVol := ((rawSample.zext - 8.S) << 1).asSInt
+      waveVolShifted := Mux(
+        io.forceVolume,
+        ((waveVol * 3.S) / 4.S).asSInt,
+        MuxLookup(volumeShift, 0.S(6.W))(
+          Seq(
+            0.U -> 0.S(6.W),
+            1.U -> waveVol,
+            2.U -> (waveVol / 2.S).asSInt,
+            3.U -> (waveVol / 4.S).asSInt
           )
         )
+      )
 
-        soundOutReg := Mux(channelOutputOn, waveVolShifted, 0.S)
-      }
+      soundOutReg := Mux(channelOutputOn, waveVolShifted, 0.S)
     }.otherwise {
       soundOutReg := 0.S
     }
