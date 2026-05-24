@@ -507,25 +507,38 @@ int main(int argc, char **argv) {
   top.io_paletteScanReadValid = 1;
   top.eval();
   bool firstMosaicPixelSeen = false;
+  bool secondMosaicSourceSeen = false;
+  bool earlyMosaicRepeatPixel = false;
   auto driveMode0Mosaic = [&] {
     if (top.io_pixel_we && top.io_pixel_x == 0) {
       firstMosaicPixelSeen = true;
     }
+    if (firstMosaicPixelSeen && top.io_pixel_we && top.io_pixel_x == 1 && !secondMosaicSourceSeen) {
+      earlyMosaicRepeatPixel = true;
+    }
     if (top.io_vramScanAddr == 0x400) {
-      top.io_vramScanReadData = 0x00000001; // Tile 1, palette bank 0.
+      top.io_vramScanReadData = firstMosaicPixelSeen ? 0x00000002 : 0x00000001;
     } else if (top.io_vramScanAddr == 8) {
-      top.io_vramScanReadData = 0x00000021; // Source x0 is index 1, x1 would be index 2 without mosaic.
+      top.io_vramScanReadData = 0x00000001; // First source tile returns visible palette index 1.
+    } else if (top.io_vramScanAddr == 0x10) {
+      top.io_vramScanReadData = 0x00000002; // Repeated pixel still waits for the second source tile.
+      if (firstMosaicPixelSeen) {
+        secondMosaicSourceSeen = true;
+      }
     } else {
       top.io_vramScanReadData = 0;
     }
-    top.io_vramScanReadValid = firstMosaicPixelSeen ? 0 : 1;
+    top.io_vramScanReadValid =
+        !firstMosaicPixelSeen || top.io_vramScanAddr == 0x400 || top.io_vramScanAddr == 0x10;
     top.io_paletteScanReadData = 0x03e0001f;
     top.io_paletteScanReadValid = firstMosaicPixelSeen ? 0 : 1;
   };
   waitUntilDriven(top, "mode0 mosaic pixel x0", driveMode0Mosaic, [&] { return top.io_pixel_we == 1 && top.io_pixel_x == 0; });
   expectEq("mode0 mosaic pixel x0 data", top.io_pixel_data, expandRgb15(0x03e0));
   waitUntilDriven(top, "mode0 mosaic pixel x1", driveMode0Mosaic, [&] { return top.io_pixel_we == 1 && top.io_pixel_x == 1; });
-  expectEq("mode0 mosaic pixel x1 data without fetch", top.io_pixel_data, expandRgb15(0x03e0));
+  expectEq("mode0 mosaic second source observed", secondMosaicSourceSeen, true);
+  expectEq("mode0 mosaic x1 waited for source", earlyMosaicRepeatPixel, false);
+  expectEq("mode0 mosaic pixel x1 data after source fetch", top.io_pixel_data, expandRgb15(0x03e0));
 
   initialize(top);
   top.io_display_dispcnt = (1u << 8);
@@ -1148,6 +1161,37 @@ int main(int argc, char **argv) {
   expectEq("mode2 mosaic pixel x0 data", top.io_pixel_data, expandRgb15(0x03e0));
   waitUntilDriven(top, "mode2 mosaic pixel x1", driveMode2Mosaic, [&] { return top.io_pixel_we == 1 && top.io_pixel_x == 1; });
   expectEq("mode2 mosaic pixel x1 data", top.io_pixel_data, expandRgb15(0x03e0));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 2u;
+  top.io_display_bg2cnt = (1u << 6) | (2u << 2) | (4u << 8); // BG2 affine mosaic, char block 2, screen block 4.
+  top.io_display_mosaic = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  bool firstAffineMosaicPixelSeen = false;
+  auto driveMode2MosaicPaletteSkip = [&] {
+    if (top.io_pixel_we && top.io_pixel_x == 0) {
+      firstAffineMosaicPixelSeen = true;
+    }
+    if (top.io_vramScanAddr == 0x800) {
+      top.io_vramScanReadData = 0x00000006; // Tile 6 in affine byte map lane 0.
+    } else if (top.io_vramScanAddr == 0x2060) {
+      top.io_vramScanReadData = 0x04030201; // Source x0 is palette index 1.
+    } else {
+      top.io_vramScanReadData = 0;
+    }
+    top.io_paletteScanReadData = 0x03e0001f;
+    top.io_paletteScanReadValid = firstAffineMosaicPixelSeen ? 0 : 1;
+  };
+  waitUntilDriven(
+      top, "mode2 mosaic palette-skip x0", driveMode2MosaicPaletteSkip,
+      [&] { return top.io_pixel_we == 1 && top.io_pixel_x == 0; });
+  expectEq("mode2 mosaic palette-skip x0 data", top.io_pixel_data, expandRgb15(0x03e0));
+  waitUntilDriven(
+      top, "mode2 mosaic palette-skip x1", driveMode2MosaicPaletteSkip,
+      [&] { return top.io_pixel_we == 1 && top.io_pixel_x == 1; });
+  expectEq("mode2 mosaic palette-skip x1 data without palette", top.io_pixel_data, expandRgb15(0x03e0));
 
   initialize(top);
   top.io_display_dispcnt = (1u << 10) | 2u;
