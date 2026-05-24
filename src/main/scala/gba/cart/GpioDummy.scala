@@ -80,12 +80,15 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
   val ctlReg = RegInit("h40".U(8.W))
   val saveRtcReg = RegInit(false.B)
   val saveCtlReg = RegInit(false.B)
+  val saveRtcCommitReg = RegInit(false.B)
+  val saveCtlCommitReg = RegInit(false.B)
   val rtcTimestampReg = RegInit(0.U(32.W))
   val rtcTimestampNewReg = RegInit(false.B)
   val rtcSaveLoadedReg = RegInit(false.B)
   val rtcInUseReg = RegInit(false.B)
   val rtcSecondCounterReg = RegInit(0.U(log2Ceil(rtcCyclesPerSecond).max(1).W))
   val rtcDiffSecondsReg = RegInit(0.U(32.W))
+  val rtcChangeReg = RegInit(false.B)
   val tmYearReg = RegInit("h09".U(8.W))
   val tmMonReg = RegInit("h12".U(5.W))
   val tmMdayReg = RegInit("h31".U(6.W))
@@ -93,6 +96,13 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
   val tmHourReg = RegInit("h23".U(6.W))
   val tmMinReg = RegInit("h59".U(7.W))
   val tmSecReg = RegInit("h45".U(7.W))
+  val bufTmYearReg = RegInit("h09".U(8.W))
+  val bufTmMonReg = RegInit("h12".U(5.W))
+  val bufTmMdayReg = RegInit("h31".U(6.W))
+  val bufTmWdayReg = RegInit("h6".U(3.W))
+  val bufTmHourReg = RegInit("h23".U(6.W))
+  val bufTmMinReg = RegInit("h59".U(7.W))
+  val bufTmSecReg = RegInit("h45".U(7.W))
 
   val solarThresholdNext = MuxLookup(io.solarIn, "hfa".U(8.W))(
     Seq(
@@ -136,13 +146,13 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
   val commandNext = commandReg | Mux(io.gpio.dout(1), (1.U(8.W) << (7.U - bitsReg(2, 0)))(7, 0), 0.U(8.W))
   val shiftedDataByte = Cat(io.gpio.dout(1), dataRegs(dataIndex)(7, 1))
   val rtcDateTime = Wire(Vec(7, UInt(8.W)))
-  rtcDateTime(0) := tmYearReg
-  rtcDateTime(1) := Cat(0.U(3.W), tmMonReg)
-  rtcDateTime(2) := Cat(0.U(2.W), tmMdayReg)
-  rtcDateTime(3) := Cat(0.U(5.W), tmWdayReg)
-  rtcDateTime(4) := Cat(0.U(2.W), tmHourReg)
-  rtcDateTime(5) := Cat(0.U(1.W), tmMinReg)
-  rtcDateTime(6) := Cat(0.U(1.W), tmSecReg)
+  rtcDateTime(0) := bufTmYearReg
+  rtcDateTime(1) := Cat(0.U(3.W), bufTmMonReg)
+  rtcDateTime(2) := Cat(0.U(2.W), bufTmMdayReg)
+  rtcDateTime(3) := Cat(0.U(5.W), bufTmWdayReg)
+  rtcDateTime(4) := Cat(0.U(2.W), bufTmHourReg)
+  rtcDateTime(5) := Cat(0.U(1.W), bufTmMinReg)
+  rtcDateTime(6) := Cat(0.U(1.W), bufTmSecReg)
 
   def loadDateTimeData(): Unit = {
     for (i <- 0 until 7) {
@@ -152,79 +162,110 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
 
   val rtcSecondTick = rtcSecondCounterReg === (rtcCyclesPerSecond - 1).U
   val rtcSaveLoadedRise = !rtcSaveLoadedReg && io.rtc.saveLoaded
-  val rtcCatchUpTick = !rtcSecondTick && rtcDiffSecondsReg =/= 0.U
-  val rtcAdvanceTime = rtcSecondTick || rtcCatchUpTick
+  val rtcCatchUpTick = !rtcSecondTick && rtcDiffSecondsReg =/= 0.U && !rtcChangeReg
+  val rtcAdvanceSecond = rtcSecondTick || rtcCatchUpTick
   val monthIs30Days = tmMonReg === "h04".U || tmMonReg === "h06".U || tmMonReg === "h09".U || tmMonReg === "h11".U
+  val monthIs31Days =
+    tmMonReg === "h01".U || tmMonReg === "h03".U || tmMonReg === "h05".U || tmMonReg === "h07".U ||
+      tmMonReg === "h08".U || tmMonReg === "h10".U || tmMonReg === "h12".U
+  val monthHasDayLimit = monthIs31Days || monthIs30Days || tmMonReg === "h02".U
   val monthMaxDay = Mux(tmMonReg === "h02".U, "h28".U(6.W), Mux(monthIs30Days, "h30".U(6.W), "h31".U(6.W)))
-  val nextSec = WireDefault(tmSecReg)
-  val nextMin = WireDefault(tmMinReg)
-  val nextHour = WireDefault(tmHourReg)
-  val nextMday = WireDefault(tmMdayReg)
-  val nextMon = WireDefault(tmMonReg)
-  val nextYear = WireDefault(tmYearReg)
-  val nextWday = WireDefault(tmWdayReg)
-  when(tmSecReg(3, 0) === 9.U) {
-    nextSec := Cat(tmSecReg(6, 4) + 1.U, 0.U(4.W))
-  }.otherwise {
-    nextSec := tmSecReg + 1.U
+
+  def incWrap(value: UInt, width: Int): UInt = (value +& 1.U)(width - 1, 0)
+
+  var normYear = tmYearReg
+  var normMon = tmMonReg
+  var normMday = tmMdayReg
+  var normWday = tmWdayReg
+  var normHour = tmHourReg
+  var normMin = tmMinReg
+  var normSec = tmSecReg
+  var rtcChanged = false.B
+
+  def markRtcChanged(cond: Bool): Unit = {
+    rtcChanged = rtcChanged || cond
   }
-  val carryMinute = tmSecReg === "h59".U
-  when(carryMinute) {
-    nextSec := 0.U
-    when(tmMinReg(3, 0) === 9.U) {
-      nextMin := Cat(tmMinReg(6, 4) + 1.U, 0.U(4.W))
-    }.otherwise {
-      nextMin := tmMinReg + 1.U
-    }
+  def setYear(cond: Bool, value: UInt): Unit = {
+    normYear = Mux(cond, value, normYear)
+    markRtcChanged(cond)
   }
-  val carryHour = carryMinute && tmMinReg === "h59".U
-  when(carryHour) {
-    nextMin := 0.U
-    when(tmHourReg === "h23".U) {
-      nextHour := 0.U
-    }.elsewhen(tmHourReg(3, 0) === 9.U) {
-      nextHour := Cat(tmHourReg(5, 4) + 1.U, 0.U(4.W))
-    }.otherwise {
-      nextHour := tmHourReg + 1.U
-    }
+  def setYearLow(cond: Bool, value: UInt): Unit = setYear(cond, Cat(normYear(7, 4), value(3, 0)))
+  def setMon(cond: Bool, value: UInt): Unit = {
+    normMon = Mux(cond, value, normMon)
+    markRtcChanged(cond)
   }
-  val carryDay = carryHour && tmHourReg === "h23".U
-  when(carryDay) {
-    nextWday := Mux(tmWdayReg === 6.U, 0.U, tmWdayReg + 1.U)
-    when(tmMdayReg === monthMaxDay) {
-      nextMday := 1.U
-    }.elsewhen(tmMdayReg(3, 0) === 9.U) {
-      nextMday := Cat(tmMdayReg(5, 4) + 1.U, 0.U(4.W))
-    }.otherwise {
-      nextMday := tmMdayReg + 1.U
-    }
+  def setMonLow(cond: Bool, value: UInt): Unit = setMon(cond, Cat(normMon(4), value(3, 0)))
+  def setMday(cond: Bool, value: UInt): Unit = {
+    normMday = Mux(cond, value, normMday)
+    markRtcChanged(cond)
   }
-  val carryMonth = carryDay && tmMdayReg === monthMaxDay
-  when(carryMonth) {
-    when(tmMonReg === "h12".U) {
-      nextMon := 1.U
-    }.elsewhen(tmMonReg(3, 0) === 9.U) {
-      nextMon := Cat(1.U(1.W), 0.U(4.W))
-    }.otherwise {
-      nextMon := tmMonReg + 1.U
-    }
+  def setMdayLow(cond: Bool, value: UInt): Unit = setMday(cond, Cat(normMday(5, 4), value(3, 0)))
+  def setWday(cond: Bool, value: UInt): Unit = {
+    normWday = Mux(cond, value, normWday)
+    markRtcChanged(cond)
   }
-  val carryYear = carryMonth && tmMonReg === "h12".U
-  when(carryYear) {
-    when(tmYearReg === "h99".U) {
-      nextYear := 0.U
-    }.elsewhen(tmYearReg(3, 0) === 9.U) {
-      nextYear := Cat(tmYearReg(7, 4) + 1.U, 0.U(4.W))
-    }.otherwise {
-      nextYear := tmYearReg + 1.U
-    }
+  def setHour(cond: Bool, value: UInt): Unit = {
+    normHour = Mux(cond, value, normHour)
+    markRtcChanged(cond)
   }
+  def setHourLow(cond: Bool, value: UInt): Unit = setHour(cond, Cat(normHour(5, 4), value(3, 0)))
+  def setMin(cond: Bool, value: UInt): Unit = {
+    normMin = Mux(cond, value, normMin)
+    markRtcChanged(cond)
+  }
+  def setMinLow(cond: Bool, value: UInt): Unit = setMin(cond, Cat(normMin(6, 4), value(3, 0)))
+  def setSec(cond: Bool, value: UInt): Unit = {
+    normSec = Mux(cond, value, normSec)
+    markRtcChanged(cond)
+  }
+  def setSecLow(cond: Bool, value: UInt): Unit = setSec(cond, Cat(normSec(6, 4), value(3, 0)))
+
+  setYear(tmYearReg(7, 4) > 9.U, Cat(0.U(4.W), normYear(3, 0)))
+  setYear(tmYearReg(3, 0) > 9.U, Cat(incWrap(tmYearReg(7, 4), 4), 0.U(4.W)))
+  setMon(tmMonReg > "h12".U, "h01".U(5.W))
+  setYearLow(tmMonReg > "h12".U, incWrap(tmYearReg(3, 0), 4))
+  setMon(tmMonReg(3, 0) > 9.U, Cat(1.U(1.W), 0.U(4.W)))
+
+  val dayOverMonth = monthHasDayLimit && tmMdayReg > monthMaxDay
+  setMday(dayOverMonth, "h01".U(6.W))
+  setMonLow(dayOverMonth, incWrap(tmMonReg(3, 0), 4))
+  setMday(tmMdayReg(3, 0) > 9.U, Cat(incWrap(tmMdayReg(5, 4), 2), 0.U(4.W)))
+  setWday(tmWdayReg > 6.U, 0.U(3.W))
+
+  setHour(tmHourReg > "h23".U, 0.U(6.W))
+  setWday(tmHourReg > "h23".U, incWrap(tmWdayReg, 3))
+  setMdayLow(tmHourReg > "h23".U, incWrap(tmMdayReg(3, 0), 4))
+  setHour(tmHourReg(3, 0) > 9.U, Cat(incWrap(tmHourReg(5, 4), 2), 0.U(4.W)))
+
+  setMin(tmMinReg(6, 4) > 5.U, Cat(0.U(3.W), normMin(3, 0)))
+  setHourLow(tmMinReg(6, 4) > 5.U, incWrap(tmHourReg(3, 0), 4))
+  setMin(tmMinReg(3, 0) > 9.U, Cat(incWrap(tmMinReg(6, 4), 3), 0.U(4.W)))
+
+  setSec(tmSecReg(6, 4) > 5.U, Cat(0.U(3.W), normSec(3, 0)))
+  setMinLow(tmSecReg(6, 4) > 5.U, incWrap(tmMinReg(3, 0), 4))
+  setSec(tmSecReg(3, 0) > 9.U, Cat(incWrap(tmSecReg(6, 4), 3), 0.U(4.W)))
+  setSecLow(rtcAdvanceSecond, incWrap(tmSecReg(3, 0), 4))
 
   doneReg := false.B
   solarThresholdReg := solarThresholdNext
   gyroValueReg := gyroValueNext
   rtcTimestampNewReg := io.rtc.timestampNew
   rtcSaveLoadedReg := io.rtc.saveLoaded
+  saveRtcCommitReg := false.B
+  saveCtlCommitReg := false.B
+  when(!rtcChangeReg) {
+    bufTmYearReg := tmYearReg
+    bufTmMonReg := tmMonReg
+    bufTmMdayReg := tmMdayReg
+    bufTmWdayReg := tmWdayReg
+    bufTmHourReg := tmHourReg
+    bufTmMinReg := tmMinReg
+    bufTmSecReg := tmSecReg
+  }
+  rtcChangeReg := false.B
+  when(saveCtlCommitReg) {
+    ctlReg := dataRegs(0)
+  }
   when(rtcSecondTick) {
     rtcSecondCounterReg := 0.U
   }.otherwise {
@@ -234,15 +275,6 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
     rtcTimestampReg := rtcTimestampReg + 1.U
   }.elsewhen(rtcCatchUpTick) {
     rtcDiffSecondsReg := rtcDiffSecondsReg - 1.U
-  }
-  when(rtcAdvanceTime) {
-    tmYearReg := nextYear
-    tmMonReg := nextMon
-    tmMdayReg := nextMday
-    tmWdayReg := nextWday
-    tmHourReg := nextHour
-    tmMinReg := nextMin
-    tmSecReg := nextSec
   }
   when(io.rtc.timestampNew =/= rtcTimestampNewReg) {
     rtcTimestampReg := io.rtc.timestampIn
@@ -257,6 +289,23 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
     tmHourReg := io.rtc.savedTimeIn(19, 14)
     tmMinReg := io.rtc.savedTimeIn(13, 7)
     tmSecReg := io.rtc.savedTimeIn(6, 0)
+  }.elsewhen(saveRtcCommitReg) {
+    tmYearReg := dataRegs(0)
+    tmMonReg := dataRegs(1)(4, 0)
+    tmMdayReg := dataRegs(2)(5, 0)
+    tmWdayReg := dataRegs(3)(2, 0)
+    tmHourReg := dataRegs(4)(5, 0)
+    tmMinReg := dataRegs(5)(6, 0)
+    tmSecReg := dataRegs(6)(6, 0)
+  }.otherwise {
+    rtcChangeReg := rtcChanged
+    tmYearReg := normYear
+    tmMonReg := normMon
+    tmMdayReg := normMday
+    tmWdayReg := normWday
+    tmHourReg := normHour
+    tmMinReg := normMin
+    tmSecReg := normSec
   }
 
   when(io.gbaOn && io.gpio.writeEna) {
@@ -319,9 +368,9 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
                   is("h67".U) {
                     stateReg := sData
                     dataLenReg := 3.U
-                    dataRegs(0) := Cat(0.U(2.W), tmHourReg)
-                    dataRegs(1) := Cat(0.U(1.W), tmMinReg)
-                    dataRegs(2) := Cat(0.U(1.W), tmSecReg)
+                    dataRegs(0) := Cat(0.U(2.W), bufTmHourReg)
+                    dataRegs(1) := Cat(0.U(1.W), bufTmMinReg)
+                    dataRegs(2) := Cat(0.U(1.W), bufTmSecReg)
                   }
                   is("h66".U) {
                     stateReg := sIdle
@@ -346,18 +395,8 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
                 when(bitsReg === dataBitCheck) {
                   bitsReg := 0.U
                   stateReg := sIdle
-                  when(saveCtlReg) {
-                    ctlReg := shiftedDataByte
-                  }
-                  when(saveRtcReg) {
-                    tmYearReg := dataRegs(0)
-                    tmMonReg := dataRegs(1)(4, 0)
-                    tmMdayReg := dataRegs(2)(5, 0)
-                    tmWdayReg := dataRegs(3)(2, 0)
-                    tmHourReg := dataRegs(4)(5, 0)
-                    tmMinReg := dataRegs(5)(6, 0)
-                    tmSecReg := shiftedDataByte(6, 0)
-                  }
+                  saveCtlCommitReg := saveCtlReg
+                  saveRtcCommitReg := saveRtcReg
                   saveCtlReg := false.B
                   saveRtcReg := false.B
                 }
@@ -395,7 +434,7 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
   io.gpio.din := dinReg
   io.rumble := rumbleReg
   io.rtc.timestampOut := rtcTimestampReg
-  io.rtc.savedTimeOut := Cat(tmYearReg, tmMonReg, tmMdayReg, tmWdayReg, tmHourReg, tmMinReg, tmSecReg)
+  io.rtc.savedTimeOut := Cat(bufTmYearReg, bufTmMonReg, bufTmMdayReg, bufTmWdayReg, bufTmHourReg, bufTmMinReg, bufTmSecReg)
   io.rtc.inUse := rtcInUseReg
 }
 

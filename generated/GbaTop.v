@@ -12629,12 +12629,15 @@ module GpioPeripheral(
   reg  [7:0]  ctlReg;
   reg         saveRtcReg;
   reg         saveCtlReg;
+  reg         saveRtcCommitReg;
+  reg         saveCtlCommitReg;
   reg  [31:0] rtcTimestampReg;
   reg         rtcTimestampNewReg;
   reg         rtcSaveLoadedReg;
   reg         rtcInUseReg;
   reg  [26:0] rtcSecondCounterReg;
   reg  [31:0] rtcDiffSecondsReg;
+  reg         rtcChangeReg;
   reg  [7:0]  tmYearReg;
   reg  [4:0]  tmMonReg;
   reg  [5:0]  tmMdayReg;
@@ -12642,6 +12645,13 @@ module GpioPeripheral(
   reg  [5:0]  tmHourReg;
   reg  [6:0]  tmMinReg;
   reg  [6:0]  tmSecReg;
+  reg  [7:0]  bufTmYearReg;
+  reg  [4:0]  bufTmMonReg;
+  reg  [5:0]  bufTmMdayReg;
+  reg  [2:0]  bufTmWdayReg;
+  reg  [5:0]  bufTmHourReg;
+  reg  [6:0]  bufTmMinReg;
+  reg  [6:0]  bufTmSecReg;
   reg  [7:0]  casez_tmp;
   always_comb begin
     casez (io_solarIn)
@@ -12688,51 +12698,66 @@ module GpioPeripheral(
   end // always_comb
   wire [7:0]  _clockSlowReg_T = clockSlowReg + 8'h1;
   wire [15:0] _gyroHigh_T_2 = gyroValueReg >> clockSlowReg[3:0];
-  wire [7:0]  rtcDateTime_4 = {2'h0, tmHourReg};
-  wire [7:0]  rtcDateTime_5 = {1'h0, tmMinReg};
-  wire [7:0]  rtcDateTime_6 = {1'h0, tmSecReg};
-  wire [5:0]  monthMaxDay =
-    tmMonReg == 5'h2
-      ? 6'h28
-      : {5'h18,
-         ~(tmMonReg == 5'h4 | tmMonReg == 5'h6 | tmMonReg == 5'h9 | tmMonReg == 5'h11)};
-  wire        carryMinute = tmSecReg == 7'h59;
-  wire        carryHour = carryMinute & tmMinReg == 7'h59;
-  wire        carryDay = carryHour & tmHourReg == 6'h23;
-  wire        carryMonth = carryDay & tmMdayReg == monthMaxDay;
+  wire [7:0]  rtcDateTime_4 = {2'h0, bufTmHourReg};
+  wire [7:0]  rtcDateTime_5 = {1'h0, bufTmMinReg};
+  wire [7:0]  rtcDateTime_6 = {1'h0, bufTmSecReg};
+  wire [1:0]  _GEN = tmMdayReg[5:4] + 2'h1;
+  wire [1:0]  _GEN_0 = tmHourReg[5:4] + 2'h1;
   wire        _solarHigh_T = selectedReg == 4'h7;
   wire        _retvalReg_T_5 = selectedReg == 4'hB;
   wire [14:0] _commandNext_T_4 = 15'h1 << 3'h7 - bitsReg[2:0];
   wire [7:0]  _commandNext_T_6 = io_gpio_dout[1] ? _commandNext_T_4[7:0] : 8'h0;
   wire [7:0]  commandNext = commandReg | _commandNext_T_6;
-  wire [7:0]  shiftedDataByte = {io_gpio_dout[1], casez_tmp_0[7:1]};
   wire        rtcSecondTick = rtcSecondCounterReg == 27'h5F5E0FF;
   wire        rtcSaveLoadedRise = ~rtcSaveLoadedReg & io_rtc_saveLoaded;
-  wire        rtcCatchUpTick = rtcSecondCounterReg != 27'h5F5E0FF & (|rtcDiffSecondsReg);
-  wire        _GEN = io_gbaOn & io_gpio_writeEna;
-  wire        _GEN_0 = _GEN & ~(|io_gpio_addr);
-  wire        _GEN_1 = stateReg == 2'h0 & retvalReg == 4'h1 & io_gpio_dout == 4'h5;
-  wire        _GEN_2 = ~(retvalReg[0]) & io_gpio_dout[0];
-  wire        _GEN_3 = stateReg == 2'h1;
-  wire        _GEN_4 = bitsReg == 6'h7;
-  wire        _GEN_5 = commandNext == 8'h60;
-  wire        _GEN_6 = commandNext == 8'h62;
-  wire        _GEN_7 = commandNext == 8'h63;
-  wire        _GEN_8 = commandNext == 8'h64;
-  wire        _GEN_9 = _GEN_6 | _GEN_7;
-  wire        _GEN_10 = commandNext == 8'h65;
-  wire        _GEN_11 = commandNext == 8'h67;
-  wire        _GEN_12 = stateReg == 2'h2;
-  wire        _GEN_13 = bitsReg == {dataLenReg, 3'h0} - 6'h1;
-  wire        _GEN_14 = ~_GEN_0 | _GEN_1 | ~_GEN_2;
-  wire        _GEN_15 = (&stateReg) & selectedReg[1] & _GEN_13;
-  wire        _GEN_16 = _GEN_3 | _GEN_12;
-  wire        _GEN_17 = io_gpio_addr == 2'h1;
-  wire        _GEN_18 = io_gbaOn & io_gpio_readEna;
+  wire        rtcCatchUpTick =
+    rtcSecondCounterReg != 27'h5F5E0FF & (|rtcDiffSecondsReg) & ~rtcChangeReg;
+  wire        rtcAdvanceSecond = rtcSecondTick | rtcCatchUpTick;
+  wire        monthIs30Days =
+    tmMonReg == 5'h4 | tmMonReg == 5'h6 | tmMonReg == 5'h9 | tmMonReg == 5'h11;
+  wire        _monthMaxDay_T = tmMonReg == 5'h2;
+  wire        _GEN_1 = tmYearReg[7:4] > 4'h9;
+  wire        _GEN_2 = tmYearReg[3:0] > 4'h9;
+  wire        _GEN_3 = tmMonReg > 5'h12;
+  wire        _GEN_4 = tmMonReg[3:0] > 4'h9;
+  wire        dayOverMonth =
+    (tmMonReg == 5'h1 | tmMonReg == 5'h3 | tmMonReg == 5'h5 | tmMonReg == 5'h7
+     | tmMonReg == 5'h8 | tmMonReg == 5'h10 | tmMonReg == 5'h12 | monthIs30Days
+     | _monthMaxDay_T) & tmMdayReg > (_monthMaxDay_T ? 6'h28 : {5'h18, ~monthIs30Days});
+  wire        _GEN_5 = tmMdayReg[3:0] > 4'h9;
+  wire        _GEN_6 = tmHourReg > 6'h23;
+  wire        _GEN_7 = tmHourReg[3:0] > 4'h9;
+  wire        _GEN_8 = tmMinReg[6:4] > 3'h5;
+  wire        _GEN_9 = tmMinReg[3:0] > 4'h9;
+  wire        _GEN_10 = tmSecReg[6:4] > 3'h5;
+  wire        _GEN_11 = tmSecReg[3:0] > 4'h9;
+  wire        _GEN_12 = io_gbaOn & io_gpio_writeEna;
+  wire        _GEN_13 = _GEN_12 & ~(|io_gpio_addr);
+  wire        _GEN_14 = stateReg == 2'h0 & retvalReg == 4'h1 & io_gpio_dout == 4'h5;
+  wire        _GEN_15 = ~(retvalReg[0]) & io_gpio_dout[0];
+  wire        _GEN_16 = stateReg == 2'h1;
+  wire        _GEN_17 = bitsReg == 6'h7;
+  wire        _GEN_18 = commandNext == 8'h60;
+  wire        _GEN_19 = commandNext == 8'h62;
+  wire        _GEN_20 = commandNext == 8'h63;
+  wire        _GEN_21 = commandNext == 8'h64;
+  wire        _GEN_22 = _GEN_19 | _GEN_20;
+  wire        _GEN_23 = commandNext == 8'h65;
+  wire        _GEN_24 = commandNext == 8'h67;
+  wire        _GEN_25 = stateReg == 2'h2;
+  wire        _GEN_26 = bitsReg == {dataLenReg, 3'h0} - 6'h1;
+  wire        _GEN_27 = ~_GEN_13 | _GEN_14 | ~_GEN_15;
+  wire        _GEN_28 = (&stateReg) & selectedReg[1] & _GEN_26;
+  wire        _GEN_29 = _GEN_16 | _GEN_25;
+  wire        _GEN_30 = io_gpio_addr == 2'h1;
+  wire        _GEN_31 = io_gbaOn & io_gpio_readEna;
   wire [7:0]  _retvalReg_T_1 = casez_tmp_0 >> bitsReg[2:0];
-  wire        _GEN_19 = _GEN_5 | _GEN_6 | _GEN_7 | _GEN_8;
-  wire        _GEN_20 = _GEN_12 | ~_GEN_15;
-  wire        rtcAdvanceTime = rtcSecondTick | rtcCatchUpTick;
+  wire        _GEN_32 = _GEN_18 | _GEN_19 | _GEN_20 | _GEN_21;
+  wire [7:0]  shiftedDataByte = {io_gpio_dout[1], casez_tmp_0[7:1]};
+  wire        _GEN_33 = _GEN_25 | ~_GEN_28;
+  wire [3:0]  _GEN_34 = tmYearReg[7:4] + 4'h1;
+  wire [2:0]  _GEN_35 = tmMinReg[6:4] + 3'h1;
+  wire [2:0]  _GEN_36 = tmSecReg[6:4] + 3'h1;
   wire [7:0]  _analogMagnitudeHalf_T = 8'h0 - io_analogX;
   always @(posedge clock) begin
     if (reset) begin
@@ -12757,12 +12782,15 @@ module GpioPeripheral(
       ctlReg <= 8'h40;
       saveRtcReg <= 1'h0;
       saveCtlReg <= 1'h0;
+      saveRtcCommitReg <= 1'h0;
+      saveCtlCommitReg <= 1'h0;
       rtcTimestampReg <= 32'h0;
       rtcTimestampNewReg <= 1'h0;
       rtcSaveLoadedReg <= 1'h0;
       rtcInUseReg <= 1'h0;
       rtcSecondCounterReg <= 27'h0;
       rtcDiffSecondsReg <= 32'h0;
+      rtcChangeReg <= 1'h0;
       tmYearReg <= 8'h9;
       tmMonReg <= 5'h12;
       tmMdayReg <= 6'h31;
@@ -12770,17 +12798,24 @@ module GpioPeripheral(
       tmHourReg <= 6'h23;
       tmMinReg <= 7'h59;
       tmSecReg <= 7'h45;
+      bufTmYearReg <= 8'h9;
+      bufTmMonReg <= 5'h12;
+      bufTmMdayReg <= 6'h31;
+      bufTmWdayReg <= 3'h6;
+      bufTmHourReg <= 6'h23;
+      bufTmMinReg <= 7'h59;
+      bufTmSecReg <= 7'h45;
       solarThresholdReg <= 8'hFA;
       gyroValueReg <= 16'hD80;
     end
     else begin
-      if (~_GEN | ~(|io_gpio_addr) | _GEN_17 | io_gpio_addr != 2'h2) begin
+      if (~_GEN_12 | ~(|io_gpio_addr) | _GEN_30 | io_gpio_addr != 2'h2) begin
       end
       else
         enableReg <= io_gpio_dout[0];
-      if (_GEN & (|io_gpio_addr) & _GEN_17)
+      if (_GEN_12 & (|io_gpio_addr) & _GEN_30)
         selectedReg <= io_gpio_dout;
-      if (_GEN_0) begin
+      if (_GEN_13) begin
         if (_retvalReg_T_5) begin
           if (io_gpio_dout[0])
             clockSlowReg <= 8'hF;
@@ -12796,49 +12831,49 @@ module GpioPeripheral(
             clockSlowReg <= _clockSlowReg_T;
         end
         commandReg <=
-          _GEN_1 ? 8'h0 : {8{_GEN_2 & _GEN_3}} & _commandNext_T_6 | commandReg;
-        if (_GEN_1) begin
+          _GEN_14 ? 8'h0 : {8{_GEN_15 & _GEN_16}} & _commandNext_T_6 | commandReg;
+        if (_GEN_14) begin
           bitsReg <= 6'h0;
           stateReg <= 2'h1;
         end
-        else if (_GEN_2) begin
-          if (_GEN_3) begin
-            bitsReg <= _GEN_4 ? 6'h0 : bitsReg + 6'h1;
-            if (_GEN_4) begin
-              if (_GEN_5)
+        else if (_GEN_15) begin
+          if (_GEN_16) begin
+            bitsReg <= _GEN_17 ? 6'h0 : bitsReg + 6'h1;
+            if (_GEN_17) begin
+              if (_GEN_18)
                 stateReg <= 2'h0;
-              else if (_GEN_6)
+              else if (_GEN_19)
                 stateReg <= 2'h3;
-              else if (_GEN_7)
+              else if (_GEN_20)
                 stateReg <= 2'h2;
-              else if (_GEN_8)
+              else if (_GEN_21)
                 stateReg <= 2'h3;
-              else if (_GEN_10 | _GEN_11)
+              else if (_GEN_23 | _GEN_24)
                 stateReg <= 2'h2;
               else if (commandNext == 8'h66)
                 stateReg <= 2'h0;
             end
           end
           else begin
-            if (_GEN_12) begin
+            if (_GEN_25) begin
               if (selectedReg[2])
-                bitsReg <= _GEN_13 ? 6'h0 : bitsReg + 6'h1;
+                bitsReg <= _GEN_26 ? 6'h0 : bitsReg + 6'h1;
             end
             else if ((&stateReg) & selectedReg[1])
-              bitsReg <= _GEN_13 ? 6'h0 : bitsReg + 6'h1;
-            if (_GEN_12 ? selectedReg[2] & _GEN_13 : _GEN_15)
+              bitsReg <= _GEN_26 ? 6'h0 : bitsReg + 6'h1;
+            if (_GEN_25 ? selectedReg[2] & _GEN_26 : _GEN_28)
               stateReg <= 2'h0;
           end
         end
       end
-      if (_GEN) begin
+      if (_GEN_12) begin
         if (|io_gpio_addr)
-          rumbleReg <= ~(_GEN_17 & ~(io_gpio_dout[3])) & rumbleReg;
+          rumbleReg <= ~(_GEN_30 & ~(io_gpio_dout[3])) & rumbleReg;
         else if (selectedReg[3])
           rumbleReg <= io_gpio_dout[3];
       end
-      doneReg <= _GEN_18;
-      if (_GEN_18)
+      doneReg <= _GEN_31;
+      if (_GEN_31)
         dinReg <=
           io_gpio_addr == 2'h2
             ? {3'h0, enableReg}
@@ -12850,100 +12885,99 @@ module GpioPeripheral(
                          _retvalReg_T_5 & _gyroHigh_T_2[0],
                          2'h0}
                     : 4'h0;
-      if (~_GEN_0 | _GEN_1) begin
+      if (~_GEN_13 | _GEN_14) begin
       end
       else
         retvalReg <=
-          _GEN_2
-            ? (_GEN_3 | ~(_GEN_12 & selectedReg[2])
+          _GEN_15
+            ? (_GEN_16 | ~(_GEN_25 & selectedReg[2])
                  ? io_gpio_dout
                  : {io_gpio_dout[3:2], _retvalReg_T_1[0], io_gpio_dout[0]})
             : ({4{~_retvalReg_T_5}} | selectedReg) & io_gpio_dout;
-      if (~_GEN_0 | _GEN_1 | ~(_GEN_2 & _GEN_3 & _GEN_4) | _GEN_5) begin
+      if (~_GEN_13 | _GEN_14 | ~(_GEN_15 & _GEN_16 & _GEN_17) | _GEN_18) begin
       end
-      else if (_GEN_9)
+      else if (_GEN_22)
         dataLenReg <= 3'h1;
-      else if (_GEN_8 | _GEN_10)
+      else if (_GEN_21 | _GEN_23)
         dataLenReg <= 3'h7;
-      else if (_GEN_11)
+      else if (_GEN_24)
         dataLenReg <= 3'h3;
-      if (_GEN_14) begin
+      if (_GEN_27) begin
       end
-      else if (_GEN_3) begin
-        if (~_GEN_4 | _GEN_5 | _GEN_6) begin
+      else if (_GEN_16) begin
+        if (~_GEN_17 | _GEN_18 | _GEN_19) begin
         end
-        else if (_GEN_7)
+        else if (_GEN_20)
           dataRegs_0 <= ctlReg;
-        else if (~_GEN_8) begin
-          if (_GEN_10)
-            dataRegs_0 <= tmYearReg;
-          else if (_GEN_11)
+        else if (~_GEN_21) begin
+          if (_GEN_23)
+            dataRegs_0 <= bufTmYearReg;
+          else if (_GEN_24)
             dataRegs_0 <= rtcDateTime_4;
         end
-        if (~_GEN_4 | _GEN_19) begin
+        if (~_GEN_17 | _GEN_32) begin
         end
-        else if (_GEN_10) begin
-          dataRegs_1 <= {3'h0, tmMonReg};
-          dataRegs_2 <= {2'h0, tmMdayReg};
+        else if (_GEN_23) begin
+          dataRegs_1 <= {3'h0, bufTmMonReg};
+          dataRegs_2 <= {2'h0, bufTmMdayReg};
         end
-        else if (_GEN_11) begin
+        else if (_GEN_24) begin
           dataRegs_1 <= rtcDateTime_5;
           dataRegs_2 <= rtcDateTime_6;
         end
-        if (~_GEN_4 | _GEN_19 | ~_GEN_10) begin
+        if (~_GEN_17 | _GEN_32 | ~_GEN_23) begin
         end
         else begin
-          dataRegs_3 <= {5'h0, tmWdayReg};
+          dataRegs_3 <= {5'h0, bufTmWdayReg};
           dataRegs_4 <= rtcDateTime_4;
           dataRegs_5 <= rtcDateTime_5;
           dataRegs_6 <= rtcDateTime_6;
         end
       end
       else begin
-        if (_GEN_12 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h0)) begin
+        if (_GEN_25 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h0)) begin
         end
         else
           dataRegs_0 <= shiftedDataByte;
-        if (_GEN_12 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h1)) begin
+        if (_GEN_25 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h1)) begin
         end
         else
           dataRegs_1 <= shiftedDataByte;
-        if (_GEN_12 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h2)) begin
+        if (_GEN_25 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h2)) begin
         end
         else
           dataRegs_2 <= shiftedDataByte;
-        if (_GEN_12 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h3)) begin
+        if (_GEN_25 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h3)) begin
         end
         else
           dataRegs_3 <= shiftedDataByte;
-        if (_GEN_12 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h4)) begin
+        if (_GEN_25 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h4)) begin
         end
         else
           dataRegs_4 <= shiftedDataByte;
-        if (_GEN_12 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h5)) begin
+        if (_GEN_25 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h5)) begin
         end
         else
           dataRegs_5 <= shiftedDataByte;
-        if (_GEN_12 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h6)) begin
+        if (_GEN_25 | ~((&stateReg) & selectedReg[1] & bitsReg[5:3] == 3'h6)) begin
         end
         else
           dataRegs_6 <= shiftedDataByte;
       end
-      if (~_GEN_0 | _GEN_1 | ~_GEN_2 | _GEN_16
-          | ~((&stateReg) & selectedReg[1] & _GEN_13 & saveCtlReg)) begin
-      end
-      else
-        ctlReg <= shiftedDataByte;
-      if (_GEN_14) begin
+      if (saveCtlCommitReg)
+        ctlReg <= dataRegs_0;
+      if (_GEN_27) begin
       end
       else begin
         saveRtcReg <=
-          _GEN_3
-            ? _GEN_4 & ~(_GEN_5 | _GEN_9) & _GEN_8 | saveRtcReg
-            : _GEN_20 & saveRtcReg;
+          _GEN_16
+            ? _GEN_17 & ~(_GEN_18 | _GEN_22) & _GEN_21 | saveRtcReg
+            : _GEN_33 & saveRtcReg;
         saveCtlReg <=
-          _GEN_3 ? _GEN_4 & ~_GEN_5 & _GEN_6 | saveCtlReg : _GEN_20 & saveCtlReg;
+          _GEN_16 ? _GEN_17 & ~_GEN_18 & _GEN_19 | saveCtlReg : _GEN_33 & saveCtlReg;
       end
+      saveRtcCommitReg <= _GEN_13 & ~_GEN_14 & _GEN_15 & ~_GEN_29 & _GEN_28 & saveRtcReg;
+      saveCtlCommitReg <= _GEN_13 & ~_GEN_14 & _GEN_15 & ~_GEN_29 & _GEN_28 & saveCtlReg;
       if (io_rtc_timestampNew == rtcTimestampNewReg) begin
         if (rtcSecondTick)
           rtcTimestampReg <= rtcTimestampReg + 32'h1;
@@ -12953,78 +12987,102 @@ module GpioPeripheral(
       rtcTimestampNewReg <= io_rtc_timestampNew;
       rtcSaveLoadedReg <= io_rtc_saveLoaded;
       rtcInUseReg <=
-        _GEN_0
-          ? _GEN_1 | rtcSaveLoadedRise | rtcInUseReg
+        _GEN_13
+          ? _GEN_14 | rtcSaveLoadedRise | rtcInUseReg
           : rtcSaveLoadedRise | rtcInUseReg;
       rtcSecondCounterReg <= rtcSecondTick ? 27'h0 : rtcSecondCounterReg + 27'h1;
-      if (rtcSaveLoadedRise)
+      if (rtcSaveLoadedRise) begin
         rtcDiffSecondsReg <=
           rtcTimestampReg > io_rtc_timestampSaved
             ? rtcTimestampReg - io_rtc_timestampSaved
             : 32'h0;
-      else if (rtcSecondTick | ~rtcCatchUpTick) begin
-      end
-      else
-        rtcDiffSecondsReg <= rtcDiffSecondsReg - 32'h1;
-      if (~_GEN_0 | _GEN_1 | ~_GEN_2 | _GEN_16
-          | ~((&stateReg) & selectedReg[1] & _GEN_13 & saveRtcReg)) begin
-        if (rtcSaveLoadedRise) begin
-          tmYearReg <= io_rtc_savedTimeIn[41:34];
-          tmMonReg <= io_rtc_savedTimeIn[33:29];
-          tmMdayReg <= io_rtc_savedTimeIn[28:23];
-          tmWdayReg <= io_rtc_savedTimeIn[22:20];
-          tmHourReg <= io_rtc_savedTimeIn[19:14];
-          tmMinReg <= io_rtc_savedTimeIn[13:7];
-          tmSecReg <= io_rtc_savedTimeIn[6:0];
-        end
-        else begin
-          if (rtcAdvanceTime & carryMonth & tmMonReg == 5'h12)
-            tmYearReg <=
-              tmYearReg == 8'h99
-                ? 8'h0
-                : tmYearReg[3:0] == 4'h9
-                    ? {tmYearReg[7:4] + 4'h1, 4'h0}
-                    : tmYearReg + 8'h1;
-          if (rtcAdvanceTime & carryMonth)
-            tmMonReg <=
-              tmMonReg == 5'h12 ? 5'h1 : tmMonReg[3:0] == 4'h9 ? 5'h10 : tmMonReg + 5'h1;
-          if (rtcAdvanceTime & carryDay) begin
-            tmMdayReg <=
-              tmMdayReg == monthMaxDay
-                ? 6'h1
-                : tmMdayReg[3:0] == 4'h9
-                    ? {tmMdayReg[5:4] + 2'h1, 4'h0}
-                    : tmMdayReg + 6'h1;
-            tmWdayReg <= tmWdayReg == 3'h6 ? 3'h0 : tmWdayReg + 3'h1;
-          end
-          if (rtcAdvanceTime & carryHour)
-            tmHourReg <=
-              tmHourReg == 6'h23
-                ? 6'h0
-                : tmHourReg[3:0] == 4'h9
-                    ? {tmHourReg[5:4] + 2'h1, 4'h0}
-                    : tmHourReg + 6'h1;
-          if (rtcAdvanceTime) begin
-            if (carryHour)
-              tmMinReg <= 7'h0;
-            else if (carryMinute)
-              tmMinReg <=
-                tmMinReg[3:0] == 4'h9 ? {tmMinReg[6:4] + 3'h1, 4'h0} : tmMinReg + 7'h1;
-            tmSecReg <=
-              carryMinute
-                ? 7'h0
-                : tmSecReg[3:0] == 4'h9 ? {tmSecReg[6:4] + 3'h1, 4'h0} : tmSecReg + 7'h1;
-          end
-        end
+        tmYearReg <= io_rtc_savedTimeIn[41:34];
+        tmMonReg <= io_rtc_savedTimeIn[33:29];
+        tmMdayReg <= io_rtc_savedTimeIn[28:23];
+        tmWdayReg <= io_rtc_savedTimeIn[22:20];
+        tmHourReg <= io_rtc_savedTimeIn[19:14];
+        tmMinReg <= io_rtc_savedTimeIn[13:7];
+        tmSecReg <= io_rtc_savedTimeIn[6:0];
       end
       else begin
-        tmYearReg <= dataRegs_0;
-        tmMonReg <= dataRegs_1[4:0];
-        tmMdayReg <= dataRegs_2[5:0];
-        tmWdayReg <= dataRegs_3[2:0];
-        tmHourReg <= dataRegs_4[5:0];
-        tmMinReg <= dataRegs_5[6:0];
-        tmSecReg <= casez_tmp_0[7:1];
+        if (rtcSecondTick | ~rtcCatchUpTick) begin
+        end
+        else
+          rtcDiffSecondsReg <= rtcDiffSecondsReg - 32'h1;
+        if (saveRtcCommitReg) begin
+          tmYearReg <= dataRegs_0;
+          tmMonReg <= dataRegs_1[4:0];
+          tmMdayReg <= dataRegs_2[5:0];
+          tmWdayReg <= dataRegs_3[2:0];
+          tmHourReg <= dataRegs_4[5:0];
+          tmMinReg <= dataRegs_5[6:0];
+          tmSecReg <= dataRegs_6[6:0];
+        end
+        else begin
+          if (_GEN_3)
+            tmYearReg <=
+              {_GEN_2 ? _GEN_34 : _GEN_1 ? 4'h0 : tmYearReg[7:4], tmYearReg[3:0] + 4'h1};
+          else if (_GEN_2)
+            tmYearReg <= {_GEN_34, 4'h0};
+          else if (_GEN_1)
+            tmYearReg <= {4'h0, tmYearReg[3:0]};
+          if (dayOverMonth)
+            tmMonReg <= {_GEN_4 | ~_GEN_3 & tmMonReg[4], tmMonReg[3:0] + 4'h1};
+          else if (_GEN_4)
+            tmMonReg <= 5'h10;
+          else if (_GEN_3)
+            tmMonReg <= 5'h1;
+          if (_GEN_6) begin
+            tmMdayReg <=
+              {_GEN_5 ? _GEN : dayOverMonth ? 2'h0 : tmMdayReg[5:4],
+               tmMdayReg[3:0] + 4'h1};
+            tmWdayReg <= tmWdayReg + 3'h1;
+          end
+          else begin
+            if (_GEN_5)
+              tmMdayReg <= {_GEN, 4'h0};
+            else if (dayOverMonth)
+              tmMdayReg <= 6'h1;
+            if (&tmWdayReg)
+              tmWdayReg <= 3'h0;
+          end
+          if (_GEN_8)
+            tmHourReg <=
+              {_GEN_7 ? _GEN_0 : _GEN_6 ? 2'h0 : tmHourReg[5:4], tmHourReg[3:0] + 4'h1};
+          else if (_GEN_7)
+            tmHourReg <= {_GEN_0, 4'h0};
+          else if (_GEN_6)
+            tmHourReg <= 6'h0;
+          if (_GEN_10)
+            tmMinReg <=
+              {_GEN_9 ? _GEN_35 : _GEN_8 ? 3'h0 : tmMinReg[6:4], tmMinReg[3:0] + 4'h1};
+          else if (_GEN_9)
+            tmMinReg <= {_GEN_35, 4'h0};
+          else if (_GEN_8)
+            tmMinReg <= {3'h0, tmMinReg[3:0]};
+          if (rtcAdvanceSecond)
+            tmSecReg <=
+              {_GEN_11 ? _GEN_36 : _GEN_10 ? 3'h0 : tmSecReg[6:4], tmSecReg[3:0] + 4'h1};
+          else if (_GEN_11)
+            tmSecReg <= {_GEN_36, 4'h0};
+          else if (_GEN_10)
+            tmSecReg <= {3'h0, tmSecReg[3:0]};
+        end
+      end
+      rtcChangeReg <=
+        ~(rtcSaveLoadedRise | saveRtcCommitReg)
+        & (_GEN_1 | _GEN_2 | _GEN_3 | _GEN_4 | dayOverMonth | _GEN_5 | (&tmWdayReg)
+           | _GEN_6 | _GEN_7 | _GEN_8 | _GEN_9 | _GEN_10 | _GEN_11 | rtcAdvanceSecond);
+      if (rtcChangeReg) begin
+      end
+      else begin
+        bufTmYearReg <= tmYearReg;
+        bufTmMonReg <= tmMonReg;
+        bufTmMdayReg <= tmMdayReg;
+        bufTmWdayReg <= tmWdayReg;
+        bufTmHourReg <= tmHourReg;
+        bufTmMinReg <= tmMinReg;
+        bufTmSecReg <= tmSecReg;
       end
       solarThresholdReg <= casez_tmp;
       gyroValueReg <=
@@ -13043,7 +13101,13 @@ module GpioPeripheral(
   assign io_gpio_din = dinReg;
   assign io_rtc_timestampOut = rtcTimestampReg;
   assign io_rtc_savedTimeOut =
-    {tmYearReg, tmMonReg, tmMdayReg, tmWdayReg, tmHourReg, tmMinReg, tmSecReg};
+    {bufTmYearReg,
+     bufTmMonReg,
+     bufTmMdayReg,
+     bufTmWdayReg,
+     bufTmHourReg,
+     bufTmMinReg,
+     bufTmSecReg};
   assign io_rtc_inUse = rtcInUseReg;
   assign io_rumble = rumbleReg;
 endmodule

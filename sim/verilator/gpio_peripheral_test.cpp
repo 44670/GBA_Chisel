@@ -43,6 +43,37 @@ uint64_t packRtcTime(uint8_t year, uint8_t month, uint8_t day, uint8_t wday,
          static_cast<uint64_t>(second & 0x7f);
 }
 
+uint64_t savedRtcTime(const VGpioPeripheralCheck &top) {
+  return top.io_rtc_savedTimeOut;
+}
+
+void loadSavedRtc(VGpioPeripheralCheck &top, uint64_t savedTime,
+                  uint32_t timestamp = 0, uint32_t savedTimestamp = 0) {
+  top.io_rtc_timestampIn = timestamp;
+  top.io_rtc_timestampNew = 1;
+  tick(top);
+  top.io_rtc_timestampNew = 0;
+  top.io_rtc_timestampSaved = savedTimestamp;
+  top.io_rtc_savedTimeIn = savedTime;
+  top.io_rtc_saveLoaded = 1;
+  tick(top);
+  top.io_rtc_saveLoaded = 0;
+  top.eval();
+}
+
+void expectRtcFields(const std::string &name, const VGpioPeripheralCheck &top,
+                     uint8_t year, uint8_t month, uint8_t day, uint8_t wday,
+                     uint8_t hour, uint8_t minute, uint8_t second) {
+  const uint64_t value = savedRtcTime(top);
+  expectEq(name + " year", (value >> 34) & 0xff, year);
+  expectEq(name + " month", (value >> 29) & 0x1f, month);
+  expectEq(name + " day", (value >> 23) & 0x3f, day);
+  expectEq(name + " weekday", (value >> 20) & 0x7, wday);
+  expectEq(name + " hour", (value >> 14) & 0x3f, hour);
+  expectEq(name + " minute", (value >> 7) & 0x7f, minute);
+  expectEq(name + " second", value & 0x7f, second);
+}
+
 void initialize(VGpioPeripheralCheck &top) {
   top.clock = 0;
   top.reset = 1;
@@ -325,93 +356,75 @@ int main(int argc, char **argv) {
   expectEq("rtc default second before tick", top.io_rtc_savedTimeOut & 0x7f, 0x45);
   tickMany(top, 511);
   expectEq("rtc timestamp increments after one second", top.io_rtc_timestampOut, 1);
+  expectEq("rtc buffered second before normalization copy", top.io_rtc_savedTimeOut & 0x7f, 0x45);
+  tickMany(top, 2);
   expectEq("rtc seconds increment after one second", top.io_rtc_savedTimeOut & 0x7f, 0x46);
 
   initialize(top);
-  top.io_rtc_savedTimeIn = packRtcTime(0x24, 0x12, 0x31, 0x6, 0x23, 0x59, 0x59);
-  top.io_rtc_saveLoaded = 1;
-  tick(top);
-  top.io_rtc_saveLoaded = 0;
+  loadSavedRtc(top, packRtcTime(0x24, 0x12, 0x31, 0x6, 0x23, 0x59, 0x59));
   tickMany(top, 510);
-  expectEq("rtc carry year", (top.io_rtc_savedTimeOut >> 34) & 0xff, 0x25);
-  expectEq("rtc carry month", (top.io_rtc_savedTimeOut >> 29) & 0x1f, 0x01);
-  expectEq("rtc carry day", (top.io_rtc_savedTimeOut >> 23) & 0x3f, 0x01);
-  expectEq("rtc carry weekday", (top.io_rtc_savedTimeOut >> 20) & 0x7, 0x00);
-  expectEq("rtc carry hour", (top.io_rtc_savedTimeOut >> 14) & 0x3f, 0x00);
-  expectEq("rtc carry minute", (top.io_rtc_savedTimeOut >> 7) & 0x7f, 0x00);
-  expectEq("rtc carry second", top.io_rtc_savedTimeOut & 0x7f, 0x00);
+  expectRtcFields("rtc carry buffered before ripple", top, 0x24, 0x12, 0x31, 0x6, 0x23, 0x59, 0x59);
+  tickMany(top, 9);
+  expectRtcFields("rtc carry", top, 0x25, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00);
 
   initialize(top);
-  top.io_rtc_savedTimeIn = packRtcTime(0x99, 0x12, 0x31, 0x6, 0x23, 0x59, 0x59);
-  top.io_rtc_saveLoaded = 1;
-  tick(top);
-  top.io_rtc_saveLoaded = 0;
+  loadSavedRtc(top, packRtcTime(0x99, 0x12, 0x31, 0x6, 0x23, 0x59, 0x59));
   tickMany(top, 510);
-  expectEq("rtc carry wraps year", (top.io_rtc_savedTimeOut >> 34) & 0xff, 0x00);
-  expectEq("rtc carry wraps month", (top.io_rtc_savedTimeOut >> 29) & 0x1f, 0x01);
-  expectEq("rtc carry wraps day", (top.io_rtc_savedTimeOut >> 23) & 0x3f, 0x01);
-  expectEq("rtc carry wraps weekday", (top.io_rtc_savedTimeOut >> 20) & 0x7, 0x00);
-  expectEq("rtc carry wraps hour", (top.io_rtc_savedTimeOut >> 14) & 0x3f, 0x00);
-  expectEq("rtc carry wraps minute", (top.io_rtc_savedTimeOut >> 7) & 0x7f, 0x00);
-  expectEq("rtc carry wraps second", top.io_rtc_savedTimeOut & 0x7f, 0x00);
+  tickMany(top, 13);
+  expectRtcFields("rtc carry wraps", top, 0x00, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00);
 
   initialize(top);
-  top.io_rtc_savedTimeIn = packRtcTime(0x24, 0x02, 0x28, 0x2, 0x23, 0x59, 0x59);
-  top.io_rtc_saveLoaded = 1;
-  tick(top);
-  top.io_rtc_saveLoaded = 0;
+  loadSavedRtc(top, packRtcTime(0x24, 0x02, 0x28, 0x2, 0x23, 0x59, 0x59));
   tickMany(top, 510);
-  expectEq("rtc february carry year", (top.io_rtc_savedTimeOut >> 34) & 0xff, 0x24);
-  expectEq("rtc february carry month", (top.io_rtc_savedTimeOut >> 29) & 0x1f, 0x03);
-  expectEq("rtc february carry day", (top.io_rtc_savedTimeOut >> 23) & 0x3f, 0x01);
-  expectEq("rtc february carry weekday", (top.io_rtc_savedTimeOut >> 20) & 0x7, 0x03);
-  expectEq("rtc february carry hour", (top.io_rtc_savedTimeOut >> 14) & 0x3f, 0x00);
-  expectEq("rtc february carry minute", (top.io_rtc_savedTimeOut >> 7) & 0x7f, 0x00);
-  expectEq("rtc february carry second", top.io_rtc_savedTimeOut & 0x7f, 0x00);
+  tickMany(top, 8);
+  expectRtcFields("rtc february carry", top, 0x24, 0x03, 0x01, 0x03, 0x00, 0x00, 0x00);
 
   initialize(top);
-  top.io_rtc_timestampIn = 20;
-  top.io_rtc_timestampNew = 1;
-  tick(top);
-  top.io_rtc_timestampNew = 0;
-  top.io_rtc_timestampSaved = 17;
-  top.io_rtc_savedTimeIn = packRtcTime(0x24, 0x05, 0x22, 0x3, 0x14, 0x36, 0x10);
-  top.io_rtc_saveLoaded = 1;
-  tick(top);
-  top.io_rtc_saveLoaded = 0;
-  tickMany(top, 3);
+  loadSavedRtc(top, packRtcTime(0x24, 0x05, 0x22, 0x3, 0x14, 0x36, 0x10), 20, 17);
+  tickMany(top, 7);
   expectEq("rtc timestamp catch-up seconds", top.io_rtc_savedTimeOut & 0x7f, 0x13);
   expectEq("rtc timestamp catch-up keeps timestamp", top.io_rtc_timestampOut, 20);
 
   initialize(top);
-  top.io_rtc_timestampIn = 20;
-  top.io_rtc_timestampNew = 1;
-  tick(top);
-  top.io_rtc_timestampNew = 0;
-  top.io_rtc_timestampSaved = 25;
-  top.io_rtc_savedTimeIn = packRtcTime(0x24, 0x05, 0x22, 0x3, 0x14, 0x36, 0x10);
-  top.io_rtc_saveLoaded = 1;
-  tick(top);
-  top.io_rtc_saveLoaded = 0;
+  loadSavedRtc(top, packRtcTime(0x24, 0x05, 0x22, 0x3, 0x14, 0x36, 0x10), 20, 25);
   tickMany(top, 3);
   expectEq("rtc future save does not catch up seconds", top.io_rtc_savedTimeOut & 0x7f, 0x10);
   expectEq("rtc future save keeps timestamp", top.io_rtc_timestampOut, 20);
 
   initialize(top);
-  top.io_rtc_timestampIn = 1000;
-  top.io_rtc_timestampNew = 1;
-  tick(top);
-  top.io_rtc_timestampNew = 0;
-  top.io_rtc_timestampSaved = 400;
-  top.io_rtc_savedTimeIn = packRtcTime(0x24, 0x05, 0x22, 0x3, 0x14, 0x00, 0x00);
-  top.io_rtc_saveLoaded = 1;
-  tick(top);
-  top.io_rtc_saveLoaded = 0;
+  loadSavedRtc(top, packRtcTime(0x24, 0x05, 0x22, 0x3, 0x14, 0x00, 0x00), 1000, 400);
   tickMany(top, 510);
   expectEq("rtc catch-up across real tick hour", (top.io_rtc_savedTimeOut >> 14) & 0x3f, 0x14);
-  expectEq("rtc catch-up across real tick minute", (top.io_rtc_savedTimeOut >> 7) & 0x7f, 0x08);
-  expectEq("rtc catch-up across real tick second", top.io_rtc_savedTimeOut & 0x7f, 0x30);
+  expectEq("rtc catch-up across real tick minute", (top.io_rtc_savedTimeOut >> 7) & 0x7f, 0x04);
+  expectEq("rtc catch-up across real tick second", top.io_rtc_savedTimeOut & 0x7f, 0x00);
   expectEq("rtc catch-up real tick increments timestamp", top.io_rtc_timestampOut, 1001);
+
+  initialize(top);
+  loadSavedRtc(top, packRtcTime(0x24, 0x05, 0x22, 0x3, 0x14, 0x00, 0x5a));
+  tickMany(top, 1);
+  expectEq("rtc exposes loaded invalid second before normalization", top.io_rtc_savedTimeOut & 0x7f, 0x5a);
+  tickMany(top, 3);
+  expectRtcFields("rtc normalizes invalid second nibbles", top, 0x24, 0x05, 0x22, 0x03, 0x14, 0x01, 0x00);
+
+  initialize(top);
+  loadSavedRtc(top, packRtcTime(0x24, 0x04, 0x31, 0x3, 0x14, 0x00, 0x00));
+  tickMany(top, 3);
+  expectRtcFields("rtc normalizes impossible month day", top, 0x24, 0x05, 0x01, 0x03, 0x14, 0x00, 0x00);
+
+  initialize(top);
+  loadSavedRtc(top, packRtcTime(0x24, 0x05, 0x22, 0x7, 0x14, 0x00, 0x00));
+  tickMany(top, 3);
+  expectRtcFields("rtc normalizes weekday range", top, 0x24, 0x05, 0x22, 0x00, 0x14, 0x00, 0x00);
+
+  initialize(top);
+  loadSavedRtc(top, packRtcTime(0x24, 0x05, 0x22, 0x3, 0x24, 0x00, 0x00));
+  tickMany(top, 3);
+  expectRtcFields("rtc normalizes hour overflow", top, 0x24, 0x05, 0x23, 0x04, 0x00, 0x00, 0x00);
+
+  initialize(top);
+  loadSavedRtc(top, packRtcTime(0x9a, 0x05, 0x22, 0x3, 0x14, 0x00, 0x00));
+  tickMany(top, 4);
+  expectRtcFields("rtc normalizes invalid year nibbles", top, 0x00, 0x05, 0x22, 0x03, 0x14, 0x00, 0x00);
 
   if (failures != 0) {
     std::cerr << failures << " GPIO peripheral checks failed\n";
