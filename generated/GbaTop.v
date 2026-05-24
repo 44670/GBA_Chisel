@@ -13636,6 +13636,8 @@ module BitmapRenderer(
   reg  [7:0]  yReg;
   reg  [2:0]  modeReg;
   reg         activeReg;
+  reg         bitmapMosaicReg;
+  reg  [3:0]  bitmapMosaicHSizeReg;
   reg  [23:0] pixelIndexReg;
   reg         halfSelectReg;
   reg  [1:0]  byteSelectReg;
@@ -13658,6 +13660,8 @@ module BitmapRenderer(
   reg  [7:0]  yReg2;
   reg  [2:0]  modeReg2;
   reg         activeReg2;
+  reg         bitmapMosaicReg2;
+  reg  [3:0]  bitmapMosaicHSizeReg2;
   reg         forcedBlankReg2_REG;
   reg         forcedBlankReg2;
   reg  [23:0] pixelIndexReg2;
@@ -13666,7 +13670,23 @@ module BitmapRenderer(
   reg         paletteHalfSelectReg;
   reg  [31:0] paletteWordReg;
   reg         paletteValidReg;
-  wire        _bitmapPixel_we_T_1 = modeReg2 == 3'h4;
+  wire        _bitmapNormalReady_T = modeReg2 == 3'h4;
+  wire [14:0] color15 =
+    _bitmapNormalReady_T
+      ? (paletteHalfSelectReg ? paletteWordReg[30:16] : paletteWordReg[14:0])
+      : directColorReg[14:0];
+  wire        bitmapSourceReady = activeReg2 & vramValidReg2;
+  reg  [3:0]  bitmapMosaicCount;
+  reg         bitmapMosaicRepeatVisible;
+  reg  [14:0] bitmapMosaicRepeatColor;
+  wire        bitmapMosaicRepeat =
+    bitmapMosaicReg2 & bitmapMosaicCount < bitmapMosaicHSizeReg2;
+  wire        bitmapNormalReady =
+    bitmapSourceReady & (~_bitmapNormalReady_T | paletteValidReg);
+  wire        bitmapOutputValid =
+    bitmapMosaicRepeat
+      ? bitmapSourceReady & bitmapMosaicRepeatVisible
+      : bitmapNormalReady;
   reg  [3:0]  tileState;
   reg  [1:0]  tileBg;
   reg  [7:0]  tileX;
@@ -14187,8 +14207,6 @@ module BitmapRenderer(
         casez_tmp_12 = _GEN_25;
     endcase
   end // always_comb
-  wire        bitmapPixel_we =
-    activeReg2 & vramValidReg2 & (~_bitmapPixel_we_T_1 | paletteValidReg);
   reg         transparentScanReg2_REG;
   reg         transparentScanReg2;
   wire        _GEN_26 = forcedBlankReg2 | ~tilePixelValid;
@@ -14206,8 +14224,9 @@ module BitmapRenderer(
       : bg3AffineCandidate & ~bg3RegularEnabled;
   wire        _GEN_27 = _GEN_5 & fallbackRegularBgValid;
   wire        visible = io_display_dot < 11'hF0 & io_display_vcount < 8'hA0;
+  wire        bitmapMode = mode3 | mode4 | mode5;
   wire        active =
-    io_display_dispcnt[10] & ~(io_display_dispcnt[7]) & visible & (mode3 | mode4 | mode5)
+    io_display_dispcnt[10] & ~(io_display_dispcnt[7]) & visible & bitmapMode
     & $signed(_affineX_T_4[27:8]) > -20'sh1 & $signed(_affineY_T_4[27:8]) > -20'sh1
     & (mode5
          ? $signed(_affineX_T_4[27:8]) < 20'shA0 & $signed(_affineY_T_4[27:8]) < 20'sh80
@@ -14247,6 +14266,8 @@ module BitmapRenderer(
       yReg <= 8'h0;
       modeReg <= 3'h0;
       activeReg <= 1'h0;
+      bitmapMosaicReg <= 1'h0;
+      bitmapMosaicHSizeReg <= 4'h0;
       pixelIndexReg <= 24'h0;
       halfSelectReg <= 1'h0;
       byteSelectReg <= 2'h0;
@@ -14256,6 +14277,8 @@ module BitmapRenderer(
       yReg2 <= 8'h0;
       modeReg2 <= 3'h0;
       activeReg2 <= 1'h0;
+      bitmapMosaicReg2 <= 1'h0;
+      bitmapMosaicHSizeReg2 <= 4'h0;
       forcedBlankReg2_REG <= 1'h0;
       forcedBlankReg2 <= 1'h0;
       pixelIndexReg2 <= 24'h0;
@@ -14264,6 +14287,9 @@ module BitmapRenderer(
       paletteHalfSelectReg <= 1'h0;
       paletteWordReg <= 32'h0;
       paletteValidReg <= 1'h0;
+      bitmapMosaicCount <= 4'hF;
+      bitmapMosaicRepeatVisible <= 1'h0;
+      bitmapMosaicRepeatColor <= 15'h0;
       tileState <= 4'h0;
       tileBg <= 2'h0;
       tileX <= 8'h0;
@@ -14300,6 +14326,10 @@ module BitmapRenderer(
       yReg <= io_display_vcount;
       modeReg <= io_display_dispcnt[2:0];
       activeReg <= active;
+      bitmapMosaicReg <=
+        io_display_bg2cnt[6] & (|(io_display_mosaic[3:0])) & bitmapMode
+        & io_display_dispcnt[10] & ~(io_display_dispcnt[7]) & visible;
+      bitmapMosaicHSizeReg <= io_display_mosaic[3:0];
       pixelIndexReg <= {16'h0, io_display_vcount} * 24'hF0 + {13'h0, io_display_dot};
       halfSelectReg <= mode3 ? _mode3ByteAddr_T_2[1] : mode5 & _mode5ByteAddr_T_2[1];
       byteSelectReg <= _mode4ByteAddr_T_1[1:0];
@@ -14309,6 +14339,8 @@ module BitmapRenderer(
       yReg2 <= yReg;
       modeReg2 <= modeReg;
       activeReg2 <= activeReg;
+      bitmapMosaicReg2 <= bitmapMosaicReg;
+      bitmapMosaicHSizeReg2 <= bitmapMosaicHSizeReg;
       forcedBlankReg2_REG <= io_display_dispcnt[7] & visible;
       forcedBlankReg2 <= forcedBlankReg2_REG;
       pixelIndexReg2 <= pixelIndexReg;
@@ -14317,6 +14349,25 @@ module BitmapRenderer(
       paletteHalfSelectReg <= casez_tmp[0];
       paletteWordReg <= io_paletteScanReadData;
       paletteValidReg <= io_paletteScanReadValid;
+      if (bitmapMosaicReg2) begin
+        if (bitmapSourceReady) begin
+          if (bitmapMosaicRepeat)
+            bitmapMosaicCount <= bitmapMosaicCount + 4'h1;
+          else if (bitmapNormalReady)
+            bitmapMosaicCount <= 4'h0;
+        end
+      end
+      else
+        bitmapMosaicCount <= 4'hF;
+      bitmapMosaicRepeatVisible <=
+        bitmapMosaicReg2
+        & (bitmapSourceReady & ~bitmapMosaicRepeat & bitmapNormalReady
+           | bitmapMosaicRepeatVisible);
+      if (~bitmapMosaicReg2 | ~bitmapSourceReady | bitmapMosaicRepeat
+          | ~bitmapNormalReady) begin
+      end
+      else
+        bitmapMosaicRepeatColor <= color15;
       if (tileCanRun) begin
         tileState <= casez_tmp_12;
         if (_currentBgAffine_T) begin
@@ -14472,29 +14523,27 @@ module BitmapRenderer(
       ? pixelIndexReg2[15:0]
       : tilePixelValid
           ? {8'h0, tilePixelY} * 16'hF0 + {8'h0, tilePixelX}
-          : bitmapPixel_we ? pixelIndexReg2[15:0] : pixelIndexReg2[15:0];
+          : bitmapOutputValid ? pixelIndexReg2[15:0] : pixelIndexReg2[15:0];
   assign io_pixel_color15 =
     forcedBlankReg2
       ? 15'h7FFF
       : tilePixelValid
           ? tilePixelColor
-          : bitmapPixel_we
-              ? (_bitmapPixel_we_T_1
-                   ? (paletteHalfSelectReg ? paletteWordReg[30:16] : paletteWordReg[14:0])
-                   : directColorReg[14:0])
+          : bitmapOutputValid
+              ? (bitmapMosaicRepeat ? bitmapMosaicRepeatColor : color15)
               : 15'h0;
   assign io_pixel_layer =
     forcedBlankReg2
       ? 3'h2
-      : tilePixelValid ? tilePixelLayer : bitmapPixel_we ? 3'h2 : 3'h7;
+      : tilePixelValid ? tilePixelLayer : bitmapOutputValid ? 3'h2 : 3'h7;
   assign io_pixel_we =
     forcedBlankReg2
       ? forcedBlankReg2
       : tilePixelValid
           ? tilePixelValid
-          : bitmapPixel_we
-              ? bitmapPixel_we
-              : transparentScanReg2 & ~bitmapPixel_we & ~tilePixelValid;
+          : bitmapOutputValid
+              ? bitmapOutputValid
+              : transparentScanReg2 & ~bitmapOutputValid & ~tilePixelValid;
   assign io_debug =
     {3'h0,
      tileY,

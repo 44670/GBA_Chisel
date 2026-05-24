@@ -92,6 +92,8 @@ final class BitmapRenderer extends Module {
   val yReg = RegNext(y, 0.U)
   val modeReg = RegNext(mode, 0.U)
   val activeReg = RegNext(active, false.B)
+  val bitmapMosaicReg = RegNext(bg2Mosaic && io.display.mosaic(3, 0) =/= 0.U && bitmapMode && bg2Enable && !forcedBlank && visible, false.B)
+  val bitmapMosaicHSizeReg = RegNext(io.display.mosaic(3, 0), 0.U)
   val pixelIndexReg = RegNext(screenPixelIndex, 0.U)
   val halfSelectReg = RegNext(Mux(mode3, mode3ByteAddr(1), Mux(mode5, mode5ByteAddr(1), false.B)), false.B)
   val byteSelectReg = RegNext(mode4ByteAddr(1, 0), 0.U)
@@ -113,6 +115,8 @@ final class BitmapRenderer extends Module {
   val yReg2 = RegNext(yReg, 0.U)
   val modeReg2 = RegNext(modeReg, 0.U)
   val activeReg2 = RegNext(activeReg, false.B)
+  val bitmapMosaicReg2 = RegNext(bitmapMosaicReg, false.B)
+  val bitmapMosaicHSizeReg2 = RegNext(bitmapMosaicHSizeReg, 0.U)
   val forcedBlankReg2 = RegNext(RegNext(forcedBlank && visible, false.B), false.B)
   val pixelIndexReg2 = RegNext(pixelIndexReg, 0.U)
   val directColorReg = RegNext(directColor, 0.U)
@@ -122,6 +126,27 @@ final class BitmapRenderer extends Module {
   val paletteValidReg = RegNext(io.paletteScanReadValid, false.B)
   val palettedColor = Mux(paletteHalfSelectReg, paletteWordReg(30, 16), paletteWordReg(14, 0))
   val color15 = Mux(modeReg2 === 4.U, palettedColor, directColorReg(14, 0))
+  val bitmapSourceReady = activeReg2 && vramValidReg2
+  val bitmapMosaicCount = RegInit(15.U(4.W))
+  val bitmapMosaicRepeatVisible = RegInit(false.B)
+  val bitmapMosaicRepeatColor = RegInit(0.U(15.W))
+  val bitmapMosaicRepeat = bitmapMosaicReg2 && bitmapMosaicCount < bitmapMosaicHSizeReg2
+  val bitmapNormalReady = bitmapSourceReady && Mux(modeReg2 === 4.U, paletteValidReg, true.B)
+  val bitmapOutputColor = Mux(bitmapMosaicRepeat, bitmapMosaicRepeatColor, color15)
+  val bitmapOutputValid = Mux(bitmapMosaicRepeat, bitmapSourceReady && bitmapMosaicRepeatVisible, bitmapNormalReady)
+
+  when(!bitmapMosaicReg2) {
+    bitmapMosaicCount := 15.U
+    bitmapMosaicRepeatVisible := false.B
+  }.elsewhen(bitmapSourceReady) {
+    when(bitmapMosaicRepeat) {
+      bitmapMosaicCount := bitmapMosaicCount + 1.U
+    }.elsewhen(bitmapNormalReady) {
+      bitmapMosaicCount := 0.U
+      bitmapMosaicRepeatVisible := true.B
+      bitmapMosaicRepeatColor := color15
+    }
+  }
 
   val tileIdle :: tileRetry :: tileMapReq :: tileMapWait0 :: tileMapWait1 :: tileTileReq :: tileTileWait0 :: tileTileWait1 :: tilePaletteReq :: tilePaletteWait0 :: tilePaletteWait1 :: Nil =
     Enum(11)
@@ -488,13 +513,13 @@ final class BitmapRenderer extends Module {
   bitmapPixel.x := xReg2
   bitmapPixel.y := yReg2
   bitmapPixel.addr := pixelIndexReg2
-  bitmapPixel.color15 := color15
+  bitmapPixel.color15 := bitmapOutputColor
   bitmapPixel.layer := 2.U
   bitmapPixel.priority := io.display.bg2cnt(1, 0)
   bitmapPixel.semiTransparent := false.B
   bitmapPixel.objWindow := false.B
-  bitmapPixel.data := rgb15ToRgb18(color15)
-  bitmapPixel.we := activeReg2 && vramValidReg2 && Mux(modeReg2 === 4.U, paletteValidReg, true.B)
+  bitmapPixel.data := rgb15ToRgb18(bitmapOutputColor)
+  bitmapPixel.we := bitmapOutputValid
 
   val forcedBlankPixel = Wire(new PixelOut)
   forcedBlankPixel.x := xReg2

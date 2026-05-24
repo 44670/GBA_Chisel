@@ -242,6 +242,36 @@ int main(int argc, char **argv) {
   expectEq("mode4 palette zero pixel we", top.io_pixel_we, 1);
   expectEq("mode4 palette zero pixel data", top.io_pixel_data, expandRgb15(0x001f));
 
+  initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 4u;
+  top.io_display_bg2cnt = 1u << 6; // BG2 bitmap mosaic.
+  top.io_display_mosaic = 1;
+  top.io_display_vcount = 0;
+  bool mode4MosaicFirstPixelSeen = false;
+  bool mode4MosaicRepeatPixelSeen = false;
+  bool mode4MosaicRepeatBeforeCache = false;
+  for (int cycle = 0; cycle < 16 && !mode4MosaicRepeatPixelSeen; ++cycle) {
+    top.io_display_dot = cycle;
+    top.io_vramScanReadData = 0x00000001; // Source x0 palette index 1; x1 reuses source x0 under mosaic.
+    top.io_vramScanReadValid = 1;
+    top.io_paletteScanReadData = 0x03e0001f;
+    top.io_paletteScanReadValid = mode4MosaicFirstPixelSeen ? 0 : 1;
+    tick(top);
+    if (top.io_pixel_we && top.io_pixel_x == 0) {
+      mode4MosaicFirstPixelSeen = true;
+      expectEq("mode4 mosaic x0 data", top.io_pixel_data, expandRgb15(0x03e0));
+    }
+    if (top.io_pixel_we && top.io_pixel_x == 1) {
+      mode4MosaicRepeatPixelSeen = true;
+      mode4MosaicRepeatBeforeCache = !mode4MosaicFirstPixelSeen;
+      expectEq("mode4 mosaic x1 data without palette", top.io_pixel_data, expandRgb15(0x03e0));
+    }
+  }
+  expectEq("mode4 mosaic first pixel observed", mode4MosaicFirstPixelSeen, true);
+  expectEq("mode4 mosaic repeat pixel observed", mode4MosaicRepeatPixelSeen, true);
+  expectEq("mode4 mosaic repeat waited for first cache", mode4MosaicRepeatBeforeCache, false);
+
+  initialize(top);
   top.io_display_dispcnt = (1u << 10) | (1u << 4) | 4u;
   top.io_display_vcount = 0;
   top.io_display_dot = 2;
@@ -360,6 +390,30 @@ int main(int argc, char **argv) {
   expectEq("mode3 mosaic screen x", top.io_pixel_x, 3);
   expectEq("mode3 mosaic screen y", top.io_pixel_y, 3);
   expectEq("mode3 mosaic pixel data", top.io_pixel_data, expandRgb15(0x001f));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 3u;
+  top.io_display_bg2cnt = 1u << 6; // BG2 bitmap mosaic.
+  top.io_display_mosaic = 1;
+  top.io_display_vcount = 0;
+  bool mode3MosaicFirstPixelSeen = false;
+  bool mode3MosaicRepeatPixelSeen = false;
+  for (int cycle = 0; cycle < 16 && !mode3MosaicRepeatPixelSeen; ++cycle) {
+    top.io_display_dot = cycle;
+    top.io_vramScanReadData = cycle >= 2 ? 0x00007c00 : 0x000003e0;
+    top.io_vramScanReadValid = 1;
+    tick(top);
+    if (top.io_pixel_we && top.io_pixel_x == 0) {
+      mode3MosaicFirstPixelSeen = true;
+      expectEq("mode3 mosaic cached x0 data", top.io_pixel_data, expandRgb15(0x03e0));
+    }
+    if (top.io_pixel_we && top.io_pixel_x == 1) {
+      mode3MosaicRepeatPixelSeen = true;
+      expectEq("mode3 mosaic cached x1 data", top.io_pixel_data, expandRgb15(0x03e0));
+    }
+  }
+  expectEq("mode3 mosaic cached first pixel observed", mode3MosaicFirstPixelSeen, true);
+  expectEq("mode3 mosaic cached repeat pixel observed", mode3MosaicRepeatPixelSeen, true);
 
   initialize(top);
   top.io_display_dispcnt = (1u << 10) | 3u;
