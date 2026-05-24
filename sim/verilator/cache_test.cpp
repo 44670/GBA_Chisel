@@ -56,10 +56,9 @@ void fillMiss(VCacheCheck &top, uint32_t first, uint32_t second) {
   top.io_memReadData = first;
   top.io_memReadData2 = second;
   tick(top);
-  expectEq("filled miss waits for cache hit cycle", top.io_readDone, 0);
+  expectEq("filled miss does not assert cache hit while accepting memory data", top.io_readDone, 0);
   tick(top);
-  expectEq("filled miss returns done", top.io_readDone, 1);
-  tick(top);
+  expectEq("filled miss completes without cache read_done", top.io_readDone, 0);
   top.io_memReadDone = 0;
   top.io_memReadData = 0;
   top.io_memReadData2 = 0;
@@ -67,6 +66,7 @@ void fillMiss(VCacheCheck &top, uint32_t first, uint32_t second) {
 }
 
 void fillDelayedMiss(VCacheCheck &top, uint32_t first, uint32_t second, uint32_t selected) {
+  const uint32_t requestedAddr = top.io_readAddr;
   expectEq("delayed miss waits before memory read pulse", top.io_memReadEna, 0);
   tick(top);
   expectEq("delayed miss asserts memory read", top.io_memReadEna, 1);
@@ -76,15 +76,17 @@ void fillDelayedMiss(VCacheCheck &top, uint32_t first, uint32_t second, uint32_t
   top.io_memReadData = first;
   top.io_memReadData2 = second;
   tick(top);
-  expectEq("delayed miss waits for cache hit cycle", top.io_readDone, 0);
+  expectEq("delayed miss does not assert cache hit while accepting memory data", top.io_readDone, 0);
   tick(top);
-  expectEq("delayed miss returns done", top.io_readDone, 1);
-  expectEq("delayed miss returns selected word", top.io_readData, selected);
-  tick(top);
+  expectEq("delayed miss completes without cache read_done", top.io_readDone, 0);
   top.io_memReadDone = 0;
   top.io_memReadData = 0;
   top.io_memReadData2 = 0;
   top.eval();
+  request(top, requestedAddr);
+  expectEq("delayed-filled later hit returns done", top.io_readDone, 1);
+  expectEq("delayed-filled later hit returns selected word", top.io_readData, selected);
+  tick(top);
 }
 
 void drainClear(VCacheCheck &top) {
@@ -146,9 +148,6 @@ int main(int argc, char **argv) {
   request(top, 0x00000031);
   expectEq("gb off invalidates cache after request lookup", top.io_memReadEna, 0);
   fillDelayedMiss(top, 0x13572468, 0x24681357, 0x13572468);
-  request(top, 0x00000031);
-  expectEq("delayed-filled upper hit done", top.io_readDone, 1);
-  expectEq("delayed-filled upper hit data", top.io_readData, 0x13572468);
 
   if (failures != 0) {
     std::cerr << failures << " cache checks failed\n";

@@ -75,14 +75,18 @@ int main(int argc, char **argv) {
   top.io_memReadData = 0x01020304;
   top.io_memReadData2 = 0x05060708;
   tick(top);
-  expectEq("softmap fill waits for cache hit cycle", top.io_readDone, 0);
+  expectEq("softmap fill does not assert cache hit while accepting memory data", top.io_readDone, 0);
   tick(top);
-  expectEq("softmap fill returns selected upper word", top.io_readData, 0x01020304);
-  tick(top);
+  expectEq("softmap fill completes without cache read_done", top.io_readDone, 0);
   top.io_memReadDone = 0;
   top.io_memReadData = 0;
   top.io_memReadData2 = 0;
   top.eval();
+
+  request(top, 0x00000123);
+  expectEq("softmap later hit returns selected upper word", top.io_readData, 0x01020304);
+  expectEq("softmap later hit returns done", top.io_readDone, 1);
+  tick(top);
 
   request(top, 0x00000122);
   expectEq("softmap lower neighbor hits without refill", top.io_memReadEna, 0);

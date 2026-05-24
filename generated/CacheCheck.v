@@ -71,143 +71,145 @@ module Cache(
   reg  [24:0] readAddrReg;
   reg  [31:0] firstWordReg;
   reg  [31:0] secondWordReg;
+  reg  [63:0] dataOutReg;
+  reg  [19:0] tagOutReg;
+  reg         validOutReg;
   reg         memReadEnaReg;
-  wire [63:0] fillLineData =
-    selectUpperReg ? {firstWordReg, secondWordReg} : {secondWordReg, firstWordReg};
-  reg  [19:0] casez_tmp;
+  wire        hit = validOutReg & tagOutReg == tagReg;
+  reg  [63:0] casez_tmp;
   always_comb begin
-    casez (indexReg)
+    casez (io_readAddr[4:1])
       4'b0000:
-        casez_tmp = tagMem_0;
+        casez_tmp = dataMem_0;
       4'b0001:
-        casez_tmp = tagMem_1;
+        casez_tmp = dataMem_1;
       4'b0010:
-        casez_tmp = tagMem_2;
+        casez_tmp = dataMem_2;
       4'b0011:
-        casez_tmp = tagMem_3;
+        casez_tmp = dataMem_3;
       4'b0100:
-        casez_tmp = tagMem_4;
+        casez_tmp = dataMem_4;
       4'b0101:
-        casez_tmp = tagMem_5;
+        casez_tmp = dataMem_5;
       4'b0110:
-        casez_tmp = tagMem_6;
+        casez_tmp = dataMem_6;
       4'b0111:
-        casez_tmp = tagMem_7;
+        casez_tmp = dataMem_7;
       4'b1000:
-        casez_tmp = tagMem_8;
+        casez_tmp = dataMem_8;
       4'b1001:
-        casez_tmp = tagMem_9;
+        casez_tmp = dataMem_9;
       4'b1010:
-        casez_tmp = tagMem_10;
+        casez_tmp = dataMem_10;
       4'b1011:
-        casez_tmp = tagMem_11;
+        casez_tmp = dataMem_11;
       4'b1100:
-        casez_tmp = tagMem_12;
+        casez_tmp = dataMem_12;
       4'b1101:
-        casez_tmp = tagMem_13;
+        casez_tmp = dataMem_13;
       4'b1110:
-        casez_tmp = tagMem_14;
+        casez_tmp = dataMem_14;
       default:
-        casez_tmp = tagMem_15;
+        casez_tmp = dataMem_15;
     endcase
   end // always_comb
-  reg         casez_tmp_0;
+  reg  [19:0] casez_tmp_0;
   always_comb begin
-    casez (indexReg)
+    casez (io_readAddr[4:1])
       4'b0000:
-        casez_tmp_0 = validMem_0;
+        casez_tmp_0 = tagMem_0;
       4'b0001:
-        casez_tmp_0 = validMem_1;
+        casez_tmp_0 = tagMem_1;
       4'b0010:
-        casez_tmp_0 = validMem_2;
+        casez_tmp_0 = tagMem_2;
       4'b0011:
-        casez_tmp_0 = validMem_3;
+        casez_tmp_0 = tagMem_3;
       4'b0100:
-        casez_tmp_0 = validMem_4;
+        casez_tmp_0 = tagMem_4;
       4'b0101:
-        casez_tmp_0 = validMem_5;
+        casez_tmp_0 = tagMem_5;
       4'b0110:
-        casez_tmp_0 = validMem_6;
+        casez_tmp_0 = tagMem_6;
       4'b0111:
-        casez_tmp_0 = validMem_7;
+        casez_tmp_0 = tagMem_7;
       4'b1000:
-        casez_tmp_0 = validMem_8;
+        casez_tmp_0 = tagMem_8;
       4'b1001:
-        casez_tmp_0 = validMem_9;
+        casez_tmp_0 = tagMem_9;
       4'b1010:
-        casez_tmp_0 = validMem_10;
+        casez_tmp_0 = tagMem_10;
       4'b1011:
-        casez_tmp_0 = validMem_11;
+        casez_tmp_0 = tagMem_11;
       4'b1100:
-        casez_tmp_0 = validMem_12;
+        casez_tmp_0 = tagMem_12;
       4'b1101:
-        casez_tmp_0 = validMem_13;
+        casez_tmp_0 = tagMem_13;
       4'b1110:
-        casez_tmp_0 = validMem_14;
+        casez_tmp_0 = tagMem_14;
       default:
-        casez_tmp_0 = validMem_15;
+        casez_tmp_0 = tagMem_15;
     endcase
   end // always_comb
-  wire        hit = casez_tmp_0 & casez_tmp == tagReg;
-  reg  [2:0]  casez_tmp_1;
+  reg         casez_tmp_1;
+  always_comb begin
+    casez (io_readAddr[4:1])
+      4'b0000:
+        casez_tmp_1 = validMem_0;
+      4'b0001:
+        casez_tmp_1 = validMem_1;
+      4'b0010:
+        casez_tmp_1 = validMem_2;
+      4'b0011:
+        casez_tmp_1 = validMem_3;
+      4'b0100:
+        casez_tmp_1 = validMem_4;
+      4'b0101:
+        casez_tmp_1 = validMem_5;
+      4'b0110:
+        casez_tmp_1 = validMem_6;
+      4'b0111:
+        casez_tmp_1 = validMem_7;
+      4'b1000:
+        casez_tmp_1 = validMem_8;
+      4'b1001:
+        casez_tmp_1 = validMem_9;
+      4'b1010:
+        casez_tmp_1 = validMem_10;
+      4'b1011:
+        casez_tmp_1 = validMem_11;
+      4'b1100:
+        casez_tmp_1 = validMem_12;
+      4'b1101:
+        casez_tmp_1 = validMem_13;
+      4'b1110:
+        casez_tmp_1 = validMem_14;
+      default:
+        casez_tmp_1 = validMem_15;
+    endcase
+  end // always_comb
+  reg  [2:0]  casez_tmp_2;
   always_comb begin
     casez (state)
       3'b000:
-        casez_tmp_1 = io_readEnable ? 3'h2 : state;
+        casez_tmp_2 = io_readEnable ? 3'h2 : state;
       3'b001:
-        casez_tmp_1 = (&clearIndexReg) ? 3'h0 : state;
+        casez_tmp_2 = (&clearIndexReg) ? 3'h0 : state;
       3'b010:
-        casez_tmp_1 = hit ? 3'h0 : 3'h3;
+        casez_tmp_2 = hit ? 3'h0 : 3'h3;
       3'b011:
-        casez_tmp_1 = io_memReadDone ? 3'h4 : state;
+        casez_tmp_2 = io_memReadDone ? 3'h4 : state;
       3'b100:
-        casez_tmp_1 = 3'h2;
+        casez_tmp_2 = 3'h0;
       3'b101:
-        casez_tmp_1 = state;
+        casez_tmp_2 = state;
       3'b110:
-        casez_tmp_1 = state;
+        casez_tmp_2 = state;
       default:
-        casez_tmp_1 = state;
+        casez_tmp_2 = state;
     endcase
   end // always_comb
-  reg  [63:0] casez_tmp_2;
-  always_comb begin
-    casez (indexReg)
-      4'b0000:
-        casez_tmp_2 = dataMem_0;
-      4'b0001:
-        casez_tmp_2 = dataMem_1;
-      4'b0010:
-        casez_tmp_2 = dataMem_2;
-      4'b0011:
-        casez_tmp_2 = dataMem_3;
-      4'b0100:
-        casez_tmp_2 = dataMem_4;
-      4'b0101:
-        casez_tmp_2 = dataMem_5;
-      4'b0110:
-        casez_tmp_2 = dataMem_6;
-      4'b0111:
-        casez_tmp_2 = dataMem_7;
-      4'b1000:
-        casez_tmp_2 = dataMem_8;
-      4'b1001:
-        casez_tmp_2 = dataMem_9;
-      4'b1010:
-        casez_tmp_2 = dataMem_10;
-      4'b1011:
-        casez_tmp_2 = dataMem_11;
-      4'b1100:
-        casez_tmp_2 = dataMem_12;
-      4'b1101:
-        casez_tmp_2 = dataMem_13;
-      4'b1110:
-        casez_tmp_2 = dataMem_14;
-      default:
-        casez_tmp_2 = dataMem_15;
-    endcase
-  end // always_comb
-  wire [63:0] readLine = state == 3'h4 ? fillLineData : casez_tmp_2;
+  wire [63:0] fillLineData =
+    selectUpperReg ? {firstWordReg, secondWordReg} : {secondWordReg, firstWordReg};
   wire        _GEN = state == 3'h1;
   wire        _GEN_0 = state == 3'h0;
   wire        _GEN_1 = state == 3'h2;
@@ -305,11 +307,14 @@ module Cache(
       readAddrReg <= 25'h0;
       firstWordReg <= 32'h0;
       secondWordReg <= 32'h0;
+      dataOutReg <= 64'h0;
+      tagOutReg <= 20'h0;
+      validOutReg <= 1'h0;
       memReadEnaReg <= 1'h0;
     end
     else begin
       if (io_gbOn) begin
-        state <= casez_tmp_1;
+        state <= casez_tmp_2;
         validMem_0 <=
           _GEN ? (|clearIndexReg) & validMem_0 : ~_GEN_5 & _GEN_4 | validMem_0;
         validMem_1 <=
@@ -346,6 +351,9 @@ module Cache(
         end
         else
           clearIndexReg <= clearIndexReg + 4'h1;
+        dataOutReg <= casez_tmp;
+        tagOutReg <= casez_tmp_0;
+        validOutReg <= casez_tmp_1;
       end
       else begin
         state <= 3'h1;
@@ -496,9 +504,9 @@ module Cache(
       memReadEnaReg <= ~(~io_gbOn | _GEN | _GEN_0) & _GEN_1 & ~hit;
     end
   end // always @(posedge)
-  assign io_readData = selectUpperReg ? readLine[63:32] : readLine[31:0];
+  assign io_readData = selectUpperReg ? dataOutReg[63:32] : dataOutReg[31:0];
   assign io_readDone = state == 3'h2 & hit;
-  assign io_readFull = readLine;
+  assign io_readFull = dataOutReg;
   assign io_memReadEna = memReadEnaReg;
   assign io_memReadAddr = readAddrReg;
 endmodule

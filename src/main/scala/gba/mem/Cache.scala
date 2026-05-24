@@ -40,19 +40,24 @@ final class Cache(entries: Int = 16, softmapBase: Int = 0) extends Module {
   val readAddrReg = RegInit(0.U(25.W))
   val firstWordReg = RegInit(0.U(32.W))
   val secondWordReg = RegInit(0.U(32.W))
+  val dataOutReg = RegInit(0.U(64.W))
+  val tagOutReg = RegInit(0.U(tagBits.W))
+  val validOutReg = RegInit(false.B)
   val memReadEnaReg = RegInit(false.B)
 
   val requestIndex = io.readAddr(indexBits, 1)
   val requestTag = io.readAddr(24, indexBits + 1)
-  val cachedLine = dataMem(indexReg)
   val fillLineData = Mux(selectUpperReg, Cat(firstWordReg, secondWordReg), Cat(secondWordReg, firstWordReg))
-  val hit = validMem(indexReg) && tagMem(indexReg) === tagReg
+  val hit = validOutReg && tagOutReg === tagReg
 
   when(!io.gbOn) {
     clearIndexReg := 0.U
     state := clearCache
     memReadEnaReg := false.B
   }.otherwise {
+    dataOutReg := dataMem(requestIndex)
+    tagOutReg := tagMem(requestIndex)
+    validOutReg := validMem(requestIndex)
     memReadEnaReg := false.B
     switch(state) {
       is(clearCache) {
@@ -91,14 +96,13 @@ final class Cache(entries: Int = 16, softmapBase: Int = 0) extends Module {
         dataMem(indexReg) := fillLineData
         tagMem(indexReg) := tagReg
         validMem(indexReg) := true.B
-        state := readOut
+        state := idle
       }
     }
   }
 
-  val readLine = Mux(state === fillLine, fillLineData, cachedLine)
-  io.readFull := readLine
-  io.readData := Mux(selectUpperReg, readLine(63, 32), readLine(31, 0))
+  io.readFull := dataOutReg
+  io.readData := Mux(selectUpperReg, dataOutReg(63, 32), dataOutReg(31, 0))
   io.readDone := state === readOut && hit
   io.memReadEna := memReadEnaReg
   io.memReadAddr := softmapBase.U(25.W) + readAddrReg
