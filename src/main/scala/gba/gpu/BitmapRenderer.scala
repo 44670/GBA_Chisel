@@ -360,6 +360,9 @@ final class BitmapRenderer extends Module {
     when(tileX === 239.U) {
       tileX := 0.U
       tileY := Mux(tileY === 159.U, 0.U, tileY + 1.U)
+      tileLastColorValid := false.B
+      tileMosaicCount := 15.U
+      tileMosaicRepeatVisible := false.B
     }.otherwise {
       tileX := tileX + 1.U
     }
