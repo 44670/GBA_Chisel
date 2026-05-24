@@ -38,7 +38,7 @@ void initializeInputs(VGbaCpu &top) {
   top.io_waitCntUpdate = 0;
   top.io_settle = 0;
   top.io_dmaOn = 0;
-  top.io_doStep = 0;
+  top.io_doStep = 1;
   top.io_dmaCycles_newCycles = 0;
   top.io_dmaCycles_firstCycles = 0;
   top.io_dmaCycles_dwordCycles = 0;
@@ -62,6 +62,16 @@ void fetch(VGbaCpu &top, uint32_t instruction, uint32_t nextAddress) {
   top.io_busResp_done = 1;
   tick(top);
   expectEq("next fetch address", top.io_busReq_addr, nextAddress);
+}
+
+void completePrefetch(VGbaCpu &top, uint32_t address, uint32_t instruction) {
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("prefetch address", top.io_busReq_addr, address);
+  expectEq("prefetch direction", top.io_busReq_readNotWrite, 1);
+  top.io_busResp_readData = instruction;
+  top.io_busResp_done = 1;
+  tick(top);
 }
 
 }  // namespace
@@ -154,6 +164,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe5810000; // STR r0,[r1] stores the original r0.
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, 20, 0xe1a00000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("failed ARM data-processing condition keeps register", top.io_busReq_writeData, 0x20);
@@ -171,6 +182,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe581e000; // STR lr,[r1] stores the original LR.
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, 16, 0xe1a00000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("failed ARM branch-link condition keeps lr", top.io_busReq_writeData, 0x44);

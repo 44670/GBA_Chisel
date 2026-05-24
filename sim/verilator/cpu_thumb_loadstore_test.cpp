@@ -38,7 +38,7 @@ void initializeInputs(VGbaCpu &top) {
   top.io_waitCntUpdate = 0;
   top.io_settle = 0;
   top.io_dmaOn = 0;
-  top.io_doStep = 0;
+  top.io_doStep = 1;
   top.io_dmaCycles_newCycles = 0;
   top.io_dmaCycles_firstCycles = 0;
   top.io_dmaCycles_dwordCycles = 0;
@@ -62,6 +62,17 @@ void fetch(VGbaCpu &top, uint32_t instruction, uint32_t nextAddress) {
   top.io_busResp_done = 1;
   tick(top);
   expectEq("next fetch address", top.io_busReq_addr, nextAddress);
+}
+
+void completePrefetch(VGbaCpu &top, const std::string &name, uint32_t address,
+                      uint32_t instruction) {
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq(name + " prefetch address", top.io_busReq_addr, address);
+  expectEq(name + " prefetch direction", top.io_busReq_readNotWrite, 1);
+  top.io_busResp_readData = instruction;
+  top.io_busResp_done = 1;
+  tick(top);
 }
 
 }  // namespace
@@ -91,6 +102,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x000070c1; // STRB r1,[r0,#3]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb immediate byte store", 0x12, 0x000078c2);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb immediate byte store address", top.io_busReq_addr, 0x83);
@@ -100,11 +112,11 @@ int main(int argc, char **argv) {
   expectEq("thumb immediate byte store value", top.io_busReq_writeData, 0xab);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb immediate byte store fetch", top.io_busReq_addr, 0x12);
 
   top.io_busResp_readData = 0x000078c2; // LDRB r2,[r0,#3]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb immediate byte load", 0x14, 0x00006042);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb immediate byte load address", top.io_busReq_addr, 0x83);
@@ -114,11 +126,11 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x0000005a;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb immediate byte load fetch", top.io_busReq_addr, 0x14);
 
   top.io_busResp_readData = 0x00006042; // STR r2,[r0,#4]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb loaded byte zero-extended store", 0x16, 0x00008041);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb loaded byte zero-extended store address", top.io_busReq_addr, 0x84);
@@ -130,6 +142,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00008041; // STRH r1,[r0,#2]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb immediate halfword store", 0x18, 0x00008842);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb immediate halfword store address", top.io_busReq_addr, 0x82);
@@ -139,11 +152,11 @@ int main(int argc, char **argv) {
   expectEq("thumb immediate halfword store value", top.io_busReq_writeData, 0xab);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb immediate halfword store fetch", top.io_busReq_addr, 0x18);
 
   top.io_busResp_readData = 0x00008842; // LDRH r2,[r0,#2]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb immediate halfword load", 0x1a, 0x00006082);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb immediate halfword load address", top.io_busReq_addr, 0x82);
@@ -153,11 +166,11 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00001234;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb immediate halfword load fetch", top.io_busReq_addr, 0x1a);
 
   top.io_busResp_readData = 0x00006082; // STR r2,[r0,#8]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb loaded halfword zero-extended store", 0x1c, 0x00005ac4);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb loaded halfword zero-extended store address", top.io_busReq_addr, 0x88);
@@ -169,6 +182,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00005ac4; // LDRH r4,[r0,r3]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb register-offset odd halfword load", 0x1e, 0x000060c4);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb register-offset odd halfword load address", top.io_busReq_addr, 0x91);
@@ -177,11 +191,11 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x78000056;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb odd halfword load fetch", top.io_busReq_addr, 0x1e);
 
   top.io_busResp_readData = 0x000060c4; // STR r4,[r0,#12]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb odd halfword raw storeback", 0x20, 0x000046c0);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb odd halfword raw storeback address", top.io_busReq_addr, 0x8c);

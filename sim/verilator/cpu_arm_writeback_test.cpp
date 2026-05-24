@@ -38,7 +38,7 @@ void initializeInputs(VGbaCpu &top) {
   top.io_waitCntUpdate = 0;
   top.io_settle = 0;
   top.io_dmaOn = 0;
-  top.io_doStep = 0;
+  top.io_doStep = 1;
   top.io_dmaCycles_newCycles = 0;
   top.io_dmaCycles_firstCycles = 0;
   top.io_dmaCycles_dwordCycles = 0;
@@ -55,6 +55,17 @@ void initializeInputs(VGbaCpu &top) {
   top.io_debugIn_timer1 = 0;
   top.io_debugIn_timer2 = 0;
   top.io_debugIn_timer3 = 0;
+}
+
+void completePrefetch(VGbaCpu &top, const std::string &name, uint32_t address,
+                      uint32_t instruction) {
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq(name + " prefetch address", top.io_busReq_addr, address);
+  expectEq(name + " prefetch direction", top.io_busReq_readNotWrite, 1);
+  top.io_busResp_readData = instruction;
+  top.io_busResp_done = 1;
+  tick(top);
 }
 
 }  // namespace
@@ -85,6 +96,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe4810008;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "post-index store", 12, 0xe5810000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("post-index store request address", top.io_busReq_addr, 0x80);
@@ -93,11 +105,11 @@ int main(int argc, char **argv) {
 
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post-index store next fetch", top.io_busReq_addr, 12);
 
   top.io_busResp_readData = 0xe5810000;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "writeback base store", 16, 0xe3a02004);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("writeback base store request address", top.io_busReq_addr, 0x88);
@@ -106,7 +118,6 @@ int main(int argc, char **argv) {
 
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("writeback base store next fetch", top.io_busReq_addr, 16);
   top.io_busResp_readData = 0xe3a02004;
   top.io_busResp_done = 1;
   tick(top);
@@ -115,6 +126,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe7810002;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "register-offset store", 24, 0xe7913082);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("register-offset store request address", top.io_busReq_addr, 0x8c);
@@ -123,11 +135,11 @@ int main(int argc, char **argv) {
 
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("register-offset store next fetch", top.io_busReq_addr, 24);
 
   top.io_busResp_readData = 0xe7913082;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "shifted register-offset load", 28, 0xe5813000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("shifted register-offset load request address", top.io_busReq_addr, 0x90);
@@ -136,22 +148,22 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x000000ab;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("shifted register-offset load next fetch", top.io_busReq_addr, 28);
 
   top.io_busResp_readData = 0xe5813000;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "shifted register-offset loaded storeback", 32, 0xe4913004);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("shifted register-offset loaded storeback address", top.io_busReq_addr, 0x88);
   expectEq("shifted register-offset loaded storeback value", top.io_busReq_writeData, 0xab);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("shifted register-offset loaded storeback next fetch", top.io_busReq_addr, 32);
 
   top.io_busResp_readData = 0xe4913004;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "load post-index", 36, 0xe5810000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("load post-index request address", top.io_busReq_addr, 0x88);
@@ -163,11 +175,11 @@ int main(int argc, char **argv) {
   expectEq("load post-index writeback bubble enable", top.io_busReq_enable, 0);
   top.io_busResp_done = 0;
   tick(top);
-  expectEq("load post-index next fetch", top.io_busReq_addr, 36);
 
   top.io_busResp_readData = 0xe5810000;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "load post-index updated base store", 40, 0xe3a0d080);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("load post-index updated base store address", top.io_busReq_addr, 0x8c);
@@ -175,7 +187,6 @@ int main(int argc, char **argv) {
 
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("after updated base store fetch", top.io_busReq_addr, 40);
 
   top.io_busResp_readData = 0xe3a0d080;
   top.io_busResp_done = 1;
@@ -190,6 +201,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe52d4004; // STR r4,[sp,#-4]!
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "pre-index stack store", 52, 0xe59d5000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("pre-index stack store address", top.io_busReq_addr, 0x7c);
@@ -197,22 +209,22 @@ int main(int argc, char **argv) {
 
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("pre-index stack store next fetch", top.io_busReq_addr, 52);
 
   top.io_busResp_readData = 0xe59d5000; // LDR r5,[sp]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "pre-index updated sp load", 56, 0xe5cd4003);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("pre-index updated sp load address", top.io_busReq_addr, 0x7c);
   top.io_busResp_readData = 0x00000066;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("pre-index updated sp load next fetch", top.io_busReq_addr, 56);
 
   top.io_busResp_readData = 0xe5cd4003; // STRB r4,[sp,#3]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "arm byte store", 60, 0xe5dd6003);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("arm byte store request address", top.io_busReq_addr, 0x7f);
@@ -223,11 +235,11 @@ int main(int argc, char **argv) {
 
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("arm byte store next fetch", top.io_busReq_addr, 60);
 
   top.io_busResp_readData = 0xe5dd6003; // LDRB r6,[sp,#3]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "arm byte load", 64, 0xe58d6008);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("arm byte load request address", top.io_busReq_addr, 0x7f);
@@ -237,11 +249,11 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x000000f1;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("arm byte load next fetch", top.io_busReq_addr, 64);
 
   top.io_busResp_readData = 0xe58d6008; // STR r6,[sp,#8]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "arm loaded byte zero-extended store", 68, 0xe58df00c);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("arm loaded byte zero-extended store address", top.io_busReq_addr, 0x84);
@@ -250,11 +262,11 @@ int main(int argc, char **argv) {
 
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("after loaded byte zero-extended store fetch", top.io_busReq_addr, 68);
 
   top.io_busResp_readData = 0xe58df00c; // STR pc,[sp,#12]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "arm pc store", 72, 0xe4911004);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("arm pc store request address", top.io_busReq_addr, 0x88);
@@ -263,11 +275,11 @@ int main(int argc, char **argv) {
 
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("after pc store fetch", top.io_busReq_addr, 72);
 
   top.io_busResp_readData = 0xe4911004; // LDR r1,[r1],#4
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "load base-dest writeback suppress", 76, 0xe58d1010);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("load base-dest writeback suppress request address", top.io_busReq_addr, 0x8c);
@@ -276,11 +288,11 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x12345678;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("load base-dest writeback suppress next fetch", top.io_busReq_addr, 76);
 
   top.io_busResp_readData = 0xe58d1010; // STR r1,[sp,#16]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "load base-dest retained loaded store", 80, 0xe3a01080);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("load base-dest retained loaded store address", top.io_busReq_addr, 0x8c);
@@ -288,7 +300,6 @@ int main(int argc, char **argv) {
 
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("after load base-dest retained loaded store fetch", top.io_busReq_addr, 80);
 
   top.io_busResp_readData = 0xe3a01080; // MOV r1,#0x80
   top.io_busResp_done = 1;
@@ -298,6 +309,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe781000f; // STR r0,[r1,pc]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "register-offset pc source store", 88, 0xe1a00000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("register-offset pc source store address", top.io_busReq_addr, 0xdc);
@@ -327,6 +339,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe5832000; // STR r2,[r3]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "register-shift pc rs store", 16, 0xe1a00000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("register-shift pc rs store address", top.io_busReq_addr, 0x04000000);

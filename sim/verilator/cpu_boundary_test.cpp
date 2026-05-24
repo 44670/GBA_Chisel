@@ -38,7 +38,7 @@ void initializeInputs(VGbaCpu &top) {
   top.io_waitCntUpdate = 0;
   top.io_settle = 0;
   top.io_dmaOn = 0;
-  top.io_doStep = 0;
+  top.io_doStep = 1;
   top.io_dmaCycles_newCycles = 0;
   top.io_dmaCycles_firstCycles = 0;
   top.io_dmaCycles_dwordCycles = 0;
@@ -57,6 +57,17 @@ void initializeInputs(VGbaCpu &top) {
   top.io_debugIn_timer3 = 0;
 }
 
+void completePrefetch(VGbaCpu &top, const std::string &name, uint32_t address,
+                      uint32_t instruction) {
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq(name + " prefetch address", top.io_busReq_addr, address);
+  expectEq(name + " prefetch direction", top.io_busReq_readNotWrite, 1);
+  top.io_busResp_readData = instruction;
+  top.io_busResp_done = 1;
+  tick(top);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -73,7 +84,7 @@ int main(int argc, char **argv) {
   expectEq("initial bus read direction", top.io_busReq_readNotWrite, 1);
   expectEq("initial bus access word", top.io_busReq_access, 2);
   expectEq("initial byte enable", top.io_busReq_byteEnable, 0xf);
-  expectEq("initial bus idle", top.io_busIdle, 1);
+  expectEq("initial bus idle", top.io_busIdle, 0);
   expectEq("initial trace valid", top.io_trace_valid, 0);
   expectEq("initial cycle valid", top.io_newCyclesValid, 0);
   expectEq("initial cycle count", top.io_newCycles, 0);
@@ -161,8 +172,141 @@ int main(int argc, char **argv) {
   top.io_coreReset = 0;
   top.io_dmaOn = 1;
   tick(top);
-  expectEq("dma suppresses fetch request", top.io_busReq_enable, 0);
+  expectEq("dma pending still allows fetch request", top.io_busReq_enable, 1);
+  expectEq("dma pending fetch request address", top.io_busReq_addr, 0);
+  expectEq("dma pending fetch is not idle before response", top.io_busIdle, 0);
+  top.io_busResp_readData = 0xe3a00020;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("dma pending decoded fetch does not complete", top.io_done, 0);
+  expectEq("dma pending decoded fetch does not emit cpu cycles", top.io_newCyclesValid, 0);
+  expectEq("dma pending decoded fetch is not idle before next fetch", top.io_busIdle, 0);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("dma pending next fetch request enabled", top.io_busReq_enable, 1);
+  expectEq("dma pending next fetch request address", top.io_busReq_addr, 4);
+  top.io_busResp_readData = 0xe3a00021;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("dma pending buffered next fetch reports idle", top.io_busIdle, 1);
+  expectEq("dma pending buffered next fetch stops requests", top.io_busReq_enable, 0);
+  top.io_busResp_done = 0;
   top.io_dmaOn = 0;
+  top.eval();
+  expectEq("dma release executes buffered fetch", top.io_done, 1);
+  tick(top);
+  expectEq("dma release emits buffered fetch cycle", top.io_newCyclesValid, 1);
+  expectEq("dma release buffered fetch cycle count", top.io_newCycles, 1);
+  expectEq("dma release buffered trace pc", top.io_trace_pc, 0);
+  expectEq("dma release buffered trace instr", top.io_trace_instr, 0xe3a00020);
+  expectEq("dma release uses buffered next fetch", top.io_busReq_enable, 0);
+  tick(top);
+  expectEq("dma release second buffered trace pc", top.io_trace_pc, 4);
+  expectEq("dma release second buffered trace instr", top.io_trace_instr, 0xe3a00021);
+  expectEq("dma release next external fetch address", top.io_busReq_addr, 8);
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  top.io_doStep = 0;
+  top.io_busResp_readData = 0xe3a00033;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("doStep-low buffered fetch does not complete", top.io_done, 0);
+  expectEq("doStep-low buffered fetch does not emit cpu cycles", top.io_newCyclesValid, 0);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("doStep-low next fetch request enabled", top.io_busReq_enable, 1);
+  expectEq("doStep-low next fetch request address", top.io_busReq_addr, 4);
+  expectEq("doStep-low buffered fetch is not idle without DMA", top.io_busIdle, 0);
+  top.io_dmaOn = 1;
+  top.eval();
+  expectEq("doStep-low held fetch is not idle before next response", top.io_busIdle, 0);
+  top.io_busResp_readData = 0xe3a00034;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("doStep-low held fetch becomes idle for DMA", top.io_busIdle, 1);
+  top.io_busResp_done = 0;
+  top.io_dmaOn = 0;
+  top.io_doStep = 1;
+  top.eval();
+  expectEq("doStep release executes buffered fetch", top.io_done, 1);
+  tick(top);
+  expectEq("doStep release emits buffered fetch cycle", top.io_newCyclesValid, 1);
+  expectEq("doStep release buffered fetch cycle count", top.io_newCycles, 1);
+  expectEq("doStep release buffered trace pc", top.io_trace_pc, 0);
+  expectEq("doStep release buffered trace instr", top.io_trace_instr, 0xe3a00033);
+  expectEq("doStep release uses buffered next fetch", top.io_busReq_enable, 0);
+  tick(top);
+  expectEq("doStep release second buffered trace pc", top.io_trace_pc, 4);
+  expectEq("doStep release second buffered trace instr", top.io_trace_instr, 0xe3a00034);
+  expectEq("doStep release next external fetch address", top.io_busReq_addr, 8);
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  top.io_settle = 1;
+  top.io_busResp_readData = 0xe3a00044;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("settle buffered fetch does not complete", top.io_done, 0);
+  expectEq("settle buffered fetch does not emit cpu cycles", top.io_newCyclesValid, 0);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("settle next fetch request enabled", top.io_busReq_enable, 1);
+  expectEq("settle next fetch request address", top.io_busReq_addr, 4);
+  top.io_busResp_readData = 0xe3a00045;
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.io_settle = 0;
+  top.eval();
+  expectEq("settle release executes buffered fetch", top.io_done, 1);
+  tick(top);
+  expectEq("settle release emits buffered fetch cycle", top.io_newCyclesValid, 1);
+  expectEq("settle release buffered fetch cycle count", top.io_newCycles, 1);
+  expectEq("settle release buffered trace pc", top.io_trace_pc, 0);
+  expectEq("settle release buffered trace instr", top.io_trace_instr, 0xe3a00044);
+  expectEq("settle release uses buffered next fetch", top.io_busReq_enable, 0);
+  tick(top);
+  expectEq("settle release second buffered trace pc", top.io_trace_pc, 4);
+  expectEq("settle release second buffered trace instr", top.io_trace_instr, 0xe3a00045);
+  expectEq("settle release next external fetch address", top.io_busReq_addr, 8);
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  top.io_dmaOn = 1;
+  tick(top);
+  top.io_busResp_readData = 0xea000000;  // B +0, target PC+8.
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("dma held branch waits for next fetch before idle", top.io_busIdle, 0);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("dma held branch next fetch address", top.io_busReq_addr, 4);
+  top.io_busResp_readData = 0xe3a00099;  // Prefetched sequential instruction must be flushed by the branch.
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("dma held branch reports idle after next fetch", top.io_busIdle, 1);
+  top.io_busResp_done = 0;
+  top.io_dmaOn = 0;
+  top.eval();
+  expectEq("dma held branch release completes", top.io_done, 1);
+  tick(top);
+  expectEq("dma held branch release emits buffered cycles", top.io_newCyclesValid, 1);
+  expectEq("dma held branch release cycle count", top.io_newCycles, 4);
+  expectEq("dma held branch release trace instr", top.io_trace_instr, 0xea000000);
+  expectEq("dma held branch release jump pulse", top.io_jump, 1);
+  expectEq("dma held branch target fetch", top.io_busReq_addr, 8);
+  top.io_busResp_done = 0;
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
   top.eval();
   expectEq("fetch request enabled", top.io_busReq_enable, 1);
   expectEq("fetch request address", top.io_busReq_addr, 0);
@@ -188,6 +332,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe5810004;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "store data", 12, 0xe5912004);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("cycle valid clears without response", top.io_newCyclesValid, 0);
@@ -197,10 +342,11 @@ int main(int argc, char **argv) {
   expectEq("store data request value", top.io_busReq_writeData, 0x20);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post store fetch address", top.io_busReq_addr, 12);
+  expectEq("post store fetch address", top.io_busReq_addr, 16);
   top.io_busResp_readData = 0xe5912004;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "load data", 16, 0xe282f000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("load data request address", top.io_busReq_addr, 0x84);
@@ -208,7 +354,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x12345678;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post load fetch address", top.io_busReq_addr, 16);
+  expectEq("post load fetch address", top.io_busReq_addr, 20);
   top.io_busResp_readData = 0xe282f000;
   top.io_busResp_done = 1;
   tick(top);
@@ -307,6 +453,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x0000605c;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb store", 0x70, 0x0000685d);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb store request address", top.io_busReq_addr, 0x84);
@@ -314,10 +461,11 @@ int main(int argc, char **argv) {
   expectEq("thumb store request value", top.io_busReq_writeData, 0x44);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb store fetch address", top.io_busReq_addr, 0x70);
+  expectEq("post thumb store fetch address", top.io_busReq_addr, 0x72);
   top.io_busResp_readData = 0x0000685d;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb load", 0x72, 0x00002d99);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb load request address", top.io_busReq_addr, 0x84);
@@ -325,7 +473,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00000099;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb load fetch address", top.io_busReq_addr, 0x72);
+  expectEq("post thumb load fetch address", top.io_busReq_addr, 0x74);
   top.io_busResp_readData = 0x00002d99;
   top.io_busResp_done = 1;
   tick(top);
@@ -373,6 +521,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00004e01;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb pc-relative load", 0x96, 0x00004730);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb pc-relative load request address", top.io_busReq_addr, 0x9c);
@@ -380,7 +529,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00000081;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb pc-relative load fetch address", top.io_busReq_addr, 0x96);
+  expectEq("post thumb pc-relative load fetch address", top.io_busReq_addr, 0x98);
   top.io_busResp_readData = 0x00004730;
   top.io_busResp_done = 1;
   tick(top);
@@ -402,6 +551,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00009201;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb sp-relative store", 0x88, 0x00009b01);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb sp-relative store request address", top.io_busReq_addr, 0x84);
@@ -409,10 +559,11 @@ int main(int argc, char **argv) {
   expectEq("thumb sp-relative store request value", top.io_busReq_writeData, 0x55);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb sp-relative store fetch address", top.io_busReq_addr, 0x88);
+  expectEq("post thumb sp-relative store fetch address", top.io_busReq_addr, 0x8a);
   top.io_busResp_readData = 0x00009b01;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb sp-relative load", 0x8a, 0x00002b55);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb sp-relative load request address", top.io_busReq_addr, 0x84);
@@ -420,7 +571,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00000055;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb sp-relative load fetch address", top.io_busReq_addr, 0x8a);
+  expectEq("post thumb sp-relative load fetch address", top.io_busReq_addr, 0x8c);
   top.io_busResp_readData = 0x00002b55;
   top.io_busResp_done = 1;
   tick(top);
@@ -436,6 +587,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00009202;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb adjusted sp store", 0x96, 0x0000b001);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb adjusted sp store request address", top.io_busReq_addr, 0x84);
@@ -443,7 +595,7 @@ int main(int argc, char **argv) {
   expectEq("thumb adjusted sp store request value", top.io_busReq_writeData, 0x55);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb adjusted sp store fetch address", top.io_busReq_addr, 0x96);
+  expectEq("post thumb adjusted sp store fetch address", top.io_busReq_addr, 0x98);
   top.io_busResp_readData = 0x0000b001;
   top.io_busResp_done = 1;
   tick(top);
@@ -451,6 +603,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00009b01;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb restored sp load", 0x9a, 0x00002b55);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb restored sp load request address", top.io_busReq_addr, 0x84);
@@ -458,7 +611,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00000055;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb restored sp load fetch address", top.io_busReq_addr, 0x9a);
+  expectEq("post thumb restored sp load fetch address", top.io_busReq_addr, 0x9c);
   top.io_busResp_readData = 0x00002b55;
   top.io_busResp_done = 1;
   tick(top);
@@ -474,6 +627,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00006022;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb load address from sp store", 0xa6, 0x0000a500);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb load address from sp store request address", top.io_busReq_addr, 0x84);
@@ -481,7 +635,7 @@ int main(int argc, char **argv) {
   expectEq("thumb load address from sp store request value", top.io_busReq_writeData, 0x55);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb load address from sp store fetch address", top.io_busReq_addr, 0xa6);
+  expectEq("post thumb load address from sp store fetch address", top.io_busReq_addr, 0xa8);
   top.io_busResp_readData = 0x0000a500;
   top.io_busResp_done = 1;
   tick(top);
@@ -489,6 +643,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x0000602a;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb load address from pc store", 0xaa, 0x00008062);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb load address from pc store request address", top.io_busReq_addr, 0xa8);
@@ -496,10 +651,11 @@ int main(int argc, char **argv) {
   expectEq("thumb load address from pc store request value", top.io_busReq_writeData, 0x55);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb load address from pc store fetch address", top.io_busReq_addr, 0xaa);
+  expectEq("post thumb load address from pc store fetch address", top.io_busReq_addr, 0xac);
   top.io_busResp_readData = 0x00008062;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb halfword store", 0xac, 0x00008863);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb halfword store request address", top.io_busReq_addr, 0x86);
@@ -508,10 +664,11 @@ int main(int argc, char **argv) {
   expectEq("thumb halfword store request value", top.io_busReq_writeData, 0x55);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb halfword store fetch address", top.io_busReq_addr, 0xac);
+  expectEq("post thumb halfword store fetch address", top.io_busReq_addr, 0xae);
   top.io_busResp_readData = 0x00008863;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb halfword load", 0xae, 0x00002b66);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb halfword load request address", top.io_busReq_addr, 0x86);
@@ -520,7 +677,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00000066;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb halfword load fetch address", top.io_busReq_addr, 0xae);
+  expectEq("post thumb halfword load fetch address", top.io_busReq_addr, 0xb0);
   top.io_busResp_readData = 0x00002b66;
   top.io_busResp_done = 1;
   tick(top);
@@ -536,6 +693,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00005062;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb register-offset word store", 0xba, 0x00005863);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb register-offset word store request address", top.io_busReq_addr, 0x88);
@@ -544,10 +702,11 @@ int main(int argc, char **argv) {
   expectEq("thumb register-offset word store request value", top.io_busReq_writeData, 0x55);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb register-offset word store fetch address", top.io_busReq_addr, 0xba);
+  expectEq("post thumb register-offset word store fetch address", top.io_busReq_addr, 0xbc);
   top.io_busResp_readData = 0x00005863;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb register-offset word load", 0xbc, 0x00002b77);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb register-offset word load request address", top.io_busReq_addr, 0x88);
@@ -556,7 +715,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00000077;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb register-offset word load fetch address", top.io_busReq_addr, 0xbc);
+  expectEq("post thumb register-offset word load fetch address", top.io_busReq_addr, 0xbe);
   top.io_busResp_readData = 0x00002b77;
   top.io_busResp_done = 1;
   tick(top);
@@ -568,6 +727,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00005462;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb register-offset byte store", 0xc6, 0x00005c63);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb register-offset byte store request address", top.io_busReq_addr, 0x88);
@@ -576,10 +736,11 @@ int main(int argc, char **argv) {
   expectEq("thumb register-offset byte store request value", top.io_busReq_writeData, 0x55);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb register-offset byte store fetch address", top.io_busReq_addr, 0xc6);
+  expectEq("post thumb register-offset byte store fetch address", top.io_busReq_addr, 0xc8);
   top.io_busResp_readData = 0x00005c63;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb register-offset byte load", 0xc8, 0x00002b7a);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb register-offset byte load request address", top.io_busReq_addr, 0x88);
@@ -588,7 +749,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x0000007a;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb register-offset byte load fetch address", top.io_busReq_addr, 0xc8);
+  expectEq("post thumb register-offset byte load fetch address", top.io_busReq_addr, 0xca);
   top.io_busResp_readData = 0x00002b7a;
   top.io_busResp_done = 1;
   tick(top);
@@ -600,6 +761,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00005262;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb register-offset halfword store", 0xd2, 0x00005663);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb register-offset halfword store request address", top.io_busReq_addr, 0x88);
@@ -608,10 +770,11 @@ int main(int argc, char **argv) {
   expectEq("thumb register-offset halfword store request value", top.io_busReq_writeData, 0x55);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb register-offset halfword store fetch address", top.io_busReq_addr, 0xd2);
+  expectEq("post thumb register-offset halfword store fetch address", top.io_busReq_addr, 0xd4);
   top.io_busResp_readData = 0x00005663;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb register-offset signed byte load", 0xd4, 0x00006063);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb register-offset signed byte load request address", top.io_busReq_addr, 0x88);
@@ -620,20 +783,22 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00000080;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb register-offset signed byte load fetch address", top.io_busReq_addr, 0xd4);
+  expectEq("post thumb register-offset signed byte load fetch address", top.io_busReq_addr, 0xd6);
   top.io_busResp_readData = 0x00006063;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb register-offset signed byte storeback", 0xd6, 0x00005a63);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb register-offset signed byte storeback address", top.io_busReq_addr, 0x88);
   expectEq("thumb register-offset signed byte storeback value", top.io_busReq_writeData, 0xffffff80);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb register-offset signed byte storeback fetch address", top.io_busReq_addr, 0xd6);
+  expectEq("post thumb register-offset signed byte storeback fetch address", top.io_busReq_addr, 0xd8);
   top.io_busResp_readData = 0x00005a63;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb register-offset halfword load", 0xd8, 0x00006063);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb register-offset halfword load request address", top.io_busReq_addr, 0x88);
@@ -642,20 +807,22 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00000080;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb register-offset halfword load fetch address", top.io_busReq_addr, 0xd8);
+  expectEq("post thumb register-offset halfword load fetch address", top.io_busReq_addr, 0xda);
   top.io_busResp_readData = 0x00006063;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb register-offset halfword storeback", 0xda, 0x00005e63);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb register-offset halfword storeback address", top.io_busReq_addr, 0x88);
   expectEq("thumb register-offset halfword storeback value", top.io_busReq_writeData, 0x80);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb register-offset halfword storeback fetch address", top.io_busReq_addr, 0xda);
+  expectEq("post thumb register-offset halfword storeback fetch address", top.io_busReq_addr, 0xdc);
   top.io_busResp_readData = 0x00005e63;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb register-offset signed halfword load", 0xdc, 0x00006063);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb register-offset signed halfword load request address", top.io_busReq_addr, 0x88);
@@ -664,17 +831,18 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00008001;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb register-offset signed halfword load fetch address", top.io_busReq_addr, 0xdc);
+  expectEq("post thumb register-offset signed halfword load fetch address", top.io_busReq_addr, 0xde);
   top.io_busResp_readData = 0x00006063;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb register-offset signed halfword storeback", 0xde, 0x000046c0);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("thumb register-offset signed halfword storeback address", top.io_busReq_addr, 0x88);
   expectEq("thumb register-offset signed halfword storeback value", top.io_busReq_writeData, 0xffff8001);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post thumb register-offset signed halfword storeback fetch address", top.io_busReq_addr, 0xde);
+  expectEq("post thumb register-offset signed halfword storeback fetch address", top.io_busReq_addr, 0xe0);
 
   top.io_busResp_done = 0;
   top.io_waitCntUpdate = 0;
@@ -715,6 +883,7 @@ int main(int argc, char **argv) {
   expectEq("bios mov fetch cycles", top.io_newCycles, 1);
   top.io_busResp_readData = 0xe5930000; // LDR r0,[r3].
   tick(top);
+  completePrefetch(top, "rom data load", 8, 0xe5830000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("rom data load request address", top.io_busReq_addr, 0x08000000);
@@ -725,9 +894,10 @@ int main(int argc, char **argv) {
   expectEq("default rom data word cycle valid", top.io_newCyclesValid, 1);
   expectEq("default rom data word cycles", top.io_newCycles, 10);
   tick(top);
-  expectEq("post rom data load fetch address", top.io_busReq_addr, 8);
+  expectEq("post rom data load fetch address", top.io_busReq_addr, 12);
   top.io_busResp_readData = 0xe5830000; // STR r0,[r3].
   tick(top);
+  completePrefetch(top, "rom data store", 12, 0xe12fff13);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("rom data store request address", top.io_busReq_addr, 0x08000000);
@@ -737,7 +907,7 @@ int main(int argc, char **argv) {
   top.eval();
   expectEq("default rom data write cycles", top.io_newCycles, 9);
   tick(top);
-  expectEq("post rom data store fetch address", top.io_busReq_addr, 12);
+  expectEq("post rom data store fetch address", top.io_busReq_addr, 16);
   top.io_busResp_readData = 0xe12fff13; // BX r3.
   tick(top);
   expectEq("default bx to rom refill cycles", top.io_newCycles, 26);
@@ -762,6 +932,7 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_busResp_readData = 0xe5930000; // LDR r0,[r3].
   tick(top);
+  completePrefetch(top, "waitcnt rom data load", 8, 0xe5830000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("waitcnt rom data load request address", top.io_busReq_addr, 0x08000000);
@@ -772,6 +943,7 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_busResp_readData = 0xe5830000; // STR r0,[r3].
   tick(top);
+  completePrefetch(top, "waitcnt rom data store", 12, 0xe12fff13);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("waitcnt rom data store request address", top.io_busReq_addr, 0x08000000);
@@ -787,8 +959,101 @@ int main(int argc, char **argv) {
   expectEq("waitcnt rom arm fetch cycles", top.io_newCycles, 4);
 
   top.io_busResp_done = 0;
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  top.io_waitCntValue = 0x4010; // ROM0 sequential wait 1, prefetch enabled.
+  top.io_waitCntUpdate = 1;
+  tick(top);
+  top.io_waitCntUpdate = 0;
+  tick(top);
+  top.io_busResp_readData = 0xe3a03408; // MOV r3,#0x08000000.
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_readData = 0xe12fff13; // BX r3.
+  tick(top);
+  expectEq("prefetch bx to rom refill cycles", top.io_newCycles, 19);
+  expectEq("prefetch rom arm fetch request address", top.io_busReq_addr, 0x08000000);
+  top.io_busResp_readData = 0xe0020190; // MUL r2,r0,r1.
+  top.eval();
+  expectEq("prefetch rom multiply cycles", top.io_newCycles, 5);
+  tick(top);
+  expectEq("prefetch post multiply fetch address", top.io_busReq_addr, 0x08000004);
+  top.io_busResp_readData = 0xe1a00000; // NOP at ROM.
+  top.eval();
+  expectEq("prefetch-reduced rom arm fetch cycles", top.io_newCycles, 3);
+  tick(top);
+
+  top.io_busResp_done = 0;
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  top.io_waitCntValue = 0x4010; // ROM0 sequential wait 1, prefetch enabled.
+  top.io_waitCntUpdate = 1;
+  tick(top);
+  top.io_waitCntUpdate = 0;
+  tick(top);
+  top.io_busResp_readData = 0xe3a03402; // MOV r3,#0x02000000.
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_readData = 0xe3a04408; // MOV r4,#0x08000000.
+  tick(top);
+  top.io_busResp_readData = 0xe12fff14; // BX r4.
+  tick(top);
+  expectEq("prefetch data-read bx to rom refill cycles", top.io_newCycles, 19);
+  top.io_busResp_readData = 0xe5930000; // LDR r0,[r3], code in ROM, data in EWRAM.
+  tick(top);
+  completePrefetch(top, "prefetch ewram load", 0x08000004, 0xe1a00000);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("prefetch ewram load request address", top.io_busReq_addr, 0x02000000);
+  top.io_busResp_done = 0;
+  tick(top); // Let the data request occupy the bus before the response arrives.
+  top.io_busResp_readData = 0x12345678;
+  top.io_busResp_done = 1;
+  top.eval();
+  expectEq("prefetch ewram load data cycles", top.io_newCycles, 8);
+  tick(top);
+  expectEq("prefetch post ewram load fetch address", top.io_busReq_addr, 0x08000008);
+  top.io_busResp_readData = 0xe1a00000; // NOP at ROM.
+  tick(top);
+  expectEq("prefetch data-read reduced rom fetch cycles", top.io_newCycles, 4);
+
+  top.io_busResp_done = 0;
   top.io_waitCntValue = 0;
   top.io_waitCntUpdate = 0;
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  top.io_newHalt = 1;
+  tick(top);
+  top.io_newHalt = 0;
+  top.io_dmaOn = 1;
+  top.eval();
+  expectEq("halt dma first fetch request enabled", top.io_busReq_enable, 1);
+  expectEq("halt dma first fetch request address", top.io_busReq_addr, 0);
+  expectEq("halt dma first fetch is not idle before response", top.io_busIdle, 0);
+  top.io_busResp_readData = 0xe1a00000;
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("halt dma fetch hold waits for ahead fetch", top.io_busIdle, 0);
+  expectEq("halt dma ahead fetch request enabled", top.io_busReq_enable, 1);
+  expectEq("halt dma ahead fetch request address", top.io_busReq_addr, 4);
+  top.io_busResp_readData = 0xe1a00001;
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("halt dma ahead fetch reports idle", top.io_busIdle, 1);
+  expectEq("halt dma ahead fetch stops requests", top.io_busReq_enable, 0);
+  top.io_busResp_done = 0;
+  top.io_dmaOn = 0;
+  top.eval();
+  expectEq("halt dma release remains halted", top.io_trace_mixed & 0x1, 1);
+
   top.io_coreReset = 1;
   tick(top);
   top.io_coreReset = 0;

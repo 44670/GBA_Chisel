@@ -159,7 +159,7 @@ final class GbaTop extends Module {
 
   dma.io.cpuReq := cpu.io.busReq
   dma.io.cpuLastRead := cpu.io.lastRead
-  dma.io.cpuBusBusy := cpu.io.busReq.enable
+  dma.io.cpuBusBusy := !cpu.io.busIdle
   dma.io.cpuNewCycles := effectiveNewCycles
   dma.io.cpuNewCyclesValid := effectiveNewCyclesValid
   dma.io.soundDmaReq := memoryMux.io.soundDmaReq

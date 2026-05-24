@@ -38,7 +38,7 @@ void initializeInputs(VGbaCpu &top) {
   top.io_waitCntUpdate = 0;
   top.io_settle = 0;
   top.io_dmaOn = 0;
-  top.io_doStep = 0;
+  top.io_doStep = 1;
   top.io_dmaCycles_newCycles = 0;
   top.io_dmaCycles_firstCycles = 0;
   top.io_dmaCycles_dwordCycles = 0;
@@ -64,17 +64,28 @@ void fetch(VGbaCpu &top, uint32_t instruction, uint32_t nextAddress) {
   expectEq("next fetch address", top.io_busReq_addr, nextAddress);
 }
 
+void completePrefetch(VGbaCpu &top, const std::string &name, uint32_t address,
+                      uint32_t instruction) {
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq(name + " prefetch address", top.io_busReq_addr, address);
+  expectEq(name + " prefetch direction", top.io_busReq_readNotWrite, 1);
+  top.io_busResp_readData = instruction;
+  top.io_busResp_done = 1;
+  tick(top);
+}
+
 void loadR1(VGbaCpu &top, uint32_t value, uint32_t nextAddress) {
   top.io_busResp_readData = 0xe5951000; // LDR r1,[r5].
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "multiply timing load", nextAddress, 0xe0020190);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("multiply timing load address", top.io_busReq_addr, 0x80);
   top.io_busResp_readData = value;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post multiply timing load fetch", top.io_busReq_addr, nextAddress);
 }
 
 void mulR2R0R1(VGbaCpu &top, const std::string &name, uint32_t expectedCycles,
@@ -110,13 +121,13 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe5852000;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "mul store", 20, 0xe3a03005);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("mul store request address", top.io_busReq_addr, 0x80);
   expectEq("mul store request value", top.io_busReq_writeData, 12);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post mul store fetch", top.io_busReq_addr, 20);
 
   fetch(top, 0xe3a03005, 24);
   fetch(top, 0xe0243190, 28);
@@ -125,13 +136,13 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe5854004;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "mla store", 32, 0xe3a07000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("mla store request address", top.io_busReq_addr, 0x84);
   expectEq("mla store request value", top.io_busReq_writeData, 17);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post mla store fetch", top.io_busReq_addr, 32);
 
   fetch(top, 0xe3a07000, 36);
   fetch(top, 0xe0160790, 40);

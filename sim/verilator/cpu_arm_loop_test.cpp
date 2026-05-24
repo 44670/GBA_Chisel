@@ -38,7 +38,7 @@ void initializeInputs(VGbaCpu &top) {
   top.io_waitCntUpdate = 0;
   top.io_settle = 0;
   top.io_dmaOn = 0;
-  top.io_doStep = 0;
+  top.io_doStep = 1;
   top.io_dmaCycles_newCycles = 0;
   top.io_dmaCycles_firstCycles = 0;
   top.io_dmaCycles_dwordCycles = 0;
@@ -64,10 +64,22 @@ void fetch(VGbaCpu &top, uint32_t instruction, uint32_t nextAddress) {
   expectEq("next fetch address", top.io_busReq_addr, nextAddress);
 }
 
-void storeInstruction(VGbaCpu &top, uint32_t instruction, uint32_t storeAddress) {
+void completePrefetch(VGbaCpu &top, uint32_t expectedAddress, uint32_t instruction) {
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("prefetch address", top.io_busReq_addr, expectedAddress);
+  expectEq("prefetch direction", top.io_busReq_readNotWrite, 1);
   top.io_busResp_readData = instruction;
   top.io_busResp_done = 1;
   tick(top);
+}
+
+void storeInstruction(VGbaCpu &top, uint32_t instruction, uint32_t storeAddress,
+                      uint32_t prefetchAddress, uint32_t prefetchInstruction) {
+  top.io_busResp_readData = instruction;
+  top.io_busResp_done = 1;
+  tick(top);
+  completePrefetch(top, prefetchAddress, prefetchInstruction);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("store address", top.io_busReq_addr, storeAddress);
@@ -76,17 +88,18 @@ void storeInstruction(VGbaCpu &top, uint32_t instruction, uint32_t storeAddress)
 }
 
 void loadInstruction(VGbaCpu &top, uint32_t instruction, uint32_t loadAddress,
-                     uint32_t loadData, uint32_t nextAddress) {
+                     uint32_t loadData, uint32_t prefetchAddress,
+                     uint32_t prefetchInstruction) {
   top.io_busResp_readData = instruction;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, prefetchAddress, prefetchInstruction);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("load address", top.io_busReq_addr, loadAddress);
   top.io_busResp_readData = loadData;
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("next fetch after load", top.io_busReq_addr, nextAddress);
 }
 
 }  // namespace
@@ -112,16 +125,16 @@ int main(int argc, char **argv) {
   fetch(top, 0xe3b00000, 8);  // MOVS r0,#0
   fetch(top, 0xe2501008, 12); // SUBS r1,r0,#8
 
-  storeInstruction(top, 0xe7830001, 0x3fffff8); // STR r0,[r3,r1]
+  storeInstruction(top, 0xe7830001, 0x3fffff8, 16, 0xe2911004); // STR r0,[r3,r1]
   fetch(top, 0xe2911004, 20);                   // ADDS r1,r1,#4 keeps N=1
   fetch(top, 0xbafffffc, 12);                   // BLT back
 
-  storeInstruction(top, 0xe7830001, 0x3fffffc); // STR r0,[r3,r1]
+  storeInstruction(top, 0xe7830001, 0x3fffffc, 16, 0xe2911004); // STR r0,[r3,r1]
   fetch(top, 0xe2911004, 20);                   // ADDS r1,r1,#4 reaches zero
   fetch(top, 0xbafffffc, 24);                   // BLT not taken
 
   fetch(top, 0xe3a03301, 28);  // MOV r3,#0x04000000
-  loadInstruction(top, 0xe1d320b6, 0x04000006, 160, 32); // LDRH r2,[r3,#6]
+  loadInstruction(top, 0xe1d320b6, 0x04000006, 160, 32, 0xe352009f); // LDRH r2,[r3,#6]
   fetch(top, 0xe352009f, 36);   // CMP r2,#159 sets C=1,Z=0
   fetch(top, 0x9afffffc, 40);   // BLS not taken
 
@@ -138,7 +151,7 @@ int main(int argc, char **argv) {
   fetch(top, 0xe2501c02, 20); // SUBS r1,r0,#0x200
   for (uint32_t i = 0; i < 128; ++i) {
     const uint32_t offset = 0xfffffe00u + i * 4u;
-    storeInstruction(top, 0xe7830001, 0x04000000u + offset); // STR r0,[r3,r1]
+    storeInstruction(top, 0xe7830001, 0x04000000u + offset, 24, 0xe2911004); // STR r0,[r3,r1]
     fetch(top, 0xe2911004, 28); // ADDS r1,r1,#4
     fetch(top, 0xbafffffc, i == 127 ? 32 : 20); // BLT until r1 reaches zero
   }

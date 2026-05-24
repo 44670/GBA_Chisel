@@ -38,7 +38,7 @@ void initializeInputs(VGbaCpu &top) {
   top.io_waitCntUpdate = 0;
   top.io_settle = 0;
   top.io_dmaOn = 0;
-  top.io_doStep = 0;
+  top.io_doStep = 1;
   top.io_dmaCycles_newCycles = 0;
   top.io_dmaCycles_firstCycles = 0;
   top.io_dmaCycles_dwordCycles = 0;
@@ -64,6 +64,17 @@ void fetch(VGbaCpu &top, uint32_t instruction, uint32_t nextAddress) {
   expectEq("next fetch address", top.io_busReq_addr, nextAddress);
 }
 
+void completePrefetch(VGbaCpu &top, const std::string &name, uint32_t address,
+                      uint32_t instruction) {
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq(name + " prefetch address", top.io_busReq_addr, address);
+  expectEq(name + " prefetch direction", top.io_busReq_readNotWrite, 1);
+  top.io_busResp_readData = instruction;
+  top.io_busResp_done = 1;
+  tick(top);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -85,38 +96,38 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe5810000;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "mrs cpsr store", 12, 0xe14f2000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("mrs cpsr store address", top.io_busReq_addr, 0x80);
   expectEq("mrs cpsr store value", top.io_busReq_writeData, 0xd3);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post cpsr store fetch", top.io_busReq_addr, 12);
 
   fetch(top, 0xe14f2000, 16);
   top.io_busResp_readData = 0xe5812004;
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "mrs spsr store", 20, 0xe328f101);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("mrs spsr store address", top.io_busReq_addr, 0x84);
   expectEq("mrs spsr store value", top.io_busReq_writeData, 0);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post spsr store fetch", top.io_busReq_addr, 20);
 
   fetch(top, 0xe328f101, 24);  // MSR CPSR_f,#0x40000000
   fetch(top, 0xe10f3000, 28);  // MRS r3,CPSR
   top.io_busResp_readData = 0xe5813008;  // STR r3,[r1,#8]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "msr cpsr immediate store", 32, 0xe3a04001);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("msr cpsr immediate store address", top.io_busReq_addr, 0x88);
   expectEq("msr cpsr immediate store value", top.io_busReq_writeData, 0x400000d3);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post cpsr immediate store fetch", top.io_busReq_addr, 32);
 
   fetch(top, 0xe3a04001, 36);  // MOV r4,#1
   fetch(top, 0xe1a04f84, 40);  // MOV r4,r4,LSL #31
@@ -125,6 +136,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe581500c;  // STR r5,[r1,#12]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "msr cpsr register store", 52, 0xe368f101);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("msr cpsr register store address", top.io_busReq_addr, 0x8c);
@@ -132,13 +144,13 @@ int main(int argc, char **argv) {
 
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post cpsr register store fetch", top.io_busReq_addr, 52);
 
   fetch(top, 0xe368f101, 56);  // MSR SPSR_f,#0x40000000
   fetch(top, 0xe14f6000, 60);  // MRS r6,SPSR
   top.io_busResp_readData = 0xe5816010;  // STR r6,[r1,#16]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "msr spsr immediate store", 64, 0xe321f0df);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("msr spsr immediate store address", top.io_busReq_addr, 0x90);
@@ -146,43 +158,60 @@ int main(int argc, char **argv) {
 
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post spsr immediate store fetch", top.io_busReq_addr, 64);
 
   fetch(top, 0xe321f0df, 68);  // MSR CPSR_c,#0xdf
   fetch(top, 0xe10f7000, 72);  // MRS r7,CPSR
   top.io_busResp_readData = 0xe5817014;  // STR r7,[r1,#20]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "msr cpsr control store", 76, 0xe321f0d0);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("msr cpsr control store address", top.io_busReq_addr, 0x94);
   expectEq("msr cpsr control store value", top.io_busReq_writeData, 0x800000df);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post cpsr control store fetch", top.io_busReq_addr, 76);
 
   fetch(top, 0xe321f0d0, 80);  // MSR CPSR_c,#0xd0 -> user mode, preserving flags
   fetch(top, 0xe10f8000, 84);  // MRS r8,CPSR
   top.io_busResp_readData = 0xe5818018;  // STR r8,[r1,#24]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "msr cpsr user mode store", 88, 0xe321f0df);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("msr cpsr user mode store address", top.io_busReq_addr, 0x98);
   expectEq("msr cpsr user mode store value", top.io_busReq_writeData, 0x800000d0);
   top.io_busResp_done = 1;
   tick(top);
-  expectEq("post cpsr user mode store fetch", top.io_busReq_addr, 88);
 
   fetch(top, 0xe321f0df, 92);  // User-mode MSR CPSR_c must not regain privileged mode
   fetch(top, 0xe10f9000, 96);  // MRS r9,CPSR
   top.io_busResp_readData = 0xe581901c;  // STR r9,[r1,#28]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "user msr cpsr control ignored store", 100, 0xe1a00000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("user msr cpsr control ignored store address", top.io_busReq_addr, 0x9c);
   expectEq("user msr cpsr control ignored store value", top.io_busReq_writeData, 0x800000d0);
+
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  fetch(top, 0xe3a000f3, 4);  // MOV r0,#0xf3: supervisor, I/F set, Thumb set
+  top.io_busResp_readData = 0xe121f000;  // MSR CPSR_c,r0
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("msr cpsr thumb switch jump pulse", top.io_jump, 1);
+  expectEq("msr cpsr thumb switch target", top.io_busReq_addr, 8);
+  expectEq("msr cpsr thumb switch fetch access", top.io_busReq_access, 1);
+  top.io_busResp_readData = 0x00002012;  // Thumb MOVS r0,#0x12
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("post msr cpsr thumb fetch address", top.io_busReq_addr, 10);
+  expectEq("post msr cpsr thumb trace instr", top.io_trace_instr, 0x2012);
 
   top.io_coreReset = 1;
   tick(top);
@@ -197,6 +226,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe5832000; // STR r2,[r3] stores the original r2.
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "tst no-writeback store", 36, 0xe1a00000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("tst no-writeback store address", top.io_busReq_addr, 0x80);
@@ -216,6 +246,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe5832000; // STR r2,[r3] stores the original r2.
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "teq no-writeback store", 36, 0xe1a00000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("teq no-writeback store address", top.io_busReq_addr, 0x80);
@@ -235,6 +266,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe5832000; // STR r2,[r3] stores the original r2.
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "cmp no-writeback store", 36, 0xe1a00000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("cmp no-writeback store address", top.io_busReq_addr, 0x80);
@@ -254,6 +286,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe5832000; // STR r2,[r3] stores the original r2.
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "cmn no-writeback store", 36, 0xe1a00000);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("cmn no-writeback store address", top.io_busReq_addr, 0x80);

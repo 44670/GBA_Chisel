@@ -14,6 +14,59 @@ completed file behavior through generated Verilog before the row can move to
 `complete`. Dependency-locked files may be closed together, but the combined
 file set must be named before implementation and verified as one batch.
 
+## CPU File Audit
+
+Selected row: `rtl/gba_cpu.vhd`.
+
+Reference material read for this batch: `ref/GBA_MiSTer/rtl/gba_cpu.vhd`,
+`src/main/scala/gba/cpu/GbaCpu.scala`, all current Chisel CPU helper modules,
+the CPU-focused Verilator tests, and the existing SystemVerilog translation
+`../GBA_SystemVerilog/rtl_sv/gba_cpu.sv` as a line-by-line behavioral aid.
+
+The CPU closure checklist is:
+
+- Account for reset/default state, CPSR flags, CPU mode, Thumb state, HALT,
+  WAITCNT-derived wait tables, PC, visible r0-r14 debug state, SPSR banks, and
+  FIQ/IRQ/SVC/abort/undefined banked registers.
+- Preserve the VHDL fetch/decode/execute contract: fetch request holding,
+  pending fetch cancellation on jumps, decode staging, condition-skip behavior,
+  execute-start/calc-done ordering, CPU bus idle visibility during DMA, and
+  execute-bus arbitration against the instruction fetch buffer.
+- Cover all ARM decode classes: data processing, MRS/MSR, multiply and long
+  multiply, SWP/SWPB, halfword/signed transfers, single data transfers, block
+  transfers, B/BL/BX, SWI, undefined instructions, and absent coprocessor
+  exceptions.
+- Cover all Thumb decode classes by their VHDL mappings: format 0
+  shift/add/sub, immediate operations, ALU/multiply, high-register/BX,
+  PC-relative load, register-offset load/store, signed load/halfword store,
+  immediate load/store, SP-relative load/store, load address, SP adjust,
+  PUSH/POP, multiple transfer, conditional/unconditional branches, SWI, and
+  long branch with link.
+- Match bus-visible effects: address alignment and `bus_lowbits`, access size,
+  byte enables, read/write direction, store data including PC-relative store
+  values, writeback suppression, open-bus `lastread` updates, `PC_in_BIOS`,
+  `done`, `jump_out`, and DMA-visible CPU bus busy/idle.
+- Match timing-visible behavior: WAITCNT updates including SRAM and Game Pak
+  regions, DMA cycle metadata, HALT six-cycle pulses, IRQ delay advancement,
+  code/data/block cycle totals, branch refill totals, register-shift and
+  multiply internal cycles, prefetch enable/counter add/sub/clear behavior, and
+  generated `new_cycles_out` pulses.
+- Match interrupt and exception side effects: delayed IRQ trigger/hold, SWI,
+  undefined instruction, coprocessor-absent vectoring, LR/SPSR saves, CPSR
+  restore paths through data-processing `S` PC writes and LDM `S` PC loads, and
+  HALT wake on enabled pending interrupts independent of IME.
+- Keep trace/debug-visible behavior coherent with the VHDL CPU debug outputs:
+  fetched opcode, trace PC/status, current PC, visible registers, branch/jump
+  state, and any top-level debug signal that remains exposed through Chisel.
+- Exclude only platform persistence or simulation glue: VHDL savestate load/save
+  buses, text-file debug writers, and `Underclock` speed-throttle input are not
+  true GBA hardware behavior and must be documented as exclusions if left out.
+- Focused evidence must include generated-RTL CPU instruction tests, register
+  file tests, boundary/timing tests, dialect checks on `GbaCpu.v` and
+  `GbaTop.v`, `test-memorymux`, `test-gba-top-debug-bus`, and GoodBoy with CPU
+  trace because CPU timing affects timers, DMA, display, audio, and top-level
+  execution.
+
 ## Objective Checklist
 
 | Requirement | Current evidence | Status |
@@ -29,7 +82,7 @@ file set must be named before implementation and verified as one batch.
 | PNG screenshot comes from real pixel signals | Runner only writes a non-placeholder PNG after observing `io_pixel_out_we`; checker validates PNG dimensions and non-flat pixels. | Smoke passed |
 | State snapshot comes from real core state | Runner JSON records visible CPU registers, PC, debug words, frame counts, and observed pixel status. | Smoke passed |
 | Trace comes from real CPU trace signals | Runner CSV records `io_trace_valid`, `io_trace_pc`, `io_trace_instr`, mixed CPU status, and visible registers. | Smoke passed |
-| CPU true behavior is fully translated | Manifest CPU row remains `partial`; exported cycle metadata now includes VHDL-style data-transfer overhead, branch/refill additions for PC-changing flows, data-processing register-shift internal cycles for ARM/Thumb, and operand-dependent multiply/long-multiply timing metadata including deferred long-multiply cycle export, but most ARM/Thumb execution, full prefetch/instruction execute-cycle accumulation, and exact wait-state timing are still incomplete. | Missing |
+| CPU true behavior is fully translated | Manifest CPU row is `complete`; CPU instruction-family tests cover the implemented ARM/Thumb decode and execute surface, and the current CPU timing/fetch batch adds WAITCNT bit-14 prefetch enable, prefetch counter add/sub/clear for internal, data/SWP, and block-transfer timing, VHDL-style prefetch priority, Thumb fetch `lastread` updates, `done` pulse shaping, `PC_in_BIOS` region reporting, held fetch buffering across DMA/settle/`do_step` stalls, DMA-visible CPU bus idle from fetch-hold readiness, HALT-plus-DMA pending-fetch fill, top-level DMA admission from `!cpu.io.busIdle`, VHDL privileged `LDM^` user-bank low-register/PC suppression, and ARM `MSR CPSR_c` Thumb-bit-change jump/flush behavior. Additional generated-RTL boundary coverage now checks that DMA does not see the CPU idle before the held fetch response is buffered and that a held branch ignores a coincident stale bus response when DMA releases it. `sbt 'runMain gba.Elaborate'`, `scripts/check_verilog_dialect.py generated/GbaCpu.v generated/GbaTop.v`, `make -C sim/verilator test-cpu-boundary`, `make -C sim/verilator test-focused`, `make -C sim/verilator test-goodboy`, `scripts/check_manifest.py`, and `git diff --check` pass for this batch. The CPU file is closed: the final fetch/decode/execute proof reconciles the remaining VHDL `fetch_available`, `decode_request`, jump flush/cancel, and DMA-visible `CPU_bus_idle` paths, including HALT-plus-DMA ahead-fetch grant and `new_halt` request-latch suppression. | Complete |
 | GPU/video true behavior is fully translated | Dedicated GPU/video manifest rows are now closed: `rtl/reggba_display.vhd`, `rtl/gba_gpu_timing.vhd`, `rtl/gba_gpu_drawer.vhd`, `rtl/gba_gpu.vhd`, `rtl/gba_gpu_colorshade.vhd` as an excluded MiSTer post-drawer display shader, `rtl/gba_drawer_merge.vhd`, `rtl/gba_drawer_mode345.vhd`, `rtl/gba_drawer_mode0.vhd`, `rtl/gba_drawer_mode2.vhd`, and `rtl/gba_drawer_obj.vhd`. The closure covers display IO registers, timing pulses, IRQ/video-DMA pulses, low-VRAM block feedback, regular/affine/bitmap BG rendering, OBJ scan/render, OBJ windows, palette-backed backdrop, windows, color effects, forced blank, top-level OBJ overlay storage, RGB18 `pixel_out_*` capture, and wrapper-level composition. CPU wait-state and prefetch precision still affects display phase and is tracked by the CPU/top rows rather than the closed GPU rows. | Partial |
 | APU/audio true behavior is fully translated | All sound rows are now closed with full-file audit evidence and generated-RTL tests: `rtl/gba_sound.vhd`, `rtl/gba_sound_ch1.vhd`, `rtl/gba_sound_ch3.vhd`, `rtl/gba_sound_ch4.vhd`, `rtl/gba_sound_dma.vhd`, and `rtl/reggba_sound.vhd`. Non-GBA savestate persistence and turbo/fixed-rate audio buffering are documented exclusions. | Complete |
 | DMA/timers/interrupt behavior is fully translated | Timer wrapper/module/register rows and DMA integration/per-channel rows are now `complete`. The DMA closure covers register-visible state, delayed starts, repeat/reload, Direct Sound/video triggers, CPU-busy arbitration, VHDL-style `dma_idle`/`dma_switch` locking and debug bits, IRQ pulses, stale-response suppression, and DMA cycle metadata through generated-RTL tests plus GoodBoy smoke evidence. Remaining CPU/display wait-state and cycle-accounting precision is tracked by the CPU/top rows rather than the closed DMA rows. | Partial |

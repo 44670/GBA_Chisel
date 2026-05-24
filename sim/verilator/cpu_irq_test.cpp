@@ -38,7 +38,7 @@ void initializeInputs(VGbaCpu &top) {
   top.io_waitCntUpdate = 0;
   top.io_settle = 0;
   top.io_dmaOn = 0;
-  top.io_doStep = 0;
+  top.io_doStep = 1;
   top.io_dmaCycles_newCycles = 0;
   top.io_dmaCycles_firstCycles = 0;
   top.io_dmaCycles_dwordCycles = 0;
@@ -62,6 +62,16 @@ void fetch(VGbaCpu &top, uint32_t instruction, uint32_t nextAddress) {
   top.io_busResp_done = 1;
   tick(top);
   expectEq("next fetch address", top.io_busReq_addr, nextAddress);
+}
+
+void completePrefetch(VGbaCpu &top, uint32_t address, uint32_t instruction) {
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("prefetch address", top.io_busReq_addr, address);
+  expectEq("prefetch direction", top.io_busReq_readNotWrite, 1);
+  top.io_busResp_readData = instruction;
+  top.io_busResp_done = 1;
+  tick(top);
 }
 
 void completeLoad(VGbaCpu &top, const std::string &name, uint32_t address,
@@ -184,6 +194,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe8f08000; // LDMIA r0!,{pc}^
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, 0x1c, 0xe1a00000);
   completeLoad(top, "ldm pc restore", 0x80, 0x21);
   expectEq("ldm pc restore access", top.io_busReq_access, 1);
   expectEq("ldm pc restore target", top.io_busReq_addr, 0x20);

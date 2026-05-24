@@ -38,7 +38,7 @@ void initializeInputs(VGbaCpu &top) {
   top.io_waitCntUpdate = 0;
   top.io_settle = 0;
   top.io_dmaOn = 0;
-  top.io_doStep = 0;
+  top.io_doStep = 1;
   top.io_dmaCycles_newCycles = 0;
   top.io_dmaCycles_firstCycles = 0;
   top.io_dmaCycles_dwordCycles = 0;
@@ -62,6 +62,17 @@ void fetch(VGbaCpu &top, uint32_t instruction, uint32_t nextAddress) {
   top.io_busResp_done = 1;
   tick(top);
   expectEq("next fetch address", top.io_busReq_addr, nextAddress);
+}
+
+void completePrefetch(VGbaCpu &top, const std::string &name, uint32_t address,
+                      uint32_t instruction) {
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq(name + " prefetch address", top.io_busReq_addr, address);
+  expectEq(name + " prefetch direction", top.io_busReq_readNotWrite, 1);
+  top.io_busResp_readData = instruction;
+  top.io_busResp_done = 1;
+  tick(top);
 }
 
 void completeStore(VGbaCpu &top, const std::string &name, uint32_t address,
@@ -129,20 +140,23 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x0000c101;  // STMIA r1!,{r0}
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb stm", 18, 0x0000c910);
   completeStore(top, "thumb stm r0", 0x80, 0x44);
-  expectEq("post thumb stm fetch", top.io_busReq_addr, 18);
+  expectEq("post thumb stm fetch", top.io_busReq_addr, 20);
 
   top.io_busResp_readData = 0x0000c910;  // LDMIA r1!,{r4}
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb ldm", 20, 0x0000600c);
   completeLoad(top, "thumb ldm r4", 0x84, 0x77);
   top.io_busResp_done = 0;
   tick(top);
-  expectEq("post thumb ldm fetch", top.io_busReq_addr, 20);
+  expectEq("post thumb ldm fetch", top.io_busReq_addr, 22);
 
   top.io_busResp_readData = 0x0000600c;  // STR r4,[r1,#0]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb store loaded r4", 22, 0x00002180);
   completeStore(top, "thumb store loaded r4", 0x88, 0x77);
 
   fetch(top, 0x00002180, 24); // MOV r1,#0x80
@@ -150,13 +164,15 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x0000c906; // LDMIA r1!,{r1,r2}
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb base-in-list ldm", 28, 0x00006001);
   completeLoad(top, "thumb ldm base-in-list r1", 0x80, 0xaa);
   completeLoad(top, "thumb ldm base-in-list r2", 0x84, 0xbb);
-  expectEq("post thumb base-in-list ldm fetch", top.io_busReq_addr, 28);
+  expectEq("post thumb base-in-list ldm fetch", top.io_busReq_addr, 30);
 
   top.io_busResp_readData = 0x00006001; // STR r1,[r0,#0]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "thumb base-in-list ldm suppresses writeback", 30, 0x000046c0);
   completeStore(top, "thumb base-in-list ldm suppresses writeback", 0x90, 0xaa);
 
   top.io_coreReset = 1;
@@ -172,16 +188,19 @@ int main(int argc, char **argv) {
   fetch(top, 0xe12fff13, 16); // BX r3 -> Thumb 0x10
 
   fetchOnly(top, 0x0000c004); // STMIA r0!,{r2}
+  completePrefetch(top, "thumb loop store 0", 18, 0x00003901);
   completeStore(top, "thumb loop store 0", 0x80, 0x55);
   fetch(top, 0x00003901, 20); // SUB r1,#1
   fetch(top, 0x0000d1fc, 16); // BNE 0x10
 
   fetchOnly(top, 0x0000c004);
+  completePrefetch(top, "thumb loop store 1", 18, 0x00003901);
   completeStore(top, "thumb loop store 1", 0x84, 0x55);
   fetch(top, 0x00003901, 20);
   fetch(top, 0x0000d1fc, 16);
 
   fetchOnly(top, 0x0000c004);
+  completePrefetch(top, "thumb loop store 2", 18, 0x00003901);
   completeStore(top, "thumb loop store 2", 0x88, 0x55);
   fetch(top, 0x00003901, 20);
   fetch(top, 0x0000d1fc, 22); // Z set, branch not taken.

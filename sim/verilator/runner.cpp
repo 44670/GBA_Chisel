@@ -637,6 +637,7 @@ int main(int argc, char **argv) {
         << "  \"debug_cpu_r12\": " << cpuReg(top, 12) << ",\n"
         << "  \"debug_cpu_r13\": " << cpuReg(top, 13) << ",\n"
         << "  \"debug_cpu_r14\": " << cpuReg(top, 14) << ",\n"
+        << "  \"debug_cpu_mixed\": " << top.io_trace_mixed << ",\n"
         << "  \"trace_pc\": " << top.io_trace_pc << ",\n"
         << "  \"trace_instr\": " << top.io_trace_instr << "\n"
         << "}\n";

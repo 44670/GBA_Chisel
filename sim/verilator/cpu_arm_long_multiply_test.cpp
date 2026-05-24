@@ -38,7 +38,7 @@ void initializeInputs(VGbaCpu &top) {
   top.io_waitCntUpdate = 0;
   top.io_settle = 0;
   top.io_dmaOn = 0;
-  top.io_doStep = 0;
+  top.io_doStep = 1;
   top.io_dmaCycles_newCycles = 0;
   top.io_dmaCycles_firstCycles = 0;
   top.io_dmaCycles_dwordCycles = 0;
@@ -76,10 +76,22 @@ void fetchLongMultiply(VGbaCpu &top, uint32_t instruction, uint32_t nextAddress,
   expectEq(name + " next fetch address", top.io_busReq_addr, nextAddress);
 }
 
-void store(VGbaCpu &top, uint32_t instruction, uint32_t address, uint32_t value) {
+void completePrefetch(VGbaCpu &top, uint32_t expectedAddress, uint32_t instruction) {
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("prefetch address", top.io_busReq_addr, expectedAddress);
+  expectEq("prefetch direction", top.io_busReq_readNotWrite, 1);
   top.io_busResp_readData = instruction;
   top.io_busResp_done = 1;
   tick(top);
+}
+
+void store(VGbaCpu &top, uint32_t instruction, uint32_t address, uint32_t value,
+           uint32_t prefetchAddress, uint32_t prefetchInstruction) {
+  top.io_busResp_readData = instruction;
+  top.io_busResp_done = 1;
+  tick(top);
+  completePrefetch(top, prefetchAddress, prefetchInstruction);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("store address", top.io_busReq_addr, address);
@@ -114,16 +126,14 @@ int main(int argc, char **argv) {
   tick(top);                  // High-word writeback cycle.
   expectEq("post umull fetch", top.io_busReq_addr, 16);
 
-  store(top, 0xe5842000, 0x80, 21); // STR r2,[r4]
-  expectEq("post low store fetch", top.io_busReq_addr, 20);
-  store(top, 0xe5843004, 0x84, 0);  // STR r3,[r4,#4]
+  store(top, 0xe5842000, 0x80, 21, 20, 0xe5843004); // STR r2,[r4]
+  store(top, 0xe5843004, 0x84, 0, 24, 0xe0a32190);  // STR r3,[r4,#4]
 
   fetchLongMultiply(top, 0xe0a32190, 28, "umlal one-byte operand", 4); // UMLAL r2,r3,r0,r1
   tick(top);                  // High-word writeback cycle.
   expectEq("post umlal fetch", top.io_busReq_addr, 28);
-  store(top, 0xe5842008, 0x88, 42); // STR r2,[r4,#8]
-  expectEq("post umlal low store fetch", top.io_busReq_addr, 32);
-  store(top, 0xe584300c, 0x8c, 0);  // STR r3,[r4,#12]
+  store(top, 0xe5842008, 0x88, 42, 32, 0xe584300c); // STR r2,[r4,#8]
+  store(top, 0xe584300c, 0x8c, 0, 36, 0xe3e00001);  // STR r3,[r4,#12]
 
   fetch(top, 0xe3e00001, 40); // MVN r0,#1 -> -2
   fetch(top, 0xe3a01007, 44); // MOV r1,#7
@@ -131,16 +141,14 @@ int main(int argc, char **argv) {
   tick(top);                  // High-word writeback cycle.
   expectEq("post smull fetch", top.io_busReq_addr, 48);
 
-  store(top, 0xe5845010, 0x90, 0xfffffff2); // STR r5,[r4,#16]
-  expectEq("post signed low store fetch", top.io_busReq_addr, 52);
-  store(top, 0xe5846014, 0x94, 0xffffffff); // STR r6,[r4,#20]
+  store(top, 0xe5845010, 0x90, 0xfffffff2, 52, 0xe5846014); // STR r5,[r4,#16]
+  store(top, 0xe5846014, 0x94, 0xffffffff, 56, 0xe0e65190); // STR r6,[r4,#20]
 
   fetchLongMultiply(top, 0xe0e65190, 60, "smlal one-byte operand", 4); // SMLAL r5,r6,r0,r1
   tick(top);                  // High-word writeback cycle.
   expectEq("post smlal fetch", top.io_busReq_addr, 60);
-  store(top, 0xe5845018, 0x98, 0xffffffe4); // STR r5,[r4,#24]
-  expectEq("post smlal low store fetch", top.io_busReq_addr, 64);
-  store(top, 0xe584601c, 0x9c, 0xffffffff); // STR r6,[r4,#28]
+  store(top, 0xe5845018, 0x98, 0xffffffe4, 64, 0xe584601c); // STR r5,[r4,#24]
+  store(top, 0xe584601c, 0x9c, 0xffffffff, 68, 0xe1a00000); // STR r6,[r4,#28]
 
   if (failures != 0) {
     std::cerr << failures << " ARM long multiply checks failed\n";

@@ -38,7 +38,7 @@ void initializeInputs(VGbaCpu &top) {
   top.io_waitCntUpdate = 0;
   top.io_settle = 0;
   top.io_dmaOn = 0;
-  top.io_doStep = 0;
+  top.io_doStep = 1;
   top.io_dmaCycles_newCycles = 0;
   top.io_dmaCycles_firstCycles = 0;
   top.io_dmaCycles_dwordCycles = 0;
@@ -70,6 +70,16 @@ void completeStore(VGbaCpu &top, uint32_t address, uint32_t value) {
   expectEq("store address", top.io_busReq_addr, address);
   expectEq("store direction", top.io_busReq_readNotWrite, 0);
   expectEq("store value", top.io_busReq_writeData, value);
+  top.io_busResp_done = 1;
+  tick(top);
+}
+
+void completePrefetch(VGbaCpu &top, uint32_t address, uint32_t instruction) {
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("prefetch address", top.io_busReq_addr, address);
+  expectEq("prefetch direction", top.io_busReq_readNotWrite, 1);
+  top.io_busResp_readData = instruction;
   top.io_busResp_done = 1;
   tick(top);
 }
@@ -109,6 +119,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00006008; // STR r0,[r1,#0]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, 22, 0x000046c0);
   completeStore(top, 0x80, 0x5a);
 
   if (failures != 0) {

@@ -87,7 +87,7 @@ final class GbaCpu extends Module {
   status.irqDisable := irqDisableReg
   status.fiqDisable := fiqDisableReg
 
-  val sIdle :: sFetch :: sMem :: sWriteback :: sBlock :: sBlockGap :: sLongMultiplyWriteback :: sSwapStore :: Nil = Enum(8)
+  val sIdle :: sFetch :: sPrefetchBus :: sMem :: sWriteback :: sBlock :: sBlockGap :: sLongMultiplyWriteback :: sSwapStore :: Nil = Enum(9)
   val state = RegInit(sIdle)
   val pc = RegInit(0.U(32.W))
   val memAddrReg = RegInit(0.U(28.W))
@@ -122,10 +122,28 @@ final class GbaCpu extends Module {
   val internalCycleValidReg = RegInit(false.B)
   val internalCycleReg = RegInit(0.U(8.W))
   val haltCountReg = RegInit(0.U(3.W))
+  val settleReg = RegNext(io.settle, false.B)
   val tracePcReg = RegInit(0.U(32.W))
   val traceInstrReg = RegInit(0.U(32.W))
   val requestIssuedReg = RegInit(false.B)
   val waitCntUpdateReg = RegInit(false.B)
+  val busPrefetchEnableReg = RegInit(false.B)
+  val busPrefetchCntReg = RegInit(0.U(8.W))
+  val fetchHoldValidReg = RegInit(false.B)
+  val fetchHoldDataReg = RegInit(0.U(32.W))
+  val fetchHoldPcReg = RegInit(0.U(32.W))
+  val fetchHoldThumbReg = RegInit(false.B)
+  val fetchHoldCyclesReg = RegInit(0.U(8.W))
+  val fetchHoldCyclesExportedReg = RegInit(false.B)
+  val fetchAheadValidReg = RegInit(false.B)
+  val fetchAheadDataReg = RegInit(0.U(32.W))
+  val fetchAheadPcReg = RegInit(0.U(32.W))
+  val fetchAheadThumbReg = RegInit(false.B)
+  val fetchAheadCyclesReg = RegInit(0.U(8.W))
+  val fetchAheadCyclesExportedReg = RegInit(false.B)
+  val heldFetchCycleValidReg = RegInit(false.B)
+  val heldFetchCycleCountReg = RegInit(0.U(8.W))
+  val prefetchBusTargetBlockReg = RegInit(false.B)
   val irqDelayReg = RegInit(0.U(3.W))
   val irqTriggerReg = RegInit(false.B)
   val memoryWait16Defaults = Seq(0, 0, 2, 0, 0, 0, 0, 0, 4, 4, 4, 4, 4, 4, 4, 0).map(_.U(8.W))
@@ -136,32 +154,36 @@ final class GbaCpu extends Module {
   val memoryWait32Regs = RegInit(VecInit(memoryWait32Defaults))
   val memoryWaitSeq16Regs = RegInit(VecInit(memoryWaitSeq16Defaults))
   val memoryWaitSeq32Regs = RegInit(VecInit(memoryWaitSeq32Defaults))
-  val fetchedInstruction = io.busResp.readData
-  val fetchedThumbInstruction = io.busResp.readData(15, 0)
-  val thumbFormat0 = thumbReg && fetchedThumbInstruction(15, 13) === "b000".U
-  val thumbImmediate = thumbReg && fetchedThumbInstruction(15, 13) === "b001".U
-  val thumbAlu = thumbReg && fetchedThumbInstruction(15, 10) === "b010000".U
-  val thumbHighRegister = thumbReg && fetchedThumbInstruction(15, 10) === "b010001".U
+  val bufferedFetchActive = state === sFetch && fetchHoldValidReg
+  val activeThumb = Mux(bufferedFetchActive, fetchHoldThumbReg, thumbReg)
+  val activePc = Mux(bufferedFetchActive, fetchHoldPcReg, pc)
+  val fetchedInstruction = Mux(bufferedFetchActive, fetchHoldDataReg, io.busResp.readData)
+  val fetchedThumbInstruction = fetchedInstruction(15, 0)
+  val activeThumbInstruction = fetchedThumbInstruction
+  val thumbFormat0 = activeThumb && activeThumbInstruction(15, 13) === "b000".U
+  val thumbImmediate = activeThumb && activeThumbInstruction(15, 13) === "b001".U
+  val thumbAlu = activeThumb && activeThumbInstruction(15, 10) === "b010000".U
+  val thumbHighRegister = activeThumb && activeThumbInstruction(15, 10) === "b010001".U
   val thumbHighRegisterBx = thumbHighRegister && fetchedThumbInstruction(9, 8) === "b11".U
   val thumbHighRegisterData = thumbHighRegister && fetchedThumbInstruction(9, 8) =/= "b11".U
   val thumbHighRegisterHasHighOperand = fetchedThumbInstruction(7) || fetchedThumbInstruction(6)
   val thumbHighRegisterBxValid = thumbHighRegisterBx && !fetchedThumbInstruction(7)
-  val thumbPcRelativeLoad = thumbReg && fetchedThumbInstruction(15, 11) === "b01001".U
+  val thumbPcRelativeLoad = activeThumb && activeThumbInstruction(15, 11) === "b01001".U
   val thumbRegisterOffsetTransfer =
-    thumbReg && fetchedThumbInstruction(15, 12) === "b0101".U && !fetchedThumbInstruction(9)
+    activeThumb && activeThumbInstruction(15, 12) === "b0101".U && !activeThumbInstruction(9)
   val thumbRegisterOffsetSpecial =
-    thumbReg && fetchedThumbInstruction(15, 12) === "b0101".U && fetchedThumbInstruction(9)
-  val thumbLoadStoreImmediate = thumbReg && fetchedThumbInstruction(15, 13) === "b011".U
-  val thumbHalfwordImmediateTransfer = thumbReg && fetchedThumbInstruction(15, 12) === "b1000".U
-  val thumbSpRelativeTransfer = thumbReg && fetchedThumbInstruction(15, 12) === "b1001".U
-  val thumbLoadAddress = thumbReg && fetchedThumbInstruction(15, 12) === "b1010".U
-  val thumbAdjustSp = thumbReg && fetchedThumbInstruction(15, 8) === "b10110000".U
+    activeThumb && activeThumbInstruction(15, 12) === "b0101".U && activeThumbInstruction(9)
+  val thumbLoadStoreImmediate = activeThumb && activeThumbInstruction(15, 13) === "b011".U
+  val thumbHalfwordImmediateTransfer = activeThumb && activeThumbInstruction(15, 12) === "b1000".U
+  val thumbSpRelativeTransfer = activeThumb && activeThumbInstruction(15, 12) === "b1001".U
+  val thumbLoadAddress = activeThumb && activeThumbInstruction(15, 12) === "b1010".U
+  val thumbAdjustSp = activeThumb && activeThumbInstruction(15, 8) === "b10110000".U
   val thumbStackTransfer =
-    thumbReg && fetchedThumbInstruction(15, 12) === "b1011".U && fetchedThumbInstruction(10, 9) === "b10".U
-  val thumbMultipleTransfer = thumbReg && fetchedThumbInstruction(15, 12) === "b1100".U
-  val thumbFormat0Control = ThumbFormat0Decode.decode(fetchedThumbInstruction)
-  val thumbImmediateControl = ThumbImmediateDecode.decode(fetchedThumbInstruction)
-  val thumbAluControl = ThumbAluDecode.decode(fetchedThumbInstruction)
+    activeThumb && activeThumbInstruction(15, 12) === "b1011".U && activeThumbInstruction(10, 9) === "b10".U
+  val thumbMultipleTransfer = activeThumb && activeThumbInstruction(15, 12) === "b1100".U
+  val thumbFormat0Control = ThumbFormat0Decode.decode(activeThumbInstruction)
+  val thumbImmediateControl = ThumbImmediateDecode.decode(activeThumbInstruction)
+  val thumbAluControl = ThumbAluDecode.decode(activeThumbInstruction)
   val thumbMultiply = thumbAlu && thumbAluControl.isMultiply
   val thumbDataProcessing = thumbFormat0 || thumbImmediate || (thumbAlu && !thumbAluControl.isMultiply)
   val thumbExecuteInstruction = Mux(
@@ -170,76 +192,76 @@ final class GbaCpu extends Module {
     Mux(thumbImmediate, thumbImmediateControl.armInstruction, thumbAluControl.armInstruction)
   )
   val executeInstruction = Mux(thumbDataProcessing || thumbMultiply, thumbExecuteInstruction, fetchedInstruction)
-  val thumbBranchControl = ThumbBranchDecode.decode(fetchedThumbInstruction)
+  val thumbBranchControl = ThumbBranchDecode.decode(activeThumbInstruction)
   val thumbConditionalBranch =
-    thumbReg && fetchedThumbInstruction(15, 12) === "b1101".U && fetchedThumbInstruction(11, 8) =/= "hF".U
+    activeThumb && activeThumbInstruction(15, 12) === "b1101".U && activeThumbInstruction(11, 8) =/= "hF".U
   val thumbUnconditionalBranch =
-    thumbReg && fetchedThumbInstruction(15, 13) === "b111".U && !fetchedThumbInstruction(12)
+    activeThumb && activeThumbInstruction(15, 13) === "b111".U && !activeThumbInstruction(12)
   val thumbBranch = thumbConditionalBranch || thumbUnconditionalBranch
   val thumbLongBranchWithLink =
-    thumbReg && fetchedThumbInstruction(15, 12) === "b1111".U
+    activeThumb && activeThumbInstruction(15, 12) === "b1111".U
   val thumbSoftwareInterrupt =
-    thumbReg && fetchedThumbInstruction(15, 8) === "b11011111".U
+    activeThumb && activeThumbInstruction(15, 8) === "b11011111".U
   val thumbConditionPass = ArmCondition.shouldExecute(thumbBranchControl.condition, status)
   val thumbBranchResult = ArmBranch.execute(
     thumbBranchControl.armInstruction,
-    pc + 4.U,
+    activePc + 4.U,
     true.B,
     false.B,
     0.U,
     false.B
   )
-  val armBranch = !thumbReg && executeInstruction(27, 25) === "b101".U
-  val armBranchExchange = !thumbReg && executeInstruction(27, 4) === "b000100101111111111110001".U
+  val armBranch = !activeThumb && executeInstruction(27, 25) === "b101".U
+  val armBranchExchange = !activeThumb && executeInstruction(27, 4) === "b000100101111111111110001".U
   val armMrs =
-    !thumbReg &&
+    !activeThumb &&
       executeInstruction(27, 23) === "b00010".U &&
       executeInstruction(21, 20) === 0.U &&
       executeInstruction(19, 16) === "b1111".U &&
       executeInstruction(11, 0) === 0.U
   val armMsrRegister =
-    !thumbReg &&
+    !activeThumb &&
       executeInstruction(27, 23) === "b00010".U &&
       executeInstruction(21, 20) === "b10".U &&
       executeInstruction(15, 12) === "b1111".U &&
       executeInstruction(11, 4) === 0.U
   val armMsrImmediate =
-    !thumbReg &&
+    !activeThumb &&
       executeInstruction(27, 23) === "b00110".U &&
       executeInstruction(21, 20) === "b10".U &&
       executeInstruction(15, 12) === "b1111".U
   val armMsr = armMsrRegister || armMsrImmediate
   val armLongMultiply =
-    !thumbReg && executeInstruction(27, 23) === "b00001".U && executeInstruction(7, 4) === "b1001".U
+    !activeThumb && executeInstruction(27, 23) === "b00001".U && executeInstruction(7, 4) === "b1001".U
   val armSwap =
-    !thumbReg &&
+    !activeThumb &&
       executeInstruction(27, 23) === "b00010".U &&
       executeInstruction(21, 20) === 0.U &&
       executeInstruction(11, 4) === "h09".U
   val armMultiply =
-    (!thumbReg || thumbMultiply) && executeInstruction(27, 22) === 0.U && executeInstruction(7, 4) === "b1001".U
+    (!activeThumb || thumbMultiply) && executeInstruction(27, 22) === 0.U && executeInstruction(7, 4) === "b1001".U
   val armHalfwordTransfer =
-    !thumbReg &&
+    !activeThumb &&
       executeInstruction(27, 25) === 0.U &&
       executeInstruction(7) &&
       executeInstruction(4) &&
       executeInstruction(6, 5) =/= 0.U
-  val armBlockTransfer = !thumbReg && executeInstruction(27, 25) === "b100".U
-  val armSoftwareInterrupt = !thumbReg && executeInstruction(27, 24) === "b1111".U
-  val armUndefined = !thumbReg && executeInstruction(27, 25) === "b011".U && executeInstruction(4)
+  val armBlockTransfer = !activeThumb && executeInstruction(27, 25) === "b100".U
+  val armSoftwareInterrupt = !activeThumb && executeInstruction(27, 24) === "b1111".U
+  val armUndefined = !activeThumb && executeInstruction(27, 25) === "b011".U && executeInstruction(4)
   val armCoprocessorUndefined =
-    !thumbReg && (executeInstruction(27, 25) === "b110".U || executeInstruction(27, 24) === "b1110".U)
+    !activeThumb && (executeInstruction(27, 25) === "b110".U || executeInstruction(27, 24) === "b1110".U)
   val armDataProcessing =
-    !thumbReg && executeInstruction(27, 26) === "b00".U &&
+    !activeThumb && executeInstruction(27, 26) === "b00".U &&
       (executeInstruction(25) || executeInstruction(7, 4) =/= "b1001".U) &&
       !armMrs && !armMsr
   val dataProcessingRegisterShift =
     (armDataProcessing || thumbDataProcessing) && !executeInstruction(25) && executeInstruction(4)
-  val armSingleDataTransfer = !thumbReg && executeInstruction(27, 26) === "b01".U
+  val armSingleDataTransfer = !activeThumb && executeInstruction(27, 26) === "b01".U
   val conditionPass = ArmCondition.shouldExecute(executeInstruction(31, 28), status)
   val branchResult = ArmBranch.execute(
     executeInstruction,
-    pc + 8.U,
+    activePc + 8.U,
     false.B,
     false.B,
     0.U,
@@ -329,14 +351,14 @@ final class GbaCpu extends Module {
   regs.io.spsrWriteMode := status.mode
   regs.io.spsrWriteData := 0.U
 
-  val rnValue = Mux(executeInstruction(19, 16) === 15.U, pc + Mux(thumbReg, 4.U, 8.U), regs.io.readDataA)
-  val rmValue = Mux(executeInstruction(3, 0) === 15.U, pc + Mux(thumbReg, 4.U, 8.U), regs.io.readDataB)
-  val rsPcOffset = Mux(thumbReg, 4.U, Mux(dataProcessingRegisterShift, 12.U, 8.U))
-  val rsValue = Mux(executeInstruction(11, 8) === 15.U, pc + rsPcOffset, regs.io.readDataC)
-  val rdStoreValue = Mux(executeInstruction(15, 12) === 15.U, pc + 12.U, regs.io.readDataB)
+  val rnValue = Mux(executeInstruction(19, 16) === 15.U, activePc + Mux(activeThumb, 4.U, 8.U), regs.io.readDataA)
+  val rmValue = Mux(executeInstruction(3, 0) === 15.U, activePc + Mux(activeThumb, 4.U, 8.U), regs.io.readDataB)
+  val rsPcOffset = Mux(activeThumb, 4.U, Mux(dataProcessingRegisterShift, 12.U, 8.U))
+  val rsValue = Mux(executeInstruction(11, 8) === 15.U, activePc + rsPcOffset, regs.io.readDataC)
+  val rdStoreValue = Mux(executeInstruction(15, 12) === 15.U, activePc + 12.U, regs.io.readDataB)
   val branchExchangeResult = ArmBranch.execute(
     executeInstruction,
-    pc + 8.U,
+    activePc + 8.U,
     false.B,
     true.B,
     rmValue,
@@ -344,17 +366,17 @@ final class GbaCpu extends Module {
   )
   val thumbBranchExchangeResult = ArmBranch.execute(
     0.U,
-    pc + 4.U,
+    activePc + 4.U,
     true.B,
     true.B,
-    Mux(regs.io.readIndexB === 15.U, pc + 4.U, regs.io.readDataB),
+    Mux(regs.io.readIndexB === 15.U, activePc + 4.U, regs.io.readDataB),
     true.B
   )
-  val thumbHighReadA = Mux(regs.io.readIndexA === 15.U, pc + 4.U, regs.io.readDataA)
-  val thumbHighReadB = Mux(regs.io.readIndexB === 15.U, pc + 4.U, regs.io.readDataB)
+  val thumbHighReadA = Mux(regs.io.readIndexA === 15.U, activePc + 4.U, regs.io.readDataA)
+  val thumbHighReadB = Mux(regs.io.readIndexB === 15.U, activePc + 4.U, regs.io.readDataB)
   val thumbHighAdd = ArmAlu.compute(ArmAluOp.add, thumbHighReadA, thumbHighReadB, carryReg, false.B)
   val thumbHighCmp = ArmAlu.compute(ArmAluOp.sub, thumbHighReadA, thumbHighReadB, carryReg, false.B)
-  val thumbPcPlusFour = pc + 4.U
+  val thumbPcPlusFour = activePc + 4.U
   val thumbPcRelativeAddress =
     Cat(thumbPcPlusFour(31, 2), 0.U(2.W)) + Cat(0.U(22.W), fetchedThumbInstruction(7, 0), 0.U(2.W))
   val dataProcessingResult = ArmDataProcessingExecute.execute(
@@ -406,9 +428,52 @@ final class GbaCpu extends Module {
   def memoryWait32(region: UInt): UInt = memoryWait32Regs(region)
   def memoryWaitSeq32(region: UInt): UInt = memoryWaitSeq32Regs(region)
 
+  def prefetchReduced(waitCycles: UInt): UInt = {
+    Mux(busPrefetchEnableReg, Mux(busPrefetchCntReg > waitCycles, 0.U(8.W), waitCycles - busPrefetchCntReg), waitCycles)
+  }
+
+  val codeCycleRegion = activePc(27, 24)
+  val codeTicksAccess16 = prefetchReduced(memoryWait16(codeCycleRegion))
+  val codeTicksAccess32 = prefetchReduced(memoryWait32(codeCycleRegion))
+  val codeTicksAccessSeq16 = prefetchReduced(memoryWaitSeq16(codeCycleRegion))
+  val codeTicksAccessSeq32 = prefetchReduced(memoryWaitSeq32(codeCycleRegion))
+  val codeTicksAccess1632 = Mux(activeThumb, codeTicksAccess16, codeTicksAccess32)
+  val codeTicksAccessSeq1632 = Mux(activeThumb, codeTicksAccessSeq16, codeTicksAccessSeq32)
+  val codeBaseAccess16 = memoryWait16(codeCycleRegion)
+  val codeBaseAccess32 = memoryWait32(codeCycleRegion)
+  val codeBaseAccessSeq16 = memoryWaitSeq16(codeCycleRegion)
+  val codeBaseAccessSeq32 = memoryWaitSeq32(codeCycleRegion)
+  val codeBaseAccess1632 = Mux(activeThumb, codeBaseAccess16, codeBaseAccess32)
+  val codeBaseAccessSeq1632 = Mux(activeThumb, codeBaseAccessSeq16, codeBaseAccessSeq32)
+  val codePrefetchBusAdjust16 = Mux(
+    codeBaseAccess16 > codeBaseAccessSeq16,
+    codeBaseAccess16 - codeBaseAccessSeq16 - 1.U,
+    0.U
+  )
+
+  val manualPrefetchAdd = WireDefault(false.B)
+  val manualPrefetchSub = WireDefault(false.B)
+  val manualPrefetchClear = WireDefault(false.B)
+  val manualPrefetchAddCycles = WireDefault(0.U(8.W))
+  val manualPrefetchSubCycles = WireDefault(0.U(8.W))
+  val busRequestPrefetchAdd = WireDefault(false.B)
+  val busRequestPrefetchClear = WireDefault(false.B)
+  val busRequestPrefetchAddCycles = WireDefault(0.U(8.W))
+  val busCompletePrefetchSub = WireDefault(false.B)
+  val busCompletePrefetchSubCycles = WireDefault(0.U(8.W))
+  def markPrefetchAdd(cycles: UInt): Unit = {
+    manualPrefetchAdd := true.B
+    manualPrefetchAddCycles := cycles
+  }
+  def markPrefetchSub(cycles: UInt): Unit = {
+    manualPrefetchSub := true.B
+    manualPrefetchSubCycles := cycles
+  }
+
   val instructionCycleExtra = WireDefault(0.U(8.W))
   def markInstructionCycles(cycles: UInt): Unit = {
     instructionCycleExtra := cycles
+    markPrefetchAdd(cycles)
   }
   val multiplyTimingOperand = regs.io.readDataC
   val multiplyOperandCycles = Mux(
@@ -431,10 +496,24 @@ final class GbaCpu extends Module {
   val jumpRefillValid = WireDefault(false.B)
   val jumpRefillTarget = WireDefault(0.U(32.W))
   val jumpRefillThumb = WireDefault(false.B)
+  val fetchFlushValid = WireDefault(false.B)
   def markJumpRefill(target: UInt, nextThumb: Bool): Unit = {
     jumpRefillValid := true.B
     jumpRefillTarget := target
     jumpRefillThumb := nextThumb
+    manualPrefetchClear := true.B
+  }
+  def markFetchFlush(): Unit = {
+    fetchFlushValid := true.B
+    manualPrefetchClear := true.B
+  }
+  def beginExecuteBus(blockTransfer: Bool): Unit = {
+    when(fetchAheadValidReg) {
+      state := Mux(blockTransfer, sBlock, sMem)
+    }.otherwise {
+      state := sPrefetchBus
+      prefetchBusTargetBlockReg := blockTransfer
+    }
   }
   val jumpRefillRegion = jumpRefillTarget(27, 24)
   val jumpRefillCycles = Mux(
@@ -443,8 +522,16 @@ final class GbaCpu extends Module {
     3.U(8.W) + (memoryWaitSeq32(jumpRefillRegion) << 1) + memoryWait32(jumpRefillRegion)
   )
 
-  val requestStateForCycles = state === sFetch || state === sMem || state === sSwapStore || state === sBlock
-  val busReqEnableForCycles = requestStateForCycles && !requestIssuedReg && !io.dmaOn && !haltReg && io.gbaOn && !io.coreReset
+  val prefetchBusState = state === sPrefetchBus
+  val fetchAheadRequestState =
+    state === sFetch && fetchHoldValidReg && !fetchAheadValidReg &&
+      ((!haltReg && (!io.doStep || io.dmaOn || settleReg)) || (haltReg && io.dmaOn))
+  val fetchRequestState = state === sFetch && (!fetchHoldValidReg || fetchAheadRequestState)
+  val fetchBusRequestState = fetchRequestState || prefetchBusState
+  val requestStateForCycles = fetchBusRequestState || state === sMem || state === sSwapStore || state === sBlock
+  val haltDmaFetch = haltReg && io.dmaOn && fetchRequestState
+  val busReqEnableForCycles =
+    requestStateForCycles && !requestIssuedReg && (!haltReg || haltDmaFetch) && io.gbaOn && !io.coreReset
   val completedCpuBeat = requestStateForCycles && (busReqEnableForCycles || requestIssuedReg) && io.busResp.done && io.gbaOn && !io.coreReset
   val memoryStateForCycles = state === sMem || state === sSwapStore
   val cpuCycleAddress = Mux(state === sBlock, blockAddrReg, Mux(memoryStateForCycles, memAddrReg, pc(27, 0)))
@@ -453,22 +540,36 @@ final class GbaCpu extends Module {
     AccessSize.word,
     Mux(memoryStateForCycles, memAccessReg, Mux(thumbReg, AccessSize.halfword, AccessSize.word))
   )
-  val cpuCycleUseSeq = state === sFetch || (state === sBlock && !blockFirstAccessReg)
+  val cpuCycleUseSeq = fetchBusRequestState || (state === sBlock && !blockFirstAccessReg)
   val cpuCycleRegion = cpuCycleAddress(27, 24)
   val cpuCycleWait = Mux(
     cpuCycleAccess === AccessSize.word,
-    Mux(cpuCycleUseSeq, memoryWaitSeq32(cpuCycleRegion), memoryWait32(cpuCycleRegion)),
-    Mux(cpuCycleUseSeq, memoryWaitSeq16(cpuCycleRegion), memoryWait16(cpuCycleRegion))
+    Mux(
+      fetchBusRequestState,
+      codeTicksAccessSeq32,
+      Mux(cpuCycleUseSeq, memoryWaitSeq32(cpuCycleRegion), memoryWait32(cpuCycleRegion))
+    ),
+    Mux(
+      fetchBusRequestState,
+      codeTicksAccessSeq16,
+      Mux(cpuCycleUseSeq, memoryWaitSeq16(cpuCycleRegion), memoryWait16(cpuCycleRegion))
+    )
   )
   val cpuCycleBase = Mux(
     memoryStateForCycles,
     Mux(memWriteReg, 2.U(8.W), 3.U(8.W)),
     Mux(state === sBlock && blockFirstAccessReg && blockLoadReg, 2.U(8.W), 1.U(8.W))
   )
+  val cpuCycleBaseCount = (cpuCycleBase + cpuCycleWait)(7, 0)
+  val cpuFetchBaseCount = Mux(bufferedFetchActive, fetchHoldCyclesReg, cpuCycleBaseCount)
   val completedCpuCycleCount =
-    (cpuCycleBase + cpuCycleWait + instructionCycleExtra + Mux(jumpRefillValid, jumpRefillCycles, 0.U))(7, 0)
+    (Mux(state === sFetch, cpuFetchBaseCount, cpuCycleBaseCount) +
+      instructionCycleExtra + Mux(jumpRefillValid, jumpRefillCycles, 0.U))(7, 0)
   val deferCompletedCycleBeatToInternal = state === sFetch && armLongMultiply && conditionPass
-  val completedCpuBeatForExport = completedCpuBeat && !deferCompletedCycleBeatToInternal
+  val canStartFetchInstruction = state === sFetch && io.doStep && !io.dmaOn && !settleReg && !haltReg
+  val freshFetchBeatForExport = state =/= sFetch || canStartFetchInstruction
+  val completedCpuBeatForExport = completedCpuBeat && freshFetchBeatForExport && !deferCompletedCycleBeatToInternal
+  val heldFetchBeatForExport = heldFetchCycleValidReg
   val dmaCycleRegion = io.dmaCycles.addrUp
   val dmaFirstCycles = Mux(
     io.dmaCycles.dwordCycles,
@@ -485,14 +586,70 @@ final class GbaCpu extends Module {
   val exportedCycleCount = Mux(
     dmaCycleValid,
     dmaCycleCount,
-    Mux(haltCycleReg, 6.U, Mux(internalCycleValidReg, internalCycleReg, Mux(completedCpuBeatForExport, completedCpuCycleCount, 0.U)))
+    Mux(
+      haltCycleReg,
+      6.U,
+      Mux(
+        internalCycleValidReg,
+        internalCycleReg,
+        Mux(heldFetchBeatForExport, heldFetchCycleCountReg, Mux(completedCpuBeatForExport, completedCpuCycleCount, 0.U))
+      )
+    )
   )
-  val exportedCycleValid = dmaCycleValid || haltCycleReg || internalCycleValidReg || completedCpuBeatForExport
+  val exportedCycleValid =
+    dmaCycleValid || haltCycleReg || internalCycleValidReg || heldFetchBeatForExport || completedCpuBeatForExport
+
+  val memoryDataWait16 = memoryWait16(memAddrReg(27, 24))
+  val memoryDataWait32 = memoryWait32(memAddrReg(27, 24))
+  val memoryDataWait = Mux(memAccessReg === AccessSize.word, memoryDataWait32, memoryDataWait16)
+  val memoryPrefetchAddRaw = Mux(
+    swapPendingReg,
+    3.U + memoryDataWait32 + memoryDataWait32 + codePrefetchBusAdjust16,
+    Mux(memWriteReg, 2.U + memoryDataWait, 3.U + memoryDataWait) + codePrefetchBusAdjust16
+  )
+  val blockDataWait = Mux(blockFirstAccessReg, memoryWait32(blockAddrReg(27, 24)), memoryWaitSeq32(blockAddrReg(27, 24)))
+  val blockPrefetchBase = Mux(
+    blockLoadReg,
+    Mux(blockFirstAccessReg, 3.U, 1.U),
+    Mux(blockFirstAccessReg, 2.U, 1.U)
+  )
+  val blockPrefetchAddRaw = blockPrefetchBase + blockDataWait + codePrefetchBusAdjust16
+  when(busReqEnableForCycles && state === sMem) {
+    busRequestPrefetchAdd := true.B
+    busRequestPrefetchClear := memAddrReg(27)
+    busRequestPrefetchAddCycles := memoryPrefetchAddRaw(7, 0)
+  }
+  when(busReqEnableForCycles && state === sBlock) {
+    busRequestPrefetchAdd := true.B
+    busRequestPrefetchClear := blockAddrReg(27)
+    busRequestPrefetchAddCycles := blockPrefetchAddRaw(7, 0)
+  }
+  when(state === sMem && io.busResp.done) {
+    when(swapPendingReg || !memLoadReg || memLoadRdReg =/= 15.U) {
+      busCompletePrefetchSub := true.B
+      busCompletePrefetchSubCycles := codeBaseAccess1632
+    }
+  }
+  when(state === sBlock && io.busResp.done) {
+    val currentMask = (1.U(16.W) << blockRegIndexReg)(15, 0)
+    val nextList = blockRegListReg & ~currentMask
+    when(nextList === 0.U && (!blockLoadReg || blockRegIndexReg =/= 15.U)) {
+      busCompletePrefetchSub := true.B
+      busCompletePrefetchSubCycles := codeBaseAccess1632
+    }
+  }
+  val busPrefetchAdd = manualPrefetchAdd || busRequestPrefetchAdd
+  val busPrefetchSub = manualPrefetchSub || busCompletePrefetchSub
+  val busPrefetchClear = manualPrefetchClear || busRequestPrefetchClear
+  val prefetchAddCycles = Mux(manualPrefetchAdd, manualPrefetchAddCycles, busRequestPrefetchAddCycles)
+  val prefetchSubCycles = Mux(manualPrefetchSub, manualPrefetchSubCycles, busCompletePrefetchSubCycles)
 
   traceValidReg := false.B
   jumpReg := false.B
   haltCycleReg := false.B
   internalCycleValidReg := false.B
+  heldFetchCycleValidReg := false.B
+  val instructionDone = WireDefault(false.B)
   when(io.coreReset || !io.gbaOn) {
     state := sIdle
     pc := 0.U
@@ -540,6 +697,23 @@ final class GbaCpu extends Module {
     irqDelayReg := 0.U
     irqTriggerReg := false.B
     waitCntUpdateReg := false.B
+    busPrefetchEnableReg := false.B
+    busPrefetchCntReg := 0.U
+    fetchHoldValidReg := false.B
+    fetchHoldDataReg := 0.U
+    fetchHoldPcReg := 0.U
+    fetchHoldThumbReg := false.B
+    fetchHoldCyclesReg := 0.U
+    fetchHoldCyclesExportedReg := false.B
+    fetchAheadValidReg := false.B
+    fetchAheadDataReg := 0.U
+    fetchAheadPcReg := 0.U
+    fetchAheadThumbReg := false.B
+    fetchAheadCyclesReg := 0.U
+    fetchAheadCyclesExportedReg := false.B
+    heldFetchCycleValidReg := false.B
+    heldFetchCycleCountReg := 0.U
+    prefetchBusTargetBlockReg := false.B
     for (i <- 0 until 16) {
       memoryWait16Regs(i) := memoryWait16Defaults(i)
       memoryWait32Regs(i) := memoryWait32Defaults(i)
@@ -549,6 +723,7 @@ final class GbaCpu extends Module {
   }.otherwise {
     waitCntUpdateReg := io.waitCntUpdate
     when(io.waitCntUpdate) {
+      busPrefetchEnableReg := io.waitCntValue(14)
       memoryWait16Regs(14) := gamePakWaitState(io.waitCntValue(1, 0))
       memoryWaitSeq16Regs(14) := gamePakWaitState(io.waitCntValue(1, 0))
       memoryWait16Regs(8) := gamePakWaitState(io.waitCntValue(3, 2))
@@ -570,6 +745,26 @@ final class GbaCpu extends Module {
         memoryWaitSeq32Regs(i) := memoryWaitSeq16Regs(i) + memoryWaitSeq16Regs(i) + 1.U
       }
     }
+    val busPrefetchMax = (memoryWaitSeq16(pc(27, 24)) << 3)(7, 0)
+    val prefetchAddNext = Mux(
+      busPrefetchCntReg +& prefetchAddCycles >= busPrefetchMax,
+      busPrefetchMax,
+      (busPrefetchCntReg + prefetchAddCycles)(7, 0)
+    )
+    val prefetchSubNext = Mux(
+      busPrefetchCntReg <= prefetchSubCycles,
+      0.U(8.W),
+      busPrefetchCntReg - prefetchSubCycles
+    )
+    when(busPrefetchAdd && busPrefetchEnableReg) {
+      busPrefetchCntReg := prefetchAddNext
+    }
+    when(busPrefetchSub) {
+      busPrefetchCntReg := prefetchSubNext
+    }
+    when(busPrefetchClear || pc(27, 24) < 8.U) {
+      busPrefetchCntReg := 0.U
+    }
     when(io.newHalt) {
       haltReg := true.B
       haltCountReg := 0.U
@@ -586,7 +781,36 @@ final class GbaCpu extends Module {
         haltCycleReg := true.B
       }
     }
-    when(requestStateForCycles && !requestIssuedReg && !io.dmaOn && !haltReg && io.gbaOn && !io.coreReset && !io.busResp.done) {
+    when(haltReg && io.dmaOn && state === sFetch && io.busResp.done && (!fetchHoldValidReg || fetchAheadRequestState)) {
+      val haltFetchNextPc = pc + Mux(thumbReg, 2.U, 4.U)
+      val haltThumbLastRead = Mux(
+        haltFetchNextPc(27, 24) === 3.U,
+        Mux(
+          haltFetchNextPc(1),
+          Cat(lastReadReg(31, 16), io.busResp.readData(15, 0)),
+          Cat(io.busResp.readData(15, 0), lastReadReg(15, 0))
+        ),
+        Cat(io.busResp.readData(15, 0), io.busResp.readData(15, 0))
+      )
+      when(fetchHoldValidReg) {
+        fetchAheadValidReg := true.B
+        fetchAheadDataReg := io.busResp.readData
+        fetchAheadPcReg := pc
+        fetchAheadThumbReg := thumbReg
+        fetchAheadCyclesReg := cpuCycleBaseCount
+        fetchAheadCyclesExportedReg := false.B
+      }.otherwise {
+        fetchHoldValidReg := true.B
+        fetchHoldDataReg := io.busResp.readData
+        fetchHoldPcReg := pc
+        fetchHoldThumbReg := thumbReg
+        fetchHoldCyclesReg := cpuCycleBaseCount
+        fetchHoldCyclesExportedReg := false.B
+      }
+      lastReadReg := Mux(thumbReg, haltThumbLastRead, io.busResp.readData)
+      pc := haltFetchNextPc
+    }
+    when(requestStateForCycles && !requestIssuedReg && (!haltReg || haltDmaFetch) && !io.newHalt && io.gbaOn && !io.coreReset && !io.busResp.done) {
       requestIssuedReg := true.B
     }
     when(io.busResp.done || !requestStateForCycles) {
@@ -612,14 +836,58 @@ final class GbaCpu extends Module {
           state := sFetch
         }
         is(sFetch) {
-        when(io.busResp.done) {
+        when(fetchHoldValidReg || io.busResp.done) {
+          val canStartInstruction = io.doStep && !io.dmaOn && !io.settle
           val cpsrBeforeInstruction = status.asCpsr
+          val fetchNextPc = pc + Mux(thumbReg, 2.U, 4.U)
+          val thumbLastRead = Mux(
+            fetchNextPc(27, 24) === 3.U,
+            Mux(
+              fetchNextPc(1),
+              Cat(lastReadReg(31, 16), io.busResp.readData(15, 0)),
+              Cat(io.busResp.readData(15, 0), lastReadReg(15, 0))
+            ),
+            Cat(io.busResp.readData(15, 0), io.busResp.readData(15, 0))
+          )
+          val fetchAheadResponse =
+            fetchHoldValidReg && !fetchAheadValidReg && io.busResp.done &&
+              (requestIssuedReg || fetchAheadRequestState)
+          when(fetchAheadResponse) {
+            fetchAheadValidReg := true.B
+            fetchAheadDataReg := io.busResp.readData
+            fetchAheadPcReg := pc
+            fetchAheadThumbReg := thumbReg
+            fetchAheadCyclesReg := cpuCycleBaseCount
+            fetchAheadCyclesExportedReg := false.B
+            lastReadReg := Mux(thumbReg, thumbLastRead, io.busResp.readData)
+            pc := fetchNextPc
+          }
+          when(!canStartInstruction && io.busResp.done && !fetchHoldValidReg) {
+            fetchHoldValidReg := true.B
+            fetchHoldDataReg := io.busResp.readData
+            fetchHoldPcReg := pc
+            fetchHoldThumbReg := thumbReg
+            fetchHoldCyclesReg := cpuCycleBaseCount
+            fetchHoldCyclesExportedReg := false.B
+            lastReadReg := Mux(thumbReg, thumbLastRead, io.busResp.readData)
+            pc := fetchNextPc
+          }
+          when(canStartInstruction) {
           val takeIrq = irqTriggerReg && !irqDisableReg
+          val thumbStartsBusInstruction =
+            thumbPcRelativeLoad || thumbRegisterOffsetTransfer || thumbRegisterOffsetSpecial ||
+              thumbLoadStoreImmediate || thumbHalfwordImmediateTransfer || thumbSpRelativeTransfer ||
+              thumbStackTransfer || thumbMultipleTransfer
+          val armStartsBusInstruction =
+            conditionPass && (armLongMultiply || armSwap || armHalfwordTransfer || armBlockTransfer || armSingleDataTransfer)
+          when(!Mux(activeThumb, thumbStartsBusInstruction, armStartsBusInstruction)) {
+            instructionDone := true.B
+          }
           when(takeIrq) {
             regs.io.writeEnable := true.B
             regs.io.writeMode := CpuMode.irq
             regs.io.writeIndex := 14.U
-            regs.io.writeData := pc + 4.U
+            regs.io.writeData := activePc + 4.U
             regs.io.spsrWriteEnable := true.B
             regs.io.spsrWriteMode := CpuMode.irq
             regs.io.spsrWriteData := cpsrBeforeInstruction
@@ -632,17 +900,43 @@ final class GbaCpu extends Module {
             markJumpRefill("h18".U, false.B)
             pc := "h18".U
           }.otherwise {
-            lastReadReg := fetchedInstruction
+            val fetchAddsPrefetchInternally =
+              (activeThumb && (thumbMultiply || (thumbDataProcessing && dataProcessingRegisterShift))) ||
+                (!activeThumb && conditionPass &&
+                  (armMultiply || armLongMultiply || (armDataProcessing && dataProcessingRegisterShift)))
+            when(!fetchAddsPrefetchInternally) {
+              markPrefetchSub(Mux(activeThumb, codeBaseAccessSeq16, codeBaseAccessSeq32))
+            }
+            when(!fetchHoldValidReg) {
+              lastReadReg := Mux(activeThumb, thumbLastRead, fetchedInstruction)
+              pc := fetchNextPc
+            }.otherwise {
+              when(!deferCompletedCycleBeatToInternal && !fetchHoldCyclesExportedReg) {
+                heldFetchCycleValidReg := true.B
+                heldFetchCycleCountReg := completedCpuCycleCount
+              }
+              fetchHoldValidReg := false.B
+              fetchHoldCyclesExportedReg := false.B
+            }
+            when(fetchHoldValidReg && fetchAheadValidReg && !jumpRefillValid && !fetchFlushValid) {
+              fetchHoldValidReg := true.B
+              fetchHoldDataReg := fetchAheadDataReg
+              fetchHoldPcReg := fetchAheadPcReg
+              fetchHoldThumbReg := fetchAheadThumbReg
+              fetchHoldCyclesReg := fetchAheadCyclesReg
+              fetchHoldCyclesExportedReg := fetchAheadCyclesExportedReg
+              fetchAheadValidReg := false.B
+              fetchAheadCyclesExportedReg := false.B
+            }
             traceValidReg := true.B
-            tracePcReg := pc
-            traceInstrReg := Mux(thumbReg, io.busResp.readData(15, 0), fetchedInstruction)
-            pc := pc + Mux(thumbReg, 2.U, 4.U)
-            when(thumbReg) {
+            tracePcReg := activePc
+            traceInstrReg := Mux(activeThumb, fetchedThumbInstruction, fetchedInstruction)
+            when(activeThumb) {
             when(thumbSoftwareInterrupt) {
               regs.io.writeEnable := true.B
               regs.io.writeMode := CpuMode.supervisor
               regs.io.writeIndex := 14.U
-              regs.io.writeData := pc + 2.U
+              regs.io.writeData := activePc + 2.U
               regs.io.spsrWriteEnable := true.B
               regs.io.spsrWriteMode := CpuMode.supervisor
               regs.io.spsrWriteData := cpsrBeforeInstruction
@@ -666,7 +960,7 @@ final class GbaCpu extends Module {
                 pc := alignedTarget
                 regs.io.writeEnable := true.B
                 regs.io.writeIndex := 14.U
-                regs.io.writeData := (pc + 2.U) | 1.U
+                regs.io.writeData := (activePc + 2.U) | 1.U
               }.otherwise {
                 val highOffset = Cat(Fill(9, fetchedThumbInstruction(10)), fetchedThumbInstruction(10, 0), 0.U(12.W))
                 thumbBlBaseReg := thumbPcPlusFour + highOffset
@@ -724,7 +1018,7 @@ final class GbaCpu extends Module {
               memLoadSignedReg := false.B
               memLoadRdReg := Cat(0.U(1.W), fetchedThumbInstruction(10, 8))
               memAccessReg := AccessSize.word
-              state := sMem
+              beginExecuteBus(false.B)
             }.elsewhen(thumbRegisterOffsetTransfer) {
               val byteAccess = fetchedThumbInstruction(10)
               val load = fetchedThumbInstruction(11)
@@ -736,7 +1030,7 @@ final class GbaCpu extends Module {
               memLoadSignedReg := false.B
               memLoadRdReg := fetchedThumbInstruction(2, 0)
               memAccessReg := Mux(byteAccess, AccessSize.byte, AccessSize.word)
-              state := sMem
+              beginExecuteBus(false.B)
             }.elsewhen(thumbRegisterOffsetSpecial) {
               val signedByte = !fetchedThumbInstruction(11) && fetchedThumbInstruction(10)
               val load = fetchedThumbInstruction(11) || fetchedThumbInstruction(10)
@@ -748,7 +1042,7 @@ final class GbaCpu extends Module {
               memLoadSignedReg := fetchedThumbInstruction(10)
               memLoadRdReg := fetchedThumbInstruction(2, 0)
               memAccessReg := Mux(signedByte, AccessSize.byte, AccessSize.halfword)
-              state := sMem
+              beginExecuteBus(false.B)
             }.elsewhen(thumbSpRelativeTransfer) {
               val offset = Cat(0.U(22.W), fetchedThumbInstruction(7, 0), 0.U(2.W))
               val transferAddress = regs.io.readDataA + offset
@@ -759,7 +1053,7 @@ final class GbaCpu extends Module {
               memLoadSignedReg := false.B
               memLoadRdReg := Cat(0.U(1.W), fetchedThumbInstruction(10, 8))
               memAccessReg := AccessSize.word
-              state := sMem
+              beginExecuteBus(false.B)
             }.elsewhen(thumbLoadAddress) {
               val offset = Cat(0.U(22.W), fetchedThumbInstruction(7, 0), 0.U(2.W))
               val pcBase = Cat(thumbPcPlusFour(31, 2), 0.U(2.W))
@@ -777,7 +1071,7 @@ final class GbaCpu extends Module {
               memLoadSignedReg := false.B
               memLoadRdReg := fetchedThumbInstruction(2, 0)
               memAccessReg := AccessSize.halfword
-              state := sMem
+              beginExecuteBus(false.B)
             }.elsewhen(thumbAdjustSp) {
               val offset = Cat(0.U(23.W), fetchedThumbInstruction(6, 0), 0.U(2.W))
               regs.io.writeEnable := true.B
@@ -805,7 +1099,7 @@ final class GbaCpu extends Module {
               blockRestoreStatusReg := false.B
               blockRestoreStatusValueReg := 0.U
               blockUserBankReg := false.B
-              state := sBlock
+              beginExecuteBus(true.B)
             }.elsewhen(thumbMultipleTransfer) {
               val rawRegList = Cat(0.U(8.W), fetchedThumbInstruction(7, 0))(15, 0)
               val emptyRegList = rawRegList === 0.U
@@ -823,7 +1117,7 @@ final class GbaCpu extends Module {
               blockRestoreStatusReg := false.B
               blockRestoreStatusValueReg := 0.U
               blockUserBankReg := false.B
-              state := sBlock
+              beginExecuteBus(true.B)
             }.elsewhen(thumbMultiply) {
               markInstructionCycles(multiplyInternalCycles)
               regs.io.writeEnable := true.B
@@ -859,14 +1153,14 @@ final class GbaCpu extends Module {
               memLoadSignedReg := false.B
               memLoadRdReg := fetchedThumbInstruction(2, 0)
               memAccessReg := Mux(byteAccess, AccessSize.byte, AccessSize.word)
-              state := sMem
+              beginExecuteBus(false.B)
             }
             }.elsewhen(conditionPass) {
             when(armSoftwareInterrupt) {
               regs.io.writeEnable := true.B
               regs.io.writeMode := CpuMode.supervisor
               regs.io.writeIndex := 14.U
-              regs.io.writeData := pc + 4.U
+              regs.io.writeData := activePc + 4.U
               regs.io.spsrWriteEnable := true.B
               regs.io.spsrWriteMode := CpuMode.supervisor
               regs.io.spsrWriteData := cpsrBeforeInstruction
@@ -880,7 +1174,7 @@ final class GbaCpu extends Module {
               regs.io.writeEnable := true.B
               regs.io.writeMode := CpuMode.undefined
               regs.io.writeIndex := 14.U
-              regs.io.writeData := pc + 4.U
+              regs.io.writeData := activePc + 4.U
               regs.io.spsrWriteEnable := true.B
               regs.io.spsrWriteMode := CpuMode.undefined
               regs.io.spsrWriteData := cpsrBeforeInstruction
@@ -894,7 +1188,7 @@ final class GbaCpu extends Module {
               when(executeInstruction(24)) {
                 regs.io.writeEnable := true.B
                 regs.io.writeIndex := 14.U
-                regs.io.writeData := pc + 4.U
+                regs.io.writeData := activePc + 4.U
               }
               jumpReg := true.B
               markJumpRefill(branchResult.target, false.B)
@@ -916,6 +1210,7 @@ final class GbaCpu extends Module {
                   regs.io.writeData := msrSpsrNext
                 }
               }.otherwise {
+                val cpsrThumbChanges = msrEffectiveCpsrMask(0) && thumbReg =/= msrCpsrNext(5)
                 when(msrEffectiveCpsrMask(3)) {
                   negativeReg := msrCpsrNext(31)
                   zeroReg := msrCpsrNext(30)
@@ -927,6 +1222,12 @@ final class GbaCpu extends Module {
                   thumbReg := msrCpsrNext(5)
                   fiqDisableReg := msrCpsrNext(6)
                   irqDisableReg := msrCpsrNext(7)
+                }
+                when(cpsrThumbChanges) {
+                  val target = activePc + 4.U
+                  jumpReg := true.B
+                  markFetchFlush()
+                  pc := target
                 }
               }
             }.elsewhen(armLongMultiply) {
@@ -953,7 +1254,7 @@ final class GbaCpu extends Module {
               memAccessReg := Mux(executeInstruction(22), AccessSize.byte, AccessSize.word)
               memWritebackReg := false.B
               swapPendingReg := true.B
-              state := sMem
+              beginExecuteBus(false.B)
             }.elsewhen(armMultiply) {
               markInstructionCycles(multiplyInternalCycles)
               regs.io.writeEnable := true.B
@@ -965,7 +1266,7 @@ final class GbaCpu extends Module {
               }
             }.elsewhen(armHalfwordTransfer) {
               val immediateOffset = Cat(0.U(24.W), fetchedInstruction(11, 8), fetchedInstruction(3, 0))
-              val registerOffsetSource = Mux(fetchedInstruction(3, 0) === 15.U, pc + 8.U, regs.io.readDataC)
+              val registerOffsetSource = Mux(fetchedInstruction(3, 0) === 15.U, activePc + 8.U, regs.io.readDataC)
               val offset = Mux(fetchedInstruction(22), immediateOffset, registerOffsetSource)
               val offsetAddress = Mux(fetchedInstruction(23), rnValue + offset, rnValue - offset)
               val preIndexed = fetchedInstruction(24)
@@ -983,7 +1284,7 @@ final class GbaCpu extends Module {
               memWritebackReg := (!preIndexed || fetchedInstruction(21)) && !suppressWriteback
               memWritebackIndexReg := fetchedInstruction(19, 16)
               memWritebackDataReg := offsetAddress
-              state := sMem
+              beginExecuteBus(false.B)
             }.elsewhen(armBlockTransfer) {
               val emptyRegList = fetchedInstruction(15, 0) === 0.U
               val actualRegList = Mux(emptyRegList, "h8000".U(16.W), fetchedInstruction(15, 0))
@@ -1009,7 +1310,7 @@ final class GbaCpu extends Module {
               blockRestoreStatusReg := fetchedInstruction(22) && fetchedInstruction(20) && fetchedInstruction(15)
               blockRestoreStatusValueReg := regs.io.readDataC
               blockUserBankReg := fetchedInstruction(22) && (!fetchedInstruction(20) || !fetchedInstruction(15))
-              state := sBlock
+              beginExecuteBus(true.B)
             }.elsewhen(armDataProcessing) {
               when(dataProcessingRegisterShift) {
                 markInstructionCycles(1.U)
@@ -1053,7 +1354,7 @@ final class GbaCpu extends Module {
               }
             }.elsewhen(armSingleDataTransfer) {
               val immediateOffset = fetchedInstruction(11, 0)
-              val registerOffsetSource = Mux(fetchedInstruction(3, 0) === 15.U, pc + 8.U, regs.io.readDataC)
+              val registerOffsetSource = Mux(fetchedInstruction(3, 0) === 15.U, activePc + 8.U, regs.io.readDataC)
               val shiftedRegisterOffset = ArmShifter.compute(
                 registerOffsetSource,
                 fetchedInstruction(6, 5),
@@ -1078,14 +1379,41 @@ final class GbaCpu extends Module {
               memWritebackReg := writeback && !suppressWriteback
               memWritebackIndexReg := fetchedInstruction(19, 16)
               memWritebackDataReg := offsetAddress
-              state := sMem
-            }
+              beginExecuteBus(false.B)
             }
           }
         }
       }
+      }
+      }
+      is(sPrefetchBus) {
+        when(io.busResp.done) {
+          val prefetchNextPc = pc + Mux(thumbReg, 2.U, 4.U)
+          val prefetchThumbLastRead = Mux(
+            prefetchNextPc(27, 24) === 3.U,
+            Mux(
+              prefetchNextPc(1),
+              Cat(lastReadReg(31, 16), io.busResp.readData(15, 0)),
+              Cat(io.busResp.readData(15, 0), lastReadReg(15, 0))
+            ),
+            Cat(io.busResp.readData(15, 0), io.busResp.readData(15, 0))
+          )
+          fetchHoldValidReg := true.B
+          fetchHoldDataReg := io.busResp.readData
+          fetchHoldPcReg := pc
+          fetchHoldThumbReg := thumbReg
+          fetchHoldCyclesReg := cpuCycleBaseCount
+          fetchHoldCyclesExportedReg := true.B
+          lastReadReg := Mux(thumbReg, prefetchThumbLastRead, io.busResp.readData)
+          pc := prefetchNextPc
+          state := Mux(prefetchBusTargetBlockReg, sBlock, sMem)
+        }
+      }
       is(sMem) {
         when(io.busResp.done) {
+          when(!swapPendingReg && !(memLoadReg && memWritebackReg && memWritebackIndexReg =/= 15.U)) {
+            instructionDone := true.B
+          }
           lastReadReg := io.busResp.readData
           when(memLoadReg) {
             val loadedData = Mux(
@@ -1129,6 +1457,7 @@ final class GbaCpu extends Module {
         }
       }
       is(sWriteback) {
+        instructionDone := true.B
         when(memWritebackIndexReg =/= 15.U) {
           regs.io.writeEnable := true.B
           regs.io.writeIndex := memWritebackIndexReg
@@ -1139,6 +1468,11 @@ final class GbaCpu extends Module {
       }
       is(sBlock) {
         when(io.busResp.done) {
+          val doneCurrentMask = (1.U(16.W) << blockRegIndexReg)(15, 0)
+          val doneNextList = blockRegListReg & ~doneCurrentMask
+          when(doneNextList === 0.U && !(blockLoadReg && blockWritebackReg && blockBaseIndexReg =/= 15.U)) {
+            instructionDone := true.B
+          }
           lastReadReg := io.busResp.readData
           when(blockLoadReg) {
             when(blockRegIndexReg === 15.U) {
@@ -1159,10 +1493,14 @@ final class GbaCpu extends Module {
                 modeReg := restoredStatus(3, 0)
               }
             }.otherwise {
-              regs.io.writeEnable := true.B
-              regs.io.writeIndex := blockRegIndexReg
-              regs.io.writeData := io.busResp.readData
-              regs.io.writeUserBank := blockUserBankReg
+              val privilegedUserBankLoad =
+                blockUserBankReg && modeReg =/= CpuMode.user && modeReg =/= CpuMode.system
+              when(!privilegedUserBankLoad || (blockRegIndexReg >= 8.U && blockRegIndexReg <= 14.U)) {
+                regs.io.writeEnable := true.B
+                regs.io.writeIndex := blockRegIndexReg
+                regs.io.writeData := io.busResp.readData
+                regs.io.writeUserBank := blockUserBankReg
+              }
             }
           }
 
@@ -1198,6 +1536,7 @@ final class GbaCpu extends Module {
         state := sBlock
       }
         is(sLongMultiplyWriteback) {
+          instructionDone := true.B
           regs.io.writeEnable := true.B
           regs.io.writeIndex := longMultiplyHighIndexReg
           regs.io.writeData := longMultiplyHighDataReg
@@ -1205,12 +1544,19 @@ final class GbaCpu extends Module {
         }
         is(sSwapStore) {
           when(io.busResp.done) {
+            instructionDone := true.B
             swapPendingReg := false.B
             memWriteReg := false.B
             state := sFetch
           }
         }
       }
+    }
+    when(jumpRefillValid || fetchFlushValid) {
+      fetchHoldValidReg := false.B
+      fetchHoldCyclesExportedReg := false.B
+      fetchAheadValidReg := false.B
+      fetchAheadCyclesExportedReg := false.B
     }
   }
 
@@ -1231,8 +1577,8 @@ final class GbaCpu extends Module {
   io.busReq.addr := Mux(state === sBlock, blockAddrReg, Mux(memoryState, memAddrReg, pc(27, 0)))
   io.busReq.writeData := Mux(state === sBlock, blockWriteData, Mux(memoryState, memWriteDataReg, 0.U))
   io.busReq.readNotWrite := Mux(state === sBlock, blockLoadReg, Mux(memoryState, !memWriteReg, true.B))
-  val requestState = state === sFetch || memoryState || state === sBlock
-  io.busReq.enable := requestState && !requestIssuedReg && !io.dmaOn && !haltReg && io.gbaOn && !io.coreReset
+  val requestState = fetchBusRequestState || memoryState || state === sBlock
+  io.busReq.enable := requestState && !requestIssuedReg && (!haltReg || haltDmaFetch) && io.gbaOn && !io.coreReset
   val fetchAccess = Mux(thumbReg, AccessSize.halfword, AccessSize.word)
   io.busReq.access := Mux(state === sBlock, AccessSize.word, Mux(memoryState, memAccessReg, fetchAccess))
   io.busReq.byteEnable := Mux(
@@ -1247,10 +1593,10 @@ final class GbaCpu extends Module {
   io.busReq.reset := io.coreReset
 
   io.busLowBits := Mux(state === sBlock, blockAddrReg(1, 0), Mux(memoryState, memAddrReg(1, 0), pc(1, 0)))
-  io.done := io.busResp.done
-  io.busIdle := state === sIdle
+  io.done := instructionDone
+  io.busIdle := io.dmaOn && fetchHoldValidReg && fetchAheadValidReg && state === sFetch && !requestIssuedReg && io.gbaOn && !io.coreReset && !jumpReg
   io.busBusy := requestState && !haltReg && io.gbaOn && !io.coreReset
-  io.pcInBios := pc(27, 14) === 0.U
+  io.pcInBios := pc(27, 24) === 0.U
   io.lastRead := lastReadReg
   io.debugPc := pc
   io.debugRegs := regs.io.debugRegs

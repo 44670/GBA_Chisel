@@ -38,7 +38,7 @@ void initializeInputs(VGbaCpu &top) {
   top.io_waitCntUpdate = 0;
   top.io_settle = 0;
   top.io_dmaOn = 0;
-  top.io_doStep = 0;
+  top.io_doStep = 1;
   top.io_dmaCycles_newCycles = 0;
   top.io_dmaCycles_firstCycles = 0;
   top.io_dmaCycles_dwordCycles = 0;
@@ -62,6 +62,17 @@ void fetch(VGbaCpu &top, uint32_t instruction, uint32_t nextAddress) {
   top.io_busResp_done = 1;
   tick(top);
   expectEq("next fetch address", top.io_busReq_addr, nextAddress);
+}
+
+void completePrefetch(VGbaCpu &top, const std::string &name, uint32_t address,
+                      uint32_t instruction) {
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq(name + " prefetch address", top.io_busReq_addr, address);
+  expectEq(name + " prefetch direction", top.io_busReq_readNotWrite, 1);
+  top.io_busResp_readData = instruction;
+  top.io_busResp_done = 1;
+  tick(top);
 }
 
 void completeRead(VGbaCpu &top, const std::string &name, uint32_t address,
@@ -124,26 +135,28 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe1002091;  // SWP r2,r1,[r0]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "swp", 16, 0xe5802004);
   completeRead(top, "swp read", 0x02000000, 0xaabbccdd, 2);
   completeStore(top, "swp write", 0x02000000, 0x55, 2, 0xf);
-  expectEq("post swp fetch", top.io_busReq_addr, 16);
 
   top.io_busResp_readData = 0xe5802004;  // STR r2,[r0,#4]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "store swapped word", 20, 0xe3a01066);
   completeStore(top, "store swapped word", 0x02000004, 0xaabbccdd, 2, 0xf);
 
   fetch(top, 0xe3a01066, 24);  // MOV r1,#0x66
   top.io_busResp_readData = 0xe1403091;  // SWPB r3,r1,[r0]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "swpb", 28, 0xe5803008);
   completeRead(top, "swpb read", 0x02000000, 0xab, 0);
   completeStore(top, "swpb write", 0x02000000, 0x66, 0, 0x1);
-  expectEq("post swpb fetch", top.io_busReq_addr, 28);
 
   top.io_busResp_readData = 0xe5803008;  // STR r3,[r0,#8]
   top.io_busResp_done = 1;
   tick(top);
+  completePrefetch(top, "store swapped byte", 32, 0xe1a00000);
   completeStore(top, "store swapped byte", 0x02000008, 0xab, 2, 0xf);
 
   if (failures != 0) {

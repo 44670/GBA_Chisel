@@ -44,7 +44,7 @@ void initializeInputs(VGbaCpu &top) {
   top.io_waitCntUpdate = 0;
   top.io_settle = 0;
   top.io_dmaOn = 0;
-  top.io_doStep = 0;
+  top.io_doStep = 1;
   top.io_dmaCycles_newCycles = 0;
   top.io_dmaCycles_firstCycles = 0;
   top.io_dmaCycles_dwordCycles = 0;
@@ -70,7 +70,19 @@ void fetch(VGbaCpu &top, uint32_t instruction, uint32_t nextAddress) {
   expectEq("next fetch address", top.io_busReq_addr, nextAddress);
 }
 
-void completeStore(VGbaCpu &top, uint32_t address, uint32_t value) {
+void completePrefetch(VGbaCpu &top, uint32_t address, uint32_t instruction) {
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("prefetch address", top.io_busReq_addr, address);
+  expectEq("prefetch direction", top.io_busReq_readNotWrite, 1);
+  top.io_busResp_readData = instruction;
+  top.io_busResp_done = 1;
+  tick(top);
+}
+
+void completeStore(VGbaCpu &top, uint32_t address, uint32_t value,
+                   uint32_t prefetchAddress, uint32_t prefetchInstruction) {
+  completePrefetch(top, prefetchAddress, prefetchInstruction);
   top.io_busResp_done = 0;
   top.eval();
   expectEq("store address", top.io_busReq_addr, address);
@@ -109,7 +121,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00006001; // STR r1,[r0,#0]
   top.io_busResp_done = 1;
   tick(top);
-  completeStore(top, 0x80, 0xc0);
+  completeStore(top, 0x80, 0xc0, 0x18, 0x000046c0);
 
   top.reset = 1;
   tick(top);
@@ -134,7 +146,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x0000601d; // STR r5,[r3,#0]
   top.io_busResp_done = 1;
   tick(top);
-  completeStore(top, 0x80, 1);
+  completeStore(top, 0x80, 1, 0x28, 0x000046c0);
 
   top.reset = 1;
   tick(top);
@@ -174,7 +186,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00006001; // STR r1,[r0,#0]
   top.io_busResp_done = 1;
   tick(top);
-  completeStore(top, 0x80, 0x80);
+  completeStore(top, 0x80, 0x80, 0x58, 0x000046c0);
 
   top.reset = 1;
   tick(top);
@@ -196,7 +208,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00006002; // STR r2,[r0,#0]
   top.io_busResp_done = 1;
   tick(top);
-  completeStore(top, 0x80, 7);
+  completeStore(top, 0x80, 7, 0x84, 0x0000450a);
   fetch(top, 0x0000450a, 0x86); // invalid high-register CMP low,low leaves flags unchanged
   fetch(top, 0x0000d001, 0x88); // BEQ must not branch after the invalid CMP no-op
   fetch(top, 0x00004780, 0x8a); // invalid high-register BX with H1 set is a no-op
@@ -224,38 +236,38 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00006103; // STR r3,[r0,#16]
   top.io_busResp_done = 1;
   tick(top);
-  completeStore(top, 0x90, 0x00);
+  completeStore(top, 0x90, 0x00, 0x6a, 0x000024aa);
 
   fetch(top, 0x000024aa, 0x6c); // MOVS r4,#0xaa
   fetch(top, 0x00004054, 0x6e); // EORS r4,r2
   top.io_busResp_readData = 0x00006144; // STR r4,[r0,#20]
   top.io_busResp_done = 1;
   tick(top);
-  completeStore(top, 0x94, 0x5a);
+  completeStore(top, 0x94, 0x5a, 0x70, 0x00004311);
 
   fetch(top, 0x00004311, 0x72); // ORRS r1,r2
   top.io_busResp_readData = 0x00006001; // STR r1,[r0,#0]
   top.io_busResp_done = 1;
   tick(top);
-  completeStore(top, 0x80, 0xff);
+  completeStore(top, 0x80, 0xff, 0x74, 0x00004391);
 
   fetch(top, 0x00004391, 0x76); // BICS r1,r2
   top.io_busResp_readData = 0x00006041; // STR r1,[r0,#4]
   top.io_busResp_done = 1;
   tick(top);
-  completeStore(top, 0x84, 0x0f);
+  completeStore(top, 0x84, 0x0f, 0x78, 0x000043d3);
 
   fetch(top, 0x000043d3, 0x7a); // MVNS r3,r2
   top.io_busResp_readData = 0x00006083; // STR r3,[r0,#8]
   top.io_busResp_done = 1;
   tick(top);
-  completeStore(top, 0x88, 0xffffff0f);
+  completeStore(top, 0x88, 0xffffff0f, 0x7c, 0x00004254);
 
   fetch(top, 0x00004254, 0x7e); // NEGS r4,r2
   top.io_busResp_readData = 0x000060c4; // STR r4,[r0,#12]
   top.io_busResp_done = 1;
   tick(top);
-  completeStore(top, 0x8c, 0xffffff10);
+  completeStore(top, 0x8c, 0xffffff10, 0x80, 0x000046c0);
 
   top.reset = 1;
   tick(top);
@@ -287,7 +299,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00006005; // STR r5,[r0,#0]
   top.io_busResp_done = 1;
   tick(top);
-  completeStore(top, 0x80, 3);
+  completeStore(top, 0x80, 3, 0xb2, 0x00002300);
 
   fetch(top, 0x00002300, 0xb4); // MOVS r3,#0
   fetch(top, 0x000043db, 0xb6); // MVNS r3,r3
@@ -319,14 +331,14 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00006001; // STR r1,[r0,#0]
   top.io_busResp_done = 1;
   tick(top);
-  completeStore(top, 0x80, 8);
+  completeStore(top, 0x80, 8, 0xc8, 0x00002380);
 
   fetch(top, 0x00002380, 0xca); // MOVS r3,#0x80
   fetch(top, 0x000040d3, 0xcc); // LSRS r3,r2
   top.io_busResp_readData = 0x00006043; // STR r3,[r0,#4]
   top.io_busResp_done = 1;
   tick(top);
-  completeStore(top, 0x84, 0x10);
+  completeStore(top, 0x84, 0x10, 0xce, 0x00002204);
 
   fetch(top, 0x00002204, 0xd0); // MOVS r2,#4
   fetch(top, 0x00004114, 0xd2); // ASRS r4,r2
@@ -334,7 +346,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00006084; // STR r4,[r0,#8]
   top.io_busResp_done = 1;
   tick(top);
-  completeStore(top, 0x88, 0xf8000000);
+  completeStore(top, 0x88, 0xf8000000, 0xd4, 0x00002180);
 
   fetch(top, 0x00002180, 0xd6); // MOVS r1,#0x80
   fetch(top, 0x00002219, 0xd8); // MOVS r2,#25
@@ -343,7 +355,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x000060c1; // STR r1,[r0,#12]
   top.io_busResp_done = 1;
   tick(top);
-  completeStore(top, 0x8c, 0);
+  completeStore(top, 0x8c, 0, 0xdc, 0x00002380);
 
   fetch(top, 0x00002380, 0xde); // MOVS r3,#0x80
   fetch(top, 0x00002208, 0xe0); // MOVS r2,#8
@@ -352,7 +364,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x00006103; // STR r3,[r0,#16]
   top.io_busResp_done = 1;
   tick(top);
-  completeStore(top, 0x90, 0);
+  completeStore(top, 0x90, 0, 0xe4, 0x000046c0);
 
   if (failures != 0) {
     std::cerr << failures << " Thumb ALU checks failed\n";
