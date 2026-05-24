@@ -99,6 +99,7 @@ int main(int argc, char **argv) {
   fetch(top, 0xe3a01007, 8);  // MOV r1,#7
   fetch(top, 0xe3a04080, 12); // MOV r4,#0x80
   fetch(top, 0xe0832190, 16); // UMULL r2,r3,r0,r1
+  expectEq("umull one-byte operand cycles", top.io_newCycles, 3);
   tick(top);                  // High-word writeback cycle.
   expectEq("post umull fetch", top.io_busReq_addr, 16);
 
@@ -107,6 +108,7 @@ int main(int argc, char **argv) {
   store(top, 0xe5843004, 0x84, 0);  // STR r3,[r4,#4]
 
   fetch(top, 0xe0a32190, 28); // UMLAL r2,r3,r0,r1
+  expectEq("umlal one-byte operand cycles", top.io_newCycles, 4);
   tick(top);                  // High-word writeback cycle.
   expectEq("post umlal fetch", top.io_busReq_addr, 28);
   store(top, 0xe5842008, 0x88, 42); // STR r2,[r4,#8]
@@ -116,6 +118,7 @@ int main(int argc, char **argv) {
   fetch(top, 0xe3e00001, 40); // MVN r0,#1 -> -2
   fetch(top, 0xe3a01007, 44); // MOV r1,#7
   fetch(top, 0xe0c65190, 48); // SMULL r5,r6,r0,r1
+  expectEq("smull one-byte operand cycles", top.io_newCycles, 3);
   tick(top);                  // High-word writeback cycle.
   expectEq("post smull fetch", top.io_busReq_addr, 48);
 
@@ -124,6 +127,7 @@ int main(int argc, char **argv) {
   store(top, 0xe5846014, 0x94, 0xffffffff); // STR r6,[r4,#20]
 
   fetch(top, 0xe0e65190, 60); // SMLAL r5,r6,r0,r1
+  expectEq("smlal one-byte operand cycles", top.io_newCycles, 4);
   tick(top);                  // High-word writeback cycle.
   expectEq("post smlal fetch", top.io_busReq_addr, 60);
   store(top, 0xe5845018, 0x98, 0xffffffe4); // STR r5,[r4,#24]

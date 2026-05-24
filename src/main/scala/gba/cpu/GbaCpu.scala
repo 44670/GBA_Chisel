@@ -119,6 +119,8 @@ final class GbaCpu extends Module {
   val traceValidReg = RegInit(false.B)
   val jumpReg = RegInit(false.B)
   val haltCycleReg = RegInit(false.B)
+  val internalCycleValidReg = RegInit(false.B)
+  val internalCycleReg = RegInit(0.U(8.W))
   val haltCountReg = RegInit(0.U(3.W))
   val tracePcReg = RegInit(0.U(32.W))
   val traceInstrReg = RegInit(0.U(32.W))
@@ -404,6 +406,28 @@ final class GbaCpu extends Module {
   def memoryWait32(region: UInt): UInt = memoryWait32Regs(region)
   def memoryWaitSeq32(region: UInt): UInt = memoryWaitSeq32Regs(region)
 
+  val instructionCycleExtra = WireDefault(0.U(8.W))
+  def markInstructionCycles(cycles: UInt): Unit = {
+    instructionCycleExtra := cycles
+  }
+  val multiplyTimingOperand = regs.io.readDataC
+  val multiplyOperandCycles = Mux(
+    multiplyTimingOperand(31, 8) === 0.U || multiplyTimingOperand(31, 8) === "hffffff".U,
+    1.U(8.W),
+    Mux(
+      multiplyTimingOperand(31, 16) === 0.U || multiplyTimingOperand(31, 16) === "hffff".U,
+      2.U(8.W),
+      Mux(
+        multiplyTimingOperand(31, 24) === 0.U || multiplyTimingOperand(31, 24) === "hff".U,
+        3.U(8.W),
+        4.U(8.W)
+      )
+    )
+  )
+  val multiplyInternalCycles =
+    multiplyOperandCycles + Mux(executeInstruction(21), 1.U(8.W), 0.U(8.W)) +
+      Mux(armLongMultiply, 1.U(8.W), 0.U(8.W))
+
   val jumpRefillValid = WireDefault(false.B)
   val jumpRefillTarget = WireDefault(0.U(32.W))
   val jumpRefillThumb = WireDefault(false.B)
@@ -441,7 +465,8 @@ final class GbaCpu extends Module {
     Mux(memWriteReg, 2.U(8.W), 3.U(8.W)),
     Mux(state === sBlock && blockFirstAccessReg && blockLoadReg, 2.U(8.W), 1.U(8.W))
   )
-  val completedCpuCycleCount = (cpuCycleBase + cpuCycleWait + Mux(jumpRefillValid, jumpRefillCycles, 0.U))(7, 0)
+  val completedCpuCycleCount =
+    (cpuCycleBase + cpuCycleWait + instructionCycleExtra + Mux(jumpRefillValid, jumpRefillCycles, 0.U))(7, 0)
   val dmaCycleRegion = io.dmaCycles.addrUp
   val dmaFirstCycles = Mux(
     io.dmaCycles.dwordCycles,
@@ -455,12 +480,17 @@ final class GbaCpu extends Module {
   )
   val dmaCycleCount = Mux(io.dmaCycles.initCycles, 2.U, Mux(io.dmaCycles.firstCycles, dmaFirstCycles, dmaSeqCycles))
   val dmaCycleValid = io.dmaCycles.initCycles || io.dmaCycles.newCycles
-  val exportedCycleCount = Mux(dmaCycleValid, dmaCycleCount, Mux(haltCycleReg, 6.U, Mux(completedCpuBeat, completedCpuCycleCount, 0.U)))
-  val exportedCycleValid = dmaCycleValid || haltCycleReg || completedCpuBeat
+  val exportedCycleCount = Mux(
+    dmaCycleValid,
+    dmaCycleCount,
+    Mux(haltCycleReg, 6.U, Mux(internalCycleValidReg, internalCycleReg, Mux(completedCpuBeat, completedCpuCycleCount, 0.U)))
+  )
+  val exportedCycleValid = dmaCycleValid || haltCycleReg || internalCycleValidReg || completedCpuBeat
 
   traceValidReg := false.B
   jumpReg := false.B
   haltCycleReg := false.B
+  internalCycleValidReg := false.B
   when(io.coreReset || !io.gbaOn) {
     state := sIdle
     pc := 0.U
@@ -491,6 +521,8 @@ final class GbaCpu extends Module {
     thumbBlBaseReg := 0.U
     lastReadReg := 0.U
     jumpReg := false.B
+    internalCycleValidReg := false.B
+    internalCycleReg := 0.U
     negativeReg := false.B
     zeroReg := false.B
     carryReg := false.B
@@ -791,6 +823,7 @@ final class GbaCpu extends Module {
               blockUserBankReg := false.B
               state := sBlock
             }.elsewhen(thumbMultiply) {
+              markInstructionCycles(multiplyInternalCycles)
               regs.io.writeEnable := true.B
               regs.io.writeIndex := executeInstruction(19, 16)
               regs.io.writeData := multiplyResult
@@ -892,6 +925,9 @@ final class GbaCpu extends Module {
                 }
               }
             }.elsewhen(armLongMultiply) {
+              markInstructionCycles(multiplyInternalCycles)
+              internalCycleValidReg := true.B
+              internalCycleReg := completedCpuCycleCount
               regs.io.writeEnable := true.B
               regs.io.writeIndex := executeInstruction(15, 12)
               regs.io.writeData := longMultiplyResult(31, 0)
@@ -914,6 +950,7 @@ final class GbaCpu extends Module {
               swapPendingReg := true.B
               state := sMem
             }.elsewhen(armMultiply) {
+              markInstructionCycles(multiplyInternalCycles)
               regs.io.writeEnable := true.B
               regs.io.writeIndex := executeInstruction(19, 16)
               regs.io.writeData := multiplyResult
