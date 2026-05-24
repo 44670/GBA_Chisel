@@ -145,33 +145,31 @@ without creating a partial intermediate commit.
 
 | Order | File or file set | Closure target | Required evidence |
 |---|---|---|---|
-| 1 | `rtl/gba_reservedregs.vhd` | Complete reserved IO done/unread/open-bus behavior for all decoded holes and access sizes. | `test-memorymux`, any reserved-reg focused test, dialect on `MemoryMux.v` and `GbaTop.v`. |
-| 2 | `rtl/gba_dma_module.vhd` plus `rtl/gba_dma.vhd` | Complete per-channel DMA state, register-visible side effects, start/repeat rules, arbitration, bus timing, IRQ, and cycle metadata as one dependency-locked DMA closure. | `test-dma-controller`, `test-memorymux`, `test-sound-dma`, dialect on DMA/top, GoodBoy. |
-| 3 | `rtl/gba_sound_dma.vhd` | Complete Direct Sound FIFO, timer tick, DMA request, reset, output latency, and integration timing. | `test-sound-dma`, `test-dma-controller`, `test-memorymux`, dialect on sound/top, GoodBoy if DMA/audio timing changes. |
-| 4 | `rtl/gba_sound_ch1.vhd` | Complete square channel 1/2 behavior including sweep, envelope, length, trigger, frequency, reset, status, and audio-rate timing. | `test-sound-square`, `test-sound-regs`, `test-memorymux`, dialect on square/top. |
-| 5 | `rtl/gba_sound_ch3.vhd` | Complete wave channel behavior including banked wave RAM, output enable, length, sample stepping, volume, bank switching, reset, status, and audio-rate timing. | `test-sound-wave`, `test-sound-regs`, `test-memorymux`, dialect on wave/top. |
-| 6 | `rtl/gba_sound.vhd` | Complete top-level APU integration, PSG cycle divider usage, mixer pipeline, Direct Sound subtraction, master enable, audio output timing, and DMA request plumbing. | `test-psg-cycle-divider`, all sound tests, `test-memorymux`, dialect on APU/top, GoodBoy. |
-| 7 | `rtl/gba_gpu_colorshade.vhd` | Complete color effects and brightness/alpha math for all target combinations. | `test-color-effects`, `test-drawer-merge`, dialect on colorshade/top. |
-| 8 | `rtl/gba_drawer_merge.vhd` | Complete layer/OBJ/backdrop priority, target selection, windows, OBJ-window, semi-transparent OBJ, forced blank, and RGB15/RGB18 output behavior. | `test-drawer-merge`, `test-color-effects`, `test-gba-top-debug-bus`, dialect on merge/top, GoodBoy if visible output changes. |
-| 9 | `rtl/gba_drawer_mode345.vhd` | Complete bitmap modes 3/4/5 including mosaic, frame select, VRAM gaps, wrapping, transparency, and debug-seeded top output. | `test-bitmap-renderer`, `test-gba-top-debug-bus`, dialect on bitmap/top, GoodBoy. |
-| 10 | `rtl/gba_drawer_mode0.vhd` | Complete regular BG tile rendering for modes 0/1 including map/tile fetch, affine interactions where referenced, mosaic, windows, priority, and transparency. | BG focused tests, `test-drawer-merge`, `test-gba-top-debug-bus`, dialect on BG/top, GoodBoy. |
-| 11 | `rtl/gba_drawer_mode2.vhd` | Complete affine BG mode 2 behavior including transform stepping, wrapping, mosaic, transparency, and priority interaction. | Affine BG focused tests, `test-drawer-merge`, dialect on affine/top, GoodBoy. |
-| 12 | `rtl/gba_drawer_obj.vhd` | Complete OBJ scan/render behavior including OAM order, priority, affine/double-size edges, mosaic reset/timing, OBJ-window lifetime, bitmap gaps, and same-coordinate collisions. | `test-obj-renderer`, `test-drawer-merge`, `test-gba-top-debug-bus`, dialect on OBJ/top, GoodBoy. |
-| 13 | `rtl/reggba_display.vhd` | Complete display register read/write masks, byte lanes, reset/defaults, IRQ/status side effects, and unmapped display holes. | `test-display-regs`, `test-memorymux`, dialect on display regs/top. |
-| 14 | `rtl/gba_gpu_timing.vhd` | Complete PPU timing, HBlank/VBlank/VCOUNT, IRQ pulses, DMA trigger timing, and display-cycle coupling. | `test-display-regs`, `test-dma-controller`, `test-gba-top-debug-bus`, dialect on timing/top, GoodBoy. |
-| 15 | `rtl/gba_gpu_drawer.vhd` | Complete drawer integration and drawline scheduling across BG, OBJ, merge, memory arbitration, and output staging. | All drawer tests, `test-gba-top-debug-bus`, dialect on drawer/top, GoodBoy. |
-| 16 | `rtl/gba_gpu.vhd` | Complete GPU integration across timing, registers, memory ports, drawer outputs, frame output, and top-visible video behavior. | All video tests, `test-memorymux`, `test-gba-top-debug-bus`, dialect on GPU/top, GoodBoy. |
-| 17 | `rtl/gba_memorymux.vhd` | Complete memory map, open bus, wait states, cartridge/save hardware integration, video-memory arbitration, IO routing, and CPU/DMA request holding. | `test-memorymux`, memory helper tests, `test-cache`, `test-dma-controller`, `test-gba-top-debug-bus`, dialect on `MemoryMux.v`/top, GoodBoy. |
-| 18 | `rtl/gba_cpu.vhd` | Complete ARM7TDMI instruction behavior, exceptions, banked state, debug outputs, prefetch, and wait-state/cycle accounting. | All CPU tests, `test-memorymux`, dialect on CPU/top, GoodBoy with trace. |
-| 19 | `rtl/gba_top.vhd` | Complete top-level integration boundary after all subordinate rows are closed. | `test-gba-top-debug-bus`, `test-focused`, `test-goodboy`, final GoodBoy artifact check, dialect on all generated RTL. |
+| 1 | `rtl/gba_dma_module.vhd` plus `rtl/gba_dma.vhd` | Complete per-channel DMA state, register-visible side effects, start/repeat rules, arbitration, bus timing, IRQ, and cycle metadata as one dependency-locked DMA closure. | `test-dma-controller`, `test-memorymux`, `test-sound-dma`, dialect on DMA/top, GoodBoy. |
+| 2 | `rtl/gba_sound_dma.vhd` | Complete Direct Sound FIFO, timer tick, DMA request, reset, output latency, and integration timing. | `test-sound-dma`, `test-dma-controller`, `test-memorymux`, dialect on sound/top, GoodBoy if DMA/audio timing changes. |
+| 3 | `rtl/gba_sound_ch1.vhd` | Complete square channel 1/2 behavior including sweep, envelope, length, trigger, frequency, reset, status, and audio-rate timing. | `test-sound-square`, `test-sound-regs`, `test-memorymux`, dialect on square/top. |
+| 4 | `rtl/gba_sound_ch3.vhd` | Complete wave channel behavior including banked wave RAM, output enable, length, sample stepping, volume, bank switching, reset, status, and audio-rate timing. | `test-sound-wave`, `test-sound-regs`, `test-memorymux`, dialect on wave/top. |
+| 5 | `rtl/gba_sound.vhd` | Complete top-level APU integration, PSG cycle divider usage, mixer pipeline, Direct Sound subtraction, master enable, audio output timing, and DMA request plumbing. | `test-psg-cycle-divider`, all sound tests, `test-memorymux`, dialect on APU/top, GoodBoy. |
+| 6 | `rtl/gba_gpu_colorshade.vhd` | Complete color effects and brightness/alpha math for all target combinations. | `test-color-effects`, `test-drawer-merge`, dialect on colorshade/top. |
+| 7 | `rtl/gba_drawer_merge.vhd` | Complete layer/OBJ/backdrop priority, target selection, windows, OBJ-window, semi-transparent OBJ, forced blank, and RGB15/RGB18 output behavior. | `test-drawer-merge`, `test-color-effects`, `test-gba-top-debug-bus`, dialect on merge/top, GoodBoy if visible output changes. |
+| 8 | `rtl/gba_drawer_mode345.vhd` | Complete bitmap modes 3/4/5 including mosaic, frame select, VRAM gaps, wrapping, transparency, and debug-seeded top output. | `test-bitmap-renderer`, `test-gba-top-debug-bus`, dialect on bitmap/top, GoodBoy. |
+| 9 | `rtl/gba_drawer_mode0.vhd` | Complete regular BG tile rendering for modes 0/1 including map/tile fetch, affine interactions where referenced, mosaic, windows, priority, and transparency. | BG focused tests, `test-drawer-merge`, `test-gba-top-debug-bus`, dialect on BG/top, GoodBoy. |
+| 10 | `rtl/gba_drawer_mode2.vhd` | Complete affine BG mode 2 behavior including transform stepping, wrapping, mosaic, transparency, and priority interaction. | Affine BG focused tests, `test-drawer-merge`, dialect on affine/top, GoodBoy. |
+| 11 | `rtl/gba_drawer_obj.vhd` | Complete OBJ scan/render behavior including OAM order, priority, affine/double-size edges, mosaic reset/timing, OBJ-window lifetime, bitmap gaps, and same-coordinate collisions. | `test-obj-renderer`, `test-drawer-merge`, `test-gba-top-debug-bus`, dialect on OBJ/top, GoodBoy. |
+| 12 | `rtl/reggba_display.vhd` | Complete display register read/write masks, byte lanes, reset/defaults, IRQ/status side effects, and unmapped display holes. | `test-display-regs`, `test-memorymux`, dialect on display regs/top. |
+| 13 | `rtl/gba_gpu_timing.vhd` | Complete PPU timing, HBlank/VBlank/VCOUNT, IRQ pulses, DMA trigger timing, and display-cycle coupling. | `test-display-regs`, `test-dma-controller`, `test-gba-top-debug-bus`, dialect on timing/top, GoodBoy. |
+| 14 | `rtl/gba_gpu_drawer.vhd` | Complete drawer integration and drawline scheduling across BG, OBJ, merge, memory arbitration, and output staging. | All drawer tests, `test-gba-top-debug-bus`, dialect on drawer/top, GoodBoy. |
+| 15 | `rtl/gba_gpu.vhd` | Complete GPU integration across timing, registers, memory ports, drawer outputs, frame output, and top-visible video behavior. | All video tests, `test-memorymux`, `test-gba-top-debug-bus`, dialect on GPU/top, GoodBoy. |
+| 16 | `rtl/gba_memorymux.vhd` | Complete memory map, open bus, wait states, cartridge/save hardware integration, video-memory arbitration, IO routing, and CPU/DMA request holding. | `test-memorymux`, memory helper tests, `test-cache`, `test-reserved-regs`, `test-dma-controller`, `test-gba-top-debug-bus`, dialect on `MemoryMux.v`/top, GoodBoy. |
+| 17 | `rtl/gba_cpu.vhd` | Complete ARM7TDMI instruction behavior, exceptions, banked state, debug outputs, prefetch, and wait-state/cycle accounting. | All CPU tests, `test-memorymux`, dialect on CPU/top, GoodBoy with trace. |
+| 18 | `rtl/gba_top.vhd` | Complete top-level integration boundary after all subordinate rows are closed. | `test-gba-top-debug-bus`, `test-focused`, `test-goodboy`, final GoodBoy artifact check, dialect on all generated RTL. |
 
 ## Dependency Rules
 
 - `rtl/gba_top.vhd` is last. It cannot be complete while CPU, DMA, memory, PPU,
   or APU rows remain partial.
-- `rtl/gba_memorymux.vhd` should be closed after `rtl/cache.vhd`,
-  `rtl/gba_reservedregs.vhd`, and the video/DMA interfaces it arbitrates are
-  stable enough to verify.
+- `rtl/gba_memorymux.vhd` should be closed after the video/DMA interfaces it
+  arbitrates are stable enough to verify.
 - `rtl/gba_gpu.vhd` should be closed after its drawer, timing, color, and display
   register files are closed.
 - `rtl/gba_sound.vhd` should be closed after channel and Direct Sound files are

@@ -10,6 +10,8 @@ MEM_TOP := MemoryMux
 MEM_OBJ_DIR := obj_dir_memorymux
 MEM_VERILOG := ../../generated/MemoryMux.v
 MEM_TEST := memorymux_test.cpp
+RESERVED_REGS_OBJ_DIR := obj_dir_reserved_regs
+RESERVED_REGS_TEST := reserved_regs_test.cpp
 
 CACHE_TOP := CacheCheck
 CACHE_OBJ_DIR := obj_dir_cache
@@ -282,11 +284,11 @@ GOODBOY_TRACE ?= ../../out/goodboy-smoke.csv
 GOODBOY_FRAMES ?= 180
 GOODBOY_TIMEOUT ?= 240s
 
-.PHONY: all clean test test-focused test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cache test-cache-softmap test-color-effects test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-swap test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-dma-controller test-drawer-merge test-gba-top-debug-bus test-goodboy test-gpio-peripheral test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-proc-bus-hold test-proc-reg test-psg-cycle-divider test-serial-block test-sound-dma test-sound-noise test-sound-regs test-sound-square test-sound-wave test-sync-fifo test-sync-fifo-near-zero test-sync-ram test-sync-ram-dual test-sync-ram-dual-byteenable test-sync-ram-dual-notpow2 test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-loadstore test-thumb-stack test-timer-block test-vram test-workram
+.PHONY: all clean test test-focused test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cache test-cache-softmap test-color-effects test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-swap test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-dma-controller test-drawer-merge test-gba-top-debug-bus test-goodboy test-gpio-peripheral test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-proc-bus-hold test-proc-reg test-psg-cycle-divider test-reserved-regs test-serial-block test-sound-dma test-sound-noise test-sound-regs test-sound-square test-sound-wave test-sync-fifo test-sync-fifo-near-zero test-sync-ram test-sync-ram-dual test-sync-ram-dual-byteenable test-sync-ram-dual-notpow2 test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-loadstore test-thumb-stack test-timer-block test-vram test-workram
 
 all: $(BIN)
 
-test-focused: test-gba-top-debug-bus test-memorymux test-cache test-cache-softmap \
+test-focused: test-gba-top-debug-bus test-memorymux test-reserved-regs test-cache test-cache-softmap \
 	test-proc-bus-hold test-proc-reg test-masked-ram test-workram test-palette-ram \
 	test-vram test-oam-ram test-bios test-sync-fifo test-sync-fifo-near-zero \
 	test-sync-ram test-sync-ram-dual test-sync-ram-dual-notpow2 \
@@ -340,6 +342,12 @@ test-memorymux: $(MEM_VERILOG) $(MEM_TEST)
 		--Mdir $(MEM_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(MEM_OBJ_DIR) -f V$(MEM_TOP).mk
 	$(MEM_OBJ_DIR)/V$(MEM_TOP)
+
+test-reserved-regs: $(MEM_VERILOG) $(RESERVED_REGS_TEST)
+	verilator $(INITIAL_MEM_DEFINE) --cc $(MEM_VERILOG) --exe $(RESERVED_REGS_TEST) --top-module $(MEM_TOP) \
+		--Mdir $(RESERVED_REGS_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(RESERVED_REGS_OBJ_DIR) -f V$(MEM_TOP).mk
+	$(RESERVED_REGS_OBJ_DIR)/V$(MEM_TOP)
 
 test-cache: $(CACHE_VERILOG) $(CACHE_TEST)
 	verilator --cc $(CACHE_VERILOG) --exe $(CACHE_TEST) --top-module $(CACHE_TOP) \
@@ -714,4 +722,4 @@ test-arm-shifter: $(SHIFTER_VERILOG) $(SHIFTER_TEST)
 	$(SHIFTER_OBJ_DIR)/V$(SHIFTER_TOP)
 
 clean:
-	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(WORKRAM_OBJ_DIR) $(PALETTE_OBJ_DIR) $(VRAM_OBJ_DIR) $(OAM_OBJ_DIR) $(BIOS_OBJ_DIR) $(SYNC_FIFO_OBJ_DIR) $(SYNC_FIFO_NEAR_ZERO_OBJ_DIR) $(SYNC_RAM_OBJ_DIR) $(SYNC_RAM_DUAL_OBJ_DIR) $(SYNC_RAM_DUAL_NOTPOW2_OBJ_DIR) $(SYNC_RAM_DUAL_BYTEENABLE_OBJ_DIR) $(SYS_OBJ_DIR) $(DISPLAY_OBJ_DIR) $(KEYPAD_OBJ_DIR) $(TIMER_OBJ_DIR) $(SERIAL_OBJ_DIR) $(SOUND_REGS_OBJ_DIR) $(SOUND_DMA_OBJ_DIR) $(SOUND_SQUARE_OBJ_DIR) $(SOUND_NOISE_OBJ_DIR) $(SOUND_WAVE_OBJ_DIR) $(COLOR_EFFECTS_OBJ_DIR) $(DMA_OBJ_DIR) $(BITMAP_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_ARM_HALF_OBJ_DIR) $(CPU_ARM_BLOCK_OBJ_DIR) $(CPU_ARM_MUL_OBJ_DIR) $(CPU_ARM_PSR_OBJ_DIR) $(CPU_ARM_SWAP_OBJ_DIR) $(CPU_ARM_WB_OBJ_DIR) $(CPU_SWI_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_CPU_ALU_OBJ_DIR) $(THUMB_BL_OBJ_DIR) $(THUMB_BLOCK_OBJ_DIR) $(THUMB_LOADSTORE_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
+	rm -rf $(OBJ_DIR) $(MEM_OBJ_DIR) $(RESERVED_REGS_OBJ_DIR) $(MASKED_RAM_OBJ_DIR) $(WORKRAM_OBJ_DIR) $(PALETTE_OBJ_DIR) $(VRAM_OBJ_DIR) $(OAM_OBJ_DIR) $(BIOS_OBJ_DIR) $(SYNC_FIFO_OBJ_DIR) $(SYNC_FIFO_NEAR_ZERO_OBJ_DIR) $(SYNC_RAM_OBJ_DIR) $(SYNC_RAM_DUAL_OBJ_DIR) $(SYNC_RAM_DUAL_NOTPOW2_OBJ_DIR) $(SYNC_RAM_DUAL_BYTEENABLE_OBJ_DIR) $(SYS_OBJ_DIR) $(DISPLAY_OBJ_DIR) $(KEYPAD_OBJ_DIR) $(TIMER_OBJ_DIR) $(SERIAL_OBJ_DIR) $(SOUND_REGS_OBJ_DIR) $(SOUND_DMA_OBJ_DIR) $(SOUND_SQUARE_OBJ_DIR) $(SOUND_NOISE_OBJ_DIR) $(SOUND_WAVE_OBJ_DIR) $(COLOR_EFFECTS_OBJ_DIR) $(DMA_OBJ_DIR) $(BITMAP_OBJ_DIR) $(CPU_OBJ_DIR) $(CPU_ARM_HALF_OBJ_DIR) $(CPU_ARM_BLOCK_OBJ_DIR) $(CPU_ARM_MUL_OBJ_DIR) $(CPU_ARM_PSR_OBJ_DIR) $(CPU_ARM_SWAP_OBJ_DIR) $(CPU_ARM_WB_OBJ_DIR) $(CPU_SWI_OBJ_DIR) $(CPU_REG_OBJ_DIR) $(THUMB_ALU_OBJ_DIR) $(THUMB_CPU_ALU_OBJ_DIR) $(THUMB_BL_OBJ_DIR) $(THUMB_BLOCK_OBJ_DIR) $(THUMB_LOADSTORE_OBJ_DIR) $(THUMB_BRANCH_OBJ_DIR) $(THUMB_FMT0_OBJ_DIR) $(THUMB_IMM_OBJ_DIR) $(COND_OBJ_DIR) $(BRANCH_OBJ_DIR) $(DP_DEC_OBJ_DIR) $(DP_EXE_OBJ_DIR) $(IMM_OBJ_DIR) $(ALU_OBJ_DIR) $(SHIFTER_OBJ_DIR) $(BIN)
