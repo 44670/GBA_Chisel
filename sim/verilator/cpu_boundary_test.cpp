@@ -673,6 +673,76 @@ int main(int argc, char **argv) {
   expectEq("post thumb register-offset signed halfword storeback fetch address", top.io_busReq_addr, 0xde);
 
   top.io_busResp_done = 0;
+  top.io_waitCntUpdate = 0;
+  top.io_waitCntValue = 0;
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  expectEq("cycle timing initial fetch address", top.io_busReq_addr, 0);
+
+  top.io_busResp_readData = 0xe3a03408; // MOV r3,#0x08000000.
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("bios mov fetch cycle valid", top.io_newCyclesValid, 1);
+  expectEq("bios mov fetch cycles", top.io_newCycles, 1);
+  top.io_busResp_readData = 0xe5930000; // LDR r0,[r3].
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("rom data load request address", top.io_busReq_addr, 0x08000000);
+  expectEq("rom data load request access", top.io_busReq_access, 2);
+  top.io_busResp_readData = 0x11223344;
+  top.io_busResp_done = 1;
+  top.eval();
+  expectEq("default rom data word cycle valid", top.io_newCyclesValid, 1);
+  expectEq("default rom data word cycles", top.io_newCycles, 8);
+  tick(top);
+  expectEq("post rom data load fetch address", top.io_busReq_addr, 8);
+  top.io_busResp_readData = 0xe12fff13; // BX r3.
+  tick(top);
+  expectEq("rom arm fetch request address", top.io_busReq_addr, 0x08000000);
+  top.io_busResp_readData = 0xe1a00000; // NOP at ROM.
+  tick(top);
+  expectEq("default rom arm fetch cycle valid", top.io_newCyclesValid, 1);
+  expectEq("default rom arm fetch cycles", top.io_newCycles, 6);
+
+  top.io_busResp_done = 0;
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
+  top.io_waitCntValue = 0x0010; // ROM0 sequential wait 1.
+  top.io_waitCntUpdate = 1;
+  tick(top);
+  top.io_waitCntUpdate = 0;
+  tick(top);
+  top.io_busResp_readData = 0xe3a03408; // MOV r3,#0x08000000.
+  top.io_busResp_done = 1;
+  tick(top);
+  top.io_busResp_readData = 0xe5930000; // LDR r0,[r3].
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("waitcnt rom data load request address", top.io_busReq_addr, 0x08000000);
+  top.io_busResp_readData = 0x55667788;
+  top.io_busResp_done = 1;
+  top.eval();
+  expectEq("waitcnt rom data word cycles", top.io_newCycles, 7);
+  tick(top);
+  top.io_busResp_readData = 0xe12fff13; // BX r3.
+  tick(top);
+  top.io_busResp_readData = 0xe1a00000; // NOP at ROM.
+  tick(top);
+  expectEq("waitcnt rom arm fetch cycles", top.io_newCycles, 4);
+
+  top.io_busResp_done = 0;
+  top.io_waitCntValue = 0;
+  top.io_waitCntUpdate = 0;
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
   top.io_newHalt = 1;
   tick(top);
   top.io_newHalt = 0;

@@ -407,6 +407,21 @@ final class GbaCpu extends Module {
   val requestStateForCycles = state === sFetch || state === sMem || state === sSwapStore || state === sBlock
   val busReqEnableForCycles = requestStateForCycles && !requestIssuedReg && !io.dmaOn && !haltReg && io.gbaOn && !io.coreReset
   val completedCpuBeat = requestStateForCycles && (busReqEnableForCycles || requestIssuedReg) && io.busResp.done && io.gbaOn && !io.coreReset
+  val memoryStateForCycles = state === sMem || state === sSwapStore
+  val cpuCycleAddress = Mux(state === sBlock, blockAddrReg, Mux(memoryStateForCycles, memAddrReg, pc(27, 0)))
+  val cpuCycleAccess = Mux(
+    state === sBlock,
+    AccessSize.word,
+    Mux(memoryStateForCycles, memAccessReg, Mux(thumbReg, AccessSize.halfword, AccessSize.word))
+  )
+  val cpuCycleUseSeq = state === sFetch || (state === sBlock && !blockFirstAccessReg)
+  val cpuCycleRegion = cpuCycleAddress(27, 24)
+  val cpuCycleWait = Mux(
+    cpuCycleAccess === AccessSize.word,
+    Mux(cpuCycleUseSeq, memoryWaitSeq32(cpuCycleRegion), memoryWait32(cpuCycleRegion)),
+    Mux(cpuCycleUseSeq, memoryWaitSeq16(cpuCycleRegion), memoryWait16(cpuCycleRegion))
+  )
+  val completedCpuCycleCount = (1.U(8.W) + cpuCycleWait)(7, 0)
   val dmaCycleRegion = io.dmaCycles.addrUp
   val dmaFirstCycles = Mux(
     io.dmaCycles.dwordCycles,
@@ -420,7 +435,7 @@ final class GbaCpu extends Module {
   )
   val dmaCycleCount = Mux(io.dmaCycles.initCycles, 2.U, Mux(io.dmaCycles.firstCycles, dmaFirstCycles, dmaSeqCycles))
   val dmaCycleValid = io.dmaCycles.initCycles || io.dmaCycles.newCycles
-  val exportedCycleCount = Mux(dmaCycleValid, dmaCycleCount, Mux(haltCycleReg, 6.U, Mux(completedCpuBeat, 1.U, 0.U)))
+  val exportedCycleCount = Mux(dmaCycleValid, dmaCycleCount, Mux(haltCycleReg, 6.U, Mux(completedCpuBeat, completedCpuCycleCount, 0.U)))
   val exportedCycleValid = dmaCycleValid || haltCycleReg || completedCpuBeat
 
   traceValidReg := false.B
