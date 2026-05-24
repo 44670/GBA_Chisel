@@ -157,6 +157,7 @@ final class GbaTop extends Module {
   cpu.io.debugIn.timer3 := memoryMux.io.timerDebug3
 
   dma.io.cpuReq := cpu.io.busReq
+  dma.io.cpuLastRead := cpu.io.lastRead
   dma.io.cpuBusBusy := cpu.io.busReq.enable
   dma.io.cpuNewCycles := effectiveNewCycles
   dma.io.cpuNewCyclesValid := effectiveNewCyclesValid

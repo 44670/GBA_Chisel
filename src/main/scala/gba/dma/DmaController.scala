@@ -11,6 +11,7 @@ import gba.mem.WorkRamWriteData
 
 final class DmaControllerIo extends Bundle {
   val cpuReq = Input(new ProcBusRequest)
+  val cpuLastRead = Input(UInt(32.W))
   val cpuBusBusy = Input(Bool())
   val cpuNewCycles = Input(UInt(8.W))
   val cpuNewCyclesValid = Input(Bool())
@@ -514,7 +515,7 @@ final class DmaController extends Module {
   io.dmaCyclesAddrUp := Mux(dmaCyclePulse, Mux(dmaWriteCyclePulse, dstAddrReg(27, 24), srcAddrReg(27, 24)), 0.U)
   io.lastRead := lastDmaValueReg
   val readableControlMask = Mux(dmaChannel === 3.U, "hffe0".U(16.W), "hf7e0".U(16.W))
-  val cpuReadWord = Cat(controlRegs(dmaChannel) & readableControlMask, 0.U(16.W))
+  val cpuReadWord = Cat(controlRegs(dmaChannel) & readableControlMask, io.cpuLastRead(15, 0))
   io.cpuResp.readData := WorkRamReadData.rotate(cpuReadWord, io.cpuReq.addr(1, 0), io.cpuReq.access)
   io.cpuResp.done := dmaCountControlHit
   io.cpuResp.unread := dmaWriteOnlyRead

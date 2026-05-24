@@ -31,6 +31,7 @@ void initialize(VDmaControllerCheck &top) {
   top.reset = 1;
   top.io_cpuReq_addr = 0;
   top.io_cpuReq_writeData = 0;
+  top.io_cpuLastRead = 0;
   top.io_cpuBusBusy = 0;
   top.io_cpuNewCycles = 0;
   top.io_cpuNewCyclesValid = 0;
@@ -323,12 +324,18 @@ int main(int argc, char **argv) {
   expectEq("control halfword read completes", readReg(top, 0x040000ba, 1), 0x4400);
   expectEq("control read done", top.io_cpuResp_done, 1);
   expectEq("control read is mapped", top.io_cpuResp_unread, 0);
-  expectEq("count/control word read returns masked control", readReg(top, 0x040000b8, 2), 0x44000000);
+  top.io_cpuLastRead = 0xa5b6c7d8;
+  expectEq("count/control word read returns control plus open bus count", readReg(top, 0x040000b8, 2), 0x4400c7d8);
   expectEq("count/control word read done", top.io_cpuResp_done, 1);
   expectEq("count/control word read is mapped", top.io_cpuResp_unread, 0);
-  expectEq("dma0 count low halfword reads zero", readReg(top, 0x040000b8, 1), 0x0000);
+  expectEq("dma0 count low halfword reads open bus", readReg(top, 0x040000b8, 1), 0xc7d8);
   expectEq("dma0 count low halfword read done", top.io_cpuResp_done, 1);
   expectEq("dma0 count low halfword read is mapped", top.io_cpuResp_unread, 0);
+  expectEq("dma0 count low byte reads open bus lane 0", readReg(top, 0x040000b8, 0), 0x00d8);
+  expectEq("dma0 count high byte reads open bus lane 1", readReg(top, 0x040000b9, 0), 0x00c7);
+  expectEq("dma0 control low byte still mapped", readReg(top, 0x040000ba, 0), 0x0000);
+  expectEq("dma0 control high byte still mapped", readReg(top, 0x040000bb, 0), 0x0044);
+  top.io_cpuLastRead = 0;
 
   expectEq("dma3 eeprom count is idle before dma start", top.io_eepromCount, 0);
   writeReg(top, 0x040000dc, 0x00000040);

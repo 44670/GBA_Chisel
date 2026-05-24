@@ -3492,6 +3492,7 @@ module DmaController(
   input  [1:0]  io_cpuReq_access,
   input  [3:0]  io_cpuReq_byteEnable,
   input         io_cpuReq_reset,
+  input  [31:0] io_cpuLastRead,
   input         io_cpuBusBusy,
   input  [7:0]  io_cpuNewCycles,
   input         io_cpuNewCyclesValid,
@@ -4008,43 +4009,62 @@ module DmaController(
     casez_tmp_4 & {4'hF, &dmaChannel, 11'h7E0};
   wire [7:0]  _io_cpuResp_readData_selectedWord_T_7 =
     casez_tmp_4[15:8] & {4'hF, &dmaChannel, 3'h7};
-  reg  [31:0] casez_tmp_21;
+  reg  [7:0]  casez_tmp_21;
   always_comb begin
     casez (io_cpuReq_addr[1:0])
       2'b00:
-        casez_tmp_21 = {_io_cpuResp_readData_selectedWord_T_4, 16'h0};
+        casez_tmp_21 = io_cpuLastRead[7:0];
       2'b01:
-        casez_tmp_21 = {8'h0, _io_cpuResp_readData_selectedWord_T_4, 8'h0};
+        casez_tmp_21 = io_cpuLastRead[15:8];
       2'b10:
-        casez_tmp_21 = {16'h0, _io_cpuResp_readData_selectedWord_T_4};
+        casez_tmp_21 = {casez_tmp_4[7:5], 5'h0};
       default:
-        casez_tmp_21 =
-          {_io_cpuResp_readData_selectedWord_T_4[7:0],
-           16'h0,
-           _io_cpuResp_readData_selectedWord_T_7};
+        casez_tmp_21 = _io_cpuResp_readData_selectedWord_T_7;
     endcase
   end // always_comb
   reg  [31:0] casez_tmp_22;
-  wire        _io_cpuResp_readData_selectedWord_T_11 = io_cpuReq_addr[1:0] == 2'h2;
+  always_comb begin
+    casez (io_cpuReq_addr[1:0])
+      2'b00:
+        casez_tmp_22 = {16'h0, io_cpuLastRead[15:0]};
+      2'b01:
+        casez_tmp_22 = {io_cpuLastRead[7:0], 16'h0, io_cpuLastRead[15:8]};
+      2'b10:
+        casez_tmp_22 = {16'h0, _io_cpuResp_readData_selectedWord_T_4};
+      default:
+        casez_tmp_22 = {casez_tmp_4[7:5], 21'h0, _io_cpuResp_readData_selectedWord_T_7};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_23;
+  always_comb begin
+    casez (io_cpuReq_addr[1:0])
+      2'b00:
+        casez_tmp_23 = {_io_cpuResp_readData_selectedWord_T_4, io_cpuLastRead[15:0]};
+      2'b01:
+        casez_tmp_23 =
+          {io_cpuLastRead[7:0],
+           _io_cpuResp_readData_selectedWord_T_4,
+           io_cpuLastRead[15:8]};
+      2'b10:
+        casez_tmp_23 = {io_cpuLastRead[15:0], _io_cpuResp_readData_selectedWord_T_4};
+      default:
+        casez_tmp_23 =
+          {_io_cpuResp_readData_selectedWord_T_4[7:0],
+           io_cpuLastRead[15:0],
+           _io_cpuResp_readData_selectedWord_T_7};
+    endcase
+  end // always_comb
+  reg  [31:0] casez_tmp_24;
   always_comb begin
     casez (io_cpuReq_access)
       2'b00:
-        casez_tmp_22 =
-          {24'h0,
-           (&(io_cpuReq_addr[1:0]))
-             ? _io_cpuResp_readData_selectedWord_T_7
-             : _io_cpuResp_readData_selectedWord_T_11 ? {casez_tmp_4[7:5], 5'h0} : 8'h0};
+        casez_tmp_24 = {24'h0, casez_tmp_21};
       2'b01:
-        casez_tmp_22 =
-          (&(io_cpuReq_addr[1:0]))
-            ? {casez_tmp_4[7:5], 21'h0, _io_cpuResp_readData_selectedWord_T_7}
-            : _io_cpuResp_readData_selectedWord_T_11
-                ? {16'h0, _io_cpuResp_readData_selectedWord_T_4}
-                : 32'h0;
+        casez_tmp_24 = casez_tmp_22;
       2'b10:
-        casez_tmp_22 = casez_tmp_21;
+        casez_tmp_24 = casez_tmp_23;
       default:
-        casez_tmp_22 = casez_tmp_21;
+        casez_tmp_24 = casez_tmp_23;
     endcase
   end // always_comb
   wire        dmaWrite = dmaHit & ~io_cpuReq_readNotWrite & ~io_cpuReq_reset;
@@ -5008,7 +5028,7 @@ module DmaController(
       vblankPrev <= io_displayVblank;
     end
   end // always @(posedge)
-  assign io_cpuResp_readData = casez_tmp_22;
+  assign io_cpuResp_readData = casez_tmp_24;
   assign io_cpuResp_done = dmaHit & (|(_dmaRegOffset_T_6[11:3]));
   assign io_busReq_addr = alignedBusAddr;
   assign io_busReq_writeData = readDataReg;
@@ -15474,6 +15494,7 @@ module GbaTop(
     .io_cpuReq_access       (_cpu_io_busReq_access),
     .io_cpuReq_byteEnable   (_cpu_io_busReq_byteEnable),
     .io_cpuReq_reset        (_cpu_io_busReq_reset),
+    .io_cpuLastRead         (_cpu_io_lastRead),
     .io_cpuBusBusy          (_cpu_io_busReq_enable),
     .io_cpuNewCycles        (effectiveNewCycles),
     .io_cpuNewCyclesValid   (effectiveNewCyclesValid),
