@@ -10,6 +10,11 @@ namespace {
 int failures = 0;
 
 void tick(VGbaTop &top) {
+  top.io_rom_readDone = top.io_rom_readEna ? 1 : 0;
+  top.io_rom_readData = 0;
+  top.io_rom_secondDword = 0;
+  top.io_externalMem_done = top.io_externalMem_enable ? 1 : 0;
+  top.io_externalMem_writeData = 0;
   top.clock = 0;
   top.eval();
   top.clock = 1;
@@ -24,6 +29,13 @@ void expectEq(const std::string &name, uint32_t actual, uint32_t expected) {
               << ", got 0x" << actual << std::dec << "\n";
     ++failures;
   }
+}
+
+uint32_t expandRgb15(uint16_t color) {
+  const uint32_t r = ((color >> 10) & 0x1f) << 1 | ((color >> 14) & 1);
+  const uint32_t g = ((color >> 5) & 0x1f) << 1 | ((color >> 9) & 1);
+  const uint32_t b = (color & 0x1f) << 1 | ((color >> 4) & 1);
+  return (r << 12) | (g << 6) | b;
 }
 
 void initialize(VGbaTop &top) {
@@ -80,6 +92,22 @@ uint32_t debugAccess(VGbaTop &top, uint32_t addr, bool read, uint8_t access,
   return top.io_debugBus_readData;
 }
 
+bool waitForPixelData(VGbaTop &top, uint32_t expected, uint32_t *x,
+                      uint32_t *y) {
+  for (int i = 0; i < 900000; ++i) {
+    tick(top);
+    if (top.io_pixel_out_we && top.io_pixel_out_data == expected) {
+      *x = top.io_pixel_out_x;
+      *y = top.io_pixel_out_y;
+      return true;
+    }
+  }
+  std::cerr << "timed out waiting for pixel data 0x" << std::hex << expected
+            << std::dec << "\n";
+  ++failures;
+  return false;
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -98,15 +126,24 @@ int main(int argc, char **argv) {
   expectEq("debug halfword read lane", debugAccess(top, 0x02000002, true, 1, 0),
            0x00001122);
 
-  debugAccess(top, 0x05000000, false, 2, 0x03e0001f);
+  debugAccess(top, 0x05000000, false, 2, 0x03e00000);
   expectEq("debug palette word readback", debugAccess(top, 0x05000000, true, 2, 0),
-           0x03e0001f);
-  debugAccess(top, 0x06000000, false, 2, 0x7c00001f);
+           0x03e00000);
+  debugAccess(top, 0x06000000, false, 2, 0x001f001f);
   expectEq("debug vram word readback", debugAccess(top, 0x06000000, true, 2, 0),
-           0x7c00001f);
+           0x001f001f);
   debugAccess(top, 0x04000000, false, 1, 0x00000403);
   expectEq("debug display register write", debugAccess(top, 0x04000000, true, 1, 0),
            0x00000403);
+  uint32_t pixelX = 0;
+  uint32_t pixelY = 0;
+  if (waitForPixelData(top, expandRgb15(0x001f), &pixelX, &pixelY)) {
+    if (pixelY >= 160) {
+      std::cerr << "debug-seeded mode3 pixel outside visible area: y="
+                << pixelY << "\n";
+      ++failures;
+    }
+  }
 
   if (failures != 0) {
     std::cerr << failures << " GbaTop debug bus checks failed\n";
