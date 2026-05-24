@@ -14952,6 +14952,7 @@ module ObjRenderer(
   reg         mosaicCachedValid;
   reg         mosaicCachedWindow;
   reg  [14:0] mosaicCachedColor;
+  reg         mosaicRepeat;
   reg  [7:0]  objPixelX;
   reg  [7:0]  objPixelY;
   reg  [14:0] objVramAddr;
@@ -15099,14 +15100,14 @@ module ObjRenderer(
        & $signed(_affineSourceYRaw_T_9[23:8]) > -16'sh1
        & $signed(_affineSourceXRaw_T_9[23:8]) < $signed({9'h0, objWidth})
        & $signed(_affineSourceYRaw_T_9[23:8]) < $signed({9'h0, objHeight}));
-  wire        _GEN_5 = attr0[12] & mosaicHCount < io_display_mosaic[11:8];
-  wire        _GEN_6 = _GEN_0 == fieldWidth - 8'h1;
-  wire        _GEN_7 = _GEN == fieldHeight - 8'h1;
-  wire        _GEN_8 = _GEN_6 & _GEN_7;
+  wire        _GEN_5 = _GEN_0 == fieldWidth - 8'h1;
+  wire        _GEN_6 = _GEN == fieldHeight - 8'h1;
+  wire        _GEN_7 = _GEN_5 & _GEN_6;
+  wire        _GEN_8 = mosaicRepeat & attr0[11:10] != 2'h2;
   wire        _GEN_9 = bitmapModeObjGap | ~(|nextColorIndex);
   wire        _GEN_10 = attr0[11:10] == 2'h2;
   reg  [4:0]  casez_tmp_2;
-  wire [4:0]  _GEN_11 = _GEN_8 ? 5'h0 : 5'h13;
+  wire [4:0]  _GEN_11 = _GEN_7 ? 5'h0 : 5'h13;
   always_comb begin
     casez (state)
       5'b00000:
@@ -15149,13 +15150,16 @@ module ObjRenderer(
       5'b10010:
         casez_tmp_2 = io_oamScanReadValid ? 5'h13 : state;
       5'b10011:
-        casez_tmp_2 = ~_GEN_4 | _GEN_5 ? _GEN_11 : 5'h14;
+        casez_tmp_2 = _GEN_4 ? 5'h14 : _GEN_11;
       5'b10100:
         casez_tmp_2 = 5'h15;
       5'b10101:
         casez_tmp_2 = 5'h16;
       5'b10110:
-        casez_tmp_2 = io_vramScanReadValid ? (_GEN_9 | _GEN_10 ? 5'h1A : 5'h17) : state;
+        casez_tmp_2 =
+          io_vramScanReadValid
+            ? (_GEN_8 | ~(mosaicRepeat | _GEN_9 | _GEN_10) ? 5'h17 : 5'h1A)
+            : state;
       5'b10111:
         casez_tmp_2 = 5'h18;
       5'b11000:
@@ -15216,28 +15220,27 @@ module ObjRenderer(
     | _GEN_36 | _GEN_39 | _GEN_40 | _GEN_41;
   wire        _GEN_45 =
     _GEN_14 | _GEN_15 | _GEN_16 | _GEN_17 | _GEN_19 | _GEN_20 | _GEN_21 | _GEN_44;
-  wire        _GEN_46 = _GEN_13 | _GEN_45;
-  wire        _GEN_47 = _GEN_4 & _GEN_5;
-  wire        _GEN_48 = _GEN_6 & _GEN_7 & (&objIndex);
+  wire        _GEN_46 = attr0[12] & mosaicHCount < io_display_mosaic[11:8];
+  wire        _GEN_47 = _GEN_45 | ~_GEN_43;
+  wire        _GEN_48 = _GEN_5 & _GEN_6 & (&objIndex);
   wire        _GEN_49 = state == 5'h14;
   wire        _GEN_50 = state == 5'h15;
   wire        _GEN_51 = state == 5'h16;
-  wire        _GEN_52 = _GEN_51 & io_vramScanReadValid;
-  wire        _GEN_53 = _GEN_49 | _GEN_50;
-  wire        _GEN_54 =
+  wire        _GEN_52 =
     _GEN_14 | _GEN_15 | _GEN_16 | _GEN_17 | _GEN_19 | _GEN_20 | _GEN_21 | _GEN_25
     | _GEN_26 | _GEN_27 | _GEN_30 | _GEN_31 | _GEN_32 | _GEN_34 | _GEN_35 | _GEN_36
-    | _GEN_39 | _GEN_40 | _GEN_41 | _GEN_42 | _GEN_53;
-  wire        _GEN_55 = _GEN_13 | _GEN_54;
-  wire        _GEN_56 = ~_GEN_9 & _GEN_10;
-  wire        _GEN_57 = state == 5'h17;
-  wire        _GEN_58 = state == 5'h18;
-  wire        _GEN_59 = state == 5'h19;
-  wire        _GEN_60 = _GEN_59 & io_paletteScanReadValid;
-  wire        _GEN_61 = _GEN_57 | _GEN_58;
-  wire        _GEN_62 = _GEN_61 | ~_GEN_60;
-  wire        _GEN_63 = state == 5'h1A;
-  wire        _GEN_64 = _GEN_49 | _GEN_50 | _GEN_51 | _GEN_57 | _GEN_58 | _GEN_59;
+    | _GEN_39 | _GEN_40 | _GEN_41 | _GEN_42 | _GEN_49 | _GEN_50;
+  wire        _GEN_53 = _GEN_13 | _GEN_52;
+  wire        _GEN_54 = ~_GEN_9 & _GEN_10;
+  wire        _GEN_55 = ~io_vramScanReadValid | _GEN_8 | mosaicRepeat;
+  wire        _GEN_56 = state == 5'h17;
+  wire        _GEN_57 = state == 5'h18;
+  wire        _GEN_58 = state == 5'h19;
+  wire        _GEN_59 = _GEN_56 | _GEN_57;
+  wire        _GEN_60 = _GEN_58 & io_paletteScanReadValid;
+  wire        _GEN_61 = _GEN_59 | ~_GEN_60 | mosaicRepeat;
+  wire        _GEN_62 = state == 5'h1A;
+  wire        _GEN_63 = _GEN_49 | _GEN_50 | _GEN_51 | _GEN_56 | _GEN_57 | _GEN_58;
   always @(posedge clock) begin
     if (reset) begin
       state <= 5'h0;
@@ -15263,6 +15266,7 @@ module ObjRenderer(
       mosaicCachedValid <= 1'h0;
       mosaicCachedWindow <= 1'h0;
       mosaicCachedColor <= 15'h0;
+      mosaicRepeat <= 1'h0;
       objPixelX <= 8'h0;
       objPixelY <= 8'h0;
       objVramAddr <= 15'h0;
@@ -15294,56 +15298,47 @@ module ObjRenderer(
           end
           else if (~_GEN_44) begin
             if (_GEN_42) begin
-              if (_GEN_4) begin
-                if (~(_GEN_5 & _GEN_8) | (&objIndex)) begin
-                end
-                else
-                  objIndex <= objIndex + 7'h1;
-                if (_GEN_5)
-                  pixelX <= _GEN_6 ? 7'h0 : pixelX + 7'h1;
-                if (_GEN_5 & _GEN_6)
-                  pixelY <= _GEN_7 ? 7'h0 : pixelY + 7'h1;
-              end
-              else begin
-                if (~_GEN_8 | (&objIndex)) begin
-                end
-                else
-                  objIndex <= objIndex + 7'h1;
-                pixelX <= _GEN_6 ? 7'h0 : pixelX + 7'h1;
-                if (_GEN_6)
-                  pixelY <= _GEN_7 ? 7'h0 : pixelY + 7'h1;
-              end
-            end
-            else begin
-              if (_GEN_64 | ~(_GEN_63 & _GEN_8) | (&objIndex)) begin
+              if (_GEN_4 | ~_GEN_7 | (&objIndex)) begin
               end
               else
                 objIndex <= objIndex + 7'h1;
-              if (_GEN_64 | ~_GEN_63) begin
+              if (~_GEN_4)
+                pixelX <= _GEN_5 ? 7'h0 : pixelX + 7'h1;
+              if (_GEN_4 | ~_GEN_5) begin
               end
               else
-                pixelX <= _GEN_6 ? 7'h0 : pixelX + 7'h1;
-              if (_GEN_64 | ~(_GEN_63 & _GEN_6)) begin
+                pixelY <= _GEN_6 ? 7'h0 : pixelY + 7'h1;
+            end
+            else begin
+              if (_GEN_63 | ~(_GEN_62 & _GEN_7) | (&objIndex)) begin
               end
               else
-                pixelY <= _GEN_7 ? 7'h0 : pixelY + 7'h1;
+                objIndex <= objIndex + 7'h1;
+              if (_GEN_63 | ~_GEN_62) begin
+              end
+              else
+                pixelX <= _GEN_5 ? 7'h0 : pixelX + 7'h1;
+              if (_GEN_63 | ~(_GEN_62 & _GEN_5)) begin
+              end
+              else
+                pixelY <= _GEN_6 ? 7'h0 : pixelY + 7'h1;
             end
           end
         end
-        if (_GEN_45 | ~_GEN_43) begin
+        if (_GEN_47) begin
         end
         else
-          mosaicHCount <= _GEN_5 ? mosaicHCount + 4'h1 : {4{~(attr0[12])}};
-        if (~_GEN_54) begin
+          mosaicHCount <= _GEN_46 ? mosaicHCount + 4'h1 : {4{~(attr0[12])}};
+        if (~_GEN_52) begin
           if (_GEN_51) begin
-            if (io_vramScanReadValid) begin
-              if (_GEN_9)
-                mosaicCachedColor <= 15'h0;
-              else if (_GEN_10)
-                mosaicCachedColor <= objPixelColor;
+            if (_GEN_55) begin
             end
+            else if (_GEN_9)
+              mosaicCachedColor <= 15'h0;
+            else if (_GEN_10)
+              mosaicCachedColor <= objPixelColor;
           end
-          else if (_GEN_62) begin
+          else if (_GEN_61) begin
           end
           else
             mosaicCachedColor <= paletteColor;
@@ -15392,8 +15387,8 @@ module ObjRenderer(
                  : _GEN_44
                      ? scanDone
                      : _GEN_42
-                         ? (_GEN_4 ? _GEN_5 & _GEN_48 | scanDone : _GEN_48 | scanDone)
-                         : ~_GEN_64 & _GEN_63 & _GEN_48 | scanDone);
+                         ? ~_GEN_4 & _GEN_48 | scanDone
+                         : ~_GEN_63 & _GEN_62 & _GEN_48 | scanDone);
       if (_GEN_13 | _GEN_14 | _GEN_18 | ~(_GEN_17 & io_oamScanReadValid)) begin
       end
       else begin
@@ -15439,78 +15434,79 @@ module ObjRenderer(
         objWidth <= casez_tmp_0;
         objHeight <= casez_tmp_1;
       end
-      if (_GEN_55 | ~_GEN_52) begin
+      if (_GEN_53 | ~(_GEN_51 & io_vramScanReadValid)) begin
       end
       else begin
         objPaletteHalf <= nextPaletteIndex[0];
         objPaletteAddr <= {1'h0, nextPaletteIndex[7:1]} - 8'h80;
       end
       objPixelValid <=
-        ~_GEN_46
-        & (_GEN_42
-             ? _GEN_47 & mosaicCachedValid
-             : ~_GEN_53
-               & (_GEN_51
-                    ? io_vramScanReadValid & _GEN_56
-                    : ~_GEN_61 & _GEN_59 & io_paletteScanReadValid));
-      if (~_GEN_46) begin
-        if (_GEN_42) begin
-          if (_GEN_47)
-            objPixelColor <= mosaicCachedColor;
-          if (_GEN_4 & _GEN_5 & mosaicCachedValid)
-            pixelOutCount <= pixelOutCount + 8'h1;
-        end
-        else begin
-          if (_GEN_49 | _GEN_50 | _GEN_51 | _GEN_61 | ~_GEN_60) begin
+        ~_GEN_53
+        & (_GEN_51
+             ? io_vramScanReadValid & ~_GEN_8
+               & (mosaicRepeat ? mosaicCachedValid : _GEN_54)
+             : ~_GEN_59 & _GEN_60 & (~mosaicRepeat | mosaicCachedValid));
+      if (~_GEN_53) begin
+        if (_GEN_51) begin
+          if (~io_vramScanReadValid | _GEN_8 | ~mosaicRepeat) begin
           end
           else
-            objPixelColor <= paletteColor;
-          if (~_GEN_53) begin
-            if (_GEN_51) begin
-              if (~io_vramScanReadValid | _GEN_9 | ~_GEN_10) begin
-              end
-              else
-                pixelOutCount <= pixelOutCount + 8'h1;
-            end
-            else if (_GEN_62) begin
-            end
-            else
+            objPixelColor <= mosaicCachedColor;
+          if (~io_vramScanReadValid | _GEN_8) begin
+          end
+          else if (mosaicRepeat) begin
+            if (mosaicCachedValid)
               pixelOutCount <= pixelOutCount + 8'h1;
           end
+          else if (_GEN_9 | ~_GEN_10) begin
+          end
+          else
+            pixelOutCount <= pixelOutCount + 8'h1;
+        end
+        else if (_GEN_59 | ~_GEN_60) begin
+        end
+        else begin
+          objPixelColor <= mosaicRepeat ? mosaicCachedColor : paletteColor;
+          if (mosaicRepeat) begin
+            if (mosaicCachedValid)
+              pixelOutCount <= pixelOutCount + 8'h1;
+          end
+          else
+            pixelOutCount <= pixelOutCount + 8'h1;
         end
       end
       objPixelWindow <=
-        ~_GEN_46
-        & (_GEN_42 ? _GEN_47 & mosaicCachedWindow : ~_GEN_53 & _GEN_52 & _GEN_56);
+        ~_GEN_53
+        & (_GEN_51
+             ? io_vramScanReadValid & ~_GEN_8
+               & (mosaicRepeat ? mosaicCachedWindow : _GEN_54)
+             : ~_GEN_59 & _GEN_58 & io_paletteScanReadValid & mosaicRepeat
+               & mosaicCachedWindow);
       mosaicCachedValid <=
         ~_GEN_13
-        & (_GEN_54
+        & (_GEN_52
              ? mosaicCachedValid
              : _GEN_51
-                 ? (io_vramScanReadValid
-                      ? ~_GEN_9 & (_GEN_10 | mosaicCachedValid)
-                      : mosaicCachedValid)
-                 : ~_GEN_61 & _GEN_60 | mosaicCachedValid);
+                 ? (_GEN_55 ? mosaicCachedValid : ~_GEN_9 & (_GEN_10 | mosaicCachedValid))
+                 : ~_GEN_59 & _GEN_60 & ~mosaicRepeat | mosaicCachedValid);
       mosaicCachedWindow <=
         ~_GEN_13
-        & (_GEN_54
+        & (_GEN_52
              ? mosaicCachedWindow
              : _GEN_51
-                 ? (io_vramScanReadValid
-                      ? ~_GEN_9 & (_GEN_10 | mosaicCachedWindow)
-                      : mosaicCachedWindow)
-                 : _GEN_62 & mosaicCachedWindow);
-      if (_GEN_46 | ~_GEN_43) begin
+                 ? (_GEN_55
+                      ? mosaicCachedWindow
+                      : ~_GEN_9 & (_GEN_10 | mosaicCachedWindow))
+                 : _GEN_61 & mosaicCachedWindow);
+      mosaicRepeat <= ~_GEN_13 & (_GEN_47 ? mosaicRepeat : _GEN_46);
+      if (_GEN_13 | _GEN_45 | ~_GEN_43) begin
       end
       else begin
         objPixelX <= _screenXFull_T[7:0];
         objPixelY <= _screenYFull_T;
-      end
-      if (_GEN_46 | ~_GEN_43 | _GEN_5) begin
-      end
-      else
         objVramAddr <= {2'h0, tileByteOffset[14:2]} - 15'h4000;
-      if (_GEN_55
+      end
+      if (_GEN_53
           | ~(_GEN_51 & io_vramScanReadValid & ~bitmapModeObjGap
               & (|nextColorIndex))) begin
       end

@@ -120,6 +120,7 @@ final class ObjRenderer extends Module {
   val mosaicCachedValid = RegInit(false.B)
   val mosaicCachedWindow = RegInit(false.B)
   val mosaicCachedColor = RegInit(0.U(15.W))
+  val mosaicRepeat = RegInit(false.B)
   val objPixelX = RegInit(0.U(8.W))
   val objPixelY = RegInit(0.U(8.W))
   val objVramAddr = RegInit(0.U(15.W))
@@ -232,6 +233,7 @@ final class ObjRenderer extends Module {
     mosaicCachedValid := false.B
     mosaicCachedWindow := false.B
     mosaicCachedColor := 0.U
+    mosaicRepeat := false.B
   }.otherwise {
     switch(state) {
       is(idle) {
@@ -339,18 +341,15 @@ final class ObjRenderer extends Module {
           objPixelY := screenYWrapped
           when(objMosaic && mosaicHCount < io.display.mosaic(11, 8)) {
             mosaicHCount := mosaicHCount + 1.U
-            objPixelColor := mosaicCachedColor
-            objPixelWindow := mosaicCachedWindow
-            objPixelValid := mosaicCachedValid
-            when(mosaicCachedValid) {
-              pixelOutCount := pixelOutCount + 1.U
-            }
-            advancePixel()
+            mosaicRepeat := true.B
+            objVramAddr := tileWordAddr
+            state := tileReq
           }.otherwise {
             mosaicHCount := 0.U
             when(!objMosaic) {
               mosaicHCount := 15.U
             }
+            mosaicRepeat := false.B
             objVramAddr := tileWordAddr
             state := tileReq
           }
@@ -372,7 +371,17 @@ final class ObjRenderer extends Module {
           when(!bitmapModeObjGap && nextColorIndex =/= 0.U) {
             nonzeroCount := nonzeroCount + 1.U
           }
-          when(bitmapModeObjGap || nextColorIndex === 0.U) {
+          when(mosaicRepeat && objMode =/= 2.U) {
+            state := paletteReq
+          }.elsewhen(mosaicRepeat) {
+            objPixelColor := mosaicCachedColor
+            objPixelWindow := mosaicCachedWindow
+            objPixelValid := mosaicCachedValid
+            when(mosaicCachedValid) {
+              pixelOutCount := pixelOutCount + 1.U
+            }
+            state := nextPixel
+          }.elsewhen(bitmapModeObjGap || nextColorIndex === 0.U) {
             mosaicCachedValid := false.B
             mosaicCachedWindow := false.B
             mosaicCachedColor := 0.U
@@ -398,12 +407,21 @@ final class ObjRenderer extends Module {
       }
       is(paletteWait1) {
         when(io.paletteScanReadValid) {
-          objPixelColor := paletteColor
-          objPixelValid := true.B
-          mosaicCachedColor := paletteColor
-          mosaicCachedValid := true.B
-          mosaicCachedWindow := false.B
-          pixelOutCount := pixelOutCount + 1.U
+          when(mosaicRepeat) {
+            objPixelColor := mosaicCachedColor
+            objPixelWindow := mosaicCachedWindow
+            objPixelValid := mosaicCachedValid
+            when(mosaicCachedValid) {
+              pixelOutCount := pixelOutCount + 1.U
+            }
+          }.otherwise {
+            objPixelColor := paletteColor
+            objPixelValid := true.B
+            mosaicCachedColor := paletteColor
+            mosaicCachedValid := true.B
+            mosaicCachedWindow := false.B
+            pixelOutCount := pixelOutCount + 1.U
+          }
           state := nextPixel
         }
       }
