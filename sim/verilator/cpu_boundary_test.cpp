@@ -683,6 +683,29 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_coreReset = 0;
   tick(top);
+  expectEq("register shift timing initial fetch address", top.io_busReq_addr, 0);
+
+  top.io_busResp_readData = 0xe3a00001; // MOV r0,#1.
+  top.io_busResp_done = 1;
+  tick(top);
+  expectEq("arm mov immediate cycle valid", top.io_newCyclesValid, 1);
+  expectEq("arm mov immediate cycles", top.io_newCycles, 1);
+  top.io_busResp_readData = 0xe3a01001; // MOV r1,#1.
+  tick(top);
+  expectEq("arm second mov immediate cycles", top.io_newCycles, 1);
+  top.io_busResp_readData = 0xe1a02080; // MOV r2,r0,LSL #1.
+  tick(top);
+  expectEq("arm immediate-shift data-processing cycles", top.io_newCycles, 1);
+  top.io_busResp_readData = 0xe1a03110; // MOV r3,r0,LSL r1.
+  tick(top);
+  expectEq("arm register-shift data-processing cycle valid", top.io_newCyclesValid, 1);
+  expectEq("arm register-shift data-processing cycles", top.io_newCycles, 2);
+
+  top.io_busResp_done = 0;
+  top.io_coreReset = 1;
+  tick(top);
+  top.io_coreReset = 0;
+  tick(top);
   expectEq("cycle timing initial fetch address", top.io_busReq_addr, 0);
 
   top.io_busResp_readData = 0xe3a03408; // MOV r3,#0x08000000.

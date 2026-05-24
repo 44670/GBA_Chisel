@@ -314,6 +314,8 @@ int main(int argc, char **argv) {
   fetch(top, 0x00002101, 0xc2); // MOVS r1,#1
   fetch(top, 0x00002203, 0xc4); // MOVS r2,#3
   fetch(top, 0x00004091, 0xc6); // LSLS r1,r2
+  expectEq("thumb register-shift cycle valid", top.io_newCyclesValid, 1);
+  expectEq("thumb register-shift cycles", top.io_newCycles, 2);
   top.io_busResp_readData = 0x00006001; // STR r1,[r0,#0]
   top.io_busResp_done = 1;
   tick(top);

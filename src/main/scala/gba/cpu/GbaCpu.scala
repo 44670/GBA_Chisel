@@ -832,6 +832,9 @@ final class GbaCpu extends Module {
               zeroReg := multiplyResult === 0.U
               negativeReg := multiplyResult(31)
             }.elsewhen(thumbDataProcessing) {
+              when(dataProcessingRegisterShift) {
+                markInstructionCycles(1.U)
+              }
               when(dataProcessingResult.writeBack) {
                 regs.io.writeEnable := true.B
                 regs.io.writeIndex := dataProcessingResult.rd
@@ -1008,6 +1011,9 @@ final class GbaCpu extends Module {
               blockUserBankReg := fetchedInstruction(22) && (!fetchedInstruction(20) || !fetchedInstruction(15))
               state := sBlock
             }.elsewhen(armDataProcessing) {
+              when(dataProcessingRegisterShift) {
+                markInstructionCycles(1.U)
+              }
               when(dataProcessingResult.writeBack) {
                 when(dataProcessingResult.rd === 15.U) {
                   jumpReg := true.B
