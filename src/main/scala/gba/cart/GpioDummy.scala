@@ -341,6 +341,7 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
               bitsReg := bitsReg + 1.U
               when(bitsReg === 7.U) {
                 bitsReg := 0.U
+                stateReg := sIdle
                 switch(commandNext) {
                   is("h60".U) {
                     stateReg := sIdle
@@ -379,7 +380,7 @@ final class GpioPeripheral(rtcCyclesPerSecond: Int = 100000000) extends Module {
               }
             }
             is(sData) {
-              when(selectedReg(2)) {
+              when(!selectedReg(1) && selectedReg(2)) {
                 retvalReg := Cat(io.gpio.dout(3, 2), dataRegs(dataIndex)(dataBitIndex), io.gpio.dout(0))
                 bitsReg := bitsReg + 1.U
                 when(bitsReg === dataBitCheck) {

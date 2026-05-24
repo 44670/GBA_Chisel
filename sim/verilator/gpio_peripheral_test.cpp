@@ -303,6 +303,20 @@ int main(int argc, char **argv) {
   initialize(top);
   writeGpio(top, 2, 1);
   writeGpio(top, 1, 0x4);
+  rtcCommand(top, 0x7f);
+  rtcCommand(top, 0x63);
+  expectEq("rtc unknown command returns idle", rtcReadByte(top), 0x40);
+
+  initialize(top);
+  writeGpio(top, 2, 1);
+  writeGpio(top, 1, 0x4);
+  rtcCommand(top, 0x63);
+  writeGpio(top, 1, 0x6);
+  expectEq("rtc data read selected write direction holds bits", rtcReadByte(top), 0x00);
+
+  initialize(top);
+  writeGpio(top, 2, 1);
+  writeGpio(top, 1, 0x4);
   rtcCommand(top, 0x65);
   expectEq("rtc date year", rtcReadByte(top), 0x09);
   expectEq("rtc date month", rtcReadByte(top), 0x12);
