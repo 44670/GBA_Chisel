@@ -298,9 +298,8 @@ final class GbaTop extends Module {
   val objOverlayReadData = objOverlay.read(objRenderer.io.pixel.addr, objRenderer.io.pixel.we && !overlayClearing)
   val bitmapPixelReg = RegNext(bitmapRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
   val objPixelWriteReg = RegNext(objRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
-  val objOverlayReadDataReg = RegNext(objOverlayReadData, 0.U(19.W))
-  val objOverlayOccupied = objOverlayReadDataReg(18)
-  val objOverlayPriority = objOverlayReadDataReg(16, 15)
+  val objOverlayOccupied = objOverlayReadData(18)
+  val objOverlayPriority = objOverlayReadData(16, 15)
   val objWindowShouldWrite = objPixelWriteReg.we && objPixelWriteReg.objWindow
   val objOverlayShouldWrite = objPixelWriteReg.we && !objPixelWriteReg.objWindow && (!objOverlayOccupied || objPixelWriteReg.priority < objOverlayPriority)
 

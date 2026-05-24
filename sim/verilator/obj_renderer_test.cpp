@@ -84,6 +84,20 @@ void waitUntilDriven(VObjRendererCheck &top, const char *name, Driver drive, Pre
   ++failures;
 }
 
+template <typename Driver, typename Predicate>
+void waitUntilDrivenLong(VObjRendererCheck &top, const char *name, Driver drive, Predicate pred) {
+  for (int i = 0; i < 4096; ++i) {
+    drive();
+    top.eval();
+    if (pred()) {
+      return;
+    }
+    tick(top);
+  }
+  std::cerr << name << ": timed out\n";
+  ++failures;
+}
+
 constexpr uint32_t expandRgb15(uint16_t color) {
   const uint32_t r = ((color >> 10) & 0x1f) << 1 | ((color >> 14) & 1);
   const uint32_t g = ((color >> 5) & 0x1f) << 1 | ((color >> 9) & 1);
@@ -125,6 +139,44 @@ int main(int argc, char **argv) {
   expectEq("first object pixel x", top.io_pixel_x, 7);
   expectEq("first object pixel y", top.io_pixel_y, 5);
   expectEq("first object pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_oamScanReadValid = 1;
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  tick(top);
+  auto driveOverlappingObjPriority = [&] {
+    switch (top.io_oamScanAddr) {
+      case 0:
+      case 2:
+        top.io_oamScanReadData = (0x0007u << 16) | 0x0005u;
+        break;
+      case 1:
+        top.io_oamScanReadData = 0x2803u; // Tile 3, priority 2, palette bank 2.
+        break;
+      case 3:
+        top.io_oamScanReadData = 0x0404u; // Tile 4, priority 1, palette bank 0.
+        break;
+      default:
+        top.io_oamScanReadData = 0x0200u; // Disabled non-affine OBJ.
+        break;
+    }
+    top.io_vramScanReadData =
+        top.io_vramScanAddr == 0x4018 ? 0x00000005u :
+        top.io_vramScanAddr == 0x4020 ? 0x00000006u : 0u;
+    top.io_paletteScanReadData =
+        top.io_paletteScanAddr == 0x92 ? 0x7c00001fu :
+        top.io_paletteScanAddr == 0x83 ? 0x000003e0u : 0u;
+  };
+  waitUntilDriven(top, "overlapping OBJ first OAM pixel", driveOverlappingObjPriority,
+                  [&] { return top.io_pixel_we == 1 && top.io_pixel_x == 7 && top.io_pixel_y == 5; });
+  expectEq("overlapping OBJ first priority", top.io_pixel_priority, 2);
+  expectEq("overlapping OBJ first color", top.io_pixel_data, expandRgb15(0x7c00));
+  waitUntilDrivenLong(top, "overlapping OBJ lower priority-number pixel", driveOverlappingObjPriority, [&] {
+    return top.io_pixel_we == 1 && top.io_pixel_x == 7 && top.io_pixel_y == 5 && top.io_pixel_priority == 1;
+  });
+  expectEq("overlapping OBJ lower priority-number color", top.io_pixel_data, expandRgb15(0x03e0));
 
   initialize(top);
   top.io_display_dispcnt = (1u << 12) | (1u << 6);

@@ -16237,7 +16237,6 @@ module GbaTop(
   reg         objPixelWriteReg_semiTransparent;
   reg         objPixelWriteReg_objWindow;
   reg         objPixelWriteReg_we;
-  reg  [18:0] objOverlayReadDataReg;
   wire        objWindowShouldWrite = objPixelWriteReg_we & objPixelWriteReg_objWindow;
   wire        _GEN = ~displayVblankEnter & overlayClearing;
   wire        debugStart = io_debugBus_written & ~debugActiveReg;
@@ -16272,7 +16271,6 @@ module GbaTop(
       objPixelWriteReg_semiTransparent <= 1'h0;
       objPixelWriteReg_objWindow <= 1'h0;
       objPixelWriteReg_we <= 1'h0;
-      objOverlayReadDataReg <= 19'h0;
     end
     else begin
       if (_GEN_2) begin
@@ -16318,7 +16316,6 @@ module GbaTop(
       objPixelWriteReg_semiTransparent <= _objRenderer_io_pixel_semiTransparent;
       objPixelWriteReg_objWindow <= _objRenderer_io_pixel_objWindow;
       objPixelWriteReg_we <= _objRenderer_io_pixel_we;
-      objOverlayReadDataReg <= _objOverlay_ext_R1_data;
     end
   end // always @(posedge)
   GbaCpu cpu (
@@ -16751,8 +16748,8 @@ module GbaTop(
     .W0_en
       (~(displayVblankEnter | overlayClearing | objWindowShouldWrite)
        & objPixelWriteReg_we & ~objPixelWriteReg_objWindow
-       & (~(objOverlayReadDataReg[18])
-          | objPixelWriteReg_priority < objOverlayReadDataReg[16:15])),
+       & (~(_objOverlay_ext_R1_data[18])
+          | objPixelWriteReg_priority < _objOverlay_ext_R1_data[16:15])),
     .W0_clk  (clock),
     .W0_data
       ({1'h1,
