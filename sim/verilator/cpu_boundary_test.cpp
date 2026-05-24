@@ -212,6 +212,7 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0xe282f000;
   top.io_busResp_done = 1;
   tick(top);
+  expectEq("loaded register pc writeback refill cycles", top.io_newCycles, 24);
   expectEq("loaded register pc writeback", top.io_busReq_addr, 0x02345678);
   top.io_busResp_readData = 0xea000001;
   top.io_busResp_done = 1;
@@ -219,6 +220,7 @@ int main(int argc, char **argv) {
   expectEq("branch trace valid", top.io_trace_valid, 1);
   expectEq("branch trace pc", top.io_trace_pc, 0x12345678);
   expectEq("branch trace instr", top.io_trace_instr, 0xea000001);
+  expectEq("arm branch refill cycles", top.io_newCycles, 24);
   expectEq("branch target address", top.io_busReq_addr, 0x02345684);
   top.io_busResp_readData = 0xe3a03041;
   top.io_busResp_done = 1;
@@ -229,6 +231,7 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 1;
   tick(top);
   expectEq("bx trace pc", top.io_trace_pc, 0x12345688);
+  expectEq("bx thumb refill cycles", top.io_newCycles, 4);
   expectEq("bx thumb target address", top.io_busReq_addr, 0x40);
   expectEq("thumb fetch access", top.io_busReq_access, 1);
   top.io_busResp_readData = 0x000046c0;
@@ -243,6 +246,7 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("thumb branch trace pc", top.io_trace_pc, 0x42);
   expectEq("thumb branch trace instr", top.io_trace_instr, 0xe001);
+  expectEq("thumb branch refill cycles", top.io_newCycles, 4);
   expectEq("thumb branch target address", top.io_busReq_addr, 0x48);
   expectEq("thumb branch fetch access", top.io_busReq_access, 1);
   top.io_busResp_readData = 0x00002055;
@@ -713,6 +717,7 @@ int main(int argc, char **argv) {
   expectEq("post rom data store fetch address", top.io_busReq_addr, 12);
   top.io_busResp_readData = 0xe12fff13; // BX r3.
   tick(top);
+  expectEq("default bx to rom refill cycles", top.io_newCycles, 26);
   expectEq("rom arm fetch request address", top.io_busReq_addr, 0x08000000);
   top.io_busResp_readData = 0xe1a00000; // NOP at ROM.
   tick(top);
@@ -753,6 +758,7 @@ int main(int argc, char **argv) {
   tick(top);
   top.io_busResp_readData = 0xe12fff13; // BX r3.
   tick(top);
+  expectEq("waitcnt bx to rom refill cycles", top.io_newCycles, 19);
   top.io_busResp_readData = 0xe1a00000; // NOP at ROM.
   tick(top);
   expectEq("waitcnt rom arm fetch cycles", top.io_newCycles, 4);

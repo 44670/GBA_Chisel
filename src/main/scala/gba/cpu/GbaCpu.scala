@@ -404,6 +404,21 @@ final class GbaCpu extends Module {
   def memoryWait32(region: UInt): UInt = memoryWait32Regs(region)
   def memoryWaitSeq32(region: UInt): UInt = memoryWaitSeq32Regs(region)
 
+  val jumpRefillValid = WireDefault(false.B)
+  val jumpRefillTarget = WireDefault(0.U(32.W))
+  val jumpRefillThumb = WireDefault(false.B)
+  def markJumpRefill(target: UInt, nextThumb: Bool): Unit = {
+    jumpRefillValid := true.B
+    jumpRefillTarget := target
+    jumpRefillThumb := nextThumb
+  }
+  val jumpRefillRegion = jumpRefillTarget(27, 24)
+  val jumpRefillCycles = Mux(
+    jumpRefillThumb,
+    3.U(8.W) + (memoryWaitSeq16(jumpRefillRegion) << 1) + memoryWait16(jumpRefillRegion),
+    3.U(8.W) + (memoryWaitSeq32(jumpRefillRegion) << 1) + memoryWait32(jumpRefillRegion)
+  )
+
   val requestStateForCycles = state === sFetch || state === sMem || state === sSwapStore || state === sBlock
   val busReqEnableForCycles = requestStateForCycles && !requestIssuedReg && !io.dmaOn && !haltReg && io.gbaOn && !io.coreReset
   val completedCpuBeat = requestStateForCycles && (busReqEnableForCycles || requestIssuedReg) && io.busResp.done && io.gbaOn && !io.coreReset
@@ -426,7 +441,7 @@ final class GbaCpu extends Module {
     Mux(memWriteReg, 2.U(8.W), 3.U(8.W)),
     Mux(state === sBlock && blockFirstAccessReg && blockLoadReg, 2.U(8.W), 1.U(8.W))
   )
-  val completedCpuCycleCount = (cpuCycleBase + cpuCycleWait)(7, 0)
+  val completedCpuCycleCount = (cpuCycleBase + cpuCycleWait + Mux(jumpRefillValid, jumpRefillCycles, 0.U))(7, 0)
   val dmaCycleRegion = io.dmaCycles.addrUp
   val dmaFirstCycles = Mux(
     io.dmaCycles.dwordCycles,
@@ -580,6 +595,7 @@ final class GbaCpu extends Module {
             irqDelayReg := 0.U
             irqTriggerReg := false.B
             jumpReg := true.B
+            markJumpRefill("h18".U, false.B)
             pc := "h18".U
           }.otherwise {
             lastReadReg := fetchedInstruction
@@ -600,16 +616,20 @@ final class GbaCpu extends Module {
               thumbReg := false.B
               irqDisableReg := true.B
               jumpReg := true.B
+              markJumpRefill(8.U, false.B)
               pc := 8.U
             }.elsewhen(thumbBranch && thumbConditionPass) {
               jumpReg := true.B
+              markJumpRefill(thumbBranchResult.target, true.B)
               pc := thumbBranchResult.target
             }.elsewhen(thumbLongBranchWithLink) {
               when(fetchedThumbInstruction(11)) {
                 val target = Cat(thumbBlBaseReg(31, 1), 0.U(1.W)) +
                   Cat(0.U(20.W), fetchedThumbInstruction(10, 0), 0.U(1.W))
+                val alignedTarget = Cat(target(31, 1), 0.U(1.W))
                 jumpReg := true.B
-                pc := Cat(target(31, 1), 0.U(1.W))
+                markJumpRefill(alignedTarget, true.B)
+                pc := alignedTarget
                 regs.io.writeEnable := true.B
                 regs.io.writeIndex := 14.U
                 regs.io.writeData := (pc + 2.U) | 1.U
@@ -622,6 +642,7 @@ final class GbaCpu extends Module {
               }
             }.elsewhen(thumbHighRegisterBxValid) {
               jumpReg := true.B
+              markJumpRefill(thumbBranchExchangeResult.target, thumbBranchExchangeResult.thumb)
               pc := thumbBranchExchangeResult.target
               thumbReg := thumbBranchExchangeResult.thumb
             }.elsewhen(thumbHighRegisterData) {
@@ -629,8 +650,10 @@ final class GbaCpu extends Module {
                 is("b00".U) {
                   when(thumbHighRegisterHasHighOperand) {
                     when(regs.io.readIndexA === 15.U) {
+                      val alignedTarget = Cat(thumbHighAdd.value(31, 1), 0.U(1.W))
                       jumpReg := true.B
-                      pc := Cat(thumbHighAdd.value(31, 1), 0.U(1.W))
+                      markJumpRefill(alignedTarget, true.B)
+                      pc := alignedTarget
                     }.otherwise {
                       regs.io.writeEnable := true.B
                       regs.io.writeIndex := regs.io.readIndexA
@@ -648,8 +671,10 @@ final class GbaCpu extends Module {
                 }
                 is("b10".U) {
                   when(regs.io.readIndexA === 15.U) {
+                    val alignedTarget = Cat(thumbHighReadB(31, 1), 0.U(1.W))
                     jumpReg := true.B
-                    pc := Cat(thumbHighReadB(31, 1), 0.U(1.W))
+                    markJumpRefill(alignedTarget, true.B)
+                    pc := alignedTarget
                   }.otherwise {
                     regs.io.writeEnable := true.B
                     regs.io.writeIndex := regs.io.readIndexA
@@ -811,6 +836,7 @@ final class GbaCpu extends Module {
               thumbReg := false.B
               irqDisableReg := true.B
               jumpReg := true.B
+              markJumpRefill(8.U, false.B)
               pc := 8.U
             }.elsewhen(armUndefined || armCoprocessorUndefined) {
               regs.io.writeEnable := true.B
@@ -824,6 +850,7 @@ final class GbaCpu extends Module {
               thumbReg := false.B
               irqDisableReg := true.B
               jumpReg := true.B
+              markJumpRefill(4.U, false.B)
               pc := 4.U
             }.elsewhen(armBranch) {
               when(executeInstruction(24)) {
@@ -832,9 +859,11 @@ final class GbaCpu extends Module {
                 regs.io.writeData := pc + 4.U
               }
               jumpReg := true.B
+              markJumpRefill(branchResult.target, false.B)
               pc := branchResult.target
             }.elsewhen(armBranchExchange) {
               jumpReg := true.B
+              markJumpRefill(branchExchangeResult.target, branchExchangeResult.thumb)
               pc := branchExchangeResult.target
               thumbReg := branchExchangeResult.thumb
             }.elsewhen(armMrs) {
@@ -945,7 +974,13 @@ final class GbaCpu extends Module {
                   jumpReg := true.B
                   when(armDataProcessingRestoreStatus) {
                     val restoredStatus = regs.io.readDataC
-                    pc := Mux(restoredStatus(5), Cat(dataProcessingResult.value(31, 1), 0.U(1.W)), Cat(dataProcessingResult.value(31, 2), 0.U(2.W)))
+                    val alignedTarget = Mux(
+                      restoredStatus(5),
+                      Cat(dataProcessingResult.value(31, 1), 0.U(1.W)),
+                      Cat(dataProcessingResult.value(31, 2), 0.U(2.W))
+                    )
+                    markJumpRefill(alignedTarget, restoredStatus(5))
+                    pc := alignedTarget
                     negativeReg := restoredStatus(31)
                     zeroReg := restoredStatus(30)
                     carryReg := restoredStatus(29)
@@ -955,7 +990,9 @@ final class GbaCpu extends Module {
                     irqDisableReg := restoredStatus(7)
                     modeReg := restoredStatus(3, 0)
                   }.otherwise {
-                    pc := Cat(dataProcessingResult.value(31, 2), 0.U(2.W))
+                    val alignedTarget = Cat(dataProcessingResult.value(31, 2), 0.U(2.W))
+                    markJumpRefill(alignedTarget, false.B)
+                    pc := alignedTarget
                   }
                 }.otherwise {
                   regs.io.writeEnable := true.B
@@ -1020,8 +1057,10 @@ final class GbaCpu extends Module {
               )
             )
             when(memLoadRdReg === 15.U) {
+              val alignedTarget = Cat(loadedData(31, 2), 0.U(2.W))
               jumpReg := true.B
-              pc := Cat(loadedData(31, 2), 0.U(2.W))
+              markJumpRefill(alignedTarget, false.B)
+              pc := alignedTarget
             }.otherwise {
               regs.io.writeEnable := true.B
               regs.io.writeIndex := memLoadRdReg
@@ -1060,8 +1099,10 @@ final class GbaCpu extends Module {
             when(blockRegIndexReg === 15.U) {
               val restoredStatus = blockRestoreStatusValueReg
               val nextThumb = Mux(blockRestoreStatusReg, restoredStatus(5), thumbReg)
+              val alignedTarget = Mux(nextThumb, Cat(io.busResp.readData(31, 1), 0.U(1.W)), Cat(io.busResp.readData(31, 2), 0.U(2.W)))
               jumpReg := true.B
-              pc := Mux(nextThumb, Cat(io.busResp.readData(31, 1), 0.U(1.W)), Cat(io.busResp.readData(31, 2), 0.U(2.W)))
+              markJumpRefill(alignedTarget, nextThumb)
+              pc := alignedTarget
               when(blockRestoreStatusReg) {
                 negativeReg := restoredStatus(31)
                 zeroReg := restoredStatus(30)
