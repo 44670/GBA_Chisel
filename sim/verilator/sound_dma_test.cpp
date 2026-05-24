@@ -206,6 +206,17 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_enableLeft = 1;
+  for (int i = 0; i < 4; ++i) {
+    requestSample(top);
+    serviceSample(top);
+  }
+  expectEq("empty fifo byte-boundary sample requests dma", top.io_dmaReq, 1);
+  expectEq("empty fifo byte-boundary keeps fifo count zero", top.io_fifoCount, 0);
+  serviceSample(top);
+  expectEq("empty fifo dma pulse clears", top.io_dmaReq, 0);
+
+  initialize(top);
+  top.io_enableLeft = 1;
   top.io_enableRight = 1;
   writeFifo(top, 0x04fe0201);
   top.io_masterEnable = 1;
@@ -245,6 +256,21 @@ int main(int argc, char **argv) {
   requestSample(top);
   serviceSample(top);
   expectEq("signed byte2 high volume", top.io_soundOutLeft, 0xfff8);
+
+  initialize(top);
+  top.io_enableLeft = 1;
+  writeFifo(top, 0x04fe0201);
+  for (int i = 0; i < 4; ++i) {
+    requestSample(top);
+    serviceSample(top);
+  }
+  top.io_timer0Tick = 1;
+  tick(top);
+  top.io_timer0Tick = 0;
+  top.eval();
+  expectEq("timer request latches during fifo read-valid stage", top.io_newSample, 1);
+  serviceSample(top);
+  expectEq("read-valid latched request services after fifo data capture", top.io_newSample, 0);
 
   initialize(top);
   top.io_masterEnable = 1;
