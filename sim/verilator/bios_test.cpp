@@ -76,6 +76,9 @@ int main(int argc, char **argv) {
   VBiosCheck top{&context};
   initialize(top);
 
+  expectEq("initial BIOS reset vector", read(top, 0x00000000, 2), 0xea00000c);
+  expectEq("initial BIOS second word", read(top, 0x00000004, 2), 0xea000015);
+
   loadWord(top, 0, 0x11223344);
   loadWord(top, 1, 0x55667788);
 

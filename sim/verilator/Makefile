@@ -273,6 +273,7 @@ SHIFTER_TEST := arm_shifter_test.cpp
 
 PNG_CFLAGS := $(shell pkg-config --cflags libpng)
 PNG_LIBS := $(shell pkg-config --libs libpng)
+INITIAL_MEM_DEFINE := -DENABLE_INITIAL_MEM_
 GOODBOY_ROM ?= ../../samples/goodBoyAdv.gba
 GOODBOY_BIOS ?= ../../../gpsp/bios/open_gba_bios.bin
 GOODBOY_SCREENSHOT ?= ../../out/goodboy-smoke.png
@@ -306,7 +307,7 @@ test-focused: test-gba-top-debug-bus test-memorymux test-cache test-cache-softma
 test: test-focused test-goodboy
 
 $(BIN): $(VERILOG) $(RUNNER)
-	verilator --cc $(VERILOG) --exe $(RUNNER) --top-module $(TOP) \
+	verilator $(INITIAL_MEM_DEFINE) --cc $(VERILOG) --exe $(RUNNER) --top-module $(TOP) \
 		--Mdir $(OBJ_DIR) -CFLAGS "-std=c++17 $(PNG_CFLAGS)" \
 		-LDFLAGS "$(PNG_LIBS)"
 	$(MAKE) -C $(OBJ_DIR) -f V$(TOP).mk
@@ -329,13 +330,13 @@ test-goodboy: $(BIN)
 		--frames $(GOODBOY_FRAMES)
 
 test-gba-top-debug-bus: $(VERILOG) $(TOP_DEBUG_TEST)
-	verilator --cc $(VERILOG) --exe $(TOP_DEBUG_TEST) --top-module $(TOP) \
+	verilator $(INITIAL_MEM_DEFINE) --cc $(VERILOG) --exe $(TOP_DEBUG_TEST) --top-module $(TOP) \
 		--Mdir $(TOP_DEBUG_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(TOP_DEBUG_OBJ_DIR) -f V$(TOP).mk
 	$(TOP_DEBUG_OBJ_DIR)/V$(TOP)
 
 test-memorymux: $(MEM_VERILOG) $(MEM_TEST)
-	verilator --cc $(MEM_VERILOG) --exe $(MEM_TEST) --top-module $(MEM_TOP) \
+	verilator $(INITIAL_MEM_DEFINE) --cc $(MEM_VERILOG) --exe $(MEM_TEST) --top-module $(MEM_TOP) \
 		--Mdir $(MEM_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(MEM_OBJ_DIR) -f V$(MEM_TOP).mk
 	$(MEM_OBJ_DIR)/V$(MEM_TOP)
@@ -395,7 +396,7 @@ test-oam-ram: $(OAM_VERILOG) $(OAM_TEST)
 	$(OAM_OBJ_DIR)/V$(OAM_TOP)
 
 test-bios: $(BIOS_VERILOG) $(BIOS_TEST)
-	verilator --cc $(BIOS_VERILOG) --exe $(BIOS_TEST) --top-module $(BIOS_TOP) \
+	verilator $(INITIAL_MEM_DEFINE) --cc $(BIOS_VERILOG) --exe $(BIOS_TEST) --top-module $(BIOS_TOP) \
 		--Mdir $(BIOS_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(BIOS_OBJ_DIR) -f V$(BIOS_TOP).mk
 	$(BIOS_OBJ_DIR)/V$(BIOS_TOP)

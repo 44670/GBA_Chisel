@@ -16,6 +16,10 @@ module mem_4096x32(
     if (W0_en)
       Memory[W0_addr] <= W0_data;
   end // always @(posedge)
+  `ifdef ENABLE_INITIAL_MEM_
+    initial
+      $readmemh("../../src/main/resources/gba/bios_words.hex", Memory);
+  `endif // ENABLE_INITIAL_MEM_
   assign R0_data = R0_en ? Memory[R0_addr] : 32'bx;
 endmodule
 

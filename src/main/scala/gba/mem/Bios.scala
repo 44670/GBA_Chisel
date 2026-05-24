@@ -1,7 +1,12 @@
 package gba.mem
 
 import chisel3._
+import chisel3.util.experimental.loadMemoryFromFileInline
 import gba.common._
+
+object Bios {
+  val defaultInitFile = "../../src/main/resources/gba/bios_words.hex"
+}
 
 final class BiosLoadPort extends Bundle {
   val addr = Input(UInt(12.W))
@@ -20,6 +25,7 @@ final class Bios extends Module {
   val io = IO(new BiosIo)
 
   val mem = Mem(4096, UInt(32.W))
+  loadMemoryFromFileInline(mem, Bios.defaultInitFile)
   val inRange = io.req.enable && io.req.addr(27, 14) === 0.U
   val read = inRange && io.req.readNotWrite
   val ignoredWrite = inRange && !io.req.readNotWrite
