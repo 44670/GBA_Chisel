@@ -401,6 +401,89 @@ int main(int argc, char **argv) {
   tick(top);
   expectEq("sweep uses registered previous delta", top.io_soundOn, 0);
 
+  configureTriggeredTone(top, 0, 3);
+  for (int i = 0; i < 28; ++i) {
+    top.io_newCyclesValid = 1;
+    tick(top);
+  }
+  top.io_newCyclesValid = 0;
+  tick(top);
+  expectEq("square continuous valid holds freq drain", soundOut(top), -3);
+  for (int i = 0; i < 8; ++i) {
+    tick(top);
+  }
+  expectEq("square idle drain advances accumulated cycles", soundOut(top), 3);
+
+  initialize(top);
+  top.io_gbOn = 1;
+  top.io_initialVolume = 2;
+  top.io_initialVolumeWritten = 1;
+  tick(top);
+  top.io_initialVolumeWritten = 0;
+  top.io_frequency = 1024;
+  top.io_frequencyLowWritten = 1;
+  top.io_frequencyHighWritten = 1;
+  tick(top);
+  top.io_frequencyLowWritten = 0;
+  top.io_frequencyHighWritten = 0;
+  top.io_sweepShift = 0;
+  top.io_sweepTime = 1;
+  top.io_sweepDecrease = 1;
+  top.io_initial = 1;
+  top.io_initialWritten = 1;
+  tick(top);
+  top.io_initialWritten = 0;
+  top.io_initial = 0;
+  tick(top);
+  pulseCpuCycles(top, 32768);
+  top.io_sweepTime = 0;
+  top.io_frequency = 1;
+  top.io_frequencyLowWritten = 1;
+  top.io_frequencyHighWritten = 1;
+  tick(top);
+  top.io_frequencyLowWritten = 0;
+  top.io_frequencyHighWritten = 0;
+  top.io_sweepTime = 1;
+  tick(top);
+  tick(top);
+  expectEq("sweep decrease underflow disables channel", top.io_soundOn, 0);
+
+  initialize(top);
+  top.io_gbOn = 1;
+  top.io_initialVolume = 2;
+  top.io_initialVolumeWritten = 1;
+  tick(top);
+  top.io_initialVolumeWritten = 0;
+  top.io_frequency = 1024;
+  top.io_frequencyLowWritten = 1;
+  top.io_frequencyHighWritten = 1;
+  tick(top);
+  top.io_frequencyLowWritten = 0;
+  top.io_frequencyHighWritten = 0;
+  top.io_sweepShift = 0;
+  top.io_sweepTime = 1;
+  top.io_sweepDecrease = 1;
+  top.io_initial = 1;
+  top.io_initialWritten = 1;
+  tick(top);
+  top.io_initialWritten = 0;
+  top.io_initial = 0;
+  tick(top);
+  pulseCpuCycles(top, 32768);
+  top.io_sweepTime = 0;
+  top.io_frequency = 1;
+  top.io_frequencyLowWritten = 1;
+  top.io_frequencyHighWritten = 1;
+  top.io_waveDutyWritten = 1;
+  tick(top);
+  top.io_frequencyLowWritten = 0;
+  top.io_frequencyHighWritten = 0;
+  top.io_waveDutyWritten = 0;
+  top.io_sweepTime = 1;
+  tick(top);
+  tick(top);
+  expectEq("wave duty write resets sweep counter", top.io_soundOn, 1);
+
   if (failures != 0) {
     std::cerr << failures << " sound square checks failed\n";
     return 1;
