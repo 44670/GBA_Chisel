@@ -52,6 +52,10 @@ module TimerBlock(
   reg  [10:0] prescaleRegs_1;
   reg  [10:0] prescaleRegs_2;
   reg  [10:0] prescaleRegs_3;
+  reg  [10:0] prescaleBorderRegs_0;
+  reg  [10:0] prescaleBorderRegs_1;
+  reg  [10:0] prescaleBorderRegs_2;
+  reg  [10:0] prescaleBorderRegs_3;
   reg         tickRegs_0;
   reg         tickRegs_1;
   reg         tickRegs_2;
@@ -301,13 +305,16 @@ module TimerBlock(
   wire        _GEN_23 = active_3 & counterRegs_3[16];
   wire        _GEN_24 = io_newCyclesValid & active;
   wire        _GEN_25 = active_1 & controlRegs_1[2] & tickRegs_0;
-  wire        _GEN_26 = active_1 & ~(controlRegs_1[2]) & prescaleRegs_1 >= casez_tmp_5;
+  wire        _GEN_26 =
+    active_1 & ~(controlRegs_1[2]) & prescaleRegs_1 >= prescaleBorderRegs_1;
   wire        _GEN_27 = io_newCyclesValid & active_1 & ~(controlRegs_1[2]);
   wire        _GEN_28 = active_2 & controlRegs_2[2] & tickRegs_1;
-  wire        _GEN_29 = active_2 & ~(controlRegs_2[2]) & prescaleRegs_2 >= casez_tmp_6;
+  wire        _GEN_29 =
+    active_2 & ~(controlRegs_2[2]) & prescaleRegs_2 >= prescaleBorderRegs_2;
   wire        _GEN_30 = io_newCyclesValid & active_2 & ~(controlRegs_2[2]);
   wire        _GEN_31 = active_3 & controlRegs_3[2] & tickRegs_2;
-  wire        _GEN_32 = active_3 & ~(controlRegs_3[2]) & prescaleRegs_3 >= casez_tmp_7;
+  wire        _GEN_32 =
+    active_3 & ~(controlRegs_3[2]) & prescaleRegs_3 >= prescaleBorderRegs_3;
   wire        _GEN_33 = io_newCyclesValid & active_3 & ~(controlRegs_3[2]);
   always @(posedge clock) begin
     if (reset) begin
@@ -339,6 +346,10 @@ module TimerBlock(
       prescaleRegs_1 <= 11'h0;
       prescaleRegs_2 <= 11'h0;
       prescaleRegs_3 <= 11'h0;
+      prescaleBorderRegs_0 <= 11'h1;
+      prescaleBorderRegs_1 <= 11'h1;
+      prescaleBorderRegs_2 <= 11'h1;
+      prescaleBorderRegs_3 <= 11'h1;
       tickRegs_0 <= 1'h0;
       tickRegs_1 <= 1'h0;
       tickRegs_2 <= 1'h0;
@@ -409,9 +420,9 @@ module TimerBlock(
           if (_GEN_8)
             prescaleRegs_0 <= 11'h0;
         end
-        else if (active & prescaleRegs_0 >= casez_tmp_4) begin
+        else if (active & prescaleRegs_0 >= prescaleBorderRegs_0) begin
           counterRegs_0 <= counterRegs_0 + 17'h1;
-          prescaleRegs_0 <= prescaleRegs_0 - casez_tmp_4 + _GEN_15;
+          prescaleRegs_0 <= prescaleRegs_0 - prescaleBorderRegs_0 + _GEN_15;
         end
         else begin
           if (_GEN_24 & _GEN)
@@ -460,7 +471,7 @@ module TimerBlock(
               prescaleRegs_1 <= 11'h0;
           end
           else if (_GEN_26)
-            prescaleRegs_1 <= prescaleRegs_1 - casez_tmp_5 + _GEN_15;
+            prescaleRegs_1 <= prescaleRegs_1 - prescaleBorderRegs_1 + _GEN_15;
           else if (~_GEN_27 | _GEN_0) begin
             if (_GEN_9)
               prescaleRegs_1 <= 11'h0;
@@ -503,7 +514,7 @@ module TimerBlock(
               prescaleRegs_2 <= 11'h0;
           end
           else if (_GEN_29)
-            prescaleRegs_2 <= prescaleRegs_2 - casez_tmp_6 + _GEN_15;
+            prescaleRegs_2 <= prescaleRegs_2 - prescaleBorderRegs_2 + _GEN_15;
           else if (~_GEN_30 | _GEN_1) begin
             if (_GEN_10)
               prescaleRegs_2 <= 11'h0;
@@ -546,7 +557,7 @@ module TimerBlock(
               prescaleRegs_3 <= 11'h0;
           end
           else if (_GEN_32)
-            prescaleRegs_3 <= prescaleRegs_3 - casez_tmp_7 + _GEN_15;
+            prescaleRegs_3 <= prescaleRegs_3 - prescaleBorderRegs_3 + _GEN_15;
           else if (~_GEN_33 | _GEN_2) begin
             if (_GEN_11)
               prescaleRegs_3 <= 11'h0;
@@ -563,6 +574,12 @@ module TimerBlock(
       counterReadbackRegs_1 <= counterRegs_1[15:0];
       counterReadbackRegs_2 <= counterRegs_2[15:0];
       counterReadbackRegs_3 <= counterRegs_3[15:0];
+      if (io_gbOn) begin
+        prescaleBorderRegs_0 <= casez_tmp_4;
+        prescaleBorderRegs_1 <= casez_tmp_5;
+        prescaleBorderRegs_2 <= casez_tmp_6;
+        prescaleBorderRegs_3 <= casez_tmp_7;
+      end
       tickRegs_0 <= _GEN_16 & ~startCycle & _GEN_17;
       tickRegs_1 <= _GEN_18 & ~startCycle_1 & _GEN_19;
       tickRegs_2 <= _GEN_20 & ~startCycle_2 & _GEN_21;

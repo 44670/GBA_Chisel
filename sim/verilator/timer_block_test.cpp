@@ -249,6 +249,20 @@ int main(int argc, char **argv) {
   expectEq("timer0 prescale 1024 increment", read(top, 0x04000100, 1), 0x0001);
 
   initialize(top);
+  write(top, 0x04000100, 0x00000000, 1, 0x3);
+  write(top, 0x04000102, 0x00000082, 1, 0xc);
+  advance(top, 102);
+  finishAdvance(top);
+  expectEq("timer0 prescale 256 accumulates before rewrite", read(top, 0x04000100, 1), 0x0000);
+  write(top, 0x04000102, 0x00000081, 1, 0xc);
+  tick(top);
+  expectEq("timer0 running prescale rewrite keeps old border first", read(top, 0x04000100, 1), 0x0000);
+  tick(top);
+  expectEq("timer0 running prescale rewrite has delayed readback", read(top, 0x04000100, 1), 0x0000);
+  tick(top);
+  expectEq("timer0 running prescale rewrite then uses new border", read(top, 0x04000100, 1), 0x0001);
+
+  initialize(top);
   write(top, 0x04000100, 0x0000ffff, 1, 0x3);
   write(top, 0x04000102, 0x00000080, 1, 0xc);
   advance(top, 1);

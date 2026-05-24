@@ -32,6 +32,7 @@ final class TimerBlock extends Module {
   val counterRegs = RegInit(VecInit(Seq.fill(4)(0.U(17.W))))
   val counterReadbackRegs = RegInit(VecInit(Seq.fill(4)(0.U(16.W))))
   val prescaleRegs = RegInit(VecInit(Seq.fill(4)(0.U(11.W))))
+  val prescaleBorderRegs = RegInit(VecInit(Seq.fill(4)(1.U(11.W))))
   val tickRegs = RegInit(VecInit(Seq.fill(4)(false.B)))
   tickRegs.foreach(_ := false.B)
 
@@ -108,7 +109,7 @@ final class TimerBlock extends Module {
     val incomingCycles = Mux(io.newCyclesValid, io.newCycles, 0.U(8.W))
     val startCycle = io.newCyclesValid && !timerOn && timerOnNext && !countUp && io.newCycles >= 2.U
     val countUpCycle = active && countUp && previousTick
-    val border = prescaleBorder(control)
+    val border = prescaleBorderRegs(i)
     val startCycles = io.newCycles - 2.U
     val counterPlusStartCycles = counterRegs(i) +& startCycles
     val counterPlusIncoming = counterRegs(i) +& incomingCycles
@@ -121,6 +122,9 @@ final class TimerBlock extends Module {
 
     when(io.gbOn && io.newCyclesValid) {
       timerOnRegs(i) := timerOnNext
+    }
+    when(io.gbOn) {
+      prescaleBorderRegs(i) := prescaleBorder(control)
     }
     when(io.gbOn && timerOnNext) {
       when(startCycle) {
