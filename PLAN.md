@@ -15,35 +15,50 @@ and validating generated RTL through the self-contained Verilator harness.
 The final deliverables are:
 
 - Chisel source under `src/main/scala/` for all required GBA hardware behavior.
-- Focused tests under `sim/verilator/` or `src/test/scala/` for each translated
-  behavior batch.
+- Focused tests under `sim/verilator/` or `src/test/scala/` for each completed
+  VHDL file closure.
 - Reproducible generated Verilog under `generated/`.
 - A self-contained Verilator CLI runner that can run `samples/goodBoyAdv.gba`
   and emit PNG, JSON state, and optional CPU trace artifacts under `out/`.
 - `docs/translation-manifest.md` with every qip-listed VHDL file accounted for.
 - `docs/completion-audit.md` showing no missing true GBA hardware behavior.
-- Separate commits for each coherent milestone.
+- Separate commits for each completed VHDL file-closure batch.
 
 ## Strategy
 
-Do not try to repair the whole core with one global patch. The efficient unit is
-a vertical subsystem batch: 5-10 tightly related production RTL tasks plus the
-focused tests that prove them. Expensive validation is deferred until the batch
-is internally green, but each batch must still include real behavioral evidence.
+Do not continue with tiny edge-case patches against files that remain partial.
+The efficient unit is a complete reference-file closure: choose one qip-listed
+VHDL file, audit the whole file against the current Chisel implementation,
+translate every true GBA behavior from that file, then validate the completed
+file behavior through generated Verilog.
 
-Each milestone follows the same loop:
+Some large files require integration with related reference files before they
+can be proven. In that case, make the work unit a combined file-closure batch
+and name every included VHDL file up front. Do not commit an intentionally
+partial subset of one selected file unless the user explicitly requests an
+intermediate checkpoint.
 
-1. Pick one subsystem cluster from this plan.
-2. Inspect the exact VHDL source and the current Chisel implementation.
-3. Write a short local checklist of missing signals, state, timing, side
-   effects, and observable outputs.
-4. Implement only that checklist in Chisel.
-5. Add focused generated-RTL Verilator coverage.
-6. Regenerate Verilog if Chisel changed.
-7. Run the subsystem tests, dialect gate, manifest gate, and diff gate.
-8. Update `docs/translation-manifest.md` and, when the completion state changes,
-   `docs/completion-audit.md`.
-9. Commit the milestone separately.
+Each file-closure batch follows the same loop:
+
+1. Pick one `planned` or `partial` VHDL file from
+   `docs/translation-manifest.md`, or a small dependency-locked set of files.
+2. Read the full selected VHDL file(s), related packages/register definitions,
+   and the current Chisel implementation.
+3. Write a file-level checklist of all remaining signals, registers, state
+   machines, timing pulses, bus responses, memory effects, interrupts,
+   debug-visible state, generated outputs, and non-GBA exclusions.
+4. Implement the full checklist in Chisel, keeping unrelated files untouched.
+5. Add focused generated-RTL Verilator coverage that exercises the completed
+   file behavior, not only one newly fixed edge case.
+6. Regenerate Verilog after Chisel changes.
+7. Run the selected file's focused tests, required integration tests,
+   `scripts/check_verilog_dialect.py`, `scripts/check_manifest.py`, and
+   `git diff --check`.
+8. Update `docs/translation-manifest.md` so the selected row either becomes
+   `complete` or, if it is outside true GBA hardware, `excluded`.
+9. Update `docs/completion-audit.md` when the file closure changes a top-level
+   objective status or removes a listed gap.
+10. Commit the completed file-closure batch separately.
 
 ## Global Gates
 
@@ -64,9 +79,9 @@ scripts/check_goodboy_outputs.py \
   --frames 180
 ```
 
-Run targeted gates during individual milestones. Do not run the full expensive
-suite after every tiny edit; run it at phase boundaries and before commits that
-touch integration timing.
+Run targeted gates during file-closure work. Do not run the full expensive suite
+after every edit; run it after the selected VHDL file has been fully aligned and
+before commits that touch integration timing.
 
 ## Completion Rules
 
@@ -85,7 +100,9 @@ A manifest row may move to `complete` only when all of these are true:
 - `docs/completion-audit.md` no longer lists the row's behavior as missing.
 
 Passing elaboration, one GoodBoy smoke run, or many focused tests is not enough
-by itself.
+by itself. A row stays `partial` until the selected VHDL file has been audited
+end to end and every true GBA behavior from that file is either implemented and
+verified or explicitly excluded as non-GBA platform glue.
 
 ## Phase 0: Baseline And Instrumentation
 
@@ -122,6 +139,14 @@ Exit criteria:
 - Baseline artifacts exist and pass `scripts/check_goodboy_outputs.py`.
 - Current partial rows are summarized in an actionable checklist.
 - Future timing regressions can be narrowed to CPU, DMA, display, memory, or APU.
+
+## Phase Planning Rule
+
+The batch headings below are planning clusters that help choose an order of
+attack. They are not commit boundaries. Once work starts, the selected unit must
+be one complete VHDL file row, or a named set of dependency-locked file rows that
+must be finished together. Do not split a selected file into multiple small
+behavior commits while its manifest row remains `partial`.
 
 ## Phase 1: Timing Spine
 
@@ -549,19 +574,26 @@ git diff --check
 
 Only after this audit is green should the project be described as complete.
 
-## Recommended Next Milestones
+## Recommended Next File Closures
 
 Start here to maximize progress per validation cost:
 
-1. Timing spine Batch 1A: CPU/DMA/display cycle accounting and the known GoodBoy
-   VCOUNT phase mismatch.
-2. DMA Batch 2A/2B: close any remaining register side effects and bus timing as
-   one DMA-focused patch batch.
-3. Memory Batch 3A: open-bus and reserved IO reconciliation, because many CPU
-   and DMA edge cases depend on it.
-4. PPU Batch 4A: draw scheduling and video-memory arbitration.
-5. CPU Batch 5A: instruction coverage inventory before further CPU patches.
+1. Close `rtl/gba_dma.vhd`, `rtl/gba_dma_module.vhd`, and `rtl/reggba_dma.vhd`
+   as one dependency-locked DMA file batch, because their register behavior,
+   start conditions, arbitration, and timing are not independently provable.
+2. Close `rtl/cache.vhd` as a full cartridge cache/prefetch file, then close the
+   remaining cartridge/open-bus portions of `rtl/gba_memorymux.vhd`.
+3. Close one audio file row completely at a time, starting with
+   `rtl/gba_sound_ch1.vhd`, `rtl/gba_sound_ch3.vhd`, or
+   `rtl/gba_sound_ch4.vhd`; do not commit single envelope/LFSR/waveform edge
+   fixes while the selected row still says `partial`.
+4. Close one PPU drawer file row at a time, such as `rtl/gba_drawer_obj.vhd` or
+   `rtl/gba_drawer_merge.vhd`, with complete pixel, priority, window, mosaic,
+   and blend behavior for that selected file before validation.
+5. Close `rtl/gba_cpu.vhd` only after an instruction/timing checklist proves the
+   whole CPU file can be completed in one batch or after its hard dependencies
+   are closed.
 
-This order avoids spending days in a subsystem without a bounded target. It also
-keeps each patch reviewable: production RTL, focused tests, manifest update, and
-one coherent commit.
+This order keeps each patch reviewable while still requiring meaningful
+progress: production RTL, generated RTL, focused tests, manifest/audit updates,
+and one commit for a completed VHDL file or explicitly declared file batch.

@@ -4,6 +4,16 @@ This audit maps the project objective to concrete artifacts in this repository.
 It is not a completion claim; it records the current evidence and the known gaps
 that prevent declaring the Chisel core complete.
 
+## Working Rule
+
+The project now uses reference-file closure as the implementation unit. A future
+commit should not close only one small edge case inside a `partial` VHDL row.
+When a file is selected, the whole VHDL file must be audited, all true GBA
+behavior from that file must be aligned in Chisel, and validation must cover the
+completed file behavior through generated Verilog before the row can move to
+`complete`. Dependency-locked files may be closed together, but the combined
+file set must be named before implementation and verified as one batch.
+
 ## Objective Checklist
 
 | Requirement | Current evidence | Status |

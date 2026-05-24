@@ -20,6 +20,14 @@ Status values:
 - `excluded`: intentionally not part of this Chisel core
 - `generated`: Chisel placeholder/build-flow artifact exists
 
+Work-unit rule: future implementation work must close whole reference-file rows.
+When a `planned` or `partial` file is selected, audit the entire VHDL file,
+translate all true GBA behavior from that file into Chisel, then validate the
+completed file behavior through generated Verilog. Do not use the manifest to
+justify commits that only close one narrow edge case while the selected file
+remains knowingly partial. If a file cannot be proven without another incomplete
+file, document the dependency and close the dependency-locked files together.
+
 ## Core Integration and Buses
 
 | Reference file | Role | Planned Chisel module(s) | Status | Validation | Notes |
@@ -103,7 +111,7 @@ Status values:
 
 These files exist under `ref/GBA_MiSTer/rtl/` but are not listed by
 `gba.qip` or `mem.qip`, so they are not part of the required VHDL translation
-set for this core milestone:
+set for this core:
 
 - `rtl/ddram.sv`
 - `rtl/sdram.sv`

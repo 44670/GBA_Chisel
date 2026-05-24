@@ -54,29 +54,36 @@ snapshot, and optional CPU trace.
 
 ## Execution Strategy
 
-- Do not spend future work cycles only adding small edge-case tests around
-  already-translated behavior. Focus on closing substantive `partial` rows from
-  `docs/translation-manifest.md` and `docs/completion-audit.md`.
-- For each milestone, choose one meaningful missing behavior from CPU, GPU/PPU,
-  APU, DMA/timing, memory map, cartridge, or top-level integration, then
-  implement the Chisel behavior and validate it. A milestone should normally
-  include production RTL changes, not only a new focused test, unless the test
-  exposes or protects a newly completed behavior.
-- Prefer vertical slices that move real ROM execution closer to reference
-  behavior, such as DMA wait scheduling, CPU/display cycle accounting, PPU
-  layer/window/blend completeness, PSG frame-sequencer timing, cartridge
-  wait/prefetch/open-bus behavior, or broader real-ROM compatibility.
-- Before editing, inspect the relevant VHDL source and current Chisel module,
-  identify the exact missing behavior, and keep the change scoped to that
-  behavior. Update `docs/translation-manifest.md` when the translated coverage
-  changes or when a deviation/exclusion is clarified.
-- Avoid declaring a broad row complete unless the row has no remaining true GBA
-  behavior listed as missing and the verification evidence covers the full row,
-  not just elaboration or a GoodBoy smoke run.
-- Commit every completed milestone separately. Each commit should represent a
-  coherent translated behavior or validation improvement, with the relevant
-  focused test(s), manifest updates, and GoodBoy smoke evidence when the change
-  can affect end-to-end execution.
+- The unit of implementation is now a VHDL reference file, not a single missing
+  edge case. Pick one `partial` or `planned` qip-listed VHDL file from
+  `docs/translation-manifest.md`, audit that file completely, then align all
+  true GBA behavior from that file in Chisel before validation and commit.
+- Do not make commits that only close one small sub-behavior inside a still
+  partial file. A normal implementation commit should move at least one
+  manifest row from `planned` or `partial` to `complete`, or should explicitly
+  reclassify a whole file/module as `excluded` with a non-GBA reason.
+- Before editing production RTL, read the full selected VHDL file and its
+  current Chisel counterpart(s). Write the file-level checklist in the manifest
+  notes or audit notes: registers, state machines, timing pulses, bus effects,
+  memory effects, interrupts, debug-visible state, generated outputs, and
+  platform-only exclusions.
+- Implement the selected file to completion in one work batch. Related files may
+  be edited only when they are required to expose, integrate, or verify the
+  selected file's behavior; list those integration dependencies in the manifest.
+- Validate only after the selected file has been fully aligned. Focused tests
+  should cover the complete file behavior, and integration/GoodBoy gates must be
+  run when the file can affect top-level execution.
+- If a selected file cannot be completed because another incomplete VHDL file is
+  a hard dependency, switch the work unit to that dependency or define a combined
+  file-closure batch. Do not commit a knowingly partial translation unless the
+  user explicitly asks for an intermediate checkpoint.
+- Avoid declaring a row complete unless the row has no remaining true GBA
+  behavior listed as missing and the verification evidence covers the full file,
+  not just elaboration, a narrow unit test, or a GoodBoy smoke run.
+- Commit every completed file-closure batch separately. Each commit should
+  include the Chisel implementation, generated Verilog, focused tests, manifest
+  and audit updates, and GoodBoy smoke evidence when the change can affect
+  end-to-end execution.
 
 ## Project Design
 
