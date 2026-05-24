@@ -5430,6 +5430,7 @@ module MemoryMux(
   input         io_cartFlash1m,
   input         io_cartSaveEnable,
   input  [24:0] io_cartMaxAddr,
+  input         io_memoryRemap,
   input  [16:0] io_dmaEepromCount,
   input         io_cartGpioEnable,
   input         io_tiltEnable,
@@ -5541,7 +5542,8 @@ module MemoryMux(
   output        io_oamScanReadValid,
   output        io_saveEeprom,
   output        io_saveSram,
-  output        io_saveFlash
+  output        io_saveFlash,
+  output [31:0] io_debugState
 );
 
   wire [31:0] _systemRegs_io_resp_readData;
@@ -5695,7 +5697,9 @@ module MemoryMux(
   wire        isGamePakRom =
     _isGpio_T | io_req_addr[27:24] == 4'h9 | io_req_addr[27:24] == 4'hA
     | io_req_addr[27:24] == 4'hB | io_req_addr[27:24] == 4'hC;
-  wire        isWorkRam = io_req_addr[27:24] == 4'h2 | io_req_addr[27:24] == 4'h3;
+  wire        _isWorkRam_T = io_req_addr[27:24] == 4'h2;
+  wire        _isWorkRam_T_1 = io_req_addr[27:24] == 4'h3;
+  wire        isWorkRam = _isWorkRam_T | _isWorkRam_T_1;
   wire        isBios = io_req_addr[27:24] == 4'h0 & io_req_addr[27:14] == 14'h0;
   wire        isIo = io_req_addr[27:24] == 4'h4;
   wire        isLowIo = isIo & io_req_addr < 28'h4000400;
@@ -5734,7 +5738,7 @@ module MemoryMux(
   wire        isTiltRegionRead = saveReadEnabled & io_tiltEnable;
   wire        _romRead_T = isRead & isGamePakRom;
   wire        romAfterPak =
-    _romRead_T & ~isGpio & (|io_cartMaxAddr)
+    _romRead_T & ~isGpio & ~io_memoryRemap & (|io_cartMaxAddr)
     & {2'h0, io_req_addr[24:2]} >= io_cartMaxAddr;
   wire        romRead = _romRead_T & ~isGpio & ~romAfterPak;
   reg  [2:0]  eepromMode;
@@ -5804,6 +5808,9 @@ module MemoryMux(
   reg         ioWriteSettleActive;
   reg  [2:0]  bg2EnableDelayReg;
   reg  [2:0]  bg3EnableDelayReg;
+  wire        vramLowWriteBlocked =
+    isVram & ~io_req_readNotWrite & ~(io_req_addr[16])
+    & _displayRegs_io_state_vramBlocked;
   reg         vramWaitWriteActive;
   wire        vramWaitWriteRequest =
     io_req_enable & isVram & ~io_req_readNotWrite & ~(io_req_addr[16]);
@@ -5811,10 +5818,11 @@ module MemoryMux(
   reg  [21:0] romLineBufferAddr;
   reg  [63:0] romLineBufferData;
   wire        romLineBufferHit = romLineBufferAddr == io_req_addr[24:3];
+  wire        _debugState_T_9 = io_req_access == 2'h2;
   wire        romLineBufferRead =
     romRead
     & (romLineBufferHit & io_req_access == 2'h1 & ~(io_req_addr[0]) | romLineBufferHit
-       & io_req_access == 2'h2 & io_req_addr[1:0] == 2'h0);
+       & _debugState_T_9 & io_req_addr[1:0] == 2'h0);
   wire [31:0] romReadWord =
     romAfterPak
       ? {io_req_addr[16:2], 1'h1, io_req_addr[16:2], 1'h0}
@@ -7003,10 +7011,7 @@ module MemoryMux(
                               : isPalette
                                   ? _paletteRam_io_resp_done
                                   : isVram
-                                      ? _vram_io_resp_done
-                                        & ~(isVram & ~io_req_readNotWrite
-                                            & ~(io_req_addr[16])
-                                            & _displayRegs_io_state_vramBlocked)
+                                      ? _vram_io_resp_done & ~vramLowWriteBlocked
                                       : isOam
                                           ? _oam_io_resp_done
                                           : isWorkRam
@@ -7014,7 +7019,8 @@ module MemoryMux(
                                               : io_req_enable;
   assign io_resp_unread = openBusResponse;
   assign io_rom_enable = romRead & ~romLineBufferRead;
-  assign io_rom_addr = {io_req_addr[24:2], 2'h0};
+  assign io_rom_addr =
+    {io_memoryRemap ? {5'h0, io_req_addr[19:2]} : io_req_addr[24:2], 2'h0};
   assign io_saveMemory_readData =
     eepromWriteByteReady
       ? {24'h0, eepromBuffer[6:0], io_req_writeData[0]}
@@ -7047,4 +7053,70 @@ module MemoryMux(
   assign io_saveEeprom = eepromSaveAccess;
   assign io_saveSram = saveMemAccess & ~flashMode;
   assign io_saveFlash = flashProgramWrite | flashEraseActive;
+  assign io_debugState =
+    flashEraseActive
+      ? 32'h22
+      : io_req_enable
+          ? (io_req_readNotWrite
+               ? (openBusResponse
+                    ? 32'hD
+                    : isBios
+                        ? 32'h1
+                        : _isWorkRam_T
+                            ? 32'hA
+                            : _isWorkRam_T_1
+                                ? 32'h2
+                                : isIo
+                                    ? 32'h9
+                                    : isPalette
+                                        ? 32'h3
+                                        : isVram
+                                            ? 32'h5
+                                            : isOam
+                                                ? 32'h7
+                                                : isGpio
+                                                    ? 32'hF
+                                                    : romAfterPak
+                                                        ? 32'hC
+                                                        : romRead & ~romLineBufferRead
+                                                            ? 32'hB
+                                                            : isEeprom
+                                                                ? {31'hC,
+                                                                   eepromSaveAccess
+                                                                     & ~io_saveMemory_done}
+                                                                : isSram
+                                                                    ? (isTiltRegionRead
+                                                                       | flashAutoselectRead
+                                                                       | flashEraseCompleteRead
+                                                                       | ~(saveMemAccess
+                                                                           & ~io_saveMemory_done)
+                                                                         ? 32'h1B
+                                                                         : 32'h1C)
+                                                                    : 32'h0)
+               : _isWorkRam_T
+                   ? {31'h8, _debugState_T_9}
+                   : _isWorkRam_T_1
+                       ? 32'h12
+                       : isIo
+                           ? 32'h13
+                           : isPalette
+                               ? 32'h14
+                               : isVram
+                                   ? (vramLowWriteBlocked ? 32'h16 : 32'h15)
+                                   : isOam
+                                       ? 32'h17
+                                       : isEeprom
+                                           ? {27'h0,
+                                              ~(eepromSaveAccess & ~io_saveMemory_done),
+                                              4'hA}
+                                           : isSram
+                                               ? (flashEraseActive
+                                                    ? 32'h22
+                                                    : flashProgramWrite
+                                                      | flashImmediateWrite
+                                                      | flashEraseStart
+                                                        ? 32'h20
+                                                        : {30'h7, ~flashMode, 1'h1})
+                                               : 32'h0)
+          : 32'h0;
 endmodule

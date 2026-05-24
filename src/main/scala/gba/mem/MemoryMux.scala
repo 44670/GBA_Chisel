@@ -54,6 +54,7 @@ final class MemoryMuxIo extends Bundle {
   val cartFlash1m = Input(Bool())
   val cartSaveEnable = Input(Bool())
   val cartMaxAddr = Input(UInt(25.W))
+  val memoryRemap = Input(Bool())
   val dmaEepromCount = Input(UInt(17.W))
   val cartGpioEnable = Input(Bool())
   val tiltEnable = Input(Bool())
@@ -106,6 +107,7 @@ final class MemoryMuxIo extends Bundle {
   val saveEeprom = Output(Bool())
   val saveSram = Output(Bool())
   val saveFlash = Output(Bool())
+  val debugState = Output(UInt(32.W))
 }
 
 final class MemoryMux extends Module {
@@ -145,7 +147,7 @@ final class MemoryMux extends Module {
     saveAddr === "he008200".U(28.W) || saveAddr === "he008300".U(28.W) ||
       saveAddr === "he008400".U(28.W) || saveAddr === "he008500".U(28.W)
   )
-  val romAfterPak = isRead && isGamePakRom && !isGpio && io.cartMaxAddr =/= 0.U &&
+  val romAfterPak = isRead && isGamePakRom && !isGpio && !io.memoryRemap && io.cartMaxAddr =/= 0.U &&
     Cat(0.U(2.W), io.req.addr(24, 2)) >= io.cartMaxAddr
   val isUnmapped =
     io.req.enable && !isBios && !isGamePakRom && !isIo && !isPalette && !isVram && !isOam && !isWorkRam && !isEeprom && !isSram
@@ -468,7 +470,11 @@ final class MemoryMux extends Module {
   }
 
   io.rom.enable := romRead && !romLineBufferRead
-  io.rom.addr := Cat(io.req.addr(24, 2), 0.U(2.W))
+  io.rom.addr := Mux(
+    io.memoryRemap,
+    Cat(0.U(5.W), io.req.addr(19, 2), 0.U(2.W)),
+    Cat(io.req.addr(24, 2), 0.U(2.W))
+  )
   io.gpio.readEna := isRead && isGpio
   io.gpio.writeEna := io.req.enable && !io.req.readNotWrite && isGpio
   io.gpio.addr := io.req.addr(3, 1) - 2.U
@@ -571,6 +577,101 @@ final class MemoryMux extends Module {
   val openBusResponse = (isUnmapped && isRead) || saveReadDisabled || isReservedIo || displayOpenBus || soundOpenBus || (isSerialIo && serialBlock.io.resp.unread) || systemOpenBus
   val openBusSource = Mux(io.lastAccessDma, io.lastReadDma, io.lastRead)
   val openBusReadData = WorkRamReadData.rotate(openBusSource, io.req.addr(1, 0), io.req.access)
+  val stateIdle = 0.U(32.W)
+  val stateReadBios = 1.U(32.W)
+  val stateReadSmallRam = 2.U(32.W)
+  val stateReadPaletteRam = 3.U(32.W)
+  val stateReadVram = 5.U(32.W)
+  val stateReadOamRam = 7.U(32.W)
+  val stateWaitGbBus = 9.U(32.W)
+  val stateWaitProcBus = 10.U(32.W)
+  val stateWaitSdram = 11.U(32.W)
+  val stateReadAfterPak = 12.U(32.W)
+  val stateReadUnreadable = 13.U(32.W)
+  val stateReadGpio = 15.U(32.W)
+  val stateWaitWramReadModifyWrite = 16.U(32.W)
+  val stateWriteWramLarge = 17.U(32.W)
+  val stateWriteWramSmall = 18.U(32.W)
+  val stateWriteReg = 19.U(32.W)
+  val stateWritePalette = 20.U(32.W)
+  val stateWriteVram = 21.U(32.W)
+  val stateVramWaitWrite = 22.U(32.W)
+  val stateWriteOam = 23.U(32.W)
+  val stateEepromRead = 24.U(32.W)
+  val stateEepromWaitRead = 25.U(32.W)
+  val stateEepromWrite = 26.U(32.W)
+  val stateFlashRead = 27.U(32.W)
+  val stateFlashWaitRead = 28.U(32.W)
+  val stateFlashSramWriteDecide1 = 29.U(32.W)
+  val stateSramWrite = 31.U(32.W)
+  val stateFlashWrite = 32.U(32.W)
+  val stateFlashBlockWait = 34.U(32.W)
+
+  val debugState = WireDefault(stateIdle)
+  when(flashEraseActive) {
+    debugState := stateFlashBlockWait
+  }.elsewhen(io.req.enable) {
+    when(io.req.readNotWrite) {
+      when(openBusResponse) {
+        debugState := stateReadUnreadable
+      }.elsewhen(isBios) {
+        debugState := stateReadBios
+      }.elsewhen(region === "h2".U) {
+        debugState := stateWaitProcBus
+      }.elsewhen(region === "h3".U) {
+        debugState := stateReadSmallRam
+      }.elsewhen(isIo) {
+        debugState := stateWaitGbBus
+      }.elsewhen(isPalette) {
+        debugState := stateReadPaletteRam
+      }.elsewhen(isVram) {
+        debugState := stateReadVram
+      }.elsewhen(isOam) {
+        debugState := stateReadOamRam
+      }.elsewhen(isGpio) {
+        debugState := stateReadGpio
+      }.elsewhen(romAfterPak) {
+        debugState := stateReadAfterPak
+      }.elsewhen(romRead && !romLineBufferRead) {
+        debugState := stateWaitSdram
+      }.elsewhen(isEeprom) {
+        debugState := Mux(eepromSaveAccess && !io.saveMemory.done, stateEepromWaitRead, stateEepromRead)
+      }.elsewhen(isSram) {
+        debugState := Mux(
+          isTiltRegionRead || flashAutoselectRead || flashEraseCompleteRead,
+          stateFlashRead,
+          Mux(saveMemAccess && !io.saveMemory.done, stateFlashWaitRead, stateFlashRead)
+        )
+      }
+    }.otherwise {
+      when(region === "h2".U) {
+        debugState := Mux(io.req.access === AccessSize.word, stateWriteWramLarge, stateWaitWramReadModifyWrite)
+      }.elsewhen(region === "h3".U) {
+        debugState := stateWriteWramSmall
+      }.elsewhen(isIo) {
+        debugState := stateWriteReg
+      }.elsewhen(isPalette) {
+        debugState := stateWritePalette
+      }.elsewhen(isVram) {
+        debugState := Mux(vramLowWriteBlocked, stateVramWaitWrite, stateWriteVram)
+      }.elsewhen(isOam) {
+        debugState := stateWriteOam
+      }.elsewhen(isEeprom) {
+        debugState := Mux(eepromSaveAccess && !io.saveMemory.done, stateWaitProcBus, stateEepromWrite)
+      }.elsewhen(isSram) {
+        debugState := Mux(
+          flashEraseActive,
+          stateFlashBlockWait,
+          Mux(
+            flashProgramWrite || flashImmediateWrite || flashEraseStart,
+            stateFlashWrite,
+            Mux(flashMode, stateFlashSramWriteDecide1, stateSramWrite)
+          )
+        )
+      }
+    }
+  }
+  io.debugState := debugState
   io.resp.readData := Mux(openBusResponse, openBusReadData, mappedReadData)
   io.resp.done := Mux(
     isBios,

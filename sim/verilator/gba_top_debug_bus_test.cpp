@@ -46,6 +46,7 @@ void initialize(VGbaTop &top) {
   top.io_cartFlash1m = 0;
   top.io_cartSaveEnable = 1;
   top.io_cartMaxAddr = 0;
+  top.io_memoryRemap = 0;
   top.io_rom_readDone = 0;
   top.io_rom_readData = 0;
   top.io_rom_secondDword = 0;

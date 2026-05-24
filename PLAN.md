@@ -145,16 +145,15 @@ without creating a partial intermediate commit.
 
 | Order | File or file set | Closure target | Required evidence |
 |---|---|---|---|
-| 1 | `rtl/gba_memorymux.vhd` | Complete memory map, open bus, wait states, cartridge/save hardware integration, video-memory arbitration, IO routing, and CPU/DMA request holding. | `test-memorymux`, memory helper tests, `test-cache`, `test-reserved-regs`, `test-dma-controller`, `test-gba-top-debug-bus`, dialect on `MemoryMux.v`/top, GoodBoy. |
-| 2 | `rtl/gba_cpu.vhd` | Complete ARM7TDMI instruction behavior, exceptions, banked state, debug outputs, prefetch, and wait-state/cycle accounting. | All CPU tests, `test-memorymux`, dialect on CPU/top, GoodBoy with trace. |
-| 3 | `rtl/gba_top.vhd` | Complete top-level integration boundary after all subordinate rows are closed. | `test-gba-top-debug-bus`, `test-focused`, `test-goodboy`, final GoodBoy artifact check, dialect on all generated RTL. |
+| 1 | `rtl/gba_cpu.vhd` | Complete ARM7TDMI instruction behavior, exceptions, banked state, debug outputs, prefetch, and wait-state/cycle accounting. | All CPU tests, `test-memorymux`, dialect on CPU/top, GoodBoy with trace. |
+| 2 | `rtl/gba_top.vhd` | Complete top-level integration boundary after all subordinate rows are closed. | `test-gba-top-debug-bus`, `test-focused`, `test-goodboy`, final GoodBoy artifact check, dialect on all generated RTL. |
 
 ## Dependency Rules
 
 - `rtl/gba_top.vhd` is last. It cannot be complete while CPU, DMA, memory, PPU,
   or APU rows remain partial.
-- `rtl/gba_memorymux.vhd` should be closed after the video/DMA interfaces it
-  arbitrates are stable enough to verify.
+- `rtl/gba_memorymux.vhd` is closed; keep any future memory-map fixes grouped
+  with the owning whole-file row unless a regression proves this row incomplete.
 - `rtl/gba_gpu.vhd` should be closed after its drawer, timing, color, and display
   register files are closed.
 - `rtl/gba_sound.vhd` should be closed after channel and Direct Sound files are

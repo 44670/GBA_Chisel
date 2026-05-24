@@ -45,6 +45,7 @@ void initialize(VMemoryMux &top) {
   top.io_cartFlash1m = 0;
   top.io_cartSaveEnable = 1;
   top.io_cartMaxAddr = 0;
+  top.io_memoryRemap = 0;
   top.io_dmaEepromCount = 0;
   top.io_cartGpioEnable = 0;
   top.io_tiltEnable = 0;
@@ -528,7 +529,22 @@ int main(int argc, char **argv) {
   expectEq("after pak byte lane 2", top.io_resp_readData, 0x00000009);
   evalRead(top, 0x08000013, 0);
   expectEq("after pak byte lane 3", top.io_resp_readData, 0x00000000);
+  top.io_memoryRemap = 1;
+  evalRead(top, 0x08f00010, 2);
+  expectEq("memory remap bypasses after-pak", top.io_resp_done, 1);
+  expectEq("memory remap enables rom", top.io_rom_enable, 1);
+  expectEq("memory remap folds rom address to 1 MiB window", top.io_rom_addr, 0x00000010);
+  expectEq("memory remap read data", top.io_resp_readData, kRomData);
+  top.io_memoryRemap = 0;
   top.io_cartMaxAddr = 0;
+  top.io_req_enable = 0;
+  tick(top);
+
+  expectEq("idle debug state", top.io_debugState, 0);
+  evalRead(top, 0x01000000, 2);
+  expectEq("unread debug state", top.io_debugState, 13);
+  evalRead(top, 0x08000020, 2);
+  expectEq("rom debug state", top.io_debugState, 11);
 
   top.io_cartGpioEnable = 1;
   top.io_gpio_done = 0;

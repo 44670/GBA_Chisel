@@ -67,6 +67,7 @@ final class GbaTopIo extends Bundle {
   val cartFlash1m = Input(Bool())
   val cartSaveEnable = Input(Bool())
   val cartMaxAddr = Input(UInt(25.W))
+  val memoryRemap = Input(Bool())
 
   val rom = new RomReadPort
   val externalMem = new ExternalMemoryPort
@@ -247,6 +248,7 @@ final class GbaTop extends Module {
   memoryMux.io.cartFlash1m := io.cartFlash1m
   memoryMux.io.cartSaveEnable := io.cartSaveEnable
   memoryMux.io.cartMaxAddr := io.cartMaxAddr
+  memoryMux.io.memoryRemap := io.memoryRemap
   memoryMux.io.dmaEepromCount := dma.io.eepromCount
   memoryMux.io.cartGpioEnable := io.cartGpioEnable
   memoryMux.io.tiltEnable := io.tiltEnable
@@ -379,7 +381,7 @@ final class GbaTop extends Module {
   io.debug_display := memoryMux.io.displayDebug
   io.debug_bitmap := bitmapRenderer.io.debug
   io.debug_obj := objRenderer.io.debug
-  io.debug_mem := cpu.io.lastRead
+  io.debug_mem := memoryMux.io.debugState
   io.debug_bus_addr := memoryMux.io.req.addr
   io.debug_bus_write := memoryMux.io.req.enable && !memoryMux.io.req.readNotWrite
   io.debug_bus_writeData := memoryMux.io.req.writeData

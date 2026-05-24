@@ -101,6 +101,7 @@ void initialize(VMemoryMux &top) {
   top.io_cartFlash1m = 0;
   top.io_cartSaveEnable = 1;
   top.io_cartMaxAddr = 0;
+  top.io_memoryRemap = 0;
   top.io_dmaEepromCount = 0;
   top.io_cartGpioEnable = 0;
   top.io_tiltEnable = 0;

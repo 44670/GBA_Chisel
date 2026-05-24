@@ -290,6 +290,7 @@ void initializeInputs(VGbaTop &top) {
   top.io_cartFlash1m = 0;
   top.io_cartSaveEnable = 1;
   top.io_cartMaxAddr = 0;
+  top.io_memoryRemap = 0;
   top.io_rom_readDone = 0;
   top.io_rom_readData = 0;
   top.io_rom_secondDword = 0;
@@ -433,7 +434,7 @@ int main(int argc, char **argv) {
   std::ofstream vblankLog;
   if (!opts.vblankLog.empty()) {
     vblankLog.open(opts.vblankLog);
-    vblankLog << "cycle,frame,display,bitmap,pc,r1,r2,r3,r4,r7,r12,r13,r14,last_read\n";
+    vblankLog << "cycle,frame,display,bitmap,pc,r1,r2,r3,r4,r7,r12,r13,r14,mem_state\n";
   }
 
   for (uint64_t cycle = 0; cycle < cycleLimit && !context.gotFinish(); ++cycle) {
@@ -567,7 +568,7 @@ int main(int argc, char **argv) {
                 << top.io_debug_bus_addr << " bus_write=" << std::dec
                 << static_cast<int>(top.io_debug_bus_write) << std::hex
                 << " bus_data=0x" << top.io_debug_bus_writeData
-                << " last_read=0x" << top.io_debug_mem << std::dec << "\n";
+                << " mem_state=0x" << top.io_debug_mem << std::dec << "\n";
     }
 
     if (targetFrames != 0 && framesObserved >= targetFrames) {
