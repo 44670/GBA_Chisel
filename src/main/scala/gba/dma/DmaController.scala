@@ -249,13 +249,25 @@ final class DmaController extends Module {
   val vblankPrev = RegNext(io.displayVblank, false.B)
   val hblankTrigger = io.displayHblank && !hblankPrev
   val vblankTrigger = io.displayVblank && !vblankPrev
+  val channelEventBlocked = Wire(Vec(4, Bool()))
+  for (i <- 0 until 4) {
+    channelEventBlocked(i) := pausedRegs(i) ||
+      (activeReg && channelReg === i.U) ||
+      waitArmedRegs(i) ||
+      startReadyRegs(i)
+  }
+  val channelCanLatchEvent = Wire(Vec(4, Bool()))
+  for (i <- 0 until 4) {
+    channelCanLatchEvent(i) := controlRegs(i)(15) && !channelEventBlocked(i)
+  }
   val blankTrigger = Wire(Vec(4, Bool()))
   val startBlank = Wire(Vec(4, Bool()))
   for (i <- 0 until 4) {
     blankTrigger(i) := (startControlRegs(i)(13, 12) === 1.U && vblankTrigger) ||
       (startControlRegs(i)(13, 12) === 2.U && hblankTrigger)
-    startBlank(i) := pendingBlankRegs(i) || blankTrigger(i)
-    when(blankTrigger(i)) {
+    val acceptedBlankTrigger = blankTrigger(i) && channelCanLatchEvent(i)
+    startBlank(i) := pendingBlankRegs(i) || acceptedBlankTrigger
+    when(acceptedBlankTrigger) {
       pendingBlankRegs(i) := true.B
     }
     when(!controlRegs(i)(15)) {
@@ -267,16 +279,18 @@ final class DmaController extends Module {
       controlRegs(2)(15) && startControlRegs(2)(13, 12) === 3.U,
       controlRegs(1)(15) && startControlRegs(1)(13, 12) === 3.U
     )
-  val nextPendingSound = (pendingSoundReg | io.soundDmaReq) & soundEnabledMask
+  val soundCanLatchMask = Cat(channelCanLatchEvent(2), channelCanLatchEvent(1))
+  val nextPendingSound = (pendingSoundReg | (io.soundDmaReq & soundCanLatchMask)) & soundEnabledMask
   pendingSoundReg := nextPendingSound
   val startSound = nextPendingSound
-  when(io.videoDmaStart) {
+  val acceptedVideoTrigger = io.videoDmaStart && channelCanLatchEvent(3)
+  when(acceptedVideoTrigger) {
     pendingVideoReg := true.B
   }
   when(!controlRegs(3)(15)) {
     pendingVideoReg := false.B
   }
-  val startVideo = pendingVideoReg || io.videoDmaStart
+  val startVideo = pendingVideoReg || acceptedVideoTrigger
   val channelStartRequest = Wire(Vec(4, Bool()))
   channelStartRequest(0) := controlRegs(0)(15) && (startControlRegs(0)(13, 12) === 0.U || startBlank(0))
   channelStartRequest(1) := controlRegs(1)(15) &&
@@ -290,8 +304,7 @@ final class DmaController extends Module {
   val noLowerPending2 = !channelStartRequest(3)
 
   for (i <- 0 until 4) {
-    val channelInFlight = pausedRegs(i) || (activeReg && channelReg === i.U)
-    val startTrigger = channelStartRequest(i) && !waitArmedRegs(i) && !startReadyRegs(i) && !channelInFlight
+    val startTrigger = channelStartRequest(i) && !channelEventBlocked(i)
     when(startTrigger) {
       waitArmedRegs(i) := true.B
       waitTicksRegs(i) := 3.U

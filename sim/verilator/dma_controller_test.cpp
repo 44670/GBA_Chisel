@@ -960,6 +960,42 @@ int main(int argc, char **argv) {
   top.eval();
 
   initialize(top);
+  writeReg(top, 0x040000b0, 0x02003c00);
+  writeReg(top, 0x040000b4, 0x03003c00);
+  writeReg(top, 0x040000b8, 0x96000001);
+  triggerVblank(top);
+  top.io_displayVblank = 1;
+  tick(top);
+  top.io_displayVblank = 0;
+  top.eval();
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0xe1000000;
+  top.eval();
+  expectEq("vblank active trigger first read", top.io_busReq_addr, 0x02003c00);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("vblank active trigger first write", top.io_busReq_addr, 0x03003c00);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("vblank active trigger leaves repeat waiting", top.io_active, 0);
+  expectEq("vblank active trigger does not queue soon immediately", top.io_soon, 0);
+  tick(top);
+  top.eval();
+  expectEq("vblank active trigger ignored after idle tick", top.io_soon, 0);
+  expectEq("vblank active trigger does not restart without new edge", top.io_active, 0);
+  triggerVblank(top);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0xe1000001;
+  top.eval();
+  expectEq("vblank new edge retriggers after active trigger ignored", top.io_busReq_addr, 0x02003c04);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.io_busResp_readData = 0;
+  top.eval();
+
+  initialize(top);
   writeReg(top, 0x040000d4, 0x02002000);
   writeReg(top, 0x040000d8, 0x03002000);
   writeReg(top, 0x040000dc, 0xa4000001);
@@ -1050,6 +1086,25 @@ int main(int argc, char **argv) {
   expectEq("sound dma repeat keeps enable", readReg(top, 0x040000d2, 1), 0xb600);
   triggerSoundDma(top, 2);
   serviceFourWordDma(top, 0x02000210, 0x040000a4, 0xb1000000);
+
+  initialize(top);
+  writeReg(top, 0x040000bc, 0x02000400);
+  writeReg(top, 0x040000c0, 0x0c0000a0);
+  writeReg(top, 0x040000c4, 0xb6000000);
+  triggerSoundDma(top, 1);
+  top.io_soundDmaReq = 1;
+  tick(top);
+  top.io_soundDmaReq = 0;
+  top.eval();
+  serviceFourWordDma(top, 0x02000400, 0x040000a0, 0xb2000000);
+  expectEq("sound active request leaves repeat waiting", top.io_active, 0);
+  expectEq("sound active request does not queue soon immediately", top.io_soon, 0);
+  tick(top);
+  top.eval();
+  expectEq("sound active request ignored after idle tick", top.io_soon, 0);
+  expectEq("sound active request does not restart without new request", top.io_active, 0);
+  triggerSoundDma(top, 1);
+  serviceFourWordDma(top, 0x02000410, 0x040000a0, 0xb3000000);
 
   initialize(top);
   writeReg(top, 0x040000bc, 0x02001000);
@@ -1158,6 +1213,45 @@ int main(int argc, char **argv) {
     }
   }
   top.io_busResp_done = 0;
+  top.eval();
+
+  writeReg(top, 0x040000d4, 0x02008a00);
+  writeReg(top, 0x040000d8, 0x03008a00);
+  writeReg(top, 0x040000dc, 0xb6000001);
+  triggerVideoDmaStart(top);
+  top.io_videoDmaStart = 1;
+  tick(top);
+  top.io_videoDmaStart = 0;
+  top.eval();
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0x76550000;
+  top.eval();
+  expectEq("video active trigger first read", top.io_busReq_addr, 0x02008a00);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("video active trigger first write", top.io_busReq_addr, 0x03008a00);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("video active trigger leaves repeat waiting", top.io_active, 0);
+  expectEq("video active trigger does not queue soon immediately", top.io_soon, 0);
+  tick(top);
+  top.eval();
+  expectEq("video active trigger ignored after idle tick", top.io_soon, 0);
+  expectEq("video active trigger does not restart without new edge", top.io_active, 0);
+  triggerVideoDmaStart(top);
+  top.io_busResp_done = 1;
+  top.io_busResp_readData = 0x76550001;
+  top.eval();
+  expectEq("video new edge retriggers after active trigger ignored", top.io_busReq_addr, 0x02008a04);
+  tick(top);
+  top.io_busResp_readData = 0;
+  top.eval();
+  expectEq("video new edge retrigger write", top.io_busReq_addr, 0x03008a04);
+  tick(top);
+  top.io_busResp_done = 0;
+  top.io_busResp_readData = 0;
   top.eval();
 
   writeReg(top, 0x040000d4, 0x02008c00);

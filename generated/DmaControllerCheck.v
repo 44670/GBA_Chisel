@@ -242,30 +242,45 @@ module DmaController(
   reg         vblankPrev;
   wire        hblankTrigger = io_displayHblank & ~hblankPrev;
   wire        vblankTrigger = io_displayVblank & ~vblankPrev;
-  wire        blankTrigger_0 =
-    startControlRegs_0[13:12] == 2'h1 & vblankTrigger | startControlRegs_0[13:12] == 2'h2
-    & hblankTrigger;
-  wire        startBlank_0 = pendingBlankRegs_0 | blankTrigger_0;
-  wire        blankTrigger_1 =
-    startControlRegs_1[13:12] == 2'h1 & vblankTrigger | startControlRegs_1[13:12] == 2'h2
-    & hblankTrigger;
-  wire        startBlank_1 = pendingBlankRegs_1 | blankTrigger_1;
-  wire        blankTrigger_2 =
-    startControlRegs_2[13:12] == 2'h1 & vblankTrigger | startControlRegs_2[13:12] == 2'h2
-    & hblankTrigger;
-  wire        startBlank_2 = pendingBlankRegs_2 | blankTrigger_2;
-  wire        blankTrigger_3 =
-    startControlRegs_3[13:12] == 2'h1 & vblankTrigger | startControlRegs_3[13:12] == 2'h2
-    & hblankTrigger;
-  wire        startBlank_3 = pendingBlankRegs_3 | blankTrigger_3;
+  wire        channelEventBlocked_0 =
+    pausedRegs_0 | activeReg & ~(|channelReg) | waitArmedRegs_0 | startReadyRegs_0;
+  wire        _channelRunning_1_T = channelReg == 2'h1;
+  wire        channelEventBlocked_1 =
+    pausedRegs_1 | activeReg & _channelRunning_1_T | waitArmedRegs_1 | startReadyRegs_1;
+  wire        _channelRunning_2_T = channelReg == 2'h2;
+  wire        channelEventBlocked_2 =
+    pausedRegs_2 | activeReg & _channelRunning_2_T | waitArmedRegs_2 | startReadyRegs_2;
+  wire        channelEventBlocked_3 =
+    pausedRegs_3 | activeReg & (&channelReg) | waitArmedRegs_3 | startReadyRegs_3;
+  wire        channelCanLatchEvent_1 = controlRegs_1[15] & ~channelEventBlocked_1;
+  wire        channelCanLatchEvent_2 = controlRegs_2[15] & ~channelEventBlocked_2;
+  wire        channelCanLatchEvent_3 = controlRegs_3[15] & ~channelEventBlocked_3;
+  wire        acceptedBlankTrigger =
+    (startControlRegs_0[13:12] == 2'h1 & vblankTrigger | startControlRegs_0[13:12] == 2'h2
+     & hblankTrigger) & controlRegs_0[15] & ~channelEventBlocked_0;
+  wire        startBlank_0 = pendingBlankRegs_0 | acceptedBlankTrigger;
+  wire        acceptedBlankTrigger_1 =
+    (startControlRegs_1[13:12] == 2'h1 & vblankTrigger | startControlRegs_1[13:12] == 2'h2
+     & hblankTrigger) & channelCanLatchEvent_1;
+  wire        startBlank_1 = pendingBlankRegs_1 | acceptedBlankTrigger_1;
+  wire        acceptedBlankTrigger_2 =
+    (startControlRegs_2[13:12] == 2'h1 & vblankTrigger | startControlRegs_2[13:12] == 2'h2
+     & hblankTrigger) & channelCanLatchEvent_2;
+  wire        startBlank_2 = pendingBlankRegs_2 | acceptedBlankTrigger_2;
+  wire        acceptedBlankTrigger_3 =
+    (startControlRegs_3[13:12] == 2'h1 & vblankTrigger | startControlRegs_3[13:12] == 2'h2
+     & hblankTrigger) & channelCanLatchEvent_3;
+  wire        startBlank_3 = pendingBlankRegs_3 | acceptedBlankTrigger_3;
   wire        _soundEnabledMask_T_3 = controlRegs_2[15] & (&(startControlRegs_2[13:12]));
   wire        _soundEnabledMask_T_7 = controlRegs_1[15] & (&(startControlRegs_1[13:12]));
-  wire [1:0]  _nextPendingSound_T = pendingSoundReg | io_soundDmaReq;
-  wire        startVideo = pendingVideoReg | io_videoDmaStart;
-  wire        _channelStartRequest_1_T_6 = _nextPendingSound_T[0] & _soundEnabledMask_T_7;
-  wire        _channelStartRequest_2_T_6 = _nextPendingSound_T[1] & _soundEnabledMask_T_3;
-  wire        _channelRunning_1_T = channelReg == 2'h1;
-  wire        _channelRunning_2_T = channelReg == 2'h2;
+  wire [1:0]  _nextPendingSound_T_1 =
+    pendingSoundReg | io_soundDmaReq & {channelCanLatchEvent_2, channelCanLatchEvent_1};
+  wire        acceptedVideoTrigger = io_videoDmaStart & channelCanLatchEvent_3;
+  wire        startVideo = pendingVideoReg | acceptedVideoTrigger;
+  wire        _channelStartRequest_1_T_6 =
+    _nextPendingSound_T_1[0] & _soundEnabledMask_T_7;
+  wire        _channelStartRequest_2_T_6 =
+    _nextPendingSound_T_1[1] & _soundEnabledMask_T_3;
   wire        channelRunning_2 =
     pausedRegs_2 | activeReg & _channelRunning_2_T | startReadyRegs_2;
   wire        channelRunning_3 =
@@ -624,16 +639,16 @@ module DmaController(
   wire        _GEN_39 =
     (~dmaWrite | _GEN_28 | ~(_GEN_27 & _GEN_29 & ~(_nextControl_T_3[7]) & (&dmaChannel)))
     & pausedRegs_3;
-  wire        _GEN_40 = blankTrigger_0 | pendingBlankRegs_0;
-  wire        _GEN_41 = blankTrigger_1 | pendingBlankRegs_1;
-  wire        _GEN_42 = blankTrigger_2 | pendingBlankRegs_2;
-  wire        _GEN_43 = blankTrigger_3 | pendingBlankRegs_3;
+  wire        _GEN_40 = acceptedBlankTrigger | pendingBlankRegs_0;
+  wire        _GEN_41 = acceptedBlankTrigger_1 | pendingBlankRegs_1;
+  wire        _GEN_42 = acceptedBlankTrigger_2 | pendingBlankRegs_2;
+  wire        _GEN_43 = acceptedBlankTrigger_3 | pendingBlankRegs_3;
   wire [1:0]  nextPendingSound =
-    _nextPendingSound_T & {_soundEnabledMask_T_3, _soundEnabledMask_T_7};
-  wire        _GEN_44 = io_videoDmaStart | pendingVideoReg;
+    _nextPendingSound_T_1 & {_soundEnabledMask_T_3, _soundEnabledMask_T_7};
+  wire        _GEN_44 = acceptedVideoTrigger | pendingVideoReg;
   wire        startTrigger =
     controlRegs_0[15] & (~(|(startControlRegs_0[13:12])) | startBlank_0)
-    & ~waitArmedRegs_0 & ~startReadyRegs_0 & ~(pausedRegs_0 | activeReg & ~(|channelReg));
+    & ~channelEventBlocked_0;
   wire        _GEN_45 = waitArmedRegs_0 & io_cpuNewCyclesValid;
   wire        _GEN_46 = io_cpuNewCycles >= {6'h0, waitTicksRegs_0};
   wire        _GEN_47 = _GEN_45 & _GEN_46;
@@ -641,8 +656,7 @@ module DmaController(
   wire        startTrigger_1 =
     controlRegs_1[15]
     & (~(|(startControlRegs_1[13:12])) | startBlank_1 | (&(startControlRegs_1[13:12]))
-       & _channelStartRequest_1_T_6) & ~waitArmedRegs_1 & ~startReadyRegs_1
-    & ~(pausedRegs_1 | activeReg & _channelRunning_1_T);
+       & _channelStartRequest_1_T_6) & ~channelEventBlocked_1;
   wire        _GEN_49 = waitArmedRegs_1 & io_cpuNewCyclesValid;
   wire        _GEN_50 = io_cpuNewCycles >= {6'h0, waitTicksRegs_1};
   wire        _GEN_51 = _GEN_49 & _GEN_50;
@@ -650,8 +664,7 @@ module DmaController(
   wire        startTrigger_2 =
     controlRegs_2[15]
     & (~(|(startControlRegs_2[13:12])) | startBlank_2 | (&(startControlRegs_2[13:12]))
-       & _channelStartRequest_2_T_6) & ~waitArmedRegs_2 & ~startReadyRegs_2
-    & ~(pausedRegs_2 | activeReg & _channelRunning_2_T);
+       & _channelStartRequest_2_T_6) & ~channelEventBlocked_2;
   wire        _GEN_53 = waitArmedRegs_2 & io_cpuNewCyclesValid;
   wire        _GEN_54 = io_cpuNewCycles >= {6'h0, waitTicksRegs_2};
   wire        _GEN_55 = _GEN_53 & _GEN_54;
@@ -659,8 +672,7 @@ module DmaController(
   wire        startTrigger_3 =
     controlRegs_3[15]
     & (~(|(startControlRegs_3[13:12])) | startBlank_3 | (&(startControlRegs_3[13:12]))
-       & startVideo) & ~waitArmedRegs_3 & ~startReadyRegs_3
-    & ~(pausedRegs_3 | activeReg & (&channelReg));
+       & startVideo) & ~channelEventBlocked_3;
   wire [16:0] _GEN_57 = {1'h0, startCountRegs_3};
   wire [16:0] _eepromCountReg_T_5 = (|startCountRegs_3) ? _GEN_57 : 17'h10000;
   wire        _GEN_58 = waitArmedRegs_3 & io_cpuNewCyclesValid;
@@ -1353,7 +1365,7 @@ module DmaController(
               ? {nextPendingSound[1], 1'h0}
               : pausedRegs_2 | _GEN_10 | _GEN_11 | ~_GEN_12
                   ? nextPendingSound
-                  : {1'h0, _nextPendingSound_T[0] & _soundEnabledMask_T_7};
+                  : {1'h0, _nextPendingSound_T_1[0] & _soundEnabledMask_T_7};
       pendingVideoReg <=
         ~_GEN | pausedRegs_0 | _GEN_1 | _GEN_2 | pausedRegs_1 | _GEN_5 | _GEN_6 | _GEN_7
         | pausedRegs_2 | _GEN_10 | _GEN_11 | _GEN_12 | pausedRegs_3 | _GEN_18
