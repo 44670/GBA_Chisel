@@ -1243,6 +1243,127 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_display_dispcnt = (1u << 10) | 2u;
+  top.io_display_bg2cnt = (2u << 2) | (4u << 8); // BG2 affine: char block 2, screen block 4, 128x128.
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  bool firstAffineColorCachedPixelSeen = false;
+  auto driveMode2CachedColor = [&] {
+    if (top.io_pixel_we && top.io_pixel_x == 0) {
+      firstAffineColorCachedPixelSeen = true;
+    }
+    if (top.io_vramScanAddr == 0x800) {
+      top.io_vramScanReadData = 0x00000006; // Tile 6 in affine byte map lane 0.
+      top.io_vramScanReadValid = 1;
+    } else if (top.io_vramScanAddr == 0x2060) {
+      top.io_vramScanReadData = 0x00000201; // x0 index 1, x1 index 2 from the same color word.
+      top.io_vramScanReadValid = firstAffineColorCachedPixelSeen ? 0 : 1;
+    } else {
+      top.io_vramScanReadData = 0;
+      top.io_vramScanReadValid = 1;
+    }
+    top.io_paletteScanReadData = top.io_paletteScanAddr == 1 ? 0x00007c00 : 0x03e0001f;
+    top.io_paletteScanReadValid = 1;
+  };
+  waitUntilDriven(top, "mode2 cached color first pixel", driveMode2CachedColor, [&] {
+    return top.io_pixel_we == 1 && top.io_pixel_x == 0;
+  });
+  expectEq("mode2 cached color first pixel data", top.io_pixel_data, expandRgb15(0x03e0));
+  waitUntilDriven(top, "mode2 cached color second pixel without color valid", driveMode2CachedColor, [&] {
+    return top.io_pixel_we == 1 && top.io_pixel_x == 1;
+  });
+  expectEq("mode2 cached color second pixel data", top.io_pixel_data, expandRgb15(0x7c00));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 2u;
+  top.io_display_bg2cnt = (2u << 2) | (4u << 8); // BG2 affine: char block 2, screen block 4, 128x128.
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  bool mode2Line0EndSeenForMap = false;
+  bool mode2Line1MapBlocked = false;
+  bool mode2EarlyLine1PixelFromMapCache = false;
+  bool mode2ReleaseLine1Map = false;
+  int mode2Line1MapBlockCycles = 0;
+  auto driveMode2LineMapInvalidation = [&] {
+    if (top.io_pixel_we && top.io_pixel_x == 239 && top.io_pixel_y == 0) {
+      mode2Line0EndSeenForMap = true;
+    }
+    top.io_vramScanReadValid = 1;
+    if (top.io_vramScanAddr == 0x800) {
+      top.io_vramScanReadData = 0x00000006;
+      if (mode2Line0EndSeenForMap && !mode2ReleaseLine1Map) {
+        top.io_vramScanReadValid = 0;
+        mode2Line1MapBlocked = true;
+        ++mode2Line1MapBlockCycles;
+        if (mode2Line1MapBlockCycles >= 4) {
+          mode2ReleaseLine1Map = true;
+        }
+      }
+    } else if (top.io_vramScanAddr == 0x2060) {
+      top.io_vramScanReadData = 0x00000007;
+    } else {
+      top.io_vramScanReadData = 0;
+    }
+    top.io_paletteScanReadData = 0x03e0001f;
+    if (mode2Line0EndSeenForMap && mode2Line1MapBlocked && !mode2ReleaseLine1Map && top.io_pixel_we &&
+        top.io_pixel_x == 0 && top.io_pixel_y == 1) {
+      mode2EarlyLine1PixelFromMapCache = true;
+    }
+  };
+  waitUntilDrivenFor(top, "mode2 line map cache invalidates at new line", driveMode2LineMapInvalidation, [&] {
+    return top.io_pixel_we == 1 && top.io_pixel_x == 0 && top.io_pixel_y == 1;
+  }, 20000);
+  expectEq("mode2 line map cache blocked fetch", mode2Line1MapBlocked, true);
+  expectEq("mode2 line map cache no early pixel", mode2EarlyLine1PixelFromMapCache, false);
+  expectEq("mode2 line map cache pixel data", top.io_pixel_data, expandRgb15(0x03e0));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 2u;
+  top.io_display_bg2cnt = (2u << 2) | (4u << 8); // BG2 affine: char block 2, screen block 4, 128x128.
+  top.io_vramScanReadValid = 1;
+  top.io_paletteScanReadValid = 1;
+  top.eval();
+  bool mode2Line0EndSeenForColor = false;
+  bool mode2Line1ColorBlocked = false;
+  bool mode2EarlyLine1PixelFromColorCache = false;
+  bool mode2ReleaseLine1Color = false;
+  int mode2Line1ColorBlockCycles = 0;
+  auto driveMode2LineColorInvalidation = [&] {
+    if (top.io_pixel_we && top.io_pixel_x == 239 && top.io_pixel_y == 0) {
+      mode2Line0EndSeenForColor = true;
+    }
+    top.io_vramScanReadValid = 1;
+    if (top.io_vramScanAddr == 0x800) {
+      top.io_vramScanReadData = 0x00000006;
+    } else if (top.io_vramScanAddr == 0x2060) {
+      top.io_vramScanReadData = 0x00000007;
+      if (mode2Line0EndSeenForColor && !mode2ReleaseLine1Color) {
+        top.io_vramScanReadValid = 0;
+        mode2Line1ColorBlocked = true;
+        ++mode2Line1ColorBlockCycles;
+        if (mode2Line1ColorBlockCycles >= 4) {
+          mode2ReleaseLine1Color = true;
+        }
+      }
+    } else {
+      top.io_vramScanReadData = 0;
+    }
+    top.io_paletteScanReadData = 0x03e0001f;
+    if (mode2Line0EndSeenForColor && mode2Line1ColorBlocked && !mode2ReleaseLine1Color && top.io_pixel_we &&
+        top.io_pixel_x == 0 && top.io_pixel_y == 1) {
+      mode2EarlyLine1PixelFromColorCache = true;
+    }
+  };
+  waitUntilDrivenFor(top, "mode2 line color cache invalidates at new line", driveMode2LineColorInvalidation, [&] {
+    return top.io_pixel_we == 1 && top.io_pixel_x == 0 && top.io_pixel_y == 1;
+  }, 20000);
+  expectEq("mode2 line color cache blocked fetch", mode2Line1ColorBlocked, true);
+  expectEq("mode2 line color cache no early pixel", mode2EarlyLine1PixelFromColorCache, false);
+  expectEq("mode2 line color cache pixel data", top.io_pixel_data, expandRgb15(0x03e0));
+
+  initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 2u;
   top.io_display_bg2cnt = (2u << 2) | (4u << 8); // BG2 affine, overflow transparent.
   top.io_display_bg2x = 200u << 8;
   top.io_vramScanReadData = 0xffffffff;

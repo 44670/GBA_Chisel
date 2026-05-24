@@ -815,23 +815,23 @@ module BitmapRenderer(
     active & ~bitmapLineStart & bitmapLastVramValid
     & bitmapLastVramAddr == bitmapVramScanAddr;
   wire        _GEN_37 = active & io_vramScanReadValid;
-  wire        _GEN_38 = tileState == 4'h1;
-  wire        _GEN_39 = tileState == 4'h2;
-  wire        _GEN_40 = tileState == 4'h3;
-  wire        _GEN_41 = tileState == 4'h4;
-  wire        _GEN_42 = _GEN_41 & _GEN_10 & ~tileUseCachedMap & tileAffineActive;
-  wire        _GEN_43 = _GEN_39 | _GEN_40;
-  wire        _GEN_44 = _currentBgAffine_T | _GEN_38 | _GEN_43;
-  wire        _GEN_45 = ~tileCanRun | _GEN_44;
-  wire        _GEN_46 = _GEN_41 & _GEN_10;
+  wire        _GEN_38 = fallbackRegularBgValid | ~_GEN_7;
+  wire        _GEN_39 = tileState == 4'h1;
+  wire        _GEN_40 = tileState == 4'h2;
+  wire        _GEN_41 = tileState == 4'h3;
+  wire        _GEN_42 = tileState == 4'h4;
+  wire        _GEN_43 = _GEN_10 & ~tileUseCachedMap & tileAffineActive;
+  wire        _GEN_44 = _GEN_40 | _GEN_41;
+  wire        _GEN_45 = ~tileCanRun | _currentBgAffine_T | _GEN_39 | _GEN_44;
+  wire        _GEN_46 = _GEN_42 & _GEN_10;
   wire        _GEN_47 = _GEN_45 | ~_GEN_46;
-  wire        _GEN_48 = _currentBgAffine_T | _GEN_38;
+  wire        _GEN_48 = _currentBgAffine_T | _GEN_39;
   wire        _GEN_49 = tileState == 4'h5;
   wire        _GEN_50 = tileState == 4'h6;
   wire        _GEN_51 = tileState == 4'h7;
   wire        _GEN_52 = _GEN_49 | _GEN_50;
-  wire        _GEN_53 = _GEN_39 | _GEN_40 | _GEN_41 | _GEN_52;
-  wire        _GEN_54 = ~tileCanRun | _currentBgAffine_T | _GEN_38 | _GEN_53;
+  wire        _GEN_53 = _GEN_40 | _GEN_41 | _GEN_42 | _GEN_52;
+  wire        _GEN_54 = ~tileCanRun | _currentBgAffine_T | _GEN_39 | _GEN_53;
   wire        _GEN_55 = ~tileUseCachedColor | tileLastColorValid;
   wire        _GEN_56 = _GEN_51 & _GEN_12;
   wire [7:0]  nextPaletteIndex =
@@ -839,7 +839,7 @@ module BitmapRenderer(
       ? 8'h0
       : selectedBgFourBpp ? {tilePaletteBank, tileNibble} : casez_tmp_6;
   wire        _GEN_57 = _GEN_54 | ~_GEN_56;
-  wire        _GEN_58 = _GEN_43 | ~_GEN_46;
+  wire        _GEN_58 = _GEN_44 | ~_GEN_46;
   wire        _GEN_59 =
     _GEN_53 | ~_GEN_56 | tileMosaicOutputRepeat
     | ~(_nextPaletteIndex_T & fallbackRegularBgValid);
@@ -971,7 +971,7 @@ module BitmapRenderer(
             tileUseCachedMap <= _tileState_T & _tileState_T_1;
           tileBgAffine <= _GEN_36 ? fallbackBgAffine : topBgAffine;
         end
-        else if (_GEN_38) begin
+        else if (_GEN_39) begin
           if (_GEN_36) begin
             tileBg <= fallbackRegularBg;
             tileBgAffine <= fallbackBgAffine;
@@ -1002,8 +1002,8 @@ module BitmapRenderer(
           end
           else
             tileVramAddr <= _GEN_11;
-          if (~_GEN_43) begin
-            if (_GEN_41) begin
+          if (~_GEN_44) begin
+            if (_GEN_42) begin
               if (_GEN_10)
                 tileUseCachedColor <= tileLastColorValid & _tileState_T_8;
             end
@@ -1044,13 +1044,30 @@ module BitmapRenderer(
         tileByteLane <= tileByteOffset[1:0];
         tileNibbleHigh <= tileLocalX[0];
       end
-      if (_GEN_45 | ~_GEN_42) begin
+      if (_GEN_45 | ~(_GEN_42 & _GEN_43)) begin
       end
       else begin
         tileLastMapAddr <= tileVramAddr;
         tileLastMapData <= io_vramScanReadData;
       end
-      tileLastMapValid <= tileCanRun & (~_GEN_44 & _GEN_42 | tileLastMapValid);
+      tileLastMapValid <=
+        tileCanRun
+        & (_GEN_48
+             ? (~_GEN_5 | _GEN_38) & tileLastMapValid
+             : _GEN_44
+                 ? tileLastMapValid
+                 : _GEN_42
+                     ? _GEN_43 | tileLastMapValid
+                     : _GEN_52
+                         ? tileLastMapValid
+                         : _GEN_51
+                             ? (_GEN_12
+                                  ? (tileMosaicOutputRepeat
+                                       ? ~_GEN_7 & tileLastMapValid
+                                       : (~_nextPaletteIndex_T | _GEN_38)
+                                         & tileLastMapValid)
+                                  : tileLastMapValid)
+                             : _GEN_26 & tileLastMapValid);
       if (_GEN_54 | ~(_GEN_51 & _GEN_12 & ~tileUseCachedColor)) begin
       end
       else begin
@@ -1071,7 +1088,7 @@ module BitmapRenderer(
                           : tileLastColorValid)
                      : _GEN_26 & tileLastColorValid);
       tileMosaicRepeatVisible <= tileCanRun & casez_tmp_13;
-      if (~tileCanRun | _currentBgAffine_T | _GEN_38 | _GEN_39 | _GEN_40 | _GEN_41
+      if (~tileCanRun | _currentBgAffine_T | _GEN_39 | _GEN_40 | _GEN_41 | _GEN_42
           | _GEN_49 | _GEN_50 | _GEN_51 | _GEN_17 | ~_GEN_16) begin
       end
       else begin
