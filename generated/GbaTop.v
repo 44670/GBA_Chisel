@@ -6942,6 +6942,8 @@ module DisplayRegs(
   output [31:0] io_resp_readData,
   output        io_resp_done,
   output        io_resp_unread,
+  input         io_gbOn,
+  input         io_vramBlockMode,
   input  [7:0]  io_newCycles,
   input         io_newCyclesValid,
   output [15:0] io_irqFlags,
@@ -6952,6 +6954,7 @@ module DisplayRegs(
   output        io_state_hblank,
   output        io_state_vblank,
   output        io_state_hblankTrigger,
+  output        io_state_vramBlocked,
   output        io_state_videoDmaStart,
   output        io_state_videoDmaStop,
   output [15:0] io_state_bg0cnt,
@@ -7513,9 +7516,11 @@ module DisplayRegs(
         casez_tmp_11 = casez_tmp_10;
     endcase
   end // always_comb
+  wire [10:0] stateDot =
+    gpuState == 2'h1 | (&gpuState) ? cycleCounter[10:0] + 11'h3F0 : cycleCounter[10:0];
   wire        _GEN_7 = gpuState == 2'h0;
   wire        _GEN_8 = gpuState == 2'h1;
-  wire        _GEN_9 = ~_GEN_7 & _GEN_8 & _GEN_0 & _nextLineCounter_T > 8'h9F;
+  wire        _GEN_9 = io_gbOn & ~_GEN_7 & _GEN_8 & _GEN_0 & _nextLineCounter_T > 8'h9F;
   wire        _GEN_10 = _GEN_2 & _GEN;
   wire        regWrite = hit & ~io_req_readNotWrite & ~io_req_reset;
   wire [27:0] bg2RefXReg = {halfRegs_21[11:0], halfRegs_20};
@@ -7861,27 +7866,35 @@ module DisplayRegs(
              io_req_byteEnable[2] ? casez_tmp_5[23:16] : halfRegs_47[7:0]};
         end
       end
-      lineCounter <= casez_tmp_2;
-      cycleCounter <= casez_tmp;
-      if (~_GEN_7)
+      if (io_gbOn) begin
+        lineCounter <= casez_tmp_2;
+        cycleCounter <= casez_tmp;
+        hblankReg <= casez_tmp_1;
+        vcounterReg <= casez_tmp_0;
+        gpuState <= casez_tmp_3;
+      end
+      if (~io_gbOn | _GEN_7) begin
+      end
+      else
         vblankReg <=
           _GEN_8
             ? _GEN_0 & ~_GEN_1 | vblankReg
             : (_GEN_2 | ~_GEN_3 | _nextVcounter_T_1 | _nextLineCounter_T != 8'hE3)
               & vblankReg;
-      hblankReg <= casez_tmp_1;
-      vcounterReg <= casez_tmp_0;
-      gpuState <= casez_tmp_3;
-      hblankEnterReg <= (_GEN_7 | ~_GEN_8 & _GEN_2) & _GEN;
+      hblankEnterReg <= io_gbOn & (_GEN_7 | ~_GEN_8 & _GEN_2) & _GEN;
       vblankEnterReg <= _GEN_9;
       vcounterEnterReg <=
-        ~_GEN_7 & (_GEN_8 ? _GEN_0 & nextVcounter : ~_GEN_2 & _GEN_3 & nextVcounter_1);
+        io_gbOn & ~_GEN_7
+        & (_GEN_8 ? _GEN_0 & nextVcounter : ~_GEN_2 & _GEN_3 & nextVcounter_1);
       videoDmaStartReg <=
-        _GEN_7 ? _GEN & (|(lineCounter[7:1])) : ~_GEN_8 & _GEN_10 & lineCounter < 8'hA2;
-      videoDmaStopReg <= ~(_GEN_7 | _GEN_8) & _GEN_10 & lineCounter == 8'hA2;
+        io_gbOn
+        & (_GEN_7
+             ? _GEN & (|(lineCounter[7:1]))
+             : ~_GEN_8 & _GEN_10 & lineCounter < 8'hA2);
+      videoDmaStopReg <= io_gbOn & ~(_GEN_7 | _GEN_8) & _GEN_10 & lineCounter == 8'hA2;
       lineTriggerReg <=
-        ~_GEN_7 & (_GEN_8 ? _GEN_0 & _GEN_1 : ~_GEN_2 & (&gpuState) & _GEN_0);
-      visibleHblankEnterReg <= _GEN_7 & _GEN;
+        io_gbOn & ~_GEN_7 & (_GEN_8 ? _GEN_0 & _GEN_1 : ~_GEN_2 & (&gpuState) & _GEN_0);
+      visibleHblankEnterReg <= io_gbOn & _GEN_7 & _GEN;
       refpointUpdateReg <= _GEN_9;
       if (_GEN_11)
         bg2ActiveX <= bg2RefXReg;
@@ -7952,11 +7965,12 @@ module DisplayRegs(
   assign io_debug = io_debug_0;
   assign io_state_dispcnt = halfRegs_0;
   assign io_state_vcount = lineCounter;
-  assign io_state_dot =
-    gpuState == 2'h1 | (&gpuState) ? cycleCounter[10:0] + 11'h3F0 : cycleCounter[10:0];
+  assign io_state_dot = stateDot;
   assign io_state_hblank = hblankReg;
   assign io_state_vblank = vblankReg;
   assign io_state_hblankTrigger = visibleHblankEnterReg;
+  assign io_state_vramBlocked =
+    ~hblankReg & ~vblankReg & io_vramBlockMode & stateDot < 11'h3D4;
   assign io_state_videoDmaStart = videoDmaStartReg;
   assign io_state_videoDmaStop = videoDmaStopReg;
   assign io_state_bg0cnt = halfRegs_4;
@@ -11337,9 +11351,7 @@ module MemoryMux(
   wire        _displayRegs_io_resp_unread;
   wire [15:0] _displayRegs_io_irqFlags;
   wire [15:0] _displayRegs_io_state_dispcnt;
-  wire [10:0] _displayRegs_io_state_dot;
-  wire        _displayRegs_io_state_hblank;
-  wire        _displayRegs_io_state_vblank;
+  wire        _displayRegs_io_state_vramBlocked;
   wire [31:0] _oam_io_resp_readData;
   wire        _oam_io_resp_done;
   wire [31:0] _vram_io_resp_readData;
@@ -11463,10 +11475,6 @@ module MemoryMux(
   reg         ioWriteSettleActive;
   reg  [2:0]  bg2EnableDelayReg;
   reg  [2:0]  bg3EnableDelayReg;
-  wire        vramBlocked =
-    ~_displayRegs_io_state_hblank & ~_displayRegs_io_state_vblank
-    & _displayRegs_io_state_dot < 11'h3D4 & _displayRegs_io_state_dispcnt[2:0] == 3'h2
-    & bg2EnableDelayReg[2] & bg3EnableDelayReg[2];
   reg         vramWaitWriteActive;
   wire        vramWaitWriteRequest =
     io_req_enable & isVram & ~io_req_readNotWrite & ~(io_req_addr[16]);
@@ -12010,7 +12018,8 @@ module MemoryMux(
         _displayRegs_io_state_dispcnt[10] ? {bg2EnableDelayReg[1:0], 1'h1} : 3'h0;
       bg3EnableDelayReg <=
         _displayRegs_io_state_dispcnt[11] ? {bg3EnableDelayReg[1:0], 1'h1} : 3'h0;
-      vramWaitWriteActive <= ~(io_req_reset | ~vramWaitWriteRequest | ~vramBlocked);
+      vramWaitWriteActive <=
+        ~(io_req_reset | ~vramWaitWriteRequest | ~_displayRegs_io_state_vramBlocked);
       soundGbOn <= _soundRegs_io_masterEnable & ~io_coreReset;
       if (io_req_reset)
         romLineBufferAddr <= 22'h3FFFFF;
@@ -12169,16 +12178,21 @@ module MemoryMux(
     .io_resp_readData       (_displayRegs_io_resp_readData),
     .io_resp_done           (_displayRegs_io_resp_done),
     .io_resp_unread         (_displayRegs_io_resp_unread),
+    .io_gbOn                (~io_coreReset),
+    .io_vramBlockMode
+      (_displayRegs_io_state_dispcnt[2:0] == 3'h2 & bg2EnableDelayReg[2]
+       & bg3EnableDelayReg[2]),
     .io_newCycles           (io_timerNewCycles),
     .io_newCyclesValid      (io_timerNewCyclesValid),
     .io_irqFlags            (_displayRegs_io_irqFlags),
     .io_debug               (io_displayDebug),
     .io_state_dispcnt       (_displayRegs_io_state_dispcnt),
     .io_state_vcount        (io_displayState_vcount),
-    .io_state_dot           (_displayRegs_io_state_dot),
-    .io_state_hblank        (_displayRegs_io_state_hblank),
-    .io_state_vblank        (_displayRegs_io_state_vblank),
+    .io_state_dot           (io_displayState_dot),
+    .io_state_hblank        (io_displayState_hblank),
+    .io_state_vblank        (io_displayState_vblank),
     .io_state_hblankTrigger (io_displayState_hblankTrigger),
+    .io_state_vramBlocked   (_displayRegs_io_state_vramBlocked),
     .io_state_videoDmaStart (io_displayState_videoDmaStart),
     .io_state_videoDmaStop  (io_displayState_videoDmaStop),
     .io_state_bg0cnt        (io_displayState_bg0cnt),
@@ -12645,7 +12659,8 @@ module MemoryMux(
                                   : isVram
                                       ? _vram_io_resp_done
                                         & ~(isVram & ~io_req_readNotWrite
-                                            & ~(io_req_addr[16]) & vramBlocked)
+                                            & ~(io_req_addr[16])
+                                            & _displayRegs_io_state_vramBlocked)
                                       : isOam
                                           ? _oam_io_resp_done
                                           : isWorkRam
@@ -12672,15 +12687,13 @@ module MemoryMux(
   assign io_gpio_writeEna = io_req_enable & ~io_req_readNotWrite & isGpio;
   assign io_gpio_addr = io_req_addr[2:1] - 2'h2;
   assign io_settle = registerSettle;
-  assign io_vramCycle = vramWaitWriteActive & vramWaitWriteRequest & vramBlocked;
+  assign io_vramCycle =
+    vramWaitWriteActive & vramWaitWriteRequest & _displayRegs_io_state_vramBlocked;
   assign io_soundDmaReq = {_soundDmaB_io_dmaReq, _soundDmaA_io_dmaReq};
   assign io_audioLeft = _soundRegs_io_masterEnable ? {soundMix8Left[11:0], 4'h0} : 16'h0;
   assign io_audioRight =
     _soundRegs_io_masterEnable ? {soundMix8Right[11:0], 4'h0} : 16'h0;
   assign io_displayState_dispcnt = _displayRegs_io_state_dispcnt;
-  assign io_displayState_dot = _displayRegs_io_state_dot;
-  assign io_displayState_hblank = _displayRegs_io_state_hblank;
-  assign io_displayState_vblank = _displayRegs_io_state_vblank;
   assign io_saveEeprom = eepromSaveAccess;
   assign io_saveSram = saveMemAccess & ~flashMode;
   assign io_saveFlash = flashProgramWrite | flashEraseActive;

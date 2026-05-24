@@ -145,12 +145,11 @@ without creating a partial intermediate commit.
 
 | Order | File or file set | Closure target | Required evidence |
 |---|---|---|---|
-| 1 | `rtl/gba_gpu_timing.vhd` | Complete PPU timing, HBlank/VBlank/VCOUNT, IRQ pulses, DMA trigger timing, and display-cycle coupling. | `test-display-regs`, `test-dma-controller`, `test-gba-top-debug-bus`, dialect on timing/top, GoodBoy. |
-| 2 | `rtl/gba_gpu_drawer.vhd` | Complete drawer integration and drawline scheduling across BG, OBJ, merge, memory arbitration, and output staging. | All drawer tests, `test-gba-top-debug-bus`, dialect on drawer/top, GoodBoy. |
-| 3 | `rtl/gba_gpu.vhd` | Complete GPU integration across timing, registers, memory ports, drawer outputs, frame output, and top-visible video behavior. | All video tests, `test-memorymux`, `test-gba-top-debug-bus`, dialect on GPU/top, GoodBoy. |
-| 4 | `rtl/gba_memorymux.vhd` | Complete memory map, open bus, wait states, cartridge/save hardware integration, video-memory arbitration, IO routing, and CPU/DMA request holding. | `test-memorymux`, memory helper tests, `test-cache`, `test-reserved-regs`, `test-dma-controller`, `test-gba-top-debug-bus`, dialect on `MemoryMux.v`/top, GoodBoy. |
-| 5 | `rtl/gba_cpu.vhd` | Complete ARM7TDMI instruction behavior, exceptions, banked state, debug outputs, prefetch, and wait-state/cycle accounting. | All CPU tests, `test-memorymux`, dialect on CPU/top, GoodBoy with trace. |
-| 6 | `rtl/gba_top.vhd` | Complete top-level integration boundary after all subordinate rows are closed. | `test-gba-top-debug-bus`, `test-focused`, `test-goodboy`, final GoodBoy artifact check, dialect on all generated RTL. |
+| 1 | `rtl/gba_gpu_drawer.vhd` | Complete drawer integration and drawline scheduling across BG, OBJ, merge, memory arbitration, and output staging. | All drawer tests, `test-gba-top-debug-bus`, dialect on drawer/top, GoodBoy. |
+| 2 | `rtl/gba_gpu.vhd` | Complete GPU integration across timing, registers, memory ports, drawer outputs, frame output, and top-visible video behavior. | All video tests, `test-memorymux`, `test-gba-top-debug-bus`, dialect on GPU/top, GoodBoy. |
+| 3 | `rtl/gba_memorymux.vhd` | Complete memory map, open bus, wait states, cartridge/save hardware integration, video-memory arbitration, IO routing, and CPU/DMA request holding. | `test-memorymux`, memory helper tests, `test-cache`, `test-reserved-regs`, `test-dma-controller`, `test-gba-top-debug-bus`, dialect on `MemoryMux.v`/top, GoodBoy. |
+| 4 | `rtl/gba_cpu.vhd` | Complete ARM7TDMI instruction behavior, exceptions, banked state, debug outputs, prefetch, and wait-state/cycle accounting. | All CPU tests, `test-memorymux`, dialect on CPU/top, GoodBoy with trace. |
+| 5 | `rtl/gba_top.vhd` | Complete top-level integration boundary after all subordinate rows are closed. | `test-gba-top-debug-bus`, `test-focused`, `test-goodboy`, final GoodBoy artifact check, dialect on all generated RTL. |
 
 ## Dependency Rules
 

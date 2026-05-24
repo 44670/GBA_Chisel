@@ -49,6 +49,9 @@ void initialize(VDisplayRegsCheck &top) {
   top.io_req_access = 2;
   top.io_req_byteEnable = 0xf;
   top.io_req_reset = 0;
+  top.io_gbOn = 1;
+  top.io_lockspeed = 0;
+  top.io_vramBlockMode = 0;
   top.io_newCycles = 0;
   top.io_newCyclesValid = 0;
   tick(top);
@@ -209,6 +212,24 @@ int main(int argc, char **argv) {
   expectEq("vcount does not advance without cycle pulses", read(top, 0x04000006, 1), 0x0000);
   write(top, 0x04000006, 0x0000007b, 1, 0xc);
   expectEq("vcount ignores writes", read(top, 0x04000006, 1), 0x0000);
+  top.io_vramBlockMode = 1;
+  top.eval();
+  expectEq("vram blocked during visible block window", top.io_state_vramBlocked, 1);
+  top.io_vramBlockMode = 0;
+  top.io_gbOn = 0;
+  pulseOnlyCycles(top, 1232);
+  idleTick(top);
+  expectEq("gb_on low holds vcount", read(top, 0x04000006, 1), 0x0000);
+  expectEq("gb_on low holds dot", top.io_state_dot, 0);
+  top.io_gbOn = 1;
+  top.io_lockspeed = 1;
+  pulseOnlyCycles(top, 160);
+  idleTick(top);
+  expectEq("lockspeed pixelpos starts at first visible pixel", top.io_state_pixelpos, 0);
+  pulseOnlyCycles(top, 2);
+  idleTick(top);
+  expectEq("lockspeed pixelpos follows visible cycles", top.io_state_pixelpos, 1);
+  initialize(top);
 
   write(top, 0x04000004, 0x00000010, 1, 0x3);
   pulseOnlyCycles(top, 1008);
@@ -229,6 +250,7 @@ int main(int argc, char **argv) {
   expectEq("hblank entry status bit", read(top, 0x04000004, 1) & 0x0002, 0x0002);
   expectEq("hblank entry irq pulse", top.io_irqFlags & 0x2, 0x2);
   expectEq("hblank entry visible trigger", top.io_state_hblankTrigger, 1);
+  expectEq("hblank entry pixelpos clamps to 240", top.io_state_pixelpos, 240);
   expectEq("hblank entry dot", top.io_state_dot, 1008);
   write(top, 0x04000004, 0x00000018, 1, 0x3);
   expectEq("dispstat write preserves live hblank bit", read(top, 0x04000004, 1) & 0x0002, 0x0002);
@@ -236,7 +258,11 @@ int main(int argc, char **argv) {
   expectEq("next line vcount", read(top, 0x04000006, 1), 0x0001);
   expectEq("next line hblank clear", read(top, 0x04000004, 1) & 0x0002, 0);
   expectEq("next line visible trigger clears", top.io_state_hblankTrigger, 0);
+  expectEq("next line trigger pulses", top.io_state_lineTrigger, 1);
   expectEq("next line dot reset", top.io_state_dot, 0);
+  idleTick(top);
+  expectEq("drawline follows line trigger in maxspeed mode", top.io_state_drawline, 1);
+  expectEq("line trigger clears after drawline", top.io_state_lineTrigger, 0);
 
   advanceCycles(top, 1232 * 158 + 1008);
   expectEq("line 159 hblank vcount", read(top, 0x04000006, 1), 159);
@@ -246,11 +272,15 @@ int main(int argc, char **argv) {
   expectEq("vblank entry vcount", read(top, 0x04000006, 1), 160);
   expectEq("vblank entry status bit", read(top, 0x04000004, 1) & 0x0001, 0x0001);
   expectEq("vblank entry irq pulse", top.io_irqFlags & 0x1, 0x1);
+  expectEq("vblank trigger pulses", top.io_state_vblankTrigger, 1);
+  expectEq("refpoint update pulses on vblank entry", top.io_state_refpointUpdate, 1);
   advanceCycles(top, 1008);
   expectEq("vblank hblank status bit", read(top, 0x04000004, 1) & 0x0002, 0x0002);
   expectEq("vblank hblank suppresses visible trigger", top.io_state_hblankTrigger, 0);
+  expectEq("vblank hblank emits invsync newline", top.io_state_newlineInvsync, 1);
   advanceCycles(top, 224);
   expectEq("vblank hblank advances to line 161", read(top, 0x04000006, 1), 161);
+  expectEq("vblank line advance triggers drawer bookkeeping", top.io_state_lineTrigger, 1);
   advanceCycles(top, 1232 * 65);
   expectEq("last vblank-active line", read(top, 0x04000006, 1), 226);
   expectEq("line 226 vblank status", read(top, 0x04000004, 1) & 0x0001, 0x0001);
