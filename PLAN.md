@@ -1,10 +1,14 @@
-# GBA Chisel Completion Plan
+# GBA Chisel File-Closure Plan
 
-This plan is the efficient closure path for the Chisel GBA core. It is not a
-claim that the core is complete today. The project is complete only when every
-required VHDL behavior listed in `docs/translation-manifest.md` is translated,
-verified by generated Verilog, and no manifest row still lists remaining true
-GBA hardware behavior as missing.
+This plan is the execution contract for finishing the Chisel GBA core. It is not
+a completion claim. The project is complete only when every required qip-listed
+VHDL file in `docs/translation-manifest.md` is either:
+
+- fully translated into Chisel and validated through generated Verilog, or
+- explicitly excluded because it is non-GBA platform/emulator glue.
+
+The implementation unit is a whole VHDL reference file. Do not continue with
+one-edge-case commits inside files that still remain `partial`.
 
 ## Objective
 
@@ -12,539 +16,196 @@ Complete the Chisel/Scala implementation of the MiSTer GBA VHDL reference core
 while keeping `ref/` read-only, generating Verilog `.v` through CIRCT/firtool,
 and validating generated RTL through the self-contained Verilator harness.
 
-The final deliverables are:
+Final deliverables:
 
-- Chisel source under `src/main/scala/` for all required GBA hardware behavior.
-- Focused tests under `sim/verilator/` or `src/test/scala/` for each completed
-  VHDL file closure.
+- Chisel source under `src/main/scala/` for all true GBA hardware behavior.
+- Focused generated-RTL tests for every closed VHDL file.
 - Reproducible generated Verilog under `generated/`.
-- A self-contained Verilator CLI runner that can run `samples/goodBoyAdv.gba`
-  and emit PNG, JSON state, and optional CPU trace artifacts under `out/`.
-- `docs/translation-manifest.md` with every qip-listed VHDL file accounted for.
-- `docs/completion-audit.md` showing no missing true GBA hardware behavior.
-- Separate commits for each completed VHDL file-closure batch.
+- A self-contained `gba-chisel-run` runner that can execute
+  `samples/goodBoyAdv.gba` and emit PNG, JSON state, and optional CPU trace
+  artifacts under `out/`.
+- `docs/translation-manifest.md` with no required row left as `planned` or
+  `partial`.
+- `docs/completion-audit.md` with no missing true GBA hardware behavior.
+- One commit per completed VHDL file closure, or per explicitly named
+  dependency-locked file set.
 
-## Strategy
+## Core Rule
 
-Do not continue with tiny edge-case patches against files that remain partial.
-The efficient unit is a complete reference-file closure: choose one qip-listed
-VHDL file, audit the whole file against the current Chisel implementation,
-translate every true GBA behavior from that file, then validate the completed
-file behavior through generated Verilog.
+For each selected VHDL file:
 
-Some large files require integration with related reference files before they
-can be proven. In that case, make the work unit a combined file-closure batch
-and name every included VHDL file up front. Do not commit an intentionally
-partial subset of one selected file unless the user explicitly requests an
-intermediate checkpoint.
+1. Read the full reference file, not only the suspected missing block.
+2. Read every package, register map, helper, and current Chisel module needed to
+   understand that file's observable behavior.
+3. Produce a file-level checklist of all remaining behavior.
+4. Implement all true GBA behavior from that checklist in Chisel.
+5. Add generated-RTL tests that prove the whole selected file, not just one
+   newly fixed edge case.
+6. Regenerate Verilog.
+7. Run the file's focused gates and any required integration gates.
+8. Update the manifest row to `complete`, or document a non-GBA exclusion.
+9. Commit the completed file closure.
 
-Each file-closure batch follows the same loop:
+If the file cannot be proven without another incomplete file, stop and declare a
+combined file-closure set before implementation. The combined set must finish
+all included files before commit.
 
-1. Pick one `planned` or `partial` VHDL file from
-   `docs/translation-manifest.md`, or a small dependency-locked set of files.
-2. Read the full selected VHDL file(s), related packages/register definitions,
-   and the current Chisel implementation.
-3. Write a file-level checklist of all remaining signals, registers, state
-   machines, timing pulses, bus responses, memory effects, interrupts,
-   debug-visible state, generated outputs, and non-GBA exclusions.
-4. Implement the full checklist in Chisel, keeping unrelated files untouched.
-5. Add focused generated-RTL Verilator coverage that exercises the completed
-   file behavior, not only one newly fixed edge case.
-6. Regenerate Verilog after Chisel changes.
-7. Run the selected file's focused tests, required integration tests,
-   `scripts/check_verilog_dialect.py`, `scripts/check_manifest.py`, and
-   `git diff --check`.
-8. Update `docs/translation-manifest.md` so the selected row either becomes
-   `complete` or, if it is outside true GBA hardware, `excluded`.
-9. Update `docs/completion-audit.md` when the file closure changes a top-level
-   objective status or removes a listed gap.
-10. Commit the completed file-closure batch separately.
+## Not Allowed
 
-## Global Gates
+- Do not commit a narrow timing/latch/register fix while the selected file still
+  knowingly remains partial.
+- Do not add only tests around behavior that is already translated unless those
+  tests are part of closing the whole selected file.
+- Do not mark a broad row complete because elaboration passes or GoodBoy smokes.
+- Do not edit `ref/`.
+- Do not replace generated-Verilog validation with VHDL simulation or
+  hand-written replacement RTL.
+- Do not distort reasonable Chisel structure only to avoid firtool issues unless
+  the required Verilog lowering options are insufficient and the deviation is
+  documented.
 
-Run these before claiming any broad completion:
+## File Audit Template
+
+Before editing production RTL for a selected file, record this checklist in the
+manifest notes, audit notes, or a temporary working note that is folded into the
+manifest before commit:
+
+- Reference file and related package/register files read.
+- Current Chisel modules that implement the file.
+- Registers and reset/default behavior.
+- State machines and process ordering.
+- Bus request, response, wait, unread/open-bus, and byte-lane behavior.
+- Memory effects and arbitration behavior.
+- Timing pulses, counters, and delayed/staged signals.
+- IRQ, DMA, timer, audio, video, or debug-visible side effects.
+- Pixel, audio, trace, or state outputs that expose the behavior.
+- Non-GBA platform hooks to exclude with source signal/module and reason.
+- Focused tests required to prove the whole file.
+- Integration gates required because the file affects top-level execution.
+
+## Standard Gates
+
+Always run these for any file closure that changes Chisel:
+
+```sh
+sbt 'runMain gba.Elaborate'
+scripts/check_manifest.py
+git diff --check
+```
+
+Run dialect checks on every generated file affected by the closure, always
+including `generated/GbaTop.v` when the top-level elaboration changed:
+
+```sh
+scripts/check_verilog_dialect.py generated/<affected>.v generated/GbaTop.v
+```
+
+Run `make -C sim/verilator test-goodboy` when the file can affect CPU progress,
+DMA, memory timing, display output, audio timing, cartridge behavior, or
+top-level integration.
+
+Before final completion, run the full gate set:
 
 ```sh
 sbt 'runMain gba.Elaborate'
 scripts/check_verilog_dialect.py generated/*.v
 scripts/check_manifest.py
+make -C sim/verilator test
+make -C sim/verilator test-goodboy
+scripts/check_goodboy_outputs.py \
+  --screenshot out/goodboy.png \
+  --state out/goodboy.json \
+  --trace out/goodboy_trace.csv \
+  --frames 180
 git diff --check
-make -C sim/verilator test-focused
-make -C sim/verilator test-goodboy
-make -C sim/verilator test
-scripts/check_goodboy_outputs.py \
-  --screenshot out/goodboy.png \
-  --state out/goodboy.json \
-  --trace out/goodboy_trace.csv \
-  --frames 180
 ```
 
-Run targeted gates during file-closure work. Do not run the full expensive suite
-after every edit; run it after the selected VHDL file has been fully aligned and
-before commits that touch integration timing.
+## Completion Criteria For One File
 
-## Completion Rules
+A manifest row may move to `complete` only when all conditions are true:
 
-A manifest row may move to `complete` only when all of these are true:
+- The full VHDL file has been audited against Chisel.
+- No true GBA behavior from that file remains listed as missing.
+- Any omitted behavior is documented as non-GBA platform glue with a source file
+  or signal and an exclusion reason.
+- The Chisel implementation matches VHDL-observable behavior at the relevant
+  boundaries: registers, bus timing, memory effects, interrupts, DMA requests,
+  pixel output, audio output, trace/debug state, and reset behavior.
+- Focused generated-RTL Verilator tests cover the file behavior.
+- Required integration gates pass.
+- Generated RTL passes the Verilog dialect checker.
+- `docs/translation-manifest.md` and `docs/completion-audit.md` agree with the
+  new status.
 
-- The row has no remaining true GBA hardware behavior listed as missing.
-- Non-GBA platform glue is either absent from the qip scope or explicitly marked
-  `excluded` with a reason.
-- The Chisel implementation matches the VHDL behavior at observable boundaries:
-  registers, bus response, timing pulses, interrupts, memory effects, pixel or
-  audio outputs, and debug-visible state where applicable.
-- Generated Verilog passes `scripts/check_verilog_dialect.py`.
-- Focused Verilator tests cover the translated behavior.
-- At least one integration gate covers the row when the row can affect end-to-end
-  execution.
-- `docs/completion-audit.md` no longer lists the row's behavior as missing.
+## Current Partial File Queue
 
-Passing elaboration, one GoodBoy smoke run, or many focused tests is not enough
-by itself. A row stays `partial` until the selected VHDL file has been audited
-end to end and every true GBA behavior from that file is either implemented and
-verified or explicitly excluded as non-GBA platform glue.
+The queue below is ordered to maximize complete-file progress while respecting
+dependencies. A later file may move earlier only if it can be closed end to end
+without creating a partial intermediate commit.
 
-## Phase 0: Baseline And Instrumentation
+| Order | File or file set | Closure target | Required evidence |
+|---|---|---|---|
+| 1 | `rtl/cache.vhd` | Complete cartridge cache and prefetch helper behavior, including wait-state interaction and CPU-visible timing hooks. | `test-cache`, `test-cache-softmap`, `test-memorymux`, `test-cpu-boundary`, dialect on cache/top, GoodBoy if timing changes. |
+| 2 | `rtl/gba_reservedregs.vhd` | Complete reserved IO done/unread/open-bus behavior for all decoded holes and access sizes. | `test-memorymux`, any reserved-reg focused test, dialect on `MemoryMux.v` and `GbaTop.v`. |
+| 3 | `rtl/gba_dma_module.vhd` plus `rtl/gba_dma.vhd` | Complete per-channel DMA state, register-visible side effects, start/repeat rules, arbitration, bus timing, IRQ, and cycle metadata as one dependency-locked DMA closure. | `test-dma-controller`, `test-memorymux`, `test-sound-dma`, dialect on DMA/top, GoodBoy. |
+| 4 | `rtl/gba_sound_dma.vhd` | Complete Direct Sound FIFO, timer tick, DMA request, reset, output latency, and integration timing. | `test-sound-dma`, `test-dma-controller`, `test-memorymux`, dialect on sound/top, GoodBoy if DMA/audio timing changes. |
+| 5 | `rtl/gba_sound_ch1.vhd` | Complete square channel 1/2 behavior including sweep, envelope, length, trigger, frequency, reset, status, and audio-rate timing. | `test-sound-square`, `test-sound-regs`, `test-memorymux`, dialect on square/top. |
+| 6 | `rtl/gba_sound_ch3.vhd` | Complete wave channel behavior including banked wave RAM, output enable, length, sample stepping, volume, bank switching, reset, status, and audio-rate timing. | `test-sound-wave`, `test-sound-regs`, `test-memorymux`, dialect on wave/top. |
+| 7 | `rtl/gba_sound_ch4.vhd` | Complete noise channel behavior including LFSR modes, frequency divider, envelope, length, trigger, polarity staging, reset, status, and audio-rate timing. | `test-sound-noise`, `test-sound-regs`, `test-memorymux`, dialect on noise/top. |
+| 8 | `rtl/gba_sound.vhd` | Complete top-level APU integration, PSG cycle divider usage, mixer pipeline, Direct Sound subtraction, master enable, audio output timing, and DMA request plumbing. | `test-psg-cycle-divider`, all sound tests, `test-memorymux`, dialect on APU/top, GoodBoy. |
+| 9 | `rtl/gba_gpu_colorshade.vhd` | Complete color effects and brightness/alpha math for all target combinations. | `test-color-effects`, `test-drawer-merge`, dialect on colorshade/top. |
+| 10 | `rtl/gba_drawer_merge.vhd` | Complete layer/OBJ/backdrop priority, target selection, windows, OBJ-window, semi-transparent OBJ, forced blank, and RGB15/RGB18 output behavior. | `test-drawer-merge`, `test-color-effects`, `test-gba-top-debug-bus`, dialect on merge/top, GoodBoy if visible output changes. |
+| 11 | `rtl/gba_drawer_mode345.vhd` | Complete bitmap modes 3/4/5 including mosaic, frame select, VRAM gaps, wrapping, transparency, and debug-seeded top output. | `test-bitmap-renderer`, `test-gba-top-debug-bus`, dialect on bitmap/top, GoodBoy. |
+| 12 | `rtl/gba_drawer_mode0.vhd` | Complete regular BG tile rendering for modes 0/1 including map/tile fetch, affine interactions where referenced, mosaic, windows, priority, and transparency. | BG focused tests, `test-drawer-merge`, `test-gba-top-debug-bus`, dialect on BG/top, GoodBoy. |
+| 13 | `rtl/gba_drawer_mode2.vhd` | Complete affine BG mode 2 behavior including transform stepping, wrapping, mosaic, transparency, and priority interaction. | Affine BG focused tests, `test-drawer-merge`, dialect on affine/top, GoodBoy. |
+| 14 | `rtl/gba_drawer_obj.vhd` | Complete OBJ scan/render behavior including OAM order, priority, affine/double-size edges, mosaic reset/timing, OBJ-window lifetime, bitmap gaps, and same-coordinate collisions. | `test-obj-renderer`, `test-drawer-merge`, `test-gba-top-debug-bus`, dialect on OBJ/top, GoodBoy. |
+| 15 | `rtl/reggba_display.vhd` | Complete display register read/write masks, byte lanes, reset/defaults, IRQ/status side effects, and unmapped display holes. | `test-display-regs`, `test-memorymux`, dialect on display regs/top. |
+| 16 | `rtl/gba_gpu_timing.vhd` | Complete PPU timing, HBlank/VBlank/VCOUNT, IRQ pulses, DMA trigger timing, and display-cycle coupling. | `test-display-regs`, `test-dma-controller`, `test-gba-top-debug-bus`, dialect on timing/top, GoodBoy. |
+| 17 | `rtl/gba_gpu_drawer.vhd` | Complete drawer integration and drawline scheduling across BG, OBJ, merge, memory arbitration, and output staging. | All drawer tests, `test-gba-top-debug-bus`, dialect on drawer/top, GoodBoy. |
+| 18 | `rtl/gba_gpu.vhd` | Complete GPU integration across timing, registers, memory ports, drawer outputs, frame output, and top-visible video behavior. | All video tests, `test-memorymux`, `test-gba-top-debug-bus`, dialect on GPU/top, GoodBoy. |
+| 19 | `rtl/gba_memorymux.vhd` | Complete memory map, open bus, wait states, cartridge/save hardware integration, video-memory arbitration, IO routing, and CPU/DMA request holding. | `test-memorymux`, memory helper tests, `test-cache`, `test-dma-controller`, `test-gba-top-debug-bus`, dialect on `MemoryMux.v`/top, GoodBoy. |
+| 20 | `rtl/gba_cpu.vhd` | Complete ARM7TDMI instruction behavior, exceptions, banked state, debug outputs, prefetch, and wait-state/cycle accounting. | All CPU tests, `test-memorymux`, dialect on CPU/top, GoodBoy with trace. |
+| 21 | `rtl/gba_top.vhd` | Complete top-level integration boundary after all subordinate rows are closed. | `test-gba-top-debug-bus`, `test-focused`, `test-goodboy`, final GoodBoy artifact check, dialect on all generated RTL. |
 
-Goal: make failures local, comparable, and cheap to investigate.
+## Dependency Rules
 
-Tasks:
+- `rtl/gba_top.vhd` is last. It cannot be complete while CPU, DMA, memory, PPU,
+  or APU rows remain partial.
+- `rtl/gba_memorymux.vhd` should be closed after `rtl/cache.vhd`,
+  `rtl/gba_reservedregs.vhd`, and the video/DMA interfaces it arbitrates are
+  stable enough to verify.
+- `rtl/gba_gpu.vhd` should be closed after its drawer, timing, color, and display
+  register files are closed.
+- `rtl/gba_sound.vhd` should be closed after channel and Direct Sound files are
+  closed.
+- `rtl/gba_cpu.vhd` should be closed after memory/cache/DMA wait behavior is
+  stable enough to validate instruction timing.
+- If a dependency blocks proof of the selected file, close the dependency first
+  or declare a combined file set. Do not commit a partial workaround.
 
-- Add a machine-readable manifest summary script or report that prints all
-  `partial` rows, their remaining gaps, and their validation commands.
-- Add a lightweight generated-RTL trace comparison workflow against
-  `../GBA_SystemVerilog/` for selected cycle windows, without depending on SV
-  build artifacts for this repo's normal tests.
-- Extend the runner with reusable watchpoints for:
-  - CPU PC and instruction windows.
-  - DMA bus requests and cycle metadata.
-  - VCOUNT/dot/HBlank/VBlank transitions.
-  - VRAM/OAM/palette write windows.
-  - audio FIFO and PSG tick events.
-- Record one current baseline run:
+## Commit Shape
 
-```sh
-make -C sim/verilator test-goodboy
-./gba-chisel-run \
-  --rom samples/goodBoyAdv.gba \
-  --frames 180 \
-  --screenshot out/goodboy.png \
-  --state out/goodboy.json \
-  --trace out/goodboy_trace.csv \
-  --trace-limit 200
+Every implementation commit should contain:
+
+- Chisel source changes for one completed VHDL file or declared file set.
+- Focused generated-RTL tests for that file or set.
+- Regenerated Verilog for affected modules.
+- Manifest update moving the row(s) to `complete` or documenting exclusions.
+- Completion audit update when a top-level gap is removed.
+- GoodBoy evidence when the file can affect end-to-end execution.
+
+Commit messages should name the closed reference file, for example:
+
+```text
+Close rtl/gba_sound_ch4.vhd noise channel behavior
+Close rtl/cache.vhd cartridge cache timing
+Close DMA reference files
 ```
 
-Exit criteria:
+## Final Completion Audit
 
-- Baseline artifacts exist and pass `scripts/check_goodboy_outputs.py`.
-- Current partial rows are summarized in an actionable checklist.
-- Future timing regressions can be narrowed to CPU, DMA, display, memory, or APU.
-
-## Phase Planning Rule
-
-The batch headings below are planning clusters that help choose an order of
-attack. They are not commit boundaries. Once work starts, the selected unit must
-be one complete VHDL file row, or a named set of dependency-locked file rows that
-must be finished together. Do not split a selected file into multiple small
-behavior commits while its manifest row remains `partial`.
-
-## Phase 1: Timing Spine
-
-Goal: make the shared time base trustworthy before finishing features that rely
-on it.
-
-Rows covered:
-
-- `rtl/gba_top.vhd`
-- `rtl/gba_cpu.vhd`
-- `rtl/gba_dma.vhd`
-- `rtl/gba_dma_module.vhd`
-- `rtl/gba_timer.vhd`
-- `rtl/gba_gpu_timing.vhd`
-- `rtl/gba_memorymux.vhd`
-- `rtl/cache.vhd`
-
-Batch 1A: CPU/DMA/display cycle accounting
-
-- Audit all producers of `newCycles/newCyclesValid`: CPU completed bus beats,
-  HALT pulses, DMA init/read/write pulses, and MemoryMux `vram_cycle`.
-- Compare Chisel pulse timing against the VHDL `gba_top.vhd`,
-  `gba_cpu.vhd`, `gba_dma.vhd`, and `gba_gpu_timing.vhd` process order.
-- Fix off-by-one or stale-pulse cases where display VCOUNT phase diverges from
-  the SystemVerilog reference.
-- Add focused tests that exercise continuous CPU beat streams, HALT, DMA, and
-  held VRAM writes in one display-timing scenario.
-
-Primary gates:
-
-```sh
-make -C sim/verilator test-cpu-boundary
-make -C sim/verilator test-dma-controller
-make -C sim/verilator test-display-regs
-make -C sim/verilator test-memorymux
-make -C sim/verilator test-goodboy
-```
-
-Batch 1B: cartridge wait-state and prefetch timing
-
-- Translate WAITCNT-driven ROM/SRAM wait-state timing from the reference path.
-- Connect cache/prefetch timing to CPU-visible cycle accounting instead of only
-  data availability.
-- Cover first/sequential ROM reads, non-sequential boundaries, 16-bit and
-  32-bit accesses, prefetch enable/disable, and region-specific waits.
-
-Primary gates:
-
-```sh
-make -C sim/verilator test-cache
-make -C sim/verilator test-cache-softmap
-make -C sim/verilator test-memorymux
-make -C sim/verilator test-cpu-boundary
-```
-
-Exit criteria:
-
-- The known GoodBoy long-cycle VCOUNT phase mismatch is either fixed or
-  documented with a narrowed remaining cause.
-- WAITCNT affects both data-side behavior and exported cycle metadata.
-- Timer, display, DMA, and APU-visible cycle paths agree on the same time base.
-
-## Phase 2: DMA Closure
-
-Goal: complete DMA behavior without continuing open-ended DMA exploration.
-
-Rows covered:
-
-- `rtl/gba_dma.vhd`
-- `rtl/gba_dma_module.vhd`
-- `rtl/reggba_dma.vhd`
-- relevant `rtl/gba_top.vhd`, `rtl/gba_memorymux.vhd`, and
-  `rtl/gba_sound_dma.vhd` integration points.
-
-Batch 2A: register side effects and bus responses
-
-- Compare `reggba_dma.vhd` and `eProcReg_gba` response timing against current
-  `DmaController`.
-- Finish any missing count/control readback masks, byte lanes, reset precedence,
-  enable-edge capture cases, and write-only/open-bus behavior.
-- Cover same-cycle writes that touch CNT_L and CNT_H through unaligned accesses.
-
-Batch 2B: bus timing and priority
-
-- Match VHDL top-level arbitration: per-channel `dma_on`, `allow_on`,
-  inter-transfer release, stale response suppression, and priority reselection.
-- Cover lower-priority pending init suppression and higher-priority interruption
-  opportunities between beats.
-- Verify `dma_init_cycles`, `dma_first_cycles`, `dma_dword_cycles`,
-  `dma_toROM`, and `dma_cycles_adrup` on read and write phases.
-
-Batch 2C: special starts
-
-- Finish VBlank, HBlank, Direct Sound, and video-capture start/stop behavior.
-- Preserve the reference fact that DMA3 Game Pak DRQ is register-visible but its
-  trigger path is commented as not implemented in the VHDL.
-- Prove DMA1/DMA2 Direct Sound repeat source continuation and fixed FIFO
-  destination behavior through generated RTL.
-
-Primary gates:
-
-```sh
-make -C sim/verilator test-dma-controller
-make -C sim/verilator test-sound-dma
-make -C sim/verilator test-memorymux
-make -C sim/verilator test-goodboy
-```
-
-Exit criteria:
-
-- DMA rows list no remaining register, priority, timing, repeat, special-start,
-  IRQ, metadata, or bus-response gaps.
-- DMA can only remain partial if a concrete non-DMA dependency is named.
-
-## Phase 3: Memory Map And Cartridge
-
-Goal: close CPU-visible memory behavior and cartridge/save hardware.
-
-Rows covered:
-
-- `rtl/gba_memorymux.vhd`
-- `rtl/cache.vhd`
-- `rtl/gba_bios.vhd`
-- `rtl/reggba_system.vhd`
-- `rtl/gba_reservedregs.vhd`
-- `rtl/gba_gpioRTCSolarGyro.vhd`
-
-Batch 3A: open bus and reserved IO
-
-- Reconcile `gba_reservedregs.vhd` done/unread behavior with BIOS and GoodBoy.
-- Make open-bus values source from the correct CPU or DMA last-read path for all
-  regions and access sizes.
-- Cover high IO holes, display/sound/system/DMA gaps, unmapped memory, and
-  current-access rotation.
-
-Batch 3B: BIOS and internal memory edge closure
-
-- Verify all BIOS readback cases, including PC-in-BIOS gating and final-word
-  boundaries.
-- Audit EWRAM/IWRAM/VRAM/OAM/palette mirrors against VHDL.
-- Close any remaining video memory arbitration details shared with PPU timing.
-
-Batch 3C: cartridge save hardware and GPIO
-
-- Finish SRAM/Flash/EEPROM behavior not already covered, including delayed
-  external-memory handshakes and banked Flash edge cases.
-- Broaden RTC/calendar coverage and cartridge-specific GPIO interactions that
-  are in the VHDL reference.
-- Keep cheats, savestates, rewind, and host UI out of scope.
-
-Primary gates:
-
-```sh
-make -C sim/verilator test-memorymux
-make -C sim/verilator test-bios
-make -C sim/verilator test-system-regs
-make -C sim/verilator test-gpio-peripheral
-make -C sim/verilator test-goodboy
-```
-
-Exit criteria:
-
-- Memory, BIOS, system, reserved-register, cache, and GPIO rows either become
-  complete or name only excluded host features.
-- Real cartridge/save behavior remains in scope and is verified.
-
-## Phase 4: PPU And Video
-
-Goal: finish pixel correctness and video timing after the timing spine is
-trustworthy.
-
-Rows covered:
-
-- `rtl/gba_gpu.vhd`
-- `rtl/gba_gpu_timing.vhd`
-- `rtl/gba_gpu_drawer.vhd`
-- `rtl/gba_gpu_colorshade.vhd`
-- `rtl/gba_drawer_merge.vhd`
-- `rtl/gba_drawer_mode0.vhd`
-- `rtl/gba_drawer_mode2.vhd`
-- `rtl/gba_drawer_mode345.vhd`
-- `rtl/gba_drawer_obj.vhd`
-- `rtl/reggba_display.vhd`
-
-Batch 4A: draw scheduling and memory arbitration
-
-- Translate drawline scheduling from the VHDL rather than relying on approximate
-  per-dot renderer behavior.
-- Complete VRAM/OAM/palette blocking windows and scan/read contention behavior.
-- Add top-level tests that seed display registers, VRAM, OAM, and palette
-  through the debug bus and verify merged pixel output.
-
-Batch 4B: layer production and merge
-
-- Complete simultaneous BG0-BG3 production, regular/affine mixed stacks, mode
-  1/2 fallback behavior, and all mode dispatch interactions.
-- Finish `DrawerMerge` target selection for BG0-BG3/OBJ/backdrop with windows,
-  OBJ-window, semi-transparent OBJ, and forced blank.
-- Validate RGB15 and RGB18 output through the integrated top path, not only
-  standalone helpers.
-
-Batch 4C: mosaic, windows, and color effects
-
-- Complete BG and OBJ horizontal/vertical mosaic timing, pixel reuse/cache
-  behavior, and window interaction.
-- Finish alpha/brightness behavior across all layer combinations.
-- Add reference-inspired examples for wrapped windows, zero-size mosaics, and
-  transparent fallback through lower layers and backdrop.
-
-Batch 4D: OBJ completion
-
-- Finish exact OBJ scan reset timing, affine/double-size edges, mosaic line
-  reset, priority/OAM order, OBJ-window mask lifetime, and bitmap-mode OBJ gaps.
-- Verify top-level OBJ overlay behavior across VBlank clear and same-coordinate
-  collisions.
-
-Primary gates:
-
-```sh
-make -C sim/verilator test-display-regs
-make -C sim/verilator test-bitmap-renderer
-make -C sim/verilator test-obj-renderer
-make -C sim/verilator test-drawer-merge
-make -C sim/verilator test-color-effects
-make -C sim/verilator test-gba-top-debug-bus
-make -C sim/verilator test-goodboy
-```
-
-Exit criteria:
-
-- All video rows list no remaining true PPU behavior as missing.
-- GoodBoy and debug-seeded top-level pixel tests prove integrated output through
-  generated `GbaTop.v`.
-- Any non-core MiSTer display-only behavior is explicitly excluded.
-
-## Phase 5: CPU Instruction And Wait-State Closure
-
-Goal: complete ARM7TDMI-visible instruction behavior and tie it to memory timing.
-
-Rows covered:
-
-- `rtl/gba_cpu.vhd`
-- CPU-facing parts of `rtl/gba_memorymux.vhd`, `rtl/cache.vhd`,
-  `rtl/gba_dma.vhd`, and `rtl/gba_timer.vhd`.
-
-Batch 5A: instruction coverage inventory
-
-- Build an instruction matrix from `gba_cpu.vhd` and current CPU tests:
-  ARM data processing, branches, loads/stores, block transfers, multiply,
-  halfword/signed transfers, swap, PSR, exceptions, Thumb formats, flags, PC
-  pipeline values, and mode/bank behavior.
-- Mark each instruction form as covered, uncovered, or weakly covered.
-
-Batch 5B: missing ARM/Thumb behavior
-
-- Implement missing instruction forms in clusters that share decode/execute
-  paths.
-- Cover PC-relative values, flag writes, skipped conditions, writeback hazards,
-  exception return, banked registers, and invalid/reserved behavior that the VHDL
-  models.
-
-Batch 5C: CPU wait-state integration
-
-- Make instruction/data access timing depend on MemoryMux/cache/DMA wait
-  metadata exactly enough to keep display/audio/timer phase correct.
-- Add trace-window comparisons against the SystemVerilog reference for selected
-  BIOS and GoodBoy windows.
-
-Primary gates:
-
-```sh
-make -C sim/verilator test-cpu-boundary
-make -C sim/verilator test-cpu-arm-bl
-make -C sim/verilator test-cpu-arm-block
-make -C sim/verilator test-cpu-arm-halfword
-make -C sim/verilator test-cpu-arm-long-multiply
-make -C sim/verilator test-cpu-arm-loop
-make -C sim/verilator test-cpu-arm-multiply
-make -C sim/verilator test-cpu-arm-psr
-make -C sim/verilator test-cpu-arm-swap
-make -C sim/verilator test-cpu-arm-writeback
-make -C sim/verilator test-cpu-irq
-make -C sim/verilator test-cpu-swi
-make -C sim/verilator test-thumb-alu
-make -C sim/verilator test-thumb-bl
-make -C sim/verilator test-thumb-block
-make -C sim/verilator test-thumb-loadstore
-make -C sim/verilator test-thumb-stack
-make -C sim/verilator test-goodboy
-```
-
-Exit criteria:
-
-- CPU row has no remaining ARM/Thumb execution or CPU timing gaps.
-- Trace output is stable enough for regression comparison windows.
-
-## Phase 6: APU And Audio
-
-Goal: finish PSG, Direct Sound, mixer, and audio timing.
-
-Rows covered:
-
-- `rtl/gba_sound.vhd`
-- `rtl/gba_sound_ch1.vhd`
-- `rtl/gba_sound_ch3.vhd`
-- `rtl/gba_sound_ch4.vhd`
-- `rtl/gba_sound_dma.vhd`
-- `rtl/reggba_sound.vhd`
-
-Batch 6A: PSG frame sequencer
-
-- Translate exact frame sequencer edges for length, sweep, envelope, and wave
-  channel timing.
-- Prove channel status bits, muting, trigger timing, and reset behavior through
-  generated RTL.
-
-Batch 6B: Direct Sound and DMA timing
-
-- Close remaining FIFO, timer tick, sample request, DMA request, reset, and
-  output latency behavior.
-- Verify interaction with DMA1/DMA2 special starts and timer overflow ticks.
-
-Batch 6C: top-level mixer
-
-- Finish left/right routing, PSG volume, Direct Sound subtraction, bias/scaling,
-  master enable, and registered output timing.
-- Add enough audio-state artifacts or runner hooks to validate non-silent
-  generated audio behavior deterministically.
-
-Primary gates:
-
-```sh
-make -C sim/verilator test-sound-regs
-make -C sim/verilator test-sound-dma
-make -C sim/verilator test-psg-cycle-divider
-make -C sim/verilator test-sound-square
-make -C sim/verilator test-sound-wave
-make -C sim/verilator test-sound-noise
-make -C sim/verilator test-memorymux
-make -C sim/verilator test-goodboy
-```
-
-Exit criteria:
-
-- Audio rows list no remaining PSG, FIFO, DMA, mixer, register, or timing gaps.
-- Savestate and turbosound-only hooks remain excluded.
-
-## Phase 7: Top-Level Integration And ROM Compatibility
-
-Goal: prove the core as a whole, not just individual modules.
-
-Batch 7A: public boundary audit
-
-- Compare `GbaTop` ports and behavior against `gba_top.vhd`.
-- Ensure CPU, DMA, memory, PPU, APU, timers, keypad, cartridge, GPIO/RTC/solar,
-  save-memory flags, debug bus, trace, pixel output, and audio output are wired.
-- Document every omitted MiSTer/vendor host path as excluded.
-
-Batch 7B: runner hardening
-
-- Keep `gba-chisel-run` self-contained.
-- Add deterministic caps by frames, cycles, trace range, and optional watchpoints.
-- Keep PNG/state/trace validation strict enough to reject blank or placeholder
-  output.
-
-Batch 7C: ROM regression set
-
-- Keep `samples/goodBoyAdv.gba` as the first target.
-- Add a small legal/local regression list only when ROM artifacts are available
-  in this workspace.
-- For each ROM, record deterministic run length, screenshot, state, and the
-  expected invariant checked by a script.
-
-Primary gates:
-
-```sh
-make -C sim/verilator test-gba-top-debug-bus
-make -C sim/verilator test-goodboy
-make -C sim/verilator test-focused
-make -C sim/verilator test
-scripts/check_goodboy_outputs.py \
-  --screenshot out/goodboy.png \
-  --state out/goodboy.json \
-  --trace out/goodboy_trace.csv \
-  --frames 180
-```
-
-Exit criteria:
-
-- `gba_top.vhd` row has no remaining true GBA integration gaps.
-- GoodBoy artifacts are produced by generated Chisel Verilog only.
-- Runner output is deterministic and validated.
-
-## Phase 8: Final Completion Audit
-
-Goal: prove that the project objective is actually satisfied.
-
-Checklist:
+Only after all queued rows are closed should the project be described as
+complete. Final audit requirements:
 
 - `scripts/check_manifest.py` reports all 44 qip-listed VHDL files covered.
 - No required row in `docs/translation-manifest.md` is `planned` or `partial`.
@@ -555,45 +216,5 @@ Checklist:
 - `scripts/check_verilog_dialect.py generated/*.v` passes.
 - `make -C sim/verilator test` passes from generated Verilog.
 - GoodBoy PNG/state/trace artifacts pass `scripts/check_goodboy_outputs.py`.
-- `git status --short` shows only intentional tracked changes before commit.
-
-Final command set:
-
-```sh
-sbt 'runMain gba.Elaborate'
-scripts/check_verilog_dialect.py generated/*.v
-scripts/check_manifest.py
-make -C sim/verilator test
-scripts/check_goodboy_outputs.py \
-  --screenshot out/goodboy.png \
-  --state out/goodboy.json \
-  --trace out/goodboy_trace.csv \
-  --frames 180
-git diff --check
-```
-
-Only after this audit is green should the project be described as complete.
-
-## Recommended Next File Closures
-
-Start here to maximize progress per validation cost:
-
-1. Close `rtl/gba_dma.vhd`, `rtl/gba_dma_module.vhd`, and `rtl/reggba_dma.vhd`
-   as one dependency-locked DMA file batch, because their register behavior,
-   start conditions, arbitration, and timing are not independently provable.
-2. Close `rtl/cache.vhd` as a full cartridge cache/prefetch file, then close the
-   remaining cartridge/open-bus portions of `rtl/gba_memorymux.vhd`.
-3. Close one audio file row completely at a time, starting with
-   `rtl/gba_sound_ch1.vhd`, `rtl/gba_sound_ch3.vhd`, or
-   `rtl/gba_sound_ch4.vhd`; do not commit single envelope/LFSR/waveform edge
-   fixes while the selected row still says `partial`.
-4. Close one PPU drawer file row at a time, such as `rtl/gba_drawer_obj.vhd` or
-   `rtl/gba_drawer_merge.vhd`, with complete pixel, priority, window, mosaic,
-   and blend behavior for that selected file before validation.
-5. Close `rtl/gba_cpu.vhd` only after an instruction/timing checklist proves the
-   whole CPU file can be completed in one batch or after its hard dependencies
-   are closed.
-
-This order keeps each patch reviewable while still requiring meaningful
-progress: production RTL, generated RTL, focused tests, manifest/audit updates,
-and one commit for a completed VHDL file or explicitly declared file batch.
+- `git status --short` shows only intentional tracked changes before the final
+  commit.
