@@ -352,6 +352,9 @@ int main(int argc, char **argv) {
   write(top, 0x0400000c, 0x44443333, 2, 0xf);
   expectEq("bg2cnt state", top.io_state_bg2cnt, 0x3333);
   expectEq("bg3cnt state", top.io_state_bg3cnt, 0x4444);
+  write(top, 0x0400000c, 0x20002000, 2, 0xf);
+  expectEq("bg2cnt preserves overflow bit13", read(top, 0x0400000c, 1), 0x2000);
+  expectEq("bg3cnt preserves overflow bit13", read(top, 0x0400000e, 1), 0x2000);
   write(top, 0x04000010, 0x01ab00cd, 2, 0xf);
   expectEq("bg0hofs state", top.io_state_bg0hofs, 0x00cd);
   expectEq("bg0vofs state", top.io_state_bg0vofs, 0x01ab);
@@ -378,6 +381,10 @@ int main(int argc, char **argv) {
 
   write(top, 0x04000004, 0x00000238, 1, 0x3);
   expectEq("dispstat writable bits", read(top, 0x04000004, 1) & 0xfff8, 0x0238);
+  write(top, 0x04000004, 0x0000ffff, 1, 0x3);
+  expectEq("dispstat masks unused bits 6-7", read(top, 0x04000004, 1) & 0x00ff, 0x0038);
+  expectEq("dispstat word read includes vcount upper half", read(top, 0x04000004, 2), 0x0000ff38);
+  write(top, 0x04000004, 0x00000238, 1, 0x3);
   write(top, 0x04000005, 0x0000007c, 0, 0x2);
   expectEq("dispstat vcounter byte write", read(top, 0x04000004, 1) & 0xff00, 0x7c00);
 
@@ -514,9 +521,13 @@ int main(int argc, char **argv) {
   expectEq("bldalpha low byte write mask", read(top, 0x04000052, 1), 0x1f0a);
   write(top, 0x04000053, 0x000000e0, 0, 0x8);
   expectEq("bldalpha high byte write mask", read(top, 0x04000052, 1), 0x000a);
+  expectEq("bldcnt bldalpha word read masks", read(top, 0x04000050, 2), 0x000a00aa);
   write(top, 0x04000054, 0x0000ffff, 1, 0x3);
   expectWriteOnlyRead(top, "bldy write-only read", 0x04000054, 1);
   expectEq("bldy state", top.io_state_bldy, 0x001f);
+  write(top, 0x04000055, 0x000000e0, 0, 0x2);
+  expectWriteOnlyRead(top, "bldy high byte write-only read", 0x04000054, 1);
+  expectEq("bldy high byte write ignored by low 5-bit mask", top.io_state_bldy, 0x001f);
   expectInvalidWrite(top, 0x04000056);
   expectInvalidRead(top, 0x04000056);
   expectWriteOnlyRead(top, "bldy high half gap leaves write-only read", 0x04000054, 1);
@@ -526,6 +537,8 @@ int main(int argc, char **argv) {
   expectEq("bldy low byte state mask", top.io_state_bldy, 0x000a);
   expectInvalidRead(top, 0x0400004e);
   expectInvalidWrite(top, 0x0400004e);
+  expectInvalidRead(top, 0x04000058);
+  expectInvalidWrite(top, 0x04000058);
 
   bool sawVisible = false;
   bool sawVblank = false;
