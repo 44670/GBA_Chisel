@@ -421,7 +421,12 @@ final class GbaCpu extends Module {
     Mux(cpuCycleUseSeq, memoryWaitSeq32(cpuCycleRegion), memoryWait32(cpuCycleRegion)),
     Mux(cpuCycleUseSeq, memoryWaitSeq16(cpuCycleRegion), memoryWait16(cpuCycleRegion))
   )
-  val completedCpuCycleCount = (1.U(8.W) + cpuCycleWait)(7, 0)
+  val cpuCycleBase = Mux(
+    memoryStateForCycles,
+    Mux(memWriteReg, 2.U(8.W), 3.U(8.W)),
+    Mux(state === sBlock && blockFirstAccessReg && blockLoadReg, 2.U(8.W), 1.U(8.W))
+  )
+  val completedCpuCycleCount = (cpuCycleBase + cpuCycleWait)(7, 0)
   val dmaCycleRegion = io.dmaCycles.addrUp
   val dmaFirstCycles = Mux(
     io.dmaCycles.dwordCycles,

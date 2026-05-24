@@ -1728,11 +1728,14 @@ module GbaCpu(
       : haltCycleReg
           ? 8'h6
           : completedCpuBeat
-              ? ((_io_busLowBits_T
-                    ? 2'h2
-                    : memoryStateForCycles ? memAccessReg : fetchAccess) == 2'h2
-                   ? (cpuCycleUseSeq ? casez_tmp_5 : casez_tmp_6)
-                   : cpuCycleUseSeq ? casez_tmp_7 : casez_tmp_8) + 8'h1
+              ? (memoryStateForCycles
+                   ? {7'h1, ~memWriteReg}
+                   : _io_busLowBits_T & blockFirstAccessReg & blockLoadReg ? 8'h2 : 8'h1)
+                + ((_io_busLowBits_T
+                      ? 2'h2
+                      : memoryStateForCycles ? memAccessReg : fetchAccess) == 2'h2
+                     ? (cpuCycleUseSeq ? casez_tmp_5 : casez_tmp_6)
+                     : cpuCycleUseSeq ? casez_tmp_7 : casez_tmp_8)
               : 8'h0;
   wire         exportedCycleValid = dmaCycleValid | haltCycleReg | completedCpuBeat;
   wire         _GEN_6 = io_coreReset | ~io_gbaOn;

@@ -696,9 +696,21 @@ int main(int argc, char **argv) {
   top.io_busResp_done = 1;
   top.eval();
   expectEq("default rom data word cycle valid", top.io_newCyclesValid, 1);
-  expectEq("default rom data word cycles", top.io_newCycles, 8);
+  expectEq("default rom data word cycles", top.io_newCycles, 10);
   tick(top);
   expectEq("post rom data load fetch address", top.io_busReq_addr, 8);
+  top.io_busResp_readData = 0xe5830000; // STR r0,[r3].
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("rom data store request address", top.io_busReq_addr, 0x08000000);
+  expectEq("rom data store request access", top.io_busReq_access, 2);
+  expectEq("rom data store request direction", top.io_busReq_readNotWrite, 0);
+  top.io_busResp_done = 1;
+  top.eval();
+  expectEq("default rom data write cycles", top.io_newCycles, 9);
+  tick(top);
+  expectEq("post rom data store fetch address", top.io_busReq_addr, 12);
   top.io_busResp_readData = 0xe12fff13; // BX r3.
   tick(top);
   expectEq("rom arm fetch request address", top.io_busReq_addr, 0x08000000);
@@ -728,7 +740,16 @@ int main(int argc, char **argv) {
   top.io_busResp_readData = 0x55667788;
   top.io_busResp_done = 1;
   top.eval();
-  expectEq("waitcnt rom data word cycles", top.io_newCycles, 7);
+  expectEq("waitcnt rom data word cycles", top.io_newCycles, 9);
+  tick(top);
+  top.io_busResp_readData = 0xe5830000; // STR r0,[r3].
+  tick(top);
+  top.io_busResp_done = 0;
+  top.eval();
+  expectEq("waitcnt rom data store request address", top.io_busReq_addr, 0x08000000);
+  top.io_busResp_done = 1;
+  top.eval();
+  expectEq("waitcnt rom data write cycles", top.io_newCycles, 8);
   tick(top);
   top.io_busResp_readData = 0xe12fff13; // BX r3.
   tick(top);
