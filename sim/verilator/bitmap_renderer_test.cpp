@@ -158,6 +158,28 @@ int main(int argc, char **argv) {
   expectEq("mode3 pixel data", top.io_pixel_data, expandRgb15(0x03e0));
 
   initialize(top);
+  top.io_display_dispcnt = (1u << 10) | 3u;
+  top.io_display_vcount = 0;
+  bool mode3CacheFirstPixelSeen = false;
+  bool mode3CacheSecondPixelSeen = false;
+  for (int cycle = 0; cycle < 16 && !mode3CacheSecondPixelSeen; ++cycle) {
+    top.io_display_dot = cycle;
+    top.io_vramScanReadData = 0x7c0003e0;
+    top.io_vramScanReadValid = cycle == 0 ? 1 : 0;
+    tick(top);
+    if (top.io_pixel_we && top.io_pixel_x == 0) {
+      mode3CacheFirstPixelSeen = true;
+      expectEq("mode3 cached low half data", top.io_pixel_data, expandRgb15(0x03e0));
+    }
+    if (top.io_pixel_we && top.io_pixel_x == 1) {
+      mode3CacheSecondPixelSeen = true;
+      expectEq("mode3 cached high half without vram valid", top.io_pixel_data, expandRgb15(0x7c00));
+    }
+  }
+  expectEq("mode3 cached first pixel observed", mode3CacheFirstPixelSeen, true);
+  expectEq("mode3 cached second pixel observed", mode3CacheSecondPixelSeen, true);
+
+  initialize(top);
   top.io_display_dispcnt = 3u;
   top.io_display_vcount = 0;
   top.io_display_dot = 0;

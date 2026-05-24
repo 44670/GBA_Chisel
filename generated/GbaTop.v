@@ -13632,6 +13632,15 @@ module BitmapRenderer(
   wire [16:0] _mode4ByteAddr_T_1 = _affineY_T_4[24:8] * 17'hF0 + _affineX_T_4[24:8];
   wire [16:0] _mode5ByteAddr_T_2 = _affineY_T_4[24:8] * 17'h140 + _GEN_0;
   wire [14:0] mode4PageWord = io_display_dispcnt[4] ? 15'h2800 : 15'h0;
+  wire [14:0] bitmapVramScanAddr =
+    mode5
+      ? mode4PageWord + _mode5ByteAddr_T_2[16:2]
+      : mode4
+          ? mode4PageWord + _mode4ByteAddr_T_1[16:2]
+          : mode3 ? _mode3ByteAddr_T_2[16:2] : 15'h0;
+  reg  [14:0] bitmapLastVramAddr;
+  reg  [31:0] bitmapLastVramData;
+  reg         bitmapLastVramValid;
   reg  [7:0]  xReg;
   reg  [7:0]  yReg;
   reg  [2:0]  modeReg;
@@ -14231,37 +14240,45 @@ module BitmapRenderer(
     & (mode5
          ? $signed(_affineX_T_4[27:8]) < 20'shA0 & $signed(_affineY_T_4[27:8]) < 20'sh80
          : $signed(_affineX_T_4[27:8]) < 20'shF0 & $signed(_affineY_T_4[27:8]) < 20'shA0);
-  wire        _GEN_28 = tileState == 4'h1;
-  wire        _GEN_29 = tileState == 4'h2;
-  wire        _GEN_30 = tileState == 4'h3;
-  wire        _GEN_31 = tileState == 4'h4;
-  wire        _GEN_32 = _GEN_31 & _GEN_9 & ~tileUseCachedMap & tileAffineActive;
-  wire        _GEN_33 = _GEN_29 | _GEN_30;
-  wire        _GEN_34 = _currentBgAffine_T | _GEN_28 | _GEN_33;
-  wire        _GEN_35 = ~tileCanRun | _GEN_34;
-  wire        _GEN_36 = _GEN_31 & _GEN_9;
-  wire        _GEN_37 = _GEN_35 | ~_GEN_36;
-  wire        _GEN_38 = _currentBgAffine_T | _GEN_28;
-  wire        _GEN_39 = tileState == 4'h5;
-  wire        _GEN_40 = tileState == 4'h6;
-  wire        _GEN_41 = tileState == 4'h7;
-  wire        _GEN_42 = _GEN_41 & _GEN_11 & ~tileUseCachedColor;
-  wire        _GEN_43 = _GEN_39 | _GEN_40;
-  wire        _GEN_44 = _GEN_29 | _GEN_30 | _GEN_31 | _GEN_43;
-  wire        _GEN_45 = _currentBgAffine_T | _GEN_28 | _GEN_44;
-  wire        _GEN_46 = ~tileCanRun | _GEN_45;
-  wire        _GEN_47 = _GEN_41 & _GEN_11;
+  wire        bitmapLineStart = visible & io_display_dot == 11'h0;
+  wire        bitmapCacheHit =
+    active & ~bitmapLineStart & bitmapLastVramValid
+    & bitmapLastVramAddr == bitmapVramScanAddr;
+  wire        _GEN_28 = active & io_vramScanReadValid;
+  wire        _GEN_29 = tileState == 4'h1;
+  wire        _GEN_30 = tileState == 4'h2;
+  wire        _GEN_31 = tileState == 4'h3;
+  wire        _GEN_32 = tileState == 4'h4;
+  wire        _GEN_33 = _GEN_32 & _GEN_9 & ~tileUseCachedMap & tileAffineActive;
+  wire        _GEN_34 = _GEN_30 | _GEN_31;
+  wire        _GEN_35 = _currentBgAffine_T | _GEN_29 | _GEN_34;
+  wire        _GEN_36 = ~tileCanRun | _GEN_35;
+  wire        _GEN_37 = _GEN_32 & _GEN_9;
+  wire        _GEN_38 = _GEN_36 | ~_GEN_37;
+  wire        _GEN_39 = _currentBgAffine_T | _GEN_29;
+  wire        _GEN_40 = tileState == 4'h5;
+  wire        _GEN_41 = tileState == 4'h6;
+  wire        _GEN_42 = tileState == 4'h7;
+  wire        _GEN_43 = _GEN_42 & _GEN_11 & ~tileUseCachedColor;
+  wire        _GEN_44 = _GEN_40 | _GEN_41;
+  wire        _GEN_45 = _GEN_30 | _GEN_31 | _GEN_32 | _GEN_44;
+  wire        _GEN_46 = _currentBgAffine_T | _GEN_29 | _GEN_45;
+  wire        _GEN_47 = ~tileCanRun | _GEN_46;
+  wire        _GEN_48 = _GEN_42 & _GEN_11;
   wire [7:0]  nextPaletteIndex =
     _nextPaletteIndex_T
       ? 8'h0
       : selectedBgFourBpp ? {tilePaletteBank, tileNibble} : casez_tmp_6;
-  wire        _GEN_48 = _GEN_46 | ~_GEN_47;
-  wire        _GEN_49 = _GEN_33 | ~_GEN_36;
-  wire        _GEN_50 =
-    _GEN_44 | ~_GEN_47 | tileMosaicOutputRepeat
+  wire        _GEN_49 = _GEN_47 | ~_GEN_48;
+  wire        _GEN_50 = _GEN_34 | ~_GEN_37;
+  wire        _GEN_51 =
+    _GEN_45 | ~_GEN_48 | tileMosaicOutputRepeat
     | ~(_nextPaletteIndex_T & fallbackRegularBgValid);
   always @(posedge clock) begin
     if (reset) begin
+      bitmapLastVramAddr <= 15'h0;
+      bitmapLastVramData <= 32'h0;
+      bitmapLastVramValid <= 1'h0;
       xReg <= 8'h0;
       yReg <= 8'h0;
       modeReg <= 3'h0;
@@ -14322,6 +14339,13 @@ module BitmapRenderer(
       transparentScanReg2 <= 1'h0;
     end
     else begin
+      if (_GEN_28) begin
+        bitmapLastVramAddr <= bitmapVramScanAddr;
+        bitmapLastVramData <= io_vramScanReadData;
+      end
+      bitmapLastVramValid <=
+        _GEN_28 | ~(bitmapLineStart | ~bitmapMode | io_display_dispcnt[7])
+        & bitmapLastVramValid;
       xReg <= io_display_dot[7:0];
       yReg <= io_display_vcount;
       modeReg <= io_display_dispcnt[2:0];
@@ -14333,8 +14357,8 @@ module BitmapRenderer(
       pixelIndexReg <= {16'h0, io_display_vcount} * 24'hF0 + {13'h0, io_display_dot};
       halfSelectReg <= mode3 ? _mode3ByteAddr_T_2[1] : mode5 & _mode5ByteAddr_T_2[1];
       byteSelectReg <= _mode4ByteAddr_T_1[1:0];
-      vramWordReg <= io_vramScanReadData;
-      vramValidReg <= io_vramScanReadValid;
+      vramWordReg <= bitmapCacheHit ? bitmapLastVramData : io_vramScanReadData;
+      vramValidReg <= bitmapCacheHit | io_vramScanReadValid;
       xReg2 <= xReg;
       yReg2 <= yReg;
       modeReg2 <= modeReg;
@@ -14376,7 +14400,7 @@ module BitmapRenderer(
             tileUseCachedMap <= _tileState_T & _tileState_T_1;
           tileBgAffine <= _GEN_27 ? fallbackBgAffine : topBgAffine;
         end
-        else if (_GEN_28) begin
+        else if (_GEN_29) begin
           if (_GEN_27) begin
             tileBg <= fallbackRegularBg;
             tileBgAffine <= fallbackBgAffine;
@@ -14385,39 +14409,39 @@ module BitmapRenderer(
             tileUseCachedMap <= _tileState_T_4 & _tileState_T_5;
         end
         else begin
-          if (_GEN_50) begin
+          if (_GEN_51) begin
           end
           else
             tileBg <= fallbackRegularBg;
-          tileUseCachedMap <= _GEN_49 & tileUseCachedMap;
-          if (_GEN_50) begin
+          tileUseCachedMap <= _GEN_50 & tileUseCachedMap;
+          if (_GEN_51) begin
           end
           else
             tileBgAffine <= fallbackBgAffine;
         end
         tileX <= casez_tmp_11;
         tileY <= casez_tmp_10;
-        if (_GEN_38) begin
+        if (_GEN_39) begin
           if (~_GEN_5)
             tileVramAddr <= _GEN_8;
           tileUseCachedColor <= _GEN_5 & tileUseCachedColor;
         end
         else begin
-          if (_GEN_49) begin
+          if (_GEN_50) begin
           end
           else
             tileVramAddr <= _GEN_10;
-          if (~_GEN_33) begin
-            if (_GEN_31) begin
+          if (~_GEN_34) begin
+            if (_GEN_32) begin
               if (_GEN_9)
                 tileUseCachedColor <= tileLastColorValid & _tileState_T_8;
             end
             else
-              tileUseCachedColor <= (_GEN_43 | ~_GEN_47) & tileUseCachedColor;
+              tileUseCachedColor <= (_GEN_44 | ~_GEN_48) & tileUseCachedColor;
           end
         end
-        if (~_GEN_45) begin
-          if (_GEN_41) begin
+        if (~_GEN_46) begin
+          if (_GEN_42) begin
             if (_GEN_11) begin
               if (tileMosaicOutputRepeat)
                 tileMosaicCount <= tileMosaicCount + 4'h1;
@@ -14445,48 +14469,48 @@ module BitmapRenderer(
         tilePixelX <= tileX;
         tilePixelY <= tileY;
       end
-      if (_GEN_48) begin
+      if (_GEN_49) begin
       end
       else
         tilePaletteAddr <= {1'h0, nextPaletteIndex[7:1]};
-      if (_GEN_37) begin
+      if (_GEN_38) begin
       end
       else
         tilePaletteBank <= regularMapEntry[15:12];
-      if (_GEN_48) begin
+      if (_GEN_49) begin
       end
       else
         tilePaletteHalf <= nextPaletteIndex[0];
-      if (_GEN_37) begin
+      if (_GEN_38) begin
       end
       else begin
         tileByteLane <= tileByteOffset[1:0];
         tileNibbleHigh <= tileLocalX[0];
       end
-      if (_GEN_35 | ~_GEN_32) begin
+      if (_GEN_36 | ~_GEN_33) begin
       end
       else begin
         tileLastMapAddr <= tileVramAddr;
         tileLastMapData <= io_vramScanReadData;
       end
-      tileLastMapValid <= tileCanRun & (~_GEN_34 & _GEN_32 | tileLastMapValid);
-      if (_GEN_46 | ~_GEN_42) begin
+      tileLastMapValid <= tileCanRun & (~_GEN_35 & _GEN_33 | tileLastMapValid);
+      if (_GEN_47 | ~_GEN_43) begin
       end
       else begin
         tileLastColorAddr <= tileVramAddr;
         tileLastColorData <= io_vramScanReadData;
       end
-      tileLastColorValid <= tileCanRun & (~_GEN_45 & _GEN_42 | tileLastColorValid);
+      tileLastColorValid <= tileCanRun & (~_GEN_46 & _GEN_43 | tileLastColorValid);
       tileMosaicRepeatVisible <=
         tileCanRun
-        & (_GEN_45
+        & (_GEN_46
              ? tileMosaicRepeatVisible
-             : _GEN_41
+             : _GEN_42
                  ? (~_GEN_11 | tileMosaicOutputRepeat | ~_nextPaletteIndex_T
                     | fallbackRegularBgValid) & tileMosaicRepeatVisible
                  : ~_GEN_15 & _GEN_14 | tileMosaicRepeatVisible);
-      if (~tileCanRun | _currentBgAffine_T | _GEN_28 | _GEN_29 | _GEN_30 | _GEN_31
-          | _GEN_39 | _GEN_40 | _GEN_41 | _GEN_15 | ~_GEN_14) begin
+      if (~tileCanRun | _currentBgAffine_T | _GEN_29 | _GEN_30 | _GEN_31 | _GEN_32
+          | _GEN_40 | _GEN_41 | _GEN_42 | _GEN_15 | ~_GEN_14) begin
       end
       else begin
         tileMosaicRepeatColor <= tilePaletteColor;
@@ -14494,10 +14518,10 @@ module BitmapRenderer(
       end
       tilePixelValid <=
         tileCanRun
-        & (_GEN_38
+        & (_GEN_39
              ? _GEN_5 & ~fallbackRegularBgValid
-             : ~_GEN_44
-               & (_GEN_41
+             : ~_GEN_45
+               & (_GEN_42
                     ? _GEN_11
                       & (tileMosaicOutputRepeat | _nextPaletteIndex_T
                          & ~fallbackRegularBgValid)
@@ -14507,14 +14531,7 @@ module BitmapRenderer(
       transparentScanReg2 <= transparentScanReg2_REG;
     end
   end // always @(posedge)
-  assign io_vramScanAddr =
-    tileCanRun
-      ? tileVramAddr
-      : mode5
-          ? mode4PageWord + _mode5ByteAddr_T_2[16:2]
-          : mode4
-              ? mode4PageWord + _mode4ByteAddr_T_1[16:2]
-              : mode3 ? _mode3ByteAddr_T_2[16:2] : 15'h0;
+  assign io_vramScanAddr = tileCanRun ? tileVramAddr : bitmapVramScanAddr;
   assign io_paletteScanAddr = tileCanRun ? tilePaletteAddr : {1'h0, casez_tmp[7:1]};
   assign io_pixel_x = _GEN_26 ? xReg2 : tilePixelX;
   assign io_pixel_y = _GEN_26 ? yReg2 : tilePixelY;

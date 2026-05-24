@@ -87,6 +87,22 @@ final class BitmapRenderer extends Module {
       5.U -> mode5WordAddr
     )
   )
+  val bitmapLastVramAddr = RegInit(0.U(15.W))
+  val bitmapLastVramData = RegInit(0.U(32.W))
+  val bitmapLastVramValid = RegInit(false.B)
+  val bitmapLineStart = visible && io.display.dot === 0.U
+  val bitmapCacheHit = active && !bitmapLineStart && bitmapLastVramValid && bitmapLastVramAddr === bitmapVramScanAddr
+  val bitmapReadData = Mux(bitmapCacheHit, bitmapLastVramData, io.vramScanReadData)
+  val bitmapReadValid = bitmapCacheHit || io.vramScanReadValid
+
+  when(bitmapLineStart || !bitmapMode || forcedBlank) {
+    bitmapLastVramValid := false.B
+  }
+  when(active && io.vramScanReadValid) {
+    bitmapLastVramAddr := bitmapVramScanAddr
+    bitmapLastVramData := io.vramScanReadData
+    bitmapLastVramValid := true.B
+  }
 
   val xReg = RegNext(x, 0.U)
   val yReg = RegNext(y, 0.U)
@@ -97,8 +113,8 @@ final class BitmapRenderer extends Module {
   val pixelIndexReg = RegNext(screenPixelIndex, 0.U)
   val halfSelectReg = RegNext(Mux(mode3, mode3ByteAddr(1), Mux(mode5, mode5ByteAddr(1), false.B)), false.B)
   val byteSelectReg = RegNext(mode4ByteAddr(1, 0), 0.U)
-  val vramWordReg = RegNext(io.vramScanReadData, 0.U)
-  val vramValidReg = RegNext(io.vramScanReadValid, false.B)
+  val vramWordReg = RegNext(bitmapReadData, 0.U)
+  val vramValidReg = RegNext(bitmapReadValid, false.B)
 
   val directColor = Mux(halfSelectReg, vramWordReg(31, 16), vramWordReg(15, 0))
   val paletteIndex = MuxLookup(byteSelectReg, vramWordReg(7, 0))(
