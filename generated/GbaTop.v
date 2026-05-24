@@ -14963,6 +14963,10 @@ module DrawerMerge(
   reg  [15:0] pixelAddrPipe_2;
   reg  [15:0] pixelAddrPipe_3;
   reg  [15:0] pixelAddrPipe_4;
+  reg  [17:0] pixelRgbOut;
+  reg  [7:0]  pixelXOut;
+  reg  [7:0]  pixelYOut;
+  reg  [15:0] pixelAddrOut;
   wire [14:0] topColor =
     topLayer_layer == 3'h5
       ? io_backdrop
@@ -15082,6 +15086,10 @@ module DrawerMerge(
       pixelAddrPipe_2 <= 16'h0;
       pixelAddrPipe_3 <= 16'h0;
       pixelAddrPipe_4 <= 16'h0;
+      pixelRgbOut <= 18'h0;
+      pixelXOut <= 8'h0;
+      pixelYOut <= 8'h0;
+      pixelAddrOut <= 16'h0;
     end
     else begin
       if (io_hblank) begin
@@ -15133,12 +15141,18 @@ module DrawerMerge(
       pixelAddrPipe_2 <= pixelAddrPipe_1;
       pixelAddrPipe_3 <= pixelAddrPipe_2;
       pixelAddrPipe_4 <= pixelAddrPipe_3;
+      if (pixelValidPipe_4) begin
+        pixelRgbOut <= pixelRgbPipe_4;
+        pixelXOut <= pixelXPipe_4;
+        pixelYOut <= pixelYPipe_4;
+        pixelAddrOut <= pixelAddrPipe_4;
+      end
     end
   end // always @(posedge)
-  assign io_pixelRgb18 = pixelRgbPipe_4;
-  assign io_pixelX = pixelXPipe_4;
-  assign io_pixelY = pixelYPipe_4;
-  assign io_pixelAddr = pixelAddrPipe_4;
+  assign io_pixelRgb18 = pixelValidPipe_4 ? pixelRgbPipe_4 : pixelRgbOut;
+  assign io_pixelX = pixelValidPipe_4 ? pixelXPipe_4 : pixelXOut;
+  assign io_pixelY = pixelValidPipe_4 ? pixelYPipe_4 : pixelYOut;
+  assign io_pixelAddr = pixelValidPipe_4 ? pixelAddrPipe_4 : pixelAddrOut;
   assign io_pixelWe = pixelValidPipe_4;
 endmodule
 

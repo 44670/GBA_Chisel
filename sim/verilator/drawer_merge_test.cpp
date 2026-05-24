@@ -776,6 +776,44 @@ int main(int argc, char **argv) {
   expectEq("blend target controls hold outside hblank", top.io_outColor, brightenRef(0x4210, 16));
 
   drainPipeline(top);
+
+  setDefaults(top);
+  top.io_bgValid = 1;
+  top.io_bgColor = 0x4210;
+  top.io_bgPriority = 0;
+  top.io_enable = 0;
+  evalLatched(top);
+  top.io_bldcnt = bldModeBright | bldBgFirst(0);
+  top.io_bldy = 16;
+  top.io_hblank = 1;
+  top.io_enable = 1;
+  top.io_x = 7;
+  top.io_y = 8;
+  top.io_addr = 7 + 8 * 240;
+  tick(top);
+  top.io_hblank = 0;
+  top.io_enable = 0;
+  for (int i = 0; i < 3; ++i) {
+    tick(top);
+  }
+  expectEq("same-edge hblank pixel waits full merge latency", top.io_pixelWe, 0);
+  tick(top);
+  expectEq("same-edge hblank pixel uses previous controls", top.io_pixelColor, 0x4210);
+  expectEq("same-edge hblank pixel x", top.io_pixelX, 7);
+  drainPipeline(top);
+  top.io_enable = 1;
+  top.io_x = 8;
+  top.io_y = 8;
+  top.io_addr = 8 + 8 * 240;
+  tick(top);
+  top.io_enable = 0;
+  for (int i = 0; i < 3; ++i) {
+    tick(top);
+  }
+  tick(top);
+  expectEq("post-hblank pixel uses new controls", top.io_pixelColor, brightenRef(0x4210, 16));
+
+  drainPipeline(top);
   expectEq("pipeline drained write enable", top.io_pixelWe, 0);
 
   setDefaults(top);
@@ -805,6 +843,18 @@ int main(int argc, char **argv) {
   expectEq("pipeline layer after merge latency", top.io_pixelLayer, 0);
   tick(top);
   expectEq("pipeline write enable clears after one pixel", top.io_pixelWe, 0);
+  top.io_bgColor = 0x7c00;
+  top.io_x = 44;
+  top.io_y = 55;
+  top.io_addr = 44 + 55 * 240;
+  top.io_enable = 0;
+  for (int i = 0; i < 5; ++i) {
+    tick(top);
+  }
+  expectEq("pipeline color holds while write enable is low", top.io_pixelColor, 0x03e0);
+  expectEq("pipeline rgb holds while write enable is low", top.io_pixelRgb18, rgb18Ref(0x03e0));
+  expectEq("pipeline x holds while write enable is low", top.io_pixelX, 12);
+  expectEq("pipeline addr holds while write enable is low", top.io_pixelAddr, 12 + 34 * 240);
 
   drainPipeline(top);
   setDefaults(top);

@@ -210,13 +210,30 @@ final class DrawerMerge extends Module {
     pixelAddrPipe(i) := pixelAddrPipe(i - 1)
   }
 
-  io.pixelColor := pixelColorPipe(mergeLatency - 1)
-  io.pixelRgb18 := pixelRgbPipe(mergeLatency - 1)
-  io.pixelLayer := pixelLayerPipe(mergeLatency - 1)
-  io.pixelX := pixelXPipe(mergeLatency - 1)
-  io.pixelY := pixelYPipe(mergeLatency - 1)
-  io.pixelAddr := pixelAddrPipe(mergeLatency - 1)
-  io.pixelWe := pixelValidPipe(mergeLatency - 1)
+  val pixelColorOut = RegInit(0.U(15.W))
+  val pixelRgbOut = RegInit(0.U(18.W))
+  val pixelLayerOut = RegInit(0.U(3.W))
+  val pixelXOut = RegInit(0.U(8.W))
+  val pixelYOut = RegInit(0.U(8.W))
+  val pixelAddrOut = RegInit(0.U(16.W))
+
+  when(pixelValidPipe(mergeLatency - 1)) {
+    pixelColorOut := pixelColorPipe(mergeLatency - 1)
+    pixelRgbOut := pixelRgbPipe(mergeLatency - 1)
+    pixelLayerOut := pixelLayerPipe(mergeLatency - 1)
+    pixelXOut := pixelXPipe(mergeLatency - 1)
+    pixelYOut := pixelYPipe(mergeLatency - 1)
+    pixelAddrOut := pixelAddrPipe(mergeLatency - 1)
+  }
+
+  val pixelOutValid = pixelValidPipe(mergeLatency - 1)
+  io.pixelColor := Mux(pixelOutValid, pixelColorPipe(mergeLatency - 1), pixelColorOut)
+  io.pixelRgb18 := Mux(pixelOutValid, pixelRgbPipe(mergeLatency - 1), pixelRgbOut)
+  io.pixelLayer := Mux(pixelOutValid, pixelLayerPipe(mergeLatency - 1), pixelLayerOut)
+  io.pixelX := Mux(pixelOutValid, pixelXPipe(mergeLatency - 1), pixelXOut)
+  io.pixelY := Mux(pixelOutValid, pixelYPipe(mergeLatency - 1), pixelYOut)
+  io.pixelAddr := Mux(pixelOutValid, pixelAddrPipe(mergeLatency - 1), pixelAddrOut)
+  io.pixelWe := pixelOutValid
 }
 
 final class DrawerMergeCheck extends Module {

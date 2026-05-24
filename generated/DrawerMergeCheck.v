@@ -338,6 +338,12 @@ module DrawerMerge(
   reg  [15:0] pixelAddrPipe_2;
   reg  [15:0] pixelAddrPipe_3;
   reg  [15:0] pixelAddrPipe_4;
+  reg  [14:0] pixelColorOut;
+  reg  [17:0] pixelRgbOut;
+  reg  [2:0]  pixelLayerOut;
+  reg  [7:0]  pixelXOut;
+  reg  [7:0]  pixelYOut;
+  reg  [15:0] pixelAddrOut;
   always @(posedge clock) begin
     if (reset) begin
       dispcntReg <= 16'h0;
@@ -389,6 +395,12 @@ module DrawerMerge(
       pixelAddrPipe_2 <= 16'h0;
       pixelAddrPipe_3 <= 16'h0;
       pixelAddrPipe_4 <= 16'h0;
+      pixelColorOut <= 15'h0;
+      pixelRgbOut <= 18'h0;
+      pixelLayerOut <= 3'h0;
+      pixelXOut <= 8'h0;
+      pixelYOut <= 8'h0;
+      pixelAddrOut <= 16'h0;
     end
     else begin
       if (io_hblank) begin
@@ -450,6 +462,14 @@ module DrawerMerge(
       pixelAddrPipe_2 <= pixelAddrPipe_1;
       pixelAddrPipe_3 <= pixelAddrPipe_2;
       pixelAddrPipe_4 <= pixelAddrPipe_3;
+      if (pixelValidPipe_4) begin
+        pixelColorOut <= pixelColorPipe_4;
+        pixelRgbOut <= pixelRgbPipe_4;
+        pixelLayerOut <= pixelLayerPipe_4;
+        pixelXOut <= pixelXPipe_4;
+        pixelYOut <= pixelYPipe_4;
+        pixelAddrOut <= pixelAddrPipe_4;
+      end
     end
   end // always @(posedge)
   assign io_outColor = finalColor;
@@ -461,12 +481,12 @@ module DrawerMerge(
      finalColor[4:0],
      finalColor[4]};
   assign io_outLayer = io_outLayer_0;
-  assign io_pixelColor = pixelColorPipe_4;
-  assign io_pixelRgb18 = pixelRgbPipe_4;
-  assign io_pixelLayer = pixelLayerPipe_4;
-  assign io_pixelX = pixelXPipe_4;
-  assign io_pixelY = pixelYPipe_4;
-  assign io_pixelAddr = pixelAddrPipe_4;
+  assign io_pixelColor = pixelValidPipe_4 ? pixelColorPipe_4 : pixelColorOut;
+  assign io_pixelRgb18 = pixelValidPipe_4 ? pixelRgbPipe_4 : pixelRgbOut;
+  assign io_pixelLayer = pixelValidPipe_4 ? pixelLayerPipe_4 : pixelLayerOut;
+  assign io_pixelX = pixelValidPipe_4 ? pixelXPipe_4 : pixelXOut;
+  assign io_pixelY = pixelValidPipe_4 ? pixelYPipe_4 : pixelYOut;
+  assign io_pixelAddr = pixelValidPipe_4 ? pixelAddrPipe_4 : pixelAddrOut;
   assign io_pixelWe = pixelValidPipe_4;
 endmodule
 
