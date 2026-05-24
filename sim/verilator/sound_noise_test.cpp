@@ -107,6 +107,24 @@ int main(int argc, char **argv) {
   expectEq("noise lfsr low bit drives negative phase", soundOut(top), -3);
 
   initialize(top);
+  top.io_gbOn = 1;
+  top.io_initialVolume = 4;
+  top.io_initialVolumeWritten = 1;
+  tick(top);
+  top.io_initialVolumeWritten = 0;
+  top.io_initial = 1;
+  top.io_initialWritten = 1;
+  tick(top);
+  top.io_initialWritten = 0;
+  top.io_initial = 0;
+  top.io_newCyclesValid = 1;
+  tick(top);
+  expectEq("noise immediate valid cycle still uses trigger phase", soundOut(top), 4);
+  top.io_newCyclesValid = 0;
+  tick(top);
+  expectEq("noise polarity refresh is not delayed by valid cycle", soundOut(top), -4);
+
+  initialize(top);
   trigger(top, 2);
   expectEq("noise fifteen bit trigger seeds lfsr", debugLfsr(top), 0x7fff);
   pulseCpuCycles(top, 8);

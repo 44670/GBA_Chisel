@@ -1,7 +1,7 @@
 /target/
 /project/target/
 /project/project/
-/sim/verilator/obj_dir/
+/sim/verilator/obj_dir*/
 /sim/verilator/obj_dir_arm_alu/
 /sim/verilator/obj_dir_arm_branch/
 /sim/verilator/obj_dir_arm_condition/

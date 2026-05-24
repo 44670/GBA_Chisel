@@ -105,13 +105,12 @@ final class SoundNoiseChannel extends Module {
     }
 
     when(channelOn) {
+      waveOn := !lfsr(0)
       when(io.newCyclesValid) {
         soundCyclesFreq := soundCyclesFreq + 1.U
         soundCyclesEnvelope := soundCyclesEnvelope + 1.U
         soundCyclesLength := soundCyclesLength + 1.U
       }.otherwise {
-        waveOn := !lfsr(0)
-
         when(soundCyclesFreq >= freqDivider) {
           soundCyclesFreq := soundCyclesFreq - freqDivider
           lfsr := Mux(lfsr7Bit, Cat(0.U(8.W), feedback, lfsr(6, 1)), Cat(feedback, lfsr(14, 1)))
