@@ -148,6 +148,27 @@ int main(int argc, char **argv) {
   tick(top);
   idle(top);
 
+  evalWrite(top, 0x04000100, 0x00000011, 0, 0x1);
+  tick(top);
+  idle(top);
+  expectEq("pre-reset value changed", top.io_lowValue, 0xab11);
+  top.io_req_addr = 0x04000100;
+  top.io_req_writeData = 0x00000022;
+  top.io_req_readNotWrite = 0;
+  top.io_req_enable = 1;
+  top.io_req_access = 0;
+  top.io_req_byteEnable = 0x1;
+  top.io_req_reset = 1;
+  top.eval();
+  expectEq("bus reset suppresses readwrite pulse", top.io_lowWritten, 0);
+  expectEq("bus reset suppresses writeDone pulse", top.io_writeDoneWritten, 0);
+  tick(top);
+  top.io_req_reset = 0;
+  idle(top);
+  expectEq("bus reset restores readwrite default", top.io_lowValue, 0x1234);
+  expectEq("bus reset restores writeonly default", top.io_highWriteOnlyValue, 0x5a);
+  expectEq("bus reset restores writeDone default", top.io_writeDoneValue, 0x00);
+
   if (failures != 0) {
     std::cerr << failures << " proc register checks failed\n";
     return 1;

@@ -251,6 +251,15 @@ object Elaborate extends App {
     if (exitCode != 0) {
       sys.error(s"firtool failed for $input with exit code $exitCode")
     }
+    trimTrailingBlankLines(output)
+  }
+
+  def trimTrailingBlankLines(path: Path): Unit = {
+    val text = Files.readString(path, StandardCharsets.UTF_8)
+    val normalized = text.replaceAll("[\\t ]*(?:\\r?\\n[\\t ]*)+\\z", "\n")
+    if (normalized != text) {
+      Files.writeString(path, normalized, StandardCharsets.UTF_8)
+    }
   }
 
   runFirtool(firrtlPath, verilogPath)

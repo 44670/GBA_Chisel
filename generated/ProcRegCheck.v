@@ -8,6 +8,7 @@ module ProcReg(
   input         io_req_enable,
   input  [1:0]  io_req_access,
   input  [3:0]  io_req_byteEnable,
+  input         io_req_reset,
   input  [15:0] io_readValue,
   output [15:0] io_writeValue,
   output        io_written,
@@ -54,6 +55,8 @@ module ProcReg(
   always @(posedge clock) begin
     if (reset)
       writeValueReg <= 16'h1234;
+    else if (io_req_reset)
+      writeValueReg <= 16'h1234;
     else if (write)
       writeValueReg <=
         {io_req_byteEnable[1] ? casez_tmp_0[15] : writeValueReg[15],
@@ -74,8 +77,8 @@ module ProcReg(
          io_req_byteEnable[0] ? casez_tmp_0[0] : writeValueReg[0]};
   end // always @(posedge)
   assign io_writeValue = writeValueReg;
-  assign io_written = write;
-  assign io_byteEnableWritten = write ? io_req_byteEnable : 4'h0;
+  assign io_written = ~io_req_reset & write;
+  assign io_byteEnableWritten = io_req_reset | ~write ? 4'h0 : io_req_byteEnable;
   assign io_resp_readData = {16'h0, io_readValue};
   assign io_resp_done = hit;
   assign io_resp_unread = io_req_enable & ~hit;
@@ -90,6 +93,7 @@ module ProcReg_1(
   input         io_req_enable,
   input  [1:0]  io_req_access,
   input  [3:0]  io_req_byteEnable,
+  input         io_req_reset,
   output [7:0]  io_writeValue,
   output        io_written,
   output [3:0]  io_byteEnableWritten,
@@ -133,6 +137,8 @@ module ProcReg_1(
   always @(posedge clock) begin
     if (reset)
       writeValueReg <= 8'h5A;
+    else if (io_req_reset)
+      writeValueReg <= 8'h5A;
     else if (write)
       writeValueReg <=
         {io_req_byteEnable[1] ? casez_tmp_0[15] : writeValueReg[7],
@@ -145,8 +151,8 @@ module ProcReg_1(
          io_req_byteEnable[1] ? casez_tmp_0[8] : writeValueReg[0]};
   end // always @(posedge)
   assign io_writeValue = writeValueReg;
-  assign io_written = write;
-  assign io_byteEnableWritten = write ? io_req_byteEnable : 4'h0;
+  assign io_written = ~io_req_reset & write;
+  assign io_byteEnableWritten = io_req_reset | ~write ? 4'h0 : io_req_byteEnable;
   assign io_resp_unread = io_req_enable & ~hit;
 endmodule
 
@@ -176,6 +182,7 @@ module ProcReg_3(
   input         io_req_enable,
   input  [1:0]  io_req_access,
   input  [3:0]  io_req_byteEnable,
+  input         io_req_reset,
   output [7:0]  io_writeValue,
   output        io_written,
   output [3:0]  io_byteEnableWritten,
@@ -220,6 +227,8 @@ module ProcReg_3(
   always @(posedge clock) begin
     if (reset)
       writeValueReg <= 8'h0;
+    else if (io_req_reset)
+      writeValueReg <= 8'h0;
     else if (write)
       writeValueReg <=
         {io_req_byteEnable[0] ? casez_tmp_0[7] : writeValueReg[7],
@@ -232,8 +241,8 @@ module ProcReg_3(
          io_req_byteEnable[0] ? casez_tmp_0[0] : writeValueReg[0]};
   end // always @(posedge)
   assign io_writeValue = writeValueReg;
-  assign io_written = write;
-  assign io_byteEnableWritten = write ? io_req_byteEnable : 4'h0;
+  assign io_written = ~io_req_reset & write;
+  assign io_byteEnableWritten = io_req_reset | ~write ? 4'h0 : io_req_byteEnable;
   assign io_resp_done = hit;
   assign io_resp_unread = io_req_enable & ~hit;
 endmodule
@@ -285,6 +294,7 @@ module ProcRegCheck(
     .io_req_enable        (io_req_enable),
     .io_req_access        (io_req_access),
     .io_req_byteEnable    (io_req_byteEnable),
+    .io_req_reset         (io_req_reset),
     .io_readValue         (_low_io_writeValue),
     .io_writeValue        (_low_io_writeValue),
     .io_written           (io_lowWritten),
@@ -302,6 +312,7 @@ module ProcRegCheck(
     .io_req_enable        (io_req_enable),
     .io_req_access        (io_req_access),
     .io_req_byteEnable    (io_req_byteEnable),
+    .io_req_reset         (io_req_reset),
     .io_writeValue        (io_highWriteOnlyValue),
     .io_written           (io_highWriteOnlyWritten),
     .io_byteEnableWritten (io_highByteEnableWritten),
@@ -324,6 +335,7 @@ module ProcRegCheck(
     .io_req_enable        (io_req_enable),
     .io_req_access        (io_req_access),
     .io_req_byteEnable    (io_req_byteEnable),
+    .io_req_reset         (io_req_reset),
     .io_writeValue        (io_writeDoneValue),
     .io_written           (io_writeDoneWritten),
     .io_byteEnableWritten (io_writeDoneByteEnableWritten),

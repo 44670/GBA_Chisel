@@ -54,7 +54,9 @@ final class ProcReg(
 
   io.written := false.B
   io.byteEnableWritten := 0.U
-  when(write) {
+  when(io.req.reset) {
+    writeValueReg := default.U
+  }.elsewhen(write) {
     writeValueReg := nextBits.asUInt
     io.written := true.B
     io.byteEnableWritten := io.req.byteEnable
