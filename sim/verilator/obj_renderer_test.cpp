@@ -20,7 +20,7 @@ void initialize(VObjRendererCheck &top) {
   top.reset = 1;
   top.io_display_dispcnt = 0;
   top.io_display_dispstat = 0;
-  top.io_display_vcount = 0;
+  top.io_display_vcount = 5;
   top.io_display_dot = 0;
   top.io_display_hblank = 0;
   top.io_display_vblank = 0;
@@ -454,6 +454,7 @@ int main(int argc, char **argv) {
   initialize(top);
   top.io_display_dispcnt = (1u << 12) | (1u << 6);
   top.io_display_mosaic = 1u << 12; // OBJ vertical mosaic size 1, two-line source block.
+  top.io_display_vcount = 6;
   top.io_oamScanReadValid = 1;
   top.io_vramScanReadValid = 1;
   top.io_paletteScanReadValid = 1;
@@ -598,9 +599,9 @@ int main(int argc, char **argv) {
   top.io_oamScanReadData = (0x01fcu << 16) | 0x1005u; // Mosaic 8x8 OBJ wrapping from x=-4.
   waitUntil(top, "cropped mosaic object attr2 address", [&] { return top.io_oamScanAddr == 1; });
   top.io_oamScanReadData = 0x2003u;
-  waitUntil(top, "cropped mosaic object tile address", [&] { return top.io_vramScanAddr == 0x401a; });
-  expectEq("cropped mosaic object first visible tile address", top.io_vramScanAddr, 0x401a);
-  top.io_vramScanReadData = 0x00052000u; // local x=3 has color 2; first visible local x=4 has color 5.
+  waitUntil(top, "cropped mosaic object tile address", [&] { return top.io_vramScanAddr == 0x4018; });
+  expectEq("cropped mosaic object first visible tile address", top.io_vramScanAddr, 0x4018);
+  top.io_vramScanReadData = 0x00050000u; // First visible local x=4 has color 5 on scanline y=5.
   waitUntil(top, "cropped mosaic object palette address", [&] { return top.io_paletteScanAddr == 0x92; });
   top.io_paletteScanReadData = 0x7c00001fu;
   waitUntil(top, "cropped mosaic object first visible pixel", [&] { return top.io_pixel_we == 1; });
@@ -612,6 +613,7 @@ int main(int argc, char **argv) {
   initialize(top);
   top.io_display_dispcnt = (1u << 12) | (1u << 6);
   top.io_display_mosaic = 1u << 12;
+  top.io_display_vcount = 6;
   top.io_oamScanReadValid = 1;
   top.io_vramScanReadValid = 1;
   top.io_paletteScanReadValid = 1;
@@ -657,6 +659,7 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_display_vcount = 9;
   top.io_oamScanReadValid = 1;
   top.io_vramScanReadValid = 1;
   top.io_paletteScanReadValid = 1;
@@ -691,6 +694,7 @@ int main(int argc, char **argv) {
   top.io_display_dispcnt = 0;
   tick(top);
   top.io_display_dispcnt = (1u << 12) | (1u << 6);
+  top.io_display_vcount = 0;
   top.io_oamScanReadData = 0;
   top.io_vramScanReadData = 0;
   top.io_paletteScanReadData = 0;
@@ -752,6 +756,7 @@ int main(int argc, char **argv) {
 
   initialize(top);
   top.io_display_dispcnt = (1u << 12); // OBJ enabled, two-dimensional mapping.
+  top.io_display_vcount = 0;
   top.io_oamScanReadValid = 1;
   top.io_vramScanReadValid = 1;
   top.io_paletteScanReadValid = 1;

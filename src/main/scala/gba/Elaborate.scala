@@ -42,6 +42,7 @@ import gba.cpu.ThumbImmediateDecodeCheck
 import gba.gpu.BitmapRendererCheck
 import gba.gpu.ColorEffectsCheck
 import gba.gpu.DrawerMergeCheck
+import gba.gpu.ObjOverlayBufferCheck
 import gba.gpu.ObjRendererCheck
 import gba.mem.BiosCheck
 import gba.reg.DisplayRegsCheck
@@ -153,6 +154,8 @@ object Elaborate extends App {
   val bitmapRendererVerilogPath = generatedDir.resolve("BitmapRendererCheck.v")
   val objRendererFirrtlPath = intermediateDir.resolve("ObjRendererCheck.fir")
   val objRendererVerilogPath = generatedDir.resolve("ObjRendererCheck.v")
+  val objOverlayBufferFirrtlPath = intermediateDir.resolve("ObjOverlayBufferCheck.fir")
+  val objOverlayBufferVerilogPath = generatedDir.resolve("ObjOverlayBufferCheck.v")
   val gpioPeripheralFirrtlPath = intermediateDir.resolve("GpioPeripheralCheck.fir")
   val gpioPeripheralVerilogPath = generatedDir.resolve("GpioPeripheralCheck.v")
 
@@ -232,6 +235,7 @@ object Elaborate extends App {
   Files.writeString(drawerMergeFirrtlPath, ChiselStage.emitCHIRRTL(new DrawerMergeCheck), StandardCharsets.UTF_8)
   Files.writeString(bitmapRendererFirrtlPath, ChiselStage.emitCHIRRTL(new BitmapRendererCheck), StandardCharsets.UTF_8)
   Files.writeString(objRendererFirrtlPath, ChiselStage.emitCHIRRTL(new ObjRendererCheck), StandardCharsets.UTF_8)
+  Files.writeString(objOverlayBufferFirrtlPath, ChiselStage.emitCHIRRTL(new ObjOverlayBufferCheck), StandardCharsets.UTF_8)
   Files.writeString(gpioPeripheralFirrtlPath, ChiselStage.emitCHIRRTL(new GpioPeripheralCheck), StandardCharsets.UTF_8)
 
   def runFirtool(input: Path, output: Path): Unit = {
@@ -309,5 +313,6 @@ object Elaborate extends App {
   runFirtool(drawerMergeFirrtlPath, drawerMergeVerilogPath)
   runFirtool(bitmapRendererFirrtlPath, bitmapRendererVerilogPath)
   runFirtool(objRendererFirrtlPath, objRendererVerilogPath)
+  runFirtool(objOverlayBufferFirrtlPath, objOverlayBufferVerilogPath)
   runFirtool(gpioPeripheralFirrtlPath, gpioPeripheralVerilogPath)
 }

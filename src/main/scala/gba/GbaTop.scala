@@ -13,6 +13,7 @@ import gba.dma.DmaController
 import gba.gpu.BitmapRenderer
 import gba.gpu.DrawerMerge
 import gba.gpu.ObjRenderer
+import gba.gpu.ObjOverlayBuffer
 import gba.gpu.PixelOut
 import gba.mem.Cache
 import gba.mem.MemoryMux
@@ -296,48 +297,15 @@ final class GbaTop extends Module {
 
   io.debugBus.readData := debugReadDataReg
 
-  val overlayWords = 240 * 160
-  val objOverlay = SyncReadMem(overlayWords, UInt(19.W))
-  val objWindowOverlay = SyncReadMem(overlayWords, Bool())
-  val overlayClearAddr = RegInit(0.U(16.W))
-  val overlayClearing = RegInit(true.B)
   val displayVblankPrev = RegNext(memoryMux.io.displayState.vblank, false.B)
   val displayVblankEnter = memoryMux.io.displayState.vblank && !displayVblankPrev
-  val overlayReadData = objOverlay.read(bitmapRenderer.io.pixel.addr, bitmapRenderer.io.pixel.we && !overlayClearing)
-  val objWindowReadData = objWindowOverlay.read(bitmapRenderer.io.pixel.addr, bitmapRenderer.io.pixel.we && !overlayClearing)
-  val objOverlayReadData = objOverlay.read(objRenderer.io.pixel.addr, objRenderer.io.pixel.we && !overlayClearing)
+  val objOverlayBuffer = Module(new ObjOverlayBuffer)
+  objOverlayBuffer.io.vblankEnter := displayVblankEnter
+  objOverlayBuffer.io.readAddr := bitmapRenderer.io.pixel.addr
+  objOverlayBuffer.io.readEnable := bitmapRenderer.io.pixel.we
+  objOverlayBuffer.io.writePixel := objRenderer.io.pixel
   val bitmapPixelReg = RegNext(bitmapRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
   val bgPixelRegs = RegNext(bitmapRenderer.io.bgPixels, VecInit(Seq.fill(4)(0.U.asTypeOf(new PixelOut))))
-  val objPixelWriteReg = RegNext(objRenderer.io.pixel, 0.U.asTypeOf(new PixelOut))
-  val objOverlayOccupied = objOverlayReadData(18)
-  val objOverlayPriority = objOverlayReadData(16, 15)
-  val objWindowShouldWrite = objPixelWriteReg.we && objPixelWriteReg.objWindow
-  val objOverlayShouldWrite = objPixelWriteReg.we && !objPixelWriteReg.objWindow && (!objOverlayOccupied || objPixelWriteReg.priority < objOverlayPriority)
-
-  when(displayVblankEnter) {
-    overlayClearing := true.B
-    overlayClearAddr := 0.U
-  }.elsewhen(overlayClearing) {
-    objOverlay.write(overlayClearAddr, 0.U)
-    objWindowOverlay.write(overlayClearAddr, false.B)
-    when(overlayClearAddr === (overlayWords - 1).U) {
-      overlayClearing := false.B
-    }.otherwise {
-      overlayClearAddr := overlayClearAddr + 1.U
-    }
-  }.elsewhen(objWindowShouldWrite) {
-    objWindowOverlay.write(objPixelWriteReg.addr, true.B)
-  }.elsewhen(objOverlayShouldWrite) {
-    objOverlay.write(
-      objPixelWriteReg.addr,
-      Cat(
-        1.U(1.W),
-        objPixelWriteReg.semiTransparent,
-        objPixelWriteReg.priority,
-        objPixelWriteReg.color15
-      )
-    )
-  }
 
   for (i <- 0 until 4) {
     drawerMerge.io.bg(i).valid := bgPixelRegs(i).we
@@ -350,17 +318,17 @@ final class GbaTop extends Module {
   drawerMerge.io.bgPriority(1) := memoryMux.io.displayState.bg1cnt(1, 0)
   drawerMerge.io.bgPriority(2) := memoryMux.io.displayState.bg2cnt(1, 0)
   drawerMerge.io.bgPriority(3) := memoryMux.io.displayState.bg3cnt(1, 0)
-  drawerMerge.io.obj.valid := overlayReadData(18)
-  drawerMerge.io.obj.color := overlayReadData(14, 0)
+  drawerMerge.io.obj.valid := objOverlayBuffer.io.objValid
+  drawerMerge.io.obj.color := objOverlayBuffer.io.objColor
   drawerMerge.io.obj.layer := 4.U
-  drawerMerge.io.obj.priority := overlayReadData(16, 15)
-  drawerMerge.io.obj.semiTransparent := overlayReadData(17)
+  drawerMerge.io.obj.priority := objOverlayBuffer.io.objPriority
+  drawerMerge.io.obj.semiTransparent := objOverlayBuffer.io.objSemiTransparent
   drawerMerge.io.backdrop := memoryMux.io.paletteBackdropColor
   drawerMerge.io.bldcnt := memoryMux.io.displayState.bldcnt
   drawerMerge.io.bldalpha := memoryMux.io.displayState.bldalpha
   drawerMerge.io.bldy := memoryMux.io.displayState.bldy
   drawerMerge.io.hblank := RegNext(memoryMux.io.displayState.hblankTrigger, false.B)
-  drawerMerge.io.enable := bitmapPixelReg.we && !overlayClearing
+  drawerMerge.io.enable := bitmapPixelReg.we && !objOverlayBuffer.io.initClearing
   drawerMerge.io.x := bitmapPixelReg.x
   drawerMerge.io.y := bitmapPixelReg.y
   drawerMerge.io.addr := bitmapPixelReg.addr
@@ -372,7 +340,7 @@ final class GbaTop extends Module {
   drawerMerge.io.win1v := memoryMux.io.displayState.win1v
   drawerMerge.io.winin := memoryMux.io.displayState.winin
   drawerMerge.io.winout := memoryMux.io.displayState.winout
-  drawerMerge.io.objWindow := objWindowReadData
+  drawerMerge.io.objWindow := objOverlayBuffer.io.objWindow
 
   io.pixel_out_x := drawerMerge.io.pixelX
   io.pixel_out_y := drawerMerge.io.pixelY

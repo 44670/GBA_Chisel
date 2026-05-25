@@ -170,6 +170,10 @@ OBJ_RENDERER_TOP := ObjRendererCheck
 OBJ_RENDERER_OBJ_DIR := obj_dir_obj_renderer
 OBJ_RENDERER_VERILOG := ../../generated/ObjRendererCheck.v
 OBJ_RENDERER_TEST := obj_renderer_test.cpp
+OBJ_OVERLAY_TOP := ObjOverlayBufferCheck
+OBJ_OVERLAY_OBJ_DIR := obj_dir_obj_overlay_buffer
+OBJ_OVERLAY_VERILOG := ../../generated/ObjOverlayBufferCheck.v
+OBJ_OVERLAY_TEST := obj_overlay_buffer_test.cpp
 
 GPIO_TOP := GpioPeripheralCheck
 GPIO_OBJ_DIR := obj_dir_gpio_peripheral
@@ -284,7 +288,7 @@ GOODBOY_TRACE ?= ../../out/goodboy-smoke.csv
 GOODBOY_FRAMES ?= 180
 GOODBOY_TIMEOUT ?= 240s
 
-.PHONY: all clean test test-focused test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cache test-cache-softmap test-color-effects test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-swap test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-dma-controller test-drawer-merge test-gba-top-debug-bus test-goodboy test-gpio-peripheral test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-renderer test-palette-ram test-proc-bus-hold test-proc-reg test-psg-cycle-divider test-reserved-regs test-serial-block test-sound-dma test-sound-noise test-sound-regs test-sound-square test-sound-wave test-sync-fifo test-sync-fifo-near-zero test-sync-ram test-sync-ram-dual test-sync-ram-dual-byteenable test-sync-ram-dual-notpow2 test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-loadstore test-thumb-stack test-timer-block test-vram test-workram
+.PHONY: all clean test test-focused test-arm-alu test-arm-branch test-arm-condition test-arm-data-processing-decode test-arm-data-processing-execute test-arm-immediate test-arm-shifter test-bios test-bitmap-renderer test-cache test-cache-softmap test-color-effects test-cpu-arm-bl test-cpu-arm-block test-cpu-arm-halfword test-cpu-arm-long-multiply test-cpu-arm-loop test-cpu-arm-multiply test-cpu-arm-psr test-cpu-arm-swap test-cpu-arm-writeback test-cpu-boundary test-cpu-irq test-cpu-register-file test-cpu-swi test-display-regs test-dma-controller test-drawer-merge test-gba-top-debug-bus test-goodboy test-gpio-peripheral test-keypad-regs test-masked-ram test-memorymux test-oam-ram test-obj-overlay-buffer test-obj-renderer test-palette-ram test-proc-bus-hold test-proc-reg test-psg-cycle-divider test-reserved-regs test-serial-block test-sound-dma test-sound-noise test-sound-regs test-sound-square test-sound-wave test-sync-fifo test-sync-fifo-near-zero test-sync-ram test-sync-ram-dual test-sync-ram-dual-byteenable test-sync-ram-dual-notpow2 test-system-regs test-thumb-alu test-thumb-alu-decode test-thumb-bl test-thumb-block test-thumb-branch-decode test-thumb-format0-decode test-thumb-immediate-decode test-thumb-loadstore test-thumb-stack test-timer-block test-vram test-workram
 
 all: $(BIN)
 
@@ -296,7 +300,7 @@ test-focused: test-gba-top-debug-bus test-memorymux test-reserved-regs test-cach
 	test-keypad-regs test-timer-block test-serial-block test-sound-regs \
 	test-sound-dma test-psg-cycle-divider test-sound-square test-sound-noise test-sound-wave \
 	test-color-effects test-drawer-merge test-dma-controller test-bitmap-renderer \
-	test-obj-renderer test-gpio-peripheral test-cpu-boundary test-cpu-arm-bl \
+	test-obj-renderer test-obj-overlay-buffer test-gpio-peripheral test-cpu-boundary test-cpu-arm-bl \
 	test-cpu-arm-halfword test-cpu-arm-block test-cpu-arm-writeback \
 	test-cpu-arm-multiply test-cpu-arm-long-multiply test-cpu-arm-loop \
 	test-cpu-arm-psr test-cpu-arm-swap test-cpu-swi test-cpu-irq \
@@ -540,6 +544,12 @@ test-obj-renderer: $(OBJ_RENDERER_VERILOG) $(OBJ_RENDERER_TEST)
 		--Mdir $(OBJ_RENDERER_OBJ_DIR) -CFLAGS "-std=c++17"
 	$(MAKE) -C $(OBJ_RENDERER_OBJ_DIR) -f V$(OBJ_RENDERER_TOP).mk
 	$(OBJ_RENDERER_OBJ_DIR)/V$(OBJ_RENDERER_TOP)
+
+test-obj-overlay-buffer: $(OBJ_OVERLAY_VERILOG) $(OBJ_OVERLAY_TEST)
+	verilator --cc $(OBJ_OVERLAY_VERILOG) --exe $(OBJ_OVERLAY_TEST) --top-module $(OBJ_OVERLAY_TOP) \
+		--Mdir $(OBJ_OVERLAY_OBJ_DIR) -CFLAGS "-std=c++17"
+	$(MAKE) -C $(OBJ_OVERLAY_OBJ_DIR) -f V$(OBJ_OVERLAY_TOP).mk
+	$(OBJ_OVERLAY_OBJ_DIR)/V$(OBJ_OVERLAY_TOP)
 
 test-gpio-peripheral: $(GPIO_VERILOG) $(GPIO_TEST)
 	verilator --cc $(GPIO_VERILOG) --exe $(GPIO_TEST) --top-module $(GPIO_TOP) \

@@ -110,6 +110,8 @@ final class ObjRenderer extends Module {
   val affinePd = RegInit(0.U(16.W))
   val objWidth = RegInit(8.U(7.W))
   val objHeight = RegInit(8.U(7.W))
+  val fieldWidthReg = RegInit(8.U(8.W))
+  val fieldHeightReg = RegInit(8.U(8.W))
   val objColorIndex = RegInit(0.U(8.W))
   val objPaletteHalf = RegInit(false.B)
   val objPaletteAddr = RegInit(0.U(8.W))
@@ -130,7 +132,7 @@ final class ObjRenderer extends Module {
   val nonzeroCount = RegInit(0.U(8.W))
   val pixelOutCount = RegInit(0.U(8.W))
 
-  val enabled = io.display.dispcnt(12) && !io.display.dispcnt(7)
+  val enabled = io.display.dispcnt(12) && !io.display.dispcnt(7) && !io.display.vblank && io.display.vcount < 160.U
   val oneDimMapping = io.display.dispcnt(6)
   val affine = attr0(8)
   val disabled = !affine && attr0(9)
@@ -146,8 +148,8 @@ final class ObjRenderer extends Module {
   val paletteBank = attr2(15, 12)
   val supportedObj = enabled && shape =/= 3.U && ((!affine && !disabled) || affine)
   val affineDouble = affine && attr0(9)
-  val fieldWidth = Mux(affineDouble, Cat(objWidth, 0.U(1.W)), Cat(0.U(1.W), objWidth))
-  val fieldHeight = Mux(affineDouble, Cat(objHeight, 0.U(1.W)), Cat(0.U(1.W), objHeight))
+  val fieldWidth = fieldWidthReg
+  val fieldHeight = fieldHeightReg
   val screenXFull = rawX + pixelX
   val screenYFull = rawY + pixelY
   val screenXWrapped = screenXFull(8, 0)
@@ -204,17 +206,23 @@ final class ObjRenderer extends Module {
   val nextPaletteIndex = Mux(color256, nextColorIndex, Cat(paletteBank, tileNibble))
   val paletteColor = Mux(objPaletteHalf, io.paletteScanReadData(30, 16), io.paletteScanReadData(14, 0))
   val affineMatrixBase = Cat(attr1(13, 9), 0.U(3.W))
+  val nextObjWidth = widthFor(attr0(15, 14), attr1(15, 14))
+  val nextObjHeight = heightFor(attr0(15, 14), attr1(15, 14))
+  val nextAffineDouble = attr0(8) && attr0(9)
+  val nextFieldWidth = Mux(nextAffineDouble, Cat(nextObjWidth, 0.U(1.W)), Cat(0.U(1.W), nextObjWidth))
+  val nextFieldHeight = Mux(nextAffineDouble, Cat(nextObjHeight, 0.U(1.W)), Cat(0.U(1.W), nextObjHeight))
+  val nextRawYWide = Cat(0.U(1.W), attr0(7, 0))
+  val nextObjTopWrapThreshold = 256.U(9.W) - Cat(0.U(1.W), nextFieldHeight)
+  val nextObjTopSigned =
+    Mux(nextRawYWide > nextObjTopWrapThreshold, nextRawYWide.asSInt - 256.S(10.W), nextRawYWide.asSInt)
+  val targetLineSigned = Cat(0.U(1.W), io.display.vcount).asSInt
+  val nextLineObjY = targetLineSigned - nextObjTopSigned
+  val nextLineInField = nextLineObjY >= 0.S && nextLineObjY < Cat(0.U(1.W), nextFieldHeight).asSInt
 
   def advancePixel(): Unit = {
     when(pixelX === fieldWidth - 1.U) {
       pixelX := 0.U
-      when(pixelY === fieldHeight - 1.U) {
-        pixelY := 0.U
-        finishObject()
-      }.otherwise {
-        pixelY := pixelY + 1.U
-        state := pixelSetup
-      }
+      finishObject()
     }.otherwise {
       pixelX := pixelX + 1.U
       state := pixelSetup
@@ -274,11 +282,13 @@ final class ObjRenderer extends Module {
       is(oam1Wait1) {
         when(io.oamScanReadValid) {
           attr2 := io.oamScanReadData(15, 0)
-          objWidth := widthFor(attr0(15, 14), attr1(15, 14))
-          objHeight := heightFor(attr0(15, 14), attr1(15, 14))
+          objWidth := nextObjWidth
+          objHeight := nextObjHeight
+          fieldWidthReg := nextFieldWidth
+          fieldHeightReg := nextFieldHeight
           pixelX := 0.U
-          pixelY := 0.U
-          when(supportedObj) {
+          pixelY := nextLineObjY.asUInt(6, 0)
+          when(supportedObj && nextLineInField) {
             supportedCount := supportedCount + 1.U
             when(affine) {
               objOamAddr := affineMatrixBase + 1.U
