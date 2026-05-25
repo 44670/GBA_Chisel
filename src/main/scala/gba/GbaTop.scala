@@ -192,7 +192,15 @@ final class GbaTop extends Module {
   memoryMux.io.busLowBits := Mux(debugSelected || dma.io.busActive, 0.U, cpu.io.busLowBits)
   memoryMux.io.lastRead := cpu.io.lastRead
   memoryMux.io.lastReadDma := dma.io.lastRead
-  memoryMux.io.lastAccessDma := dma.io.busActive && !debugSelected
+  val lastAccessDmaReg = RegInit(false.B)
+  when(coreReset) {
+    lastAccessDmaReg := false.B
+  }.elsewhen(cpu.io.done) {
+    lastAccessDmaReg := false.B
+  }.elsewhen(dma.io.busReq.enable) {
+    lastAccessDmaReg := true.B
+  }
+  memoryMux.io.lastAccessDma := lastAccessDmaReg
   memoryMux.io.keypad := io.keypad
   memoryMux.io.timerNewCycles := effectiveNewCycles
   memoryMux.io.timerNewCyclesValid := effectiveNewCyclesValid

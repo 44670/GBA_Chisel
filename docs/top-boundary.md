@@ -37,8 +37,14 @@ platform/emulator convenience ports.
 - Platform SDRAM pinout details are represented as a simpler ROM read port for
   the Verilator runner boundary.
 
-The current implementation is a partial behavioral core. The public boundary is
-stable enough for the self-contained Verilator runner to load
-`samples/goodBoyAdv.gba`, count generated VBlank edges, and emit PNG/state/CSV
-outputs from generated Verilog, but the manifest still lists many incomplete
-CPU, PPU, APU, DMA, cartridge, and timing behaviors.
+## Closure Status
+
+`gba.GbaTop` closes the `rtl/gba_top.vhd` integration row. The subordinate CPU,
+DMA, memory, PPU, APU, timer, keypad, serial, and cartridge rows are either
+complete or explicitly excluded as non-GBA platform glue in the manifest.
+
+The top boundary includes the VHDL-visible CPU/DMA/memory arbitration contract,
+including debug-bus priority, CPU-visible DMA idle admission, `vram_cycle`
+cycle-pulse routing, and the `last_access_dma` open-bus source latch. The
+self-contained Verilator runner loads `samples/goodBoyAdv.gba`, counts generated
+VBlank edges, and emits PNG/state/CSV artifacts from generated Verilog.

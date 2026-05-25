@@ -38,7 +38,7 @@ uint32_t expandRgb15(uint16_t color) {
   return (r << 12) | (g << 6) | b;
 }
 
-void initialize(VGbaTop &top) {
+void initializeInputs(VGbaTop &top) {
   top.clock = 0;
   top.reset = 1;
   top.io_resetN = 0;
@@ -71,12 +71,35 @@ void initialize(VGbaTop &top) {
   top.io_debugBus_access = 0;
   top.io_debugBus_writeData = 0;
   top.io_debugBus_written = 0;
-  tick(top);
-  top.io_biosWrite_addr = 0;
-  top.io_biosWrite_data = 0xeafffffe;  // ARM B .; keep the CPU from disturbing test RAM.
-  top.io_biosWrite_write = 1;
-  tick(top);
+}
+
+void loadBiosWords(VGbaTop &top, const uint32_t *words, int count) {
+  for (int i = 0; i < count; ++i) {
+    top.io_biosWrite_addr = i;
+    top.io_biosWrite_data = words[i];
+    top.io_biosWrite_write = 1;
+    tick(top);
+  }
   top.io_biosWrite_write = 0;
+  top.io_biosWrite_addr = 0;
+  top.io_biosWrite_data = 0;
+}
+
+void initialize(VGbaTop &top) {
+  initializeInputs(top);
+  tick(top);
+  const uint32_t loop = 0xeafffffe;  // ARM B .; keep the CPU from disturbing test RAM.
+  loadBiosWords(top, &loop, 1);
+  top.reset = 0;
+  top.io_resetN = 1;
+  top.io_gbaOn = 1;
+  tick(top);
+}
+
+void initializeWithProgram(VGbaTop &top, const uint32_t *program, int words) {
+  initializeInputs(top);
+  tick(top);
+  loadBiosWords(top, program, words);
   top.reset = 0;
   top.io_resetN = 1;
   top.io_gbaOn = 1;
@@ -205,6 +228,37 @@ int main(int argc, char **argv) {
       ++failures;
     }
   }
+
+  const uint32_t dmaProgram[] = {
+      0xe59f002c,  // LDR r0, =0xa5c33c5a
+      0xe59f102c,  // LDR r1, =0x02000100
+      0xe59f202c,  // LDR r2, =0x02000104
+      0xe59f302c,  // LDR r3, =0x040000b0
+      0xe59f402c,  // LDR r4, =0x04000300
+      0xe5810000,  // STR r0, [r1]
+      0xe5831000,  // STR r1, [r3]
+      0xe5832004,  // STR r2, [r3, #4]
+      0xe59f5020,  // LDR r5, =0x84000001
+      0xe5835008,  // STR r5, [r3, #8]
+      0xe3a06000,  // MOV r6, #0
+      0xe1c460b0,  // STRH r6, [r4]
+      0xeafffffe,  // B .
+      0xa5c33c5a,
+      0x02000100,
+      0x02000104,
+      0x040000b0,
+      0x04000300,
+      0x84000001,
+  };
+  VGbaTop dmaTop{&context};
+  initializeWithProgram(dmaTop, dmaProgram, static_cast<int>(sizeof(dmaProgram) / sizeof(dmaProgram[0])));
+  for (int i = 0; i < 20000; ++i) {
+    tick(dmaTop);
+  }
+  expectEq("program dma word copy", debugAccess(dmaTop, 0x02000104, true, 2, 0),
+           0xa5c33c5a);
+  expectEq("program open bus after dma source",
+           debugAccess(dmaTop, 0x01000000, true, 2, 0), 0xa5c33c5a);
 
   if (failures != 0) {
     std::cerr << failures << " GbaTop debug bus checks failed\n";

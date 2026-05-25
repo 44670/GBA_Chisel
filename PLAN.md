@@ -137,21 +137,21 @@ A manifest row may move to `complete` only when all conditions are true:
 - `docs/translation-manifest.md` and `docs/completion-audit.md` agree with the
   new status.
 
-## Current Partial File Queue
+## File Closure Queue
 
-The queue below is ordered to maximize complete-file progress while respecting
-dependencies. A later file may move earlier only if it can be closed end to end
-without creating a partial intermediate commit.
+The queue below was ordered to maximize complete-file progress while respecting
+dependencies. It is now closed; future work should add validation breadth or fix
+regressions as new file-level batches rather than reopening one-edge commits.
 
-| Order | File or file set | Closure target | Required evidence |
+| Order | File or file set | Closure target | Status |
 |---|---|---|---|
-| 1 | `rtl/gba_cpu.vhd` | Complete ARM7TDMI instruction behavior, exceptions, banked state, debug outputs, prefetch, and wait-state/cycle accounting. | All CPU tests, `test-memorymux`, dialect on CPU/top, GoodBoy with trace. |
-| 2 | `rtl/gba_top.vhd` | Complete top-level integration boundary after all subordinate rows are closed. | `test-gba-top-debug-bus`, `test-focused`, `test-goodboy`, final GoodBoy artifact check, dialect on all generated RTL. |
+| 1 | `rtl/gba_cpu.vhd` | Complete ARM7TDMI instruction behavior, exceptions, banked state, debug outputs, prefetch, and wait-state/cycle accounting. | Closed in `e9fb527` with CPU tests, dialect on CPU/top, focused regressions, and GoodBoy trace evidence. |
+| 2 | `rtl/gba_top.vhd` | Complete top-level integration boundary after all subordinate rows are closed. | Closed by the final top-level batch with `test-gba-top-debug-bus`, `test-focused`, `test-goodboy`, final GoodBoy artifact check, manifest check, and dialect on all generated RTL. |
 
 ## Dependency Rules
 
-- `rtl/gba_top.vhd` is last. It cannot be complete while CPU, DMA, memory, PPU,
-  or APU rows remain partial.
+- `rtl/gba_top.vhd` was closed last, after CPU, DMA, memory, PPU, and APU rows
+  were complete or explicitly excluded.
 - `rtl/gba_memorymux.vhd` is closed; keep any future memory-map fixes grouped
   with the owning whole-file row unless a regression proves this row incomplete.
 - `rtl/gba_gpu.vhd` should be closed after its drawer, timing, color, and display
@@ -184,8 +184,7 @@ Close DMA reference files
 
 ## Final Completion Audit
 
-Only after all queued rows are closed should the project be described as
-complete. Final audit requirements:
+All queued rows are closed when these final audit requirements pass:
 
 - `scripts/check_manifest.py` reports all 44 qip-listed VHDL files covered.
 - No required row in `docs/translation-manifest.md` is `planned` or `partial`.
