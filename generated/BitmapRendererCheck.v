@@ -1244,12 +1244,12 @@ module BitmapRenderer(
                : take_1 ? tileBgOutColor_1 : tileBgOutValid_0 ? tileBgOutColor_0 : 15'h0)
       : 15'h0;
   wire [17:0] bitmapPixel_data =
-    {bitmapOutputColor[14:10],
-     bitmapOutputColor[14],
+    {bitmapOutputColor[4:0],
+     bitmapOutputColor[4],
      bitmapOutputColor[9:5],
      bitmapOutputColor[9],
-     bitmapOutputColor[4:0],
-     bitmapOutputColor[4]};
+     bitmapOutputColor[14:10],
+     bitmapOutputColor[14]};
   reg         transparentScanReg2_REG;
   reg         transparentScanReg2;
   wire        _GEN_48 = forcedBlankReg2 | ~tilePixelValid;
@@ -1826,12 +1826,12 @@ module BitmapRenderer(
   assign io_bgPixels_0_color15 = tileBgOutColor_0;
   assign io_bgPixels_0_priority = tileBgOutPriority_0;
   assign io_bgPixels_0_data =
-    {tileBgOutColor_0[14:10],
-     tileBgOutColor_0[14],
+    {tileBgOutColor_0[4:0],
+     tileBgOutColor_0[4],
      tileBgOutColor_0[9:5],
      tileBgOutColor_0[9],
-     tileBgOutColor_0[4:0],
-     tileBgOutColor_0[4]};
+     tileBgOutColor_0[14:10],
+     tileBgOutColor_0[14]};
   assign io_bgPixels_0_we = tileBgOutValid_0;
   assign io_bgPixels_1_x = tilePixelX;
   assign io_bgPixels_1_y = tilePixelY;
@@ -1839,12 +1839,12 @@ module BitmapRenderer(
   assign io_bgPixels_1_color15 = tileBgOutColor_1;
   assign io_bgPixels_1_priority = tileBgOutPriority_1;
   assign io_bgPixels_1_data =
-    {tileBgOutColor_1[14:10],
-     tileBgOutColor_1[14],
+    {tileBgOutColor_1[4:0],
+     tileBgOutColor_1[4],
      tileBgOutColor_1[9:5],
      tileBgOutColor_1[9],
-     tileBgOutColor_1[4:0],
-     tileBgOutColor_1[4]};
+     tileBgOutColor_1[14:10],
+     tileBgOutColor_1[14]};
   assign io_bgPixels_1_we = tileBgOutValid_1;
   assign io_bgPixels_2_x = bitmapOutputValid ? xReg2 : tilePixelX;
   assign io_bgPixels_2_y = bitmapOutputValid ? yReg2 : tilePixelY;
@@ -1856,12 +1856,12 @@ module BitmapRenderer(
   assign io_bgPixels_2_data =
     bitmapOutputValid
       ? bitmapPixel_data
-      : {tileBgOutColor_2[14:10],
-         tileBgOutColor_2[14],
+      : {tileBgOutColor_2[4:0],
+         tileBgOutColor_2[4],
          tileBgOutColor_2[9:5],
          tileBgOutColor_2[9],
-         tileBgOutColor_2[4:0],
-         tileBgOutColor_2[4]};
+         tileBgOutColor_2[14:10],
+         tileBgOutColor_2[14]};
   assign io_bgPixels_2_we = bitmapOutputValid | tileBgOutValid_2;
   assign io_bgPixels_3_x = tilePixelX;
   assign io_bgPixels_3_y = tilePixelY;
@@ -1869,12 +1869,12 @@ module BitmapRenderer(
   assign io_bgPixels_3_color15 = tileBgOutColor_3;
   assign io_bgPixels_3_priority = tileBgOutPriority_3;
   assign io_bgPixels_3_data =
-    {tileBgOutColor_3[14:10],
-     tileBgOutColor_3[14],
+    {tileBgOutColor_3[4:0],
+     tileBgOutColor_3[4],
      tileBgOutColor_3[9:5],
      tileBgOutColor_3[9],
-     tileBgOutColor_3[4:0],
-     tileBgOutColor_3[4]};
+     tileBgOutColor_3[14:10],
+     tileBgOutColor_3[14]};
   assign io_bgPixels_3_we = tileBgOutValid_3;
   assign io_pixel_x = _GEN_48 ? xReg2 : tilePixelX;
   assign io_pixel_y = _GEN_48 ? yReg2 : tilePixelY;
@@ -1906,12 +1906,12 @@ module BitmapRenderer(
     forcedBlankReg2
       ? 18'h3FFFF
       : tilePixelValid
-          ? {tilePixel_color15[14:10],
-             tilePixel_color15[14],
+          ? {tilePixel_color15[4:0],
+             tilePixel_color15[4],
              tilePixel_color15[9:5],
              tilePixel_color15[9],
-             tilePixel_color15[4:0],
-             tilePixel_color15[4]}
+             tilePixel_color15[14:10],
+             tilePixel_color15[14]}
           : bitmapOutputValid ? bitmapPixel_data : 18'h0;
   assign io_pixel_we =
     forcedBlankReg2

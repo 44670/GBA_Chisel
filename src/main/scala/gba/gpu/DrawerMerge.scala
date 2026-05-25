@@ -50,7 +50,7 @@ final class DrawerMerge extends Module {
   val io = IO(new DrawerMergeIo)
 
   private def expand5(value: UInt): UInt = Cat(value, value(4))
-  private def rgb15ToRgb18(value: UInt): UInt = Cat(expand5(value(14, 10)), expand5(value(9, 5)), expand5(value(4, 0)))
+  private def rgb15ToRgb18(value: UInt): UInt = Cat(expand5(value(4, 0)), expand5(value(9, 5)), expand5(value(14, 10)))
   private def inWindow(pos: UInt, start: UInt, end: UInt): Bool =
     Mux(start <= end, pos >= start && pos < end, pos >= start || pos < end)
   private def bgWindowEnable(enables: UInt, layer: UInt): Bool =

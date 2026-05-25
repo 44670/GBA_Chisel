@@ -432,12 +432,12 @@ module DrawerMerge(
       pixelRgbPipe_0 <=
         io_forcedBlank
           ? 18'h3FFFF
-          : {finalColor[14:10],
-             finalColor[14],
+          : {finalColor[4:0],
+             finalColor[4],
              finalColor[9:5],
              finalColor[9],
-             finalColor[4:0],
-             finalColor[4]};
+             finalColor[14:10],
+             finalColor[14]};
       pixelRgbPipe_1 <= pixelRgbPipe_0;
       pixelRgbPipe_2 <= pixelRgbPipe_1;
       pixelRgbPipe_3 <= pixelRgbPipe_2;
@@ -474,12 +474,12 @@ module DrawerMerge(
   end // always @(posedge)
   assign io_outColor = finalColor;
   assign io_outRgb18 =
-    {finalColor[14:10],
-     finalColor[14],
+    {finalColor[4:0],
+     finalColor[4],
      finalColor[9:5],
      finalColor[9],
-     finalColor[4:0],
-     finalColor[4]};
+     finalColor[14:10],
+     finalColor[14]};
   assign io_outLayer = io_outLayer_0;
   assign io_pixelColor = pixelValidPipe_4 ? pixelColorPipe_4 : pixelColorOut;
   assign io_pixelRgb18 = pixelValidPipe_4 ? pixelRgbPipe_4 : pixelRgbOut;

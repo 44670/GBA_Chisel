@@ -95,9 +95,9 @@ uint16_t darkenRef(uint16_t color, uint8_t coeff) {
 }
 
 uint32_t rgb18Ref(uint16_t color) {
-  const uint32_t r = (color >> 10) & 0x1f;
+  const uint32_t r = color & 0x1f;
   const uint32_t g = (color >> 5) & 0x1f;
-  const uint32_t b = color & 0x1f;
+  const uint32_t b = (color >> 10) & 0x1f;
   return ((r << 1 | (r >> 4)) << 12) | ((g << 1 | (g >> 4)) << 6) | (b << 1 | (b >> 4));
 }
 

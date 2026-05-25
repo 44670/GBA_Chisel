@@ -16553,12 +16553,12 @@ module DrawerMerge(
       pixelRgbPipe_0 <=
         io_forcedBlank
           ? 18'h3FFFF
-          : {finalColor[14:10],
-             finalColor[14],
+          : {finalColor[4:0],
+             finalColor[4],
              finalColor[9:5],
              finalColor[9],
-             finalColor[4:0],
-             finalColor[4]};
+             finalColor[14:10],
+             finalColor[14]};
       pixelRgbPipe_1 <= pixelRgbPipe_0;
       pixelRgbPipe_2 <= pixelRgbPipe_1;
       pixelRgbPipe_3 <= pixelRgbPipe_2;

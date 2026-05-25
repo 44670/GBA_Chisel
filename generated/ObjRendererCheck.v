@@ -630,12 +630,12 @@ module ObjRenderer(
   assign io_pixel_semiTransparent = attr0[11:10] == 2'h1;
   assign io_pixel_objWindow = objPixelWindow;
   assign io_pixel_data =
-    {objPixelColor[14:10],
-     objPixelColor[14],
+    {objPixelColor[4:0],
+     objPixelColor[4],
      objPixelColor[9:5],
      objPixelColor[9],
-     objPixelColor[4:0],
-     objPixelColor[4]};
+     objPixelColor[14:10],
+     objPixelColor[14]};
   assign io_pixel_we = objPixelValid;
   assign io_debug = {nonzeroCount, pixelOutCount, objPixelX, objPixelY};
 endmodule

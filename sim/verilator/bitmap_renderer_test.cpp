@@ -124,9 +124,9 @@ void waitUntilDrivenFor(VBitmapRendererCheck &top, const char *name, Driver driv
 }
 
 constexpr uint32_t expandRgb15(uint16_t color) {
-  const uint32_t r = ((color >> 10) & 0x1f) << 1 | ((color >> 14) & 1);
+  const uint32_t r = (color & 0x1f) << 1 | ((color >> 4) & 1);
   const uint32_t g = ((color >> 5) & 0x1f) << 1 | ((color >> 9) & 1);
-  const uint32_t b = (color & 0x1f) << 1 | ((color >> 4) & 1);
+  const uint32_t b = ((color >> 10) & 0x1f) << 1 | ((color >> 14) & 1);
   return (r << 12) | (g << 6) | b;
 }
 
